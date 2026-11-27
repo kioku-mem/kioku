@@ -11,6 +11,7 @@ pub mod error;
 pub mod fscheck;
 mod guard;
 pub mod home;
+pub mod hops;
 pub mod link;
 pub mod memory;
 pub mod migrate;

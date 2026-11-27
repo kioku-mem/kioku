@@ -1,5 +1,6 @@
 //! Showing the answer to a search: each memory with the start of its body, and how many more there are.
 
+use crate::hops::HopKind;
 use crate::render::{escape_line, quote_body};
 use crate::search::{Found, Hit, MAX_LIMIT, Searched};
 use std::fmt::Write;
@@ -61,7 +62,15 @@ fn write_hit(out: &mut String, hit: &Hit, viewer: &str) {
     )
     .ok();
     if hit.state != "current" {
-        writeln!(out, "  not current; read it with: kioku show {}", hit.id).ok();
+        match hit.valid_today {
+            Some(today) => writeln!(
+                out,
+                "  the one that counts today is #{today}; read it with: kioku show {today}"
+            ),
+            None => writeln!(out, "  not current; read it with: kioku show {}", hit.id),
+        }
+        .ok();
+        write_hops(out, hit);
         return;
     }
     let (text, cut) = excerpt(&hit.body, hit.body_goes_on);
@@ -71,6 +80,26 @@ fn write_hit(out: &mut String, hit: &Hit, viewer: &str) {
             out,
             "  cut here; read all of it with: kioku show {}",
             hit.id
+        )
+        .ok();
+    }
+    write_hops(out, hit);
+}
+
+/// The lines under a memory for what lies one hop away, and the line that counts what was left out.
+fn write_hops(out: &mut String, hit: &Hit) {
+    for hop in &hit.hops {
+        let label = match hop.kind {
+            HopKind::SupersededBy => "superseded by",
+            HopKind::SeeAlso => "see also",
+        };
+        writeln!(out, "  {label} #{}: {}", hop.id, escape_line(&hop.title)).ok();
+    }
+    if hit.more_hops > 0 {
+        writeln!(
+            out,
+            "  and {} more; see them with: kioku show {}",
+            hit.more_hops, hit.id
         )
         .ok();
     }

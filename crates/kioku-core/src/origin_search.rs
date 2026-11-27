@@ -35,7 +35,7 @@ impl Store {
                   OR m.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?4)) \
              ORDER BY (m.state <> 'current'), m.id DESC LIMIT ?5",
         )?;
-        let hits = statement
+        let mut hits = statement
             .query_map(
                 (origin, one, drawer_id, &agent.name, limit, letters),
                 hit_from_row,
@@ -50,6 +50,7 @@ impl Store {
             (origin, one, drawer_id, &agent.name),
             |row| row.get(0),
         )?;
+        crate::hops::attach(&self.conn, &agent, &mut hits)?;
         let shown = i64::try_from(hits.len()).unwrap_or(i64::MAX);
         let more = usize::try_from(total.saturating_sub(shown)).unwrap_or(0);
         Ok(Found {

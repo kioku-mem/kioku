@@ -4,6 +4,7 @@ use crate::agent::AgentInfo;
 use crate::connection::Store;
 use crate::drawer;
 use crate::error::{Error, Result};
+use crate::hops::{self, Hop};
 
 /// How many memories a search shows when the caller does not say.
 pub const DEFAULT_LIMIT: usize = 5;
@@ -73,6 +74,12 @@ pub struct Hit {
     pub body: String,
     /// Whether the body goes on after `body`.
     pub body_goes_on: bool,
+    /// What lies one hop away, at most five.
+    pub hops: Vec<Hop>,
+    /// How many more hops there are than `hops` holds.
+    pub more_hops: usize,
+    /// For a replaced memory, the memory that counts today.
+    pub valid_today: Option<i64>,
 }
 
 /// The answer to a search.
@@ -152,6 +159,9 @@ pub(crate) fn hit_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Hit> {
         title: row.get(6)?,
         body: row.get(7)?,
         body_goes_on: row.get(8)?,
+        hops: Vec::new(),
+        more_hops: 0,
+        valid_today: None,
     })
 }
 
@@ -231,7 +241,7 @@ impl Store {
             matching!(),
             " ORDER BY (m.state <> 'current'), bm25(memory_fts, 3.0, 1.0), m.id DESC LIMIT ?5"
         ))?;
-        let hits = statement
+        let mut hits = statement
             .query_map(
                 (&expression, one, drawer_id, &agent.name, limit, letters),
                 hit_from_row,
@@ -242,6 +252,7 @@ impl Store {
             (&expression, one, drawer_id, &agent.name),
             |row| row.get(0),
         )?;
+        hops::attach(&self.conn, &agent, &mut hits)?;
         let shown = i64::try_from(hits.len()).unwrap_or(i64::MAX);
         let more = usize::try_from(total.saturating_sub(shown)).unwrap_or(0);
         Ok(Found {
