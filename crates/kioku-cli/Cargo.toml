@@ -1,0 +1,20 @@
+[package]
+name = "kioku-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "kioku_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kioku"
+path = "src/main.rs"
+
+[dependencies]
+kioku-core.workspace = true
+
+[lints]
+workspace = true
