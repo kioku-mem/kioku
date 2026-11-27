@@ -1,0 +1,116 @@
+//! The `kioku admin` commands: opening a house, the list of agents and the list of drawers.
+
+use crate::args::Command;
+use crate::failure::Failure;
+use crate::session::{current_dir, declared_agent, open_store};
+use kioku_core::render::escape_line;
+use kioku_core::{AgentInfo, AgentKind, DrawerInfo, Store, home};
+use std::io::Write;
+
+fn say(out: &mut dyn Write, text: &str) -> Result<(), Failure> {
+    out.write_all(text.as_bytes())
+        .and_then(|()| out.flush())
+        .map_err(|error| Failure::refused(format!("cannot write the output: {error}")))
+}
+
+fn init(owner: &str, out: &mut dyn Write) -> Result<(), Failure> {
+    let cwd = current_dir()?;
+    let var = std::env::var_os(crate::session::HOME_VAR);
+    let home = match var.as_deref() {
+        Some(_) => home::locate(var.as_deref(), &cwd)?,
+        None => cwd,
+    };
+    if let Some(caller) = declared_agent()?
+        && caller != owner
+    {
+        return Err(Failure::refused(
+            "only the owner can open a house; set KIOKU_AGENT to the owner or leave it unset",
+        ));
+    }
+    Store::create(&home, owner)?;
+    say(
+        out,
+        &format!(
+            "opened a house in {} | owner {owner}\n",
+            escape_line(&home.display().to_string())
+        ),
+    )
+}
+
+fn agent_line(agent: &AgentInfo) -> String {
+    let mut line = format!("{} | {}", agent.name, agent.kind.as_str());
+    if agent.personal && agent.kind != AgentKind::Owner {
+        line.push_str(" | personal");
+    }
+    if !agent.drawers.is_empty() {
+        line.push_str(" | drawers ");
+        line.push_str(&agent.drawers.join(","));
+    }
+    line.push('\n');
+    line
+}
+
+fn drawer_line(drawer: &DrawerInfo) -> String {
+    let path = drawer.path.as_deref().unwrap_or("-");
+    let mut line = format!("{} | {} | {}", drawer.id, path, escape_line(&drawer.name));
+    if !drawer.aliases.is_empty() {
+        line.push_str(" | aliases ");
+        line.push_str(&drawer.aliases.join(","));
+    }
+    line.push('\n');
+    line
+}
+
+fn owned(command: &Command, store: &mut Store, out: &mut dyn Write) -> Result<(), Failure> {
+    match command {
+        Command::AgentAdd {
+            name,
+            kind,
+            personal,
+            drawers,
+        } => {
+            store.add_agent(name, *kind, *personal, drawers)?;
+            say(out, &format!("added agent {name} | {}\n", kind.as_str()))
+        }
+        Command::AgentList => {
+            for agent in store.agents()? {
+                say(out, &agent_line(&agent))?;
+            }
+            Ok(())
+        }
+        Command::DrawerAdd { id, path, name } => {
+            store.add_drawer(id, path, name.as_deref())?;
+            say(out, &format!("added drawer {id} | {path}\n"))
+        }
+        Command::DrawerAlias { drawer, alias } => {
+            store.add_alias(drawer, alias)?;
+            say(out, &format!("added alias {alias} | drawer {drawer}\n"))
+        }
+        Command::DrawerList => {
+            for drawer in store.drawers()? {
+                say(out, &drawer_line(&drawer))?;
+            }
+            Ok(())
+        }
+        _ => {
+            for (name, value) in store.settings()? {
+                say(out, &format!("{name} {value}\n"))?;
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Runs an admin command.
+///
+/// # Errors
+/// Returns the failure of the command.
+pub fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure> {
+    if let Command::Init { owner } = command {
+        return init(owner, out);
+    }
+    let caller = declared_agent()?;
+    let (_, mut store) = open_store()?;
+    store.require_owner(caller.as_deref())?;
+    owned(command, &mut store, out)
+}

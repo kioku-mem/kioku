@@ -1,0 +1,87 @@
+//! The `kioku save` and `kioku show` commands.
+
+use crate::failure::Failure;
+use crate::session::{current_dir, locate_home, required_agent};
+use kioku_core::memory::MAX_BODY_BYTES;
+use kioku_core::render::{escape_line, memory_card, saved_line};
+use kioku_core::{DrawerChoice, Kind, NewMemory, Store, context};
+use std::io::{Read, Write};
+
+fn say(out: &mut dyn Write, text: &str) -> Result<(), Failure> {
+    out.write_all(text.as_bytes())
+        .and_then(|()| out.flush())
+        .map_err(|error| Failure::refused(format!("cannot write the output: {error}")))
+}
+
+fn kind_from(text: Option<&str>) -> Result<Kind, Failure> {
+    text.and_then(Kind::parse).ok_or_else(|| {
+        let given = text.map_or_else(String::new, |t| format!(" (got '{}')", escape_line(t)));
+        Failure::usage(format!(
+            "--kind is required and must be one of: {}{given}",
+            Kind::list()
+        ))
+    })
+}
+
+fn read_body(body: String, input: &mut dyn Read) -> Result<String, Failure> {
+    if body != "-" {
+        return Ok(body);
+    }
+    let limit = u64::try_from(MAX_BODY_BYTES)
+        .unwrap_or(u64::MAX)
+        .saturating_add(1);
+    let mut bytes = Vec::new();
+    input
+        .take(limit)
+        .read_to_end(&mut bytes)
+        .map_err(|error| Failure::usage(format!("cannot read the input: {error}")))?;
+    String::from_utf8(bytes)
+        .map_err(|_| Failure::usage("the input is not valid UTF-8; every text must be UTF-8"))
+}
+
+/// Saves a loose memory and says where it fell.
+///
+/// # Errors
+/// Returns the failure of the command.
+pub fn save(
+    drawer: Option<&str>,
+    kind: Option<&str>,
+    title: &str,
+    body: String,
+    input: &mut dyn Read,
+    out: &mut dyn Write,
+) -> Result<(), Failure> {
+    let kind = kind_from(kind)?;
+    let body = read_body(body, input)?;
+    let caller = required_agent()?;
+    let home = locate_home()?;
+    let place = context::inspect(&home, &current_dir()?);
+    let mut store = Store::open(&home)?;
+    let choice = drawer.map_or(
+        DrawerChoice::Here(place.relative.as_deref()),
+        DrawerChoice::Named,
+    );
+    let saved = store.save(
+        &caller,
+        &NewMemory {
+            drawer: choice,
+            kind,
+            title,
+            body: &body,
+            commit: place.commit.as_deref(),
+        },
+    )?;
+    say(out, &format!("{}\n", saved_line(&saved)))
+}
+
+/// Shows a memory.
+///
+/// # Errors
+/// Returns the failure of the command.
+pub fn show(number: i64, out: &mut dyn Write) -> Result<(), Failure> {
+    let caller = required_agent()?;
+    let home = locate_home()?;
+    let store = Store::open(&home)?;
+    let memory = store.view(&caller, number)?;
+    say(out, &memory_card(&memory, &caller))
+}

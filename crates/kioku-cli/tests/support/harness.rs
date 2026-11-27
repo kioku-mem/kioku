@@ -1,0 +1,201 @@
+//! Shared helpers for the tests that run the `kioku` executable from outside.
+#![allow(dead_code, reason = "each test file uses its own part of the harness")]
+
+use std::error::Error;
+use std::ffi::OsString;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
+
+pub type TestResult = Result<(), Box<dyn Error>>;
+
+static NEXT: AtomicU32 = AtomicU32::new(0);
+
+/// What a run of the program left behind.
+#[derive(Debug)]
+pub struct Out {
+    pub code: i32,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+impl Out {
+    /// Both streams in one text.
+    pub fn all(&self) -> String {
+        format!("{}{}", self.stdout, self.stderr)
+    }
+}
+
+/// A folder tree for one test: a house folder, a folder outside it and an empty user home.
+pub struct Sandbox {
+    root: PathBuf,
+}
+
+impl Sandbox {
+    pub fn new() -> Result<Self, Box<dyn Error>> {
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        let root = std::env::temp_dir().join(format!("kioku-test-{}-{n}", std::process::id()));
+        let root = {
+            std::fs::create_dir_all(&root)?;
+            std::fs::canonicalize(&root)?
+        };
+        for name in ["house", "outside", "user"] {
+            std::fs::create_dir_all(root.join(name))?;
+        }
+        Ok(Self { root })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn house(&self) -> PathBuf {
+        self.root.join("house")
+    }
+
+    pub fn outside(&self) -> PathBuf {
+        self.root.join("outside")
+    }
+
+    pub fn user_home(&self) -> PathBuf {
+        self.root.join("user")
+    }
+
+    pub fn database(&self) -> PathBuf {
+        self.house().join(".kioku").join("kioku.db")
+    }
+
+    /// Starts a command that runs in the house, with the house in `KIOKU_HOME` and no agent.
+    pub fn kioku(&self, args: &[&str]) -> Run<'_> {
+        Run {
+            sandbox: self,
+            args: args.iter().map(OsString::from).collect(),
+            agent: None,
+            home: Some(self.house().into_os_string()),
+            dir: self.house(),
+            stdin: Vec::new(),
+            path: std::env::var_os("PATH"),
+        }
+    }
+
+    /// Opens a house with `owner` as its owner and registers the given agents (`name` or `name:worker`).
+    pub fn open_house(&self, owner: &str, agents: &[&str]) -> TestResult {
+        let init = self.kioku(&["admin", "init", "--owner", owner]).run()?;
+        assert_eq!(init.code, 0, "{init:?}");
+        for spec in agents {
+            let (name, kind) = spec.split_once(':').unwrap_or((spec, "agent"));
+            let added = self
+                .kioku(&["admin", "agent", "add", name, "--kind", kind])
+                .run()?;
+            assert_eq!(added.code, 0, "{added:?}");
+        }
+        Ok(())
+    }
+
+    /// Runs `git` in `dir` with a fixed identity and returns what it printed.
+    pub fn git(&self, dir: &Path, args: &[&str]) -> Result<String, Box<dyn Error>> {
+        let done = Command::new("git")
+            .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
+            .args(args)
+            .current_dir(dir)
+            .env("HOME", self.user_home())
+            .output()?;
+        assert!(done.status.success(), "git {args:?} failed");
+        Ok(String::from_utf8_lossy(&done.stdout).trim().to_owned())
+    }
+}
+
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.root).ok();
+    }
+}
+
+/// One run of the program, described before it starts.
+pub struct Run<'a> {
+    sandbox: &'a Sandbox,
+    args: Vec<OsString>,
+    agent: Option<OsString>,
+    home: Option<OsString>,
+    dir: PathBuf,
+    stdin: Vec<u8>,
+    path: Option<OsString>,
+}
+
+impl Run<'_> {
+    pub fn agent(mut self, name: &str) -> Self {
+        self.agent = Some(OsString::from(name));
+        self
+    }
+
+    pub fn agent_os(mut self, name: OsString) -> Self {
+        self.agent = Some(name);
+        self
+    }
+
+    pub fn no_home(mut self) -> Self {
+        self.home = None;
+        self
+    }
+
+    pub fn home_var(mut self, value: &str) -> Self {
+        self.home = Some(OsString::from(value));
+        self
+    }
+
+    pub fn dir(mut self, dir: &Path) -> Self {
+        self.dir = dir.to_path_buf();
+        self
+    }
+
+    pub fn stdin(mut self, bytes: &[u8]) -> Self {
+        self.stdin = bytes.to_vec();
+        self
+    }
+
+    pub fn env_path(mut self, path: &str) -> Self {
+        self.path = Some(OsString::from(path));
+        self
+    }
+
+    pub fn arg_os(mut self, arg: OsString) -> Self {
+        self.args.push(arg);
+        self
+    }
+
+    pub fn run(self) -> Result<Out, Box<dyn Error>> {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_kioku"));
+        command
+            .args(&self.args)
+            .env_clear()
+            .env("HOME", self.sandbox.user_home())
+            .env("PATH", self.path.clone().unwrap_or_default())
+            .current_dir(&self.dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if let Some(home) = &self.home {
+            command.env("KIOKU_HOME", home);
+        }
+        if let Some(agent) = &self.agent {
+            command.env("KIOKU_AGENT", agent);
+        }
+        let mut child = command.spawn()?;
+        if let Some(mut input) = child.stdin.take() {
+            input.write_all(&self.stdin).ok();
+        }
+        let done = child.wait_with_output()?;
+        let out = Out {
+            code: done.status.code().unwrap_or(-1),
+            stdout: String::from_utf8_lossy(&done.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&done.stderr).into_owned(),
+        };
+        let both = out.all();
+        assert!(
+            !both.contains("panicked") && !both.contains("RUST_BACKTRACE"),
+            "the program showed a panic trace: {both}"
+        );
+        Ok(out)
+    }
+}

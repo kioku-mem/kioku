@@ -9,4 +9,5 @@ not belong here.
 
 | Crate | Purpose | Reviewed by |
 |---|---|---|
-| rusqlite | The SQLite database. The `bundled` feature puts SQLite inside the executable, `limits` lowers its limits and `hooks` installs the guards that refuse structure changes and stop long queries. | Dependency checks (audit, deny, outdated) before each commit and a read of its documentation; the owner confirms before release. |
+| rusqlite | The SQLite database. The `bundled` feature puts SQLite inside the executable, `limits` lowers its limits and `hooks` installs the guards that refuse structure changes and stop long queries. Also used by the tests of `kioku-cli` to write into a database without the commands. | Dependency checks (audit, deny, outdated) before each commit and a read of its documentation; the owner confirms before release. |
+| lexopt | Reads the command line arguments, with no dependencies of its own. | Dependency checks (audit, deny, outdated) before each commit and a read of its documentation; the owner confirms before release. |
