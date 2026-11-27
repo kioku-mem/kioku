@@ -99,3 +99,10 @@ Add nothing that is not needed. For each direct dependency from outside:
 
 One commit per change, with a message in plain English that says what changed and why. No co-author lines and no
 signatures. There is no license file yet; the owner picks the license on the day the code is published.
+
+## The release build
+
+`cargo xtask dist` builds the executable that is handed out. It passes `--remap-path-prefix` for the repository
+folder, the build folder, the cargo folder and the compiler folder, through `--config build.rustflags`, so the
+executable holds no path of the machine that built it. It refuses to run when `RUSTFLAGS` or
+`CARGO_ENCODED_RUSTFLAGS` is set, because those would override the mapping.
