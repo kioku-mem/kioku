@@ -2,6 +2,7 @@
 
 pub mod check;
 pub mod deps;
+pub mod dist;
 pub mod message;
 pub mod private;
 pub mod report;

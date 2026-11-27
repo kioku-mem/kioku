@@ -3,7 +3,7 @@
 use crate::report::{Outcome, Status, render};
 use crate::runner::{Runner, SystemRunner};
 use crate::tree::Tree;
-use crate::{deps, message, private, source, stage, text, tools, workspace};
+use crate::{deps, dist, message, private, source, stage, text, tools, workspace};
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
@@ -19,7 +19,7 @@ pub struct Context<'a> {
     pub color: bool,
 }
 
-const USAGE: &str = "usage: cargo xtask check | check-message <file> | stage <folder>";
+const USAGE: &str = "usage: cargo xtask check | check-message <file> | stage <folder> | dist";
 
 /// Rules that no program can verify; they are listed on every run so a reviewer reads them.
 fn review() -> Outcome {
@@ -107,6 +107,9 @@ pub fn dispatch(args: &[String], ctx: &Context, out: &mut dyn Write, err: &mut d
     match args {
         [command] if command == "check" => {
             run_all(ctx, &mut emit);
+        }
+        [command] if command == "dist" => {
+            emit(dist::dist(ctx.runner, ctx.root, ctx.env));
         }
         [command, file] if command == "check-message" => {
             run_message(ctx, Path::new(file), &mut emit);

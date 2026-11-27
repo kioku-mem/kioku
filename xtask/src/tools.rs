@@ -7,7 +7,7 @@ use std::path::Path;
 /// Lines of program output kept when a tool fails.
 const TAIL: usize = 40;
 
-fn gate(
+pub(crate) fn gate(
     id: &'static str,
     runner: &dyn Runner,
     root: &Path,
