@@ -139,6 +139,22 @@ fn expression(words: &[String]) -> String {
         .join(" OR ")
 }
 
+/// Reads a search hit from a row of nine columns: number, type, drawer, owner, state, date, title, the start of
+/// the body and whether the body goes on.
+pub(crate) fn hit_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Hit> {
+    Ok(Hit {
+        id: row.get(0)?,
+        kind: row.get(1)?,
+        drawer: row.get(2)?,
+        owner: row.get(3)?,
+        state: row.get(4)?,
+        created_at: row.get(5)?,
+        title: row.get(6)?,
+        body: row.get(7)?,
+        body_goes_on: row.get(8)?,
+    })
+}
+
 fn may_see(agent: &AgentInfo, drawer: &str) -> bool {
     agent.drawers.is_empty() || agent.drawers.iter().any(|tied| tied == drawer)
 }
@@ -155,7 +171,7 @@ macro_rules! matching {
 }
 
 impl Store {
-    fn search_target(&self, agent: &AgentInfo, scope: Scope<'_>) -> Result<Searched> {
+    pub(crate) fn search_target(&self, agent: &AgentInfo, scope: Scope<'_>) -> Result<Searched> {
         match scope {
             Scope::All => Ok(Searched::Everywhere),
             Scope::Drawer(token) => {
@@ -218,19 +234,7 @@ impl Store {
         let hits = statement
             .query_map(
                 (&expression, one, drawer_id, &agent.name, limit, letters),
-                |row| {
-                    Ok(Hit {
-                        id: row.get(0)?,
-                        kind: row.get(1)?,
-                        drawer: row.get(2)?,
-                        owner: row.get(3)?,
-                        state: row.get(4)?,
-                        created_at: row.get(5)?,
-                        title: row.get(6)?,
-                        body: row.get(7)?,
-                        body_goes_on: row.get(8)?,
-                    })
-                },
+                hit_from_row,
             )?
             .collect::<std::result::Result<Vec<_>, _>>()?;
         let total: i64 = self.conn.query_row(

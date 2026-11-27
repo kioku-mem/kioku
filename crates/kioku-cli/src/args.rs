@@ -40,6 +40,7 @@ pub enum Command {
     Save {
         drawer: Option<String>,
         kind: Option<String>,
+        origin: Option<String>,
         title: String,
         body: String,
     },
@@ -56,7 +57,7 @@ pub enum Command {
     Tokenizer { value: Option<String> },
 }
 
-const WITH_VALUE: [&str; 6] = ["owner", "kind", "drawer", "path", "name", "limit"];
+const WITH_VALUE: [&str; 7] = ["owner", "kind", "drawer", "path", "name", "limit", "origin"];
 const FLAGS: [&str; 3] = ["personal", "version", "all"];
 
 /// The words and options found on the command line.
@@ -172,7 +173,7 @@ fn scan(args: &[OsString]) -> Result<Parsed, Failure> {
 }
 
 fn save_command(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&["drawer", "kind"], "save")?;
+    parsed.allow(&["drawer", "kind", "origin"], "save")?;
     let [title, body] = parsed.exactly(2, "save <title> <body>")? else {
         return Err(Failure::usage(
             "usage: kioku save [--drawer <id>] --kind <kind> <title> <body>",
@@ -181,6 +182,7 @@ fn save_command(parsed: &Parsed) -> Result<Command, Failure> {
     Ok(Command::Save {
         drawer: parsed.one("drawer")?,
         kind: parsed.one("kind")?,
+        origin: parsed.one("origin")?,
         title: title.clone(),
         body: body.clone(),
     })

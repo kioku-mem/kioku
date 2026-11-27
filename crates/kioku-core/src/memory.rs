@@ -4,6 +4,7 @@ use crate::agent::{AgentInfo, AgentKind};
 use crate::connection::Store;
 use crate::drawer;
 use crate::error::{Error, Result};
+use crate::origin;
 use rusqlite::{OptionalExtension, TransactionBehavior};
 
 /// The most bytes in a title.
@@ -74,6 +75,8 @@ pub struct NewMemory<'a> {
     pub body: &'a str,
     /// The commit of the repository where it is saved, when there is one.
     pub commit: Option<&'a str>,
+    /// Where it came from: an old-store number (`engram:` and the number), or nothing.
+    pub origin: Option<&'a str>,
 }
 
 /// Where a saved memory fell.
@@ -104,24 +107,26 @@ pub struct MemoryView {
     pub created_at: String,
     /// The commit where it was saved, if any.
     pub commit_hash: Option<String>,
+    /// Where it came from, if it says.
+    pub origin: Option<String>,
     /// The title, as written.
     pub title: String,
     /// The body, as written.
     pub body: String,
 }
 
-fn check_text(new: &NewMemory<'_>) -> Result<()> {
-    if new.title.trim().is_empty() || new.body.trim().is_empty() {
+pub(crate) fn check_text(title: &str, body: &str) -> Result<()> {
+    if title.trim().is_empty() || body.trim().is_empty() {
         return Err(Error::Usage(
             "a memory needs a title and a body that are not empty".to_owned(),
         ));
     }
-    if new.title.len() > MAX_TITLE_BYTES || new.body.len() > MAX_BODY_BYTES {
+    if title.len() > MAX_TITLE_BYTES || body.len() > MAX_BODY_BYTES {
         return Err(Error::Usage(format!(
             "the text is too long: a title has at most {MAX_TITLE_BYTES} bytes and a body {MAX_BODY_BYTES}"
         )));
     }
-    if new.title.contains('\0') || new.body.contains('\0') {
+    if title.contains('\0') || body.contains('\0') {
         return Err(Error::Usage(
             "the text cannot hold a NUL character".to_owned(),
         ));
@@ -168,7 +173,8 @@ impl Store {
     /// # Errors
     /// Returns an error when the caller may not save, the text is not allowed, or the drawer is unknown.
     pub fn save(&mut self, caller: &str, new: &NewMemory<'_>) -> Result<Saved> {
-        check_text(new)?;
+        check_text(new.title, new.body)?;
+        let origin = new.origin.map(origin::check_given).transpose()?;
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -183,9 +189,23 @@ impl Store {
                 row.get(0)
             })?;
         check_may_write(&info, &id, &class)?;
+        if let Some(origin) = origin {
+            let held: Option<i64> = tx
+                .query_row(
+                    "SELECT id FROM memory WHERE owner = ?1 AND origin = ?2 AND state = 'current'",
+                    (caller, origin),
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if let Some(held) = held {
+                return Err(Error::Refused(format!(
+                    "you already hold {origin} in memory #{held}; read it with `kioku show {held}` or replace it with `kioku supersede {held}`"
+                )));
+            }
+        }
         tx.execute(
-            "INSERT INTO memory (drawer, kind, title, body, owner, via, commit_hash) \
-             VALUES (?1, ?2, ?3, ?4, ?5, 'cli', ?6)",
+            "INSERT INTO memory (drawer, kind, title, body, owner, via, commit_hash, origin) \
+             VALUES (?1, ?2, ?3, ?4, ?5, 'cli', ?6, ?7)",
             (
                 &id,
                 new.kind.as_str(),
@@ -193,6 +213,7 @@ impl Store {
                 new.body,
                 caller,
                 new.commit,
+                origin,
             ),
         )?;
         let number = tx.last_insert_rowid();
@@ -214,7 +235,7 @@ impl Store {
         let found: Option<MemoryView> = self
             .conn
             .query_row(
-                "SELECT id, state, kind, drawer, owner, created_at, commit_hash, title, body \
+                "SELECT id, state, kind, drawer, owner, created_at, commit_hash, title, body, origin \
                  FROM memory WHERE id = ?1",
                 [number],
                 |row| {
@@ -228,6 +249,7 @@ impl Store {
                         commit_hash: row.get(6)?,
                         title: row.get(7)?,
                         body: row.get(8)?,
+                        origin: row.get(9)?,
                     })
                 },
             )

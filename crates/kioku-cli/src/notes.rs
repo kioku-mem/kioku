@@ -39,25 +39,35 @@ fn read_body(body: String, input: &mut dyn Read) -> Result<String, Failure> {
         .map_err(|_| Failure::usage("the input is not valid UTF-8; every text must be UTF-8"))
 }
 
+/// What the person typed to save a memory, apart from its body.
+pub struct SaveRequest<'a> {
+    /// The drawer asked for, if any.
+    pub drawer: Option<&'a str>,
+    /// The type asked for, if any.
+    pub kind: Option<&'a str>,
+    /// The origin given, if any.
+    pub origin: Option<&'a str>,
+    /// The title.
+    pub title: &'a str,
+}
+
 /// Saves a loose memory and says where it fell.
 ///
 /// # Errors
 /// Returns the failure of the command.
 pub fn save(
-    drawer: Option<&str>,
-    kind: Option<&str>,
-    title: &str,
+    request: &SaveRequest<'_>,
     body: String,
     input: &mut dyn Read,
     out: &mut dyn Write,
 ) -> Result<(), Failure> {
-    let kind = kind_from(kind)?;
+    let kind = kind_from(request.kind)?;
     let body = read_body(body, input)?;
     let caller = required_agent()?;
     let home = locate_home()?;
     let place = context::inspect(&home, &current_dir()?);
     let mut store = Store::open(&home)?;
-    let choice = drawer.map_or(
+    let choice = request.drawer.map_or(
         DrawerChoice::Here(place.relative.as_deref()),
         DrawerChoice::Named,
     );
@@ -66,9 +76,10 @@ pub fn save(
         &NewMemory {
             drawer: choice,
             kind,
-            title,
+            title: request.title,
             body: &body,
             commit: place.commit.as_deref(),
+            origin: request.origin,
         },
     )?;
     say(out, &format!("{}\n", saved_line(&saved)))

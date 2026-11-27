@@ -144,6 +144,7 @@ fn a_writer_waits_for_the_turn_of_another() -> TestResult {
                 title: "Waited",
                 body: "Body",
                 commit: None,
+                origin: None,
             },
         )?;
         Ok(())
@@ -217,6 +218,7 @@ fn a_file_with_a_broken_page_fails_its_health_check() -> TestResult {
                 title: &format!("Memory {n}"),
                 body: &"filler ".repeat(200),
                 commit: None,
+                origin: None,
             },
         )?;
     }

@@ -25,9 +25,20 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Save {
             drawer,
             kind,
+            origin,
             title,
             body,
-        } => notes::save(drawer.as_deref(), kind.as_deref(), &title, body, input, out),
+        } => notes::save(
+            &notes::SaveRequest {
+                drawer: drawer.as_deref(),
+                kind: kind.as_deref(),
+                origin: origin.as_deref(),
+                title: &title,
+            },
+            body,
+            input,
+            out,
+        ),
         Command::Show { number } => notes::show(number, out),
         Command::Search {
             drawer,

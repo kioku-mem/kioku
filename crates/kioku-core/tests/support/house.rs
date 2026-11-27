@@ -53,6 +53,7 @@ impl Temp {
                 title: "First title",
                 body: "First body",
                 commit: None,
+                origin: None,
             },
         )?;
         Ok(store)

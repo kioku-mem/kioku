@@ -79,6 +79,9 @@ pub fn memory_card(memory: &MemoryView, viewer: &str) -> String {
     if let Some(commit) = &memory.commit_hash {
         writeln!(out, "commit: {commit}").ok();
     }
+    if let Some(origin) = &memory.origin {
+        writeln!(out, "origin: {}", escape_line(origin)).ok();
+    }
     writeln!(out, "title: {}", escape_line(&memory.title)).ok();
     out.push_str("body:\n");
     out.push_str(&quote_body(&memory.body));
@@ -188,20 +191,43 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
     for hit in &found.hits {
         write_hit(&mut out, hit, viewer);
     }
-    if found.more > 0 {
-        let scope = match &found.searched {
-            Searched::Drawer { id, .. } => format!("--drawer {id}"),
-            Searched::Everywhere => "--all".to_owned(),
-        };
-        let total = found.hits.len().saturating_add(found.more).min(MAX_LIMIT);
-        writeln!(
-            out,
-            "{} more; see them with: kioku search {scope} --limit {total} -- {}",
-            found.more,
-            words.join(" ")
-        )
-        .ok();
+    write_more(&mut out, found, &words.join(" "));
+    out
+}
+
+/// The line that says how many more memories there are and how to see them, when there are some.
+fn write_more(out: &mut String, found: &Found, typed: &str) {
+    if found.more == 0 {
+        return;
     }
+    let scope = match &found.searched {
+        Searched::Drawer { id, .. } => format!("--drawer {id}"),
+        Searched::Everywhere => "--all".to_owned(),
+    };
+    let total = found.hits.len().saturating_add(found.more).min(MAX_LIMIT);
+    writeln!(
+        out,
+        "{} more; see them with: kioku search {scope} --limit {total} -- {typed}",
+        found.more
+    )
+    .ok();
+}
+
+/// The answer to a search by origin as shown to `viewer`: where it looked, then each memory.
+#[must_use]
+pub fn origin_report(found: &Found, origin: &str, viewer: &str) -> String {
+    let place = match &found.searched {
+        Searched::Drawer { id, .. } => format!("drawer {id}"),
+        Searched::Everywhere => "every drawer except personal and system".to_owned(),
+    };
+    if found.hits.is_empty() {
+        return format!("nothing found with origin {origin} in {place}\n");
+    }
+    let mut out = format!("search for origin {origin} in {place}\n");
+    for hit in &found.hits {
+        write_hit(&mut out, hit, viewer);
+    }
+    write_more(&mut out, found, origin);
     out
 }
 
