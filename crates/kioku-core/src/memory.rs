@@ -1,0 +1,243 @@
+//! Memories: saving a loose memory and reading one back.
+
+use crate::agent::{AgentInfo, AgentKind};
+use crate::connection::Store;
+use crate::drawer;
+use crate::error::{Error, Result};
+use rusqlite::{OptionalExtension, TransactionBehavior};
+
+/// The most bytes in a title.
+pub const MAX_TITLE_BYTES: usize = 1_000;
+/// The most bytes in a body.
+pub const MAX_BODY_BYTES: usize = 500_000;
+
+/// The type of a memory.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Kind {
+    /// Work to do or work done.
+    Task,
+    /// Something learned.
+    Lesson,
+    /// A fact worth keeping.
+    Knowledge,
+    /// A choice that was made, and why.
+    Decision,
+}
+
+impl Kind {
+    /// Every type, in the order they are listed to people.
+    pub const ALL: [Kind; 4] = [Self::Task, Self::Lesson, Self::Knowledge, Self::Decision];
+
+    /// The word stored in the database and shown to people.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Task => "task",
+            Self::Lesson => "lesson",
+            Self::Knowledge => "knowledge",
+            Self::Decision => "decision",
+        }
+    }
+
+    /// Reads a type from its word.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.as_str() == text)
+    }
+
+    /// The list of types, ready to show in a message.
+    #[must_use]
+    pub fn list() -> String {
+        Self::ALL.map(Self::as_str).join(", ")
+    }
+}
+
+/// Where a new memory goes.
+#[derive(Clone, Copy, Debug)]
+pub enum DrawerChoice<'a> {
+    /// The drawer asked for by id or alias.
+    Named(&'a str),
+    /// The drawer of the folder the caller is in: the path relative to the house, or `None` outside of it.
+    Here(Option<&'a str>),
+}
+
+/// A memory to save.
+#[derive(Clone, Copy, Debug)]
+pub struct NewMemory<'a> {
+    /// Where it goes.
+    pub drawer: DrawerChoice<'a>,
+    /// Its type.
+    pub kind: Kind,
+    /// Its title.
+    pub title: &'a str,
+    /// Its body.
+    pub body: &'a str,
+    /// The commit of the repository where it is saved, when there is one.
+    pub commit: Option<&'a str>,
+}
+
+/// Where a saved memory fell.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Saved {
+    /// The number of the memory.
+    pub id: i64,
+    /// The id of the drawer.
+    pub drawer: String,
+    /// The type.
+    pub kind: Kind,
+}
+
+/// A memory as it is read.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MemoryView {
+    /// The number of the memory.
+    pub id: i64,
+    /// `current`, `superseded` or `archived`.
+    pub state: String,
+    /// The type.
+    pub kind: String,
+    /// The id of the drawer.
+    pub drawer: String,
+    /// The agent that owns the memory.
+    pub owner: String,
+    /// When it was saved, in UTC.
+    pub created_at: String,
+    /// The commit where it was saved, if any.
+    pub commit_hash: Option<String>,
+    /// The title, as written.
+    pub title: String,
+    /// The body, as written.
+    pub body: String,
+}
+
+fn check_text(new: &NewMemory<'_>) -> Result<()> {
+    if new.title.trim().is_empty() || new.body.trim().is_empty() {
+        return Err(Error::Usage(
+            "a memory needs a title and a body that are not empty".to_owned(),
+        ));
+    }
+    if new.title.len() > MAX_TITLE_BYTES || new.body.len() > MAX_BODY_BYTES {
+        return Err(Error::Usage(format!(
+            "the text is too long: a title has at most {MAX_TITLE_BYTES} bytes and a body {MAX_BODY_BYTES}"
+        )));
+    }
+    if new.title.contains('\0') || new.body.contains('\0') {
+        return Err(Error::Usage(
+            "the text cannot hold a NUL character".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+fn choose_drawer(conn: &rusqlite::Connection, choice: DrawerChoice<'_>) -> Result<String> {
+    match choice {
+        DrawerChoice::Named(token) => drawer::resolve(conn, token),
+        DrawerChoice::Here(path) => path
+            .map(|path| drawer::by_path(conn, path))
+            .transpose()?
+            .flatten()
+            .ok_or_else(|| {
+                Error::Refused(
+                    "cannot tell which drawer this folder belongs to; it is never guessed, so pass --drawer <id>"
+                        .to_owned(),
+                )
+            }),
+    }
+}
+
+fn check_may_write(agent: &AgentInfo, drawer: &str, class: &str) -> Result<()> {
+    if class == "personal" && !agent.personal {
+        return Err(Error::Refused(
+            "only the owner and the agents the owner allowed write in the personal drawer"
+                .to_owned(),
+        ));
+    }
+    if !agent.drawers.is_empty() && !agent.drawers.iter().any(|tied| tied == drawer) {
+        return Err(Error::Refused(format!(
+            "agent '{}' is tied to other drawers and cannot write in '{drawer}'; ask the owner",
+            agent.name
+        )));
+    }
+    Ok(())
+}
+
+impl Store {
+    /// Saves a loose memory for `caller`. The number, the state, the date and the owner are set here and by the
+    /// database, never by the caller.
+    ///
+    /// # Errors
+    /// Returns an error when the caller may not save, the text is not allowed, or the drawer is unknown.
+    pub fn save(&mut self, caller: &str, new: &NewMemory<'_>) -> Result<Saved> {
+        check_text(new)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let info = crate::agent::load(&tx, caller)?
+            .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
+        if info.kind == AgentKind::Worker {
+            return Err(Error::WorkerSave);
+        }
+        let id = choose_drawer(&tx, new.drawer)?;
+        let class: String =
+            tx.query_row("SELECT class FROM drawer WHERE id = ?1", [&id], |row| {
+                row.get(0)
+            })?;
+        check_may_write(&info, &id, &class)?;
+        tx.execute(
+            "INSERT INTO memory (drawer, kind, title, body, owner, via, commit_hash) \
+             VALUES (?1, ?2, ?3, ?4, ?5, 'cli', ?6)",
+            (
+                &id,
+                new.kind.as_str(),
+                new.title,
+                new.body,
+                caller,
+                new.commit,
+            ),
+        )?;
+        let number = tx.last_insert_rowid();
+        tx.commit()?;
+        Ok(Saved {
+            id: number,
+            drawer: id,
+            kind: new.kind,
+        })
+    }
+
+    /// Reads a memory for `caller`. Everyone reads what everyone saved, except an agent tied to some drawers,
+    /// who does not see the others.
+    ///
+    /// # Errors
+    /// Returns an error when the caller is not registered or the memory does not exist.
+    pub fn view(&self, caller: &str, number: i64) -> Result<MemoryView> {
+        let info = self.agent(caller)?;
+        let found: Option<MemoryView> = self
+            .conn
+            .query_row(
+                "SELECT id, state, kind, drawer, owner, created_at, commit_hash, title, body \
+                 FROM memory WHERE id = ?1",
+                [number],
+                |row| {
+                    Ok(MemoryView {
+                        id: row.get(0)?,
+                        state: row.get(1)?,
+                        kind: row.get(2)?,
+                        drawer: row.get(3)?,
+                        owner: row.get(4)?,
+                        created_at: row.get(5)?,
+                        commit_hash: row.get(6)?,
+                        title: row.get(7)?,
+                        body: row.get(8)?,
+                    })
+                },
+            )
+            .optional()?;
+        found
+            .filter(|memory| info.drawers.is_empty() || info.drawers.contains(&memory.drawer))
+            .ok_or_else(|| {
+                Error::Refused(format!(
+                    "there is no memory #{number}; use `kioku search` to find what you need"
+                ))
+            })
+    }
+}

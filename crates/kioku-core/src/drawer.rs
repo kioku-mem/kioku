@@ -1,0 +1,145 @@
+//! Drawers: where each memory falls. The list is closed and only the owner changes it.
+
+use crate::connection::Store;
+use crate::error::{Error, Result};
+use crate::names;
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
+
+/// A drawer as the owner sees it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DrawerInfo {
+    /// The id of the drawer.
+    pub id: String,
+    /// The long name.
+    pub name: String,
+    /// The class: `home`, `repo` or `personal`.
+    pub class: String,
+    /// The path relative to the house, when the drawer has one.
+    pub path: Option<String>,
+    /// The aliases of the drawer, in order.
+    pub aliases: Vec<String>,
+}
+
+/// Finds a drawer by its exact id or alias. The internal drawer is never found.
+pub(crate) fn resolve(conn: &Connection, token: &str) -> Result<String> {
+    let found: Option<String> = conn
+        .query_row(
+            "SELECT id FROM drawer WHERE class <> 'system' AND (id = ?1 \
+             OR id = (SELECT drawer FROM drawer_alias WHERE alias = ?1))",
+            [token],
+            |row| row.get(0),
+        )
+        .optional()?;
+    found.ok_or_else(|| {
+        Error::Refused(format!(
+            "there is no drawer named '{}'; drawers are never guessed or created by name, ask the owner to add it",
+            token.escape_debug()
+        ))
+    })
+}
+
+/// Finds the drawer whose path is exactly `path`.
+pub(crate) fn by_path(conn: &Connection, path: &str) -> Result<Option<String>> {
+    Ok(conn
+        .query_row("SELECT id FROM drawer WHERE path = ?1", [path], |row| {
+            row.get(0)
+        })
+        .optional()?)
+}
+
+fn name_in_use(conn: &Connection, name: &str) -> Result<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM drawer WHERE id = ?1) OR EXISTS (SELECT 1 FROM drawer_alias WHERE alias = ?1)",
+        [name],
+        |row| row.get(0),
+    )?)
+}
+
+impl Store {
+    /// Adds a drawer for the folder `path` of the house.
+    ///
+    /// # Errors
+    /// Returns an error when the id or the path is not clean, or is already taken.
+    pub fn add_drawer(&mut self, id: &str, path: &str, name: Option<&str>) -> Result<()> {
+        names::check_drawer(id)?;
+        names::check_path(path)?;
+        let long = name.unwrap_or(id);
+        if long.trim().is_empty() || long.chars().count() > 200 {
+            return Err(Error::Usage(
+                "the long name of a drawer has 1 to 200 characters".to_owned(),
+            ));
+        }
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if name_in_use(&tx, id)? {
+            return Err(Error::Refused(format!(
+                "the name '{id}' is already used by a drawer or an alias"
+            )));
+        }
+        if let Some(owner) = by_path(&tx, path)? {
+            return Err(Error::Refused(format!(
+                "the path '{path}' already belongs to the drawer '{owner}'"
+            )));
+        }
+        tx.execute(
+            "INSERT INTO drawer (id, name, class, path) VALUES (?1, ?2, 'repo', ?3)",
+            (id, long, path),
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Gives a drawer another name that also works wherever a drawer is asked for.
+    ///
+    /// # Errors
+    /// Returns an error when the drawer does not exist or the alias is not allowed or is taken.
+    pub fn add_alias(&mut self, drawer: &str, alias: &str) -> Result<()> {
+        names::check_drawer(alias)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let id = resolve(&tx, drawer)?;
+        if name_in_use(&tx, alias)? {
+            return Err(Error::Refused(format!(
+                "the name '{alias}' is already used by a drawer or an alias"
+            )));
+        }
+        tx.execute(
+            "INSERT INTO drawer_alias (alias, drawer) VALUES (?1, ?2)",
+            (alias, id),
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Lists the drawers, without the internal one.
+    ///
+    /// # Errors
+    /// Returns an error when the database cannot be read.
+    pub fn drawers(&self) -> Result<Vec<DrawerInfo>> {
+        let mut statement = self.conn.prepare(
+            "SELECT id, name, class, path FROM drawer WHERE class <> 'system' \
+             ORDER BY CASE class WHEN 'home' THEN 0 WHEN 'personal' THEN 2 ELSE 1 END, id",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok(DrawerInfo {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                class: row.get(2)?,
+                path: row.get(3)?,
+                aliases: Vec::new(),
+            })
+        })?;
+        let mut drawers = rows.collect::<std::result::Result<Vec<_>, _>>()?;
+        let mut aliases = self
+            .conn
+            .prepare("SELECT alias FROM drawer_alias WHERE drawer = ?1 ORDER BY alias")?;
+        for drawer in &mut drawers {
+            drawer.aliases = aliases
+                .query_map([&drawer.id], |row| row.get(0))?
+                .collect::<std::result::Result<Vec<String>, _>>()?;
+        }
+        Ok(drawers)
+    }
+}

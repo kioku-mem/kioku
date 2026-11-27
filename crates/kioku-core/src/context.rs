@@ -1,0 +1,129 @@
+//! Reading the place the caller is in: which folder of the house it is, and the commit of its repository.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+/// How long git may take to answer before it is given up on.
+const GIT_PATIENCE: Duration = Duration::from_secs(5);
+
+/// What is known about where the caller stands.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Place {
+    /// The folder that stands for the caller, relative to the house (`.` for the house itself), or `None`
+    /// outside of the house.
+    pub relative: Option<String>,
+    /// The commit at the head of the repository the caller is in, when there is one.
+    pub commit: Option<String>,
+}
+
+fn relative_to(home: &Path, base: &Path) -> Option<String> {
+    let rest = base.strip_prefix(home).ok()?;
+    if rest.as_os_str().is_empty() {
+        return Some(".".to_owned());
+    }
+    let parts: Option<Vec<&str>> = rest
+        .components()
+        .map(|part| part.as_os_str().to_str())
+        .collect();
+    parts.map(|parts| parts.join("/"))
+}
+
+/// The nearest folder at or above `start` that holds a `.git` entry, looking no higher than `limit` when given.
+fn repository_root(start: &Path, limit: Option<&Path>) -> Option<PathBuf> {
+    for dir in start.ancestors() {
+        if dir.join(".git").exists() {
+            return Some(dir.to_path_buf());
+        }
+        if limit.is_some_and(|limit| dir == limit) {
+            return None;
+        }
+    }
+    None
+}
+
+fn is_hash(text: &str) -> bool {
+    matches!(text.len(), 40 | 64)
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// Asks git for the commit at the head of the repository in `dir`. Any failure gives `None`.
+fn head_commit(dir: &Path) -> Option<String> {
+    let mut child = Command::new("git")
+        .args(["rev-parse", "--verify", "--quiet", "HEAD"])
+        .current_dir(dir)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let started = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                if !status.success() {
+                    return None;
+                }
+                break;
+            }
+            Ok(None) if started.elapsed() < GIT_PATIENCE => {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            _ => {
+                child.kill().ok();
+                child.wait().ok();
+                return None;
+            }
+        }
+    }
+    let mut text = String::new();
+    std::io::Read::read_to_string(&mut child.stdout.take()?, &mut text).ok()?;
+    let hash = text.trim();
+    is_hash(hash).then(|| hash.to_owned())
+}
+
+/// Looks at where `cwd` is, relative to `home`.
+///
+/// Inside a repository the folder is the root of the repository; elsewhere it is the folder itself.
+#[must_use]
+pub fn inspect(home: &Path, cwd: &Path) -> Place {
+    let home = std::fs::canonicalize(home).unwrap_or_else(|_| home.to_path_buf());
+    let cwd = std::fs::canonicalize(cwd).unwrap_or_else(|_| cwd.to_path_buf());
+    let inside = cwd.starts_with(&home);
+    let limit = inside.then_some(home.as_path());
+    let root = repository_root(&cwd, limit);
+    let relative = relative_to(&home, root.as_deref().unwrap_or(&cwd));
+    let commit = root.and_then(|_| head_commit(&cwd));
+    Place { relative, commit }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hashes_have_the_shape_of_a_commit() {
+        assert!(is_hash(&"a".repeat(40)));
+        assert!(is_hash(&"0".repeat(64)));
+        assert!(!is_hash(&"A".repeat(40)));
+        assert!(!is_hash("abc"));
+        assert!(!is_hash(&"g".repeat(40)));
+    }
+
+    #[test]
+    fn paths_are_taken_relative_to_the_house() {
+        let home = Path::new("/h");
+        assert_eq!(relative_to(home, Path::new("/h")).as_deref(), Some("."));
+        assert_eq!(
+            relative_to(home, Path::new("/h/a/b")).as_deref(),
+            Some("a/b")
+        );
+        assert_eq!(relative_to(home, Path::new("/x")), None);
+    }
+}

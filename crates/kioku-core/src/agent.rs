@@ -1,0 +1,154 @@
+//! Agents: who calls. The program believes what the launcher says, and the owner keeps the list.
+
+use crate::connection::Store;
+use crate::drawer;
+use crate::error::{Error, Result};
+use crate::names;
+use rusqlite::{OptionalExtension, TransactionBehavior};
+
+/// The class of an agent.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AgentKind {
+    /// The one person of the house. It is born with the house.
+    Owner,
+    /// A regular agent that reads everything and writes its own memories.
+    Agent,
+    /// An agent that only reads and leaves notes.
+    Worker,
+}
+
+impl AgentKind {
+    /// The word stored in the database and shown to people.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Owner => "owner",
+            Self::Agent => "agent",
+            Self::Worker => "worker",
+        }
+    }
+
+    fn from_stored(text: &str) -> Self {
+        match text {
+            "owner" => Self::Owner,
+            "worker" => Self::Worker,
+            _ => Self::Agent,
+        }
+    }
+}
+
+/// An agent as stored.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AgentInfo {
+    /// The name of the agent.
+    pub name: String,
+    /// The class of the agent.
+    pub kind: AgentKind,
+    /// Whether the agent may write in the personal drawer.
+    pub personal: bool,
+    /// The drawers the agent is tied to; empty means all of them.
+    pub drawers: Vec<String>,
+}
+
+pub(crate) fn load(conn: &rusqlite::Connection, name: &str) -> Result<Option<AgentInfo>> {
+    let row: Option<(String, String, bool)> = conn
+        .query_row(
+            "SELECT name, kind, personal FROM agent WHERE name = ?1",
+            [name],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?;
+    let Some((name, kind, personal)) = row else {
+        return Ok(None);
+    };
+    let drawers = conn
+        .prepare("SELECT drawer FROM agent_drawer WHERE agent = ?1 ORDER BY drawer")?
+        .query_map([&name], |row| row.get(0))?
+        .collect::<std::result::Result<Vec<String>, _>>()?;
+    Ok(Some(AgentInfo {
+        name,
+        kind: AgentKind::from_stored(&kind),
+        personal,
+        drawers,
+    }))
+}
+
+impl Store {
+    /// Finds a registered agent.
+    ///
+    /// # Errors
+    /// Returns `UnknownAgent` when the name is not registered.
+    pub fn agent(&self, name: &str) -> Result<AgentInfo> {
+        load(&self.conn, name)?.ok_or_else(|| Error::UnknownAgent(name.escape_debug().to_string()))
+    }
+
+    /// Lists the agents, owner first.
+    ///
+    /// # Errors
+    /// Returns an error when the database cannot be read.
+    pub fn agents(&self) -> Result<Vec<AgentInfo>> {
+        let names = self
+            .conn
+            .prepare("SELECT name FROM agent ORDER BY kind <> 'owner', name")?
+            .query_map([], |row| row.get::<_, String>(0))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let mut agents = Vec::new();
+        for name in names {
+            agents.push(self.agent(&name)?);
+        }
+        Ok(agents)
+    }
+
+    /// Checks that whoever calls an owner command is the owner, or nobody (a person at the terminal).
+    ///
+    /// # Errors
+    /// Returns `NotOwner` for another agent, and `UnknownAgent` for a name that is not registered.
+    pub fn require_owner(&self, caller: Option<&str>) -> Result<()> {
+        match caller {
+            None => Ok(()),
+            Some(name) if self.agent(name)?.kind == AgentKind::Owner => Ok(()),
+            Some(_) => Err(Error::NotOwner),
+        }
+    }
+
+    /// Registers an agent, optionally tied to some drawers and allowed in the personal drawer.
+    ///
+    /// # Errors
+    /// Returns an error when the name is not allowed or is taken, or a drawer does not exist.
+    pub fn add_agent(
+        &mut self,
+        name: &str,
+        kind: AgentKind,
+        personal: bool,
+        drawers: &[String],
+    ) -> Result<()> {
+        names::check_agent(name)?;
+        if kind == AgentKind::Owner {
+            return Err(Error::Usage(
+                "the owner is named when the house is opened".to_owned(),
+            ));
+        }
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if load(&tx, name)?.is_some() {
+            return Err(Error::Refused(format!("agent '{name}' already exists")));
+        }
+        let mut ids = Vec::new();
+        for token in drawers {
+            ids.push(drawer::resolve(&tx, token)?);
+        }
+        tx.execute(
+            "INSERT INTO agent (name, kind, personal) VALUES (?1, ?2, ?3)",
+            (name, kind.as_str(), personal),
+        )?;
+        for id in ids {
+            tx.execute(
+                "INSERT OR IGNORE INTO agent_drawer (agent, drawer) VALUES (?1, ?2)",
+                (name, id),
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+}
