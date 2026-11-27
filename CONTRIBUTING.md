@@ -1,0 +1,101 @@
+# Contributing
+
+## Set up
+
+Run these once in a fresh clone, before the first commit:
+
+```
+git config core.hooksPath .githooks
+git config kioku.privateTerms /path/to/private-terms.txt
+```
+
+The first command turns the hooks on. The second declares the list of private terms (see below). Use the full
+path of the file. The environment variable `KIOKU_PRIVATE_TERMS` does the same and wins over git config.
+
+The value `none` skips the list. The output then says `skip private-list`; the other scans still run.
+
+Tools needed: the stable Rust toolchain with clippy and rustfmt, `cargo-audit`, `cargo-deny` and, optionally,
+`cargo-outdated`. Nothing else is installed or downloaded by the checks, except the list of known security flaws
+and the package index that cargo itself uses.
+
+## The list of private terms
+
+The repository must not say who wrote it, on which machines, or for whom. The list of words that would give that
+away is kept outside the repository, because the list itself would give it away. The repository carries only the
+code that reads it.
+
+Format, one entry per line:
+
+- A word or phrase is a term. It matches whole words only, ignoring case.
+- A line that starts with `#` and an empty line are ignored.
+- `group: one two three` is a group of words. A line of text fails when it holds two or more different words of
+  the same group.
+
+A failure names the file and the line and says which entry of the list matched. It never prints the text found.
+
+The same scan also rejects: a path inside a user's home folder, an e-mail address that is not on a reserved domain
+(`.invalid`, `example.*`, `.test`), an IPv4 address that is not local or reserved for documentation, and any mark
+that says an automated tool wrote or signed the text.
+
+## What runs before a commit
+
+`.githooks/pre-commit` writes what is staged to a scratch folder inside the git directory and runs
+`cargo xtask check` there. It judges the staged files, not the working folder: a bad file that is staged is
+refused even when the folder holds a fixed copy. `.githooks/commit-msg` runs `cargo xtask check-message`.
+
+| Id | Refuses |
+|---|---|
+| `format` | Code that rustfmt would change. The default style is used; a `rustfmt.toml` is refused. |
+| `lint` | Any warning from clippy or the compiler, in every package and target. |
+| `tests` | A failing test. |
+| `advisories` | A dependency with a known security flaw (`cargo audit`). |
+| `deny` | What `cargo deny` refuses: sources, banned crates, licenses, abandoned crates. Also a direct dependency with no row in `DEPENDENCIES.md`. |
+| `private` | Private terms, home paths, addresses and author marks, in file contents and file names. |
+| `ascii` | A letter outside ASCII in any text file, except under a folder named `fixtures`. |
+| `size` | A Rust file with more than 300 lines before its test module, or more than 800 lines in total. In a `tests` folder only the 800 cap applies. Every line counts. |
+| `cheats` | An ignored test, or code that stands in for real code. |
+| `message` | A commit message with a letter outside ASCII, an author mark, a co-author line or a private term. |
+| `toolchain` | A channel other than stable, or `RUSTC`, `RUSTC_WRAPPER` or `RUSTFLAGS` set. |
+| `manifest` | A root manifest with code, missing lint settings, or overridden profile checks. |
+| `lockfile` | A missing, untracked or out-of-date `Cargo.lock`. |
+| `main-thin` | A `main.rs` that holds more than `main`. |
+| `outdated` | Only warns, and only when there are dependencies. |
+
+If the list of security flaws cannot be refreshed, the copy already on disk is used and the output says so. With
+no copy at all the check fails.
+
+## Rules for code
+
+- Everything is English and ASCII: names, comments, messages, documents and commit messages. Test data in other
+  languages goes under a folder named `fixtures`.
+- A comment says what the code does and nothing else.
+- No `unsafe`. No `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!` or `dbg!` outside tests.
+- No direct indexing and no plain arithmetic that can overflow; use `get`, `checked_*` or `saturating_*`.
+- Release builds keep overflow checks on.
+- Tests of the whole program run the executable from outside, under `tests/`. Unit tests sit in a `tests` module at
+  the end of the file they test.
+- Tests do not use the network or the private list. A tool that runs outside programs is tested with a double.
+- Write the test first and see it fail before writing the code.
+- Patterns that a check searches for, and the bad text in tests, are built at run time from pieces, so no file in
+  the repository contains text that its own check refuses.
+
+## Review by hand
+
+Three rules have no program that can verify them, so `cargo xtask check` prints them as a `warn review` line:
+
+- Read the diff of every automatic fix (`cargo clippy --fix`, `cargo fix`) before accepting it.
+- Keep `main` small enough to verify by reading it.
+- To audit code you do not trust, run `cargo audit --file <path>/Cargo.lock`; never run cargo inside it.
+
+## Adding a dependency
+
+Add nothing that is not needed. For each direct dependency from outside:
+
+1. Add its row to `DEPENDENCIES.md`: what it is for and who reviewed it.
+2. Check that its license is allowed in `deny.toml`.
+3. Run `cargo xtask check`.
+
+## Commits
+
+One commit per change, with a message in plain English that says what changed and why. No co-author lines and no
+signatures. There is no license file yet; the owner picks the license on the day the code is published.
