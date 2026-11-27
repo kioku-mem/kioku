@@ -40,6 +40,23 @@ fn authorize(context: AuthContext<'_>) -> Authorization {
     }
 }
 
+/// Lets the connection change the structure of the database. Only the commands that must rebuild a table call
+/// this, and they put the guard back with `restore` when they are done.
+///
+/// # Errors
+/// Returns an error when SQLite refuses to remove the authorizer.
+pub fn lift(conn: &mut Connection) -> rusqlite::Result<()> {
+    conn.authorizer(None::<fn(AuthContext<'_>) -> Authorization>)
+}
+
+/// Puts back the authorizer that refuses structure changes.
+///
+/// # Errors
+/// Returns an error when SQLite refuses to set the authorizer.
+pub fn restore(conn: &mut Connection) -> rusqlite::Result<()> {
+    conn.authorizer(Some(authorize))
+}
+
 /// Installs the authorizer that refuses structure changes and the handler that stops a statement that runs
 /// longer than `query_timeout`.
 ///

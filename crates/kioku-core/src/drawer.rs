@@ -30,12 +30,15 @@ pub(crate) fn resolve(conn: &Connection, token: &str) -> Result<String> {
             |row| row.get(0),
         )
         .optional()?;
-    found.ok_or_else(|| {
-        Error::Refused(format!(
-            "there is no drawer named '{}'; drawers are never guessed or created by name, ask the owner to add it",
-            token.escape_debug()
-        ))
-    })
+    found.ok_or_else(|| unknown(token))
+}
+
+/// The refusal for a drawer name that is not known, or that the caller may not know.
+pub(crate) fn unknown(token: &str) -> Error {
+    Error::Refused(format!(
+        "there is no drawer named '{}'; drawers are never guessed or created by name, ask the owner to add it",
+        token.escape_debug()
+    ))
 }
 
 /// Finds the drawer whose path is exactly `path`.

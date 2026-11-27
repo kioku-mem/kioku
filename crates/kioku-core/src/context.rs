@@ -88,19 +88,30 @@ fn head_commit(dir: &Path) -> Option<String> {
     is_hash(hash).then(|| hash.to_owned())
 }
 
-/// Looks at where `cwd` is, relative to `home`.
-///
-/// Inside a repository the folder is the root of the repository; elsewhere it is the folder itself.
-#[must_use]
-pub fn inspect(home: &Path, cwd: &Path) -> Place {
+fn locate(home: &Path, cwd: &Path) -> (Option<String>, Option<PathBuf>, PathBuf) {
     let home = std::fs::canonicalize(home).unwrap_or_else(|_| home.to_path_buf());
     let cwd = std::fs::canonicalize(cwd).unwrap_or_else(|_| cwd.to_path_buf());
     let inside = cwd.starts_with(&home);
     let limit = inside.then_some(home.as_path());
     let root = repository_root(&cwd, limit);
     let relative = relative_to(&home, root.as_deref().unwrap_or(&cwd));
+    (relative, root, cwd)
+}
+
+/// Looks at where `cwd` is, relative to `home`.
+///
+/// Inside a repository the folder is the root of the repository; elsewhere it is the folder itself.
+#[must_use]
+pub fn inspect(home: &Path, cwd: &Path) -> Place {
+    let (relative, root, cwd) = locate(home, cwd);
     let commit = root.and_then(|_| head_commit(&cwd));
     Place { relative, commit }
+}
+
+/// The folder that stands for `cwd`, relative to `home`, as `inspect` finds it but without asking git.
+#[must_use]
+pub fn folder(home: &Path, cwd: &Path) -> Option<String> {
+    locate(home, cwd).0
 }
 
 #[cfg(test)]

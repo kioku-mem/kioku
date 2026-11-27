@@ -4,7 +4,10 @@ use crate::error::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 /// The migrations, in order. Migration `n` takes the schema from version `n - 1` to version `n`.
-const MIGRATIONS: [&str; 1] = [include_str!("sql/0001_base.sql")];
+const MIGRATIONS: [&str; 2] = [
+    include_str!("sql/0001_base.sql"),
+    include_str!("sql/0002_search.sql"),
+];
 
 /// The newest schema version this program knows.
 #[must_use]

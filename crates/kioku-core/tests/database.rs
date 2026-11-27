@@ -349,8 +349,10 @@ fn the_house_has_one_owner_and_three_drawers_and_every_table_is_strict() -> Test
     );
     let drawers: i64 = conn.query_row("SELECT count(*) FROM drawer", [], |r| r.get(0))?;
     assert_eq!(drawers, 3);
+    // the search index is a virtual table and cannot be strict; neither can the tables it keeps for itself.
     let loose: i64 = conn.query_row(
-        "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql NOT LIKE '%STRICT%'",
+        "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' \
+         AND name NOT LIKE 'memory_fts%' AND sql NOT LIKE '%STRICT%'",
         [],
         |r| r.get(0),
     )?;
@@ -366,6 +368,6 @@ fn the_house_has_one_owner_and_three_drawers_and_every_table_is_strict() -> Test
         [],
         |r| r.get(0),
     )?;
-    assert_eq!(version, "1");
+    assert_eq!(version, "2");
     Ok(())
 }

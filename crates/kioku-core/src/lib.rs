@@ -14,12 +14,16 @@ pub mod memory;
 pub mod migrate;
 pub mod names;
 pub mod render;
+pub mod search;
+pub mod tokenizer;
 
 pub use agent::{AgentInfo, AgentKind};
 pub use connection::{Options, Store};
 pub use drawer::DrawerInfo;
 pub use error::{Class, Error, Result};
 pub use memory::{DrawerChoice, Kind, MemoryView, NewMemory, Saved};
+pub use search::{Found, Hit, Scope, Search, Searched};
+pub use tokenizer::Tokenizer;
 
 /// Returns the version of the package.
 #[must_use]

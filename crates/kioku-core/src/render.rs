@@ -1,7 +1,13 @@
 //! Showing what people wrote as data: quoted, with every control character escaped.
 
 use crate::memory::{MemoryView, Saved};
+use crate::search::{Found, Hit, MAX_LIMIT, Searched};
 use std::fmt::Write;
+
+/// How many letters of a body a search shows.
+const EXCERPT_LETTERS: usize = 300;
+/// How many lines of a body a search shows.
+const EXCERPT_LINES: usize = 4;
 
 fn needs_escape(c: char) -> bool {
     c.is_control()
@@ -79,6 +85,126 @@ pub fn memory_card(memory: &MemoryView, viewer: &str) -> String {
     out
 }
 
+/// The start of a body for a search: a few lines and a few letters. The flag says whether the body goes on
+/// after what is returned; `goes_on` says it already went on before the text that was given.
+#[must_use]
+pub fn excerpt(body: &str, goes_on: bool) -> (String, bool) {
+    let body = body.strip_suffix('\n').unwrap_or(body);
+    let mut shown = String::new();
+    let mut left = EXCERPT_LETTERS;
+    let mut cut = goes_on;
+    for (index, line) in body.split('\n').enumerate() {
+        if index >= EXCERPT_LINES || left == 0 {
+            cut = true;
+            break;
+        }
+        let letters = line.chars().count();
+        if index > 0 {
+            shown.push('\n');
+        }
+        shown.extend(line.chars().take(left));
+        if letters > left {
+            cut = true;
+            break;
+        }
+        left = left.saturating_sub(letters);
+    }
+    (shown, cut)
+}
+
+fn write_hit(out: &mut String, hit: &Hit, viewer: &str) {
+    let owner = if hit.owner == viewer {
+        "yours"
+    } else {
+        hit.owner.as_str()
+    };
+    let day: String = hit.created_at.chars().take(10).collect();
+    let state = if hit.state == "current" {
+        String::new()
+    } else {
+        format!("{} | ", hit.state)
+    };
+    writeln!(
+        out,
+        "#{} | {} | {} | {} | drawer {} | {}{}",
+        hit.id,
+        hit.kind,
+        owner,
+        day,
+        hit.drawer,
+        state,
+        escape_line(&hit.title)
+    )
+    .ok();
+    if hit.state != "current" {
+        writeln!(out, "  not current; read it with: kioku show {}", hit.id).ok();
+        return;
+    }
+    let (text, cut) = excerpt(&hit.body, hit.body_goes_on);
+    out.push_str(&quote_body(&text));
+    if cut {
+        writeln!(
+            out,
+            "  cut here; read all of it with: kioku show {}",
+            hit.id
+        )
+        .ok();
+    }
+}
+
+/// The answer to a search as shown to `viewer`: what was searched and where, then each memory, then how many
+/// more there are. `words` are the words that were looked for.
+#[must_use]
+pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
+    let quoted = words
+        .iter()
+        .map(|word| format!("\"{}\"", escape_line(word)))
+        .collect::<Vec<_>>()
+        .join(" or ");
+    let mut out = match &found.searched {
+        Searched::Drawer {
+            id,
+            by_default: true,
+        } => format!("search for {quoted} in drawer {id}; use --all to search every drawer\n"),
+        Searched::Drawer { id, .. } => format!("search for {quoted} in drawer {id}\n"),
+        Searched::Everywhere => {
+            format!("search for {quoted} in every drawer except personal and system\n")
+        }
+    };
+    if found.hits.is_empty() {
+        out.push_str("nothing found: try other words");
+        if matches!(
+            found.searched,
+            Searched::Drawer {
+                by_default: true,
+                ..
+            }
+        ) {
+            out.push_str(", or use --all to search every drawer");
+        }
+        out.push('\n');
+        return out;
+    }
+    for hit in &found.hits {
+        write_hit(&mut out, hit, viewer);
+    }
+    if found.more > 0 {
+        let scope = match &found.searched {
+            Searched::Drawer { id, .. } => format!("--drawer {id}"),
+            Searched::Everywhere => "--all".to_owned(),
+        };
+        let total = found.hits.len().saturating_add(found.more).min(MAX_LIMIT);
+        writeln!(
+            out,
+            "{} more; see them with: kioku search {scope} --limit {total} -- {}",
+            found.more,
+            words.join(" ")
+        )
+        .ok();
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,6 +222,23 @@ mod tests {
             escape_line("la decisi\u{f3}n \u{51b3}\u{5b9a}"),
             "la decisi\u{f3}n \u{51b3}\u{5b9a}"
         );
+    }
+
+    #[test]
+    fn an_excerpt_keeps_a_few_lines_and_letters_and_says_when_it_cut() {
+        assert_eq!(excerpt("one\ntwo\n", false), ("one\ntwo".to_owned(), false));
+        assert_eq!(excerpt("one", true), ("one".to_owned(), true));
+        let many = "a\nb\nc\nd\ne";
+        assert_eq!(excerpt(many, false), ("a\nb\nc\nd".to_owned(), true));
+        let long = "x".repeat(500);
+        let (text, cut) = excerpt(&long, false);
+        assert_eq!(text.chars().count(), EXCERPT_LETTERS);
+        assert!(cut);
+        let (text, cut) = excerpt(&"y".repeat(EXCERPT_LETTERS), false);
+        assert_eq!(text.chars().count(), EXCERPT_LETTERS);
+        assert!(!cut);
+        let (text, cut) = excerpt("\u{e9}\u{e9}", false);
+        assert_eq!((text.as_str(), cut), ("\u{e9}\u{e9}", false));
     }
 
     #[test]
