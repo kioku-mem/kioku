@@ -9,7 +9,7 @@ use kioku_core::{Options, Store, Tokenizer};
 use std::time::Duration;
 
 fn words(text: &str) -> Vec<String> {
-    kioku_core::search::terms(&[text.to_owned()])
+    kioku_core::search::terms(&[text.to_owned()]).words
 }
 
 fn found(store: &Store, text: &str) -> Result<usize, Box<dyn std::error::Error>> {

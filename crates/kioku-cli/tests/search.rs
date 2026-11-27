@@ -189,6 +189,22 @@ fn a_search_without_a_word_to_look_for_exits_2_and_says_what_to_write() -> TestR
     Ok(())
 }
 
+// a search uses a limited number of words, and says so when it leaves some out.
+#[test]
+fn a_search_with_too_many_words_says_that_it_left_some_out() -> TestResult {
+    let sandbox = ready()?;
+    sandbox.save("ana", "lesson", "Printer", "Body")?;
+    let many: Vec<String> = (1..=40).map(|n| format!("word{n}")).collect();
+    let mut args = vec!["search", "--"];
+    args.extend(many.iter().map(String::as_str));
+    let out = sandbox.kioku(&args).agent("ana").run()?;
+    assert_eq!(out.code, 0, "{out:?}");
+    assert!(out.stdout.contains("left out"), "{out:?}");
+    let few = sandbox.kioku(&["search", "printer"]).agent("ana").run()?;
+    assert!(!few.stdout.contains("left out"), "{few:?}");
+    Ok(())
+}
+
 #[test]
 fn nothing_found_exits_0_and_gives_the_way_on() -> TestResult {
     let sandbox = ready()?;

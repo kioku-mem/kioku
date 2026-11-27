@@ -90,27 +90,43 @@ fn is_word_letter(c: char) -> bool {
     c.is_alphanumeric() || ('\u{300}'..='\u{36f}').contains(&c)
 }
 
+/// The words to look for in what a person typed.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Terms {
+    /// The words, in the order they were typed.
+    pub words: Vec<String>,
+    /// Whether some word, or part of a word, was left out because of the limits.
+    pub cut: bool,
+}
+
 /// The words to look for in what a person typed. A word is a run of letters and digits; everything else
 /// separates words, so the text can never act as the syntax of the index. A word that repeats is left out.
 #[must_use]
-pub fn terms(typed: &[String]) -> Vec<String> {
-    let mut found: Vec<String> = Vec::new();
+pub fn terms(typed: &[String]) -> Terms {
+    let mut words: Vec<String> = Vec::new();
+    let mut cut = false;
     for text in typed {
         for piece in text.split(|c| !is_word_letter(c)) {
             if !piece.chars().any(char::is_alphanumeric) {
                 continue;
             }
+            cut |= piece.chars().nth(MAX_TERM_LETTERS).is_some();
             let word: String = piece
                 .chars()
                 .take(MAX_TERM_LETTERS)
                 .collect::<String>()
                 .to_lowercase();
-            if found.len() < MAX_TERMS && !found.contains(&word) {
-                found.push(word);
+            if words.contains(&word) {
+                continue;
+            }
+            if words.len() < MAX_TERMS {
+                words.push(word);
+            } else {
+                cut = true;
             }
         }
     }
-    found
+    Terms { words, cut }
 }
 
 /// The expression the index understands for these words: each word is a quoted string and they are joined with
@@ -243,6 +259,7 @@ mod tests {
                 .map(|text| (*text).to_owned())
                 .collect::<Vec<_>>(),
         )
+        .words
     }
 
     #[test]
@@ -273,9 +290,13 @@ mod tests {
     fn repeated_words_count_once_and_there_is_a_ceiling() {
         assert_eq!(words(&["Cat", "cat", "CAT dog"]), ["cat", "dog"]);
         let many: Vec<String> = (0..100).map(|n| format!("w{n}")).collect();
-        assert_eq!(terms(&many).len(), MAX_TERMS);
+        let limited = terms(&many);
+        assert_eq!(limited.words.len(), MAX_TERMS);
+        assert!(limited.cut);
         let long = "x".repeat(500);
         assert_eq!(words(&[&long])[0].chars().count(), MAX_TERM_LETTERS);
+        assert!(terms(&[long]).cut);
+        assert!(!terms(&["short words only".to_owned()]).cut);
     }
 
     #[test]

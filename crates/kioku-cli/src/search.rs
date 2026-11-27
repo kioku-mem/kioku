@@ -5,6 +5,7 @@ use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::render::search_report;
 use kioku_core::search::{self, Scope, Search};
 use kioku_core::{Store, context};
+use std::fmt::Write as _;
 use std::io::Write;
 
 /// Searches the memories by words and prints what was found.
@@ -19,7 +20,8 @@ pub fn run(
     out: &mut dyn Write,
 ) -> Result<(), Failure> {
     let caller = required_agent()?;
-    let terms = search::terms(words);
+    let typed = search::terms(words);
+    let terms = typed.words;
     if terms.is_empty() {
         return Err(Failure::usage(
             "there is no word to search for; write at least one word, for example `kioku search printer setup`",
@@ -45,7 +47,16 @@ pub fn run(
             limit,
         },
     )?;
-    let text = search_report(&found, &terms, &caller);
+    let mut text = search_report(&found, &terms, &caller);
+    if typed.cut {
+        writeln!(
+            text,
+            "note: a search uses at most {} words of at most {} letters each; the rest was left out",
+            search::MAX_TERMS,
+            search::MAX_TERM_LETTERS
+        )
+        .ok();
+    }
     out.write_all(text.as_bytes())
         .and_then(|()| out.flush())
         .map_err(|error| Failure::refused(format!("cannot write the output: {error}")))
