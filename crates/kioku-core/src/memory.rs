@@ -150,7 +150,7 @@ fn choose_drawer(conn: &rusqlite::Connection, choice: DrawerChoice<'_>) -> Resul
     }
 }
 
-fn check_may_write(agent: &AgentInfo, drawer: &str, class: &str) -> Result<()> {
+pub(crate) fn check_may_write(agent: &AgentInfo, drawer: &str, class: &str) -> Result<()> {
     if class == "personal" && !agent.personal {
         return Err(Error::Refused(
             "only the owner and the agents the owner allowed write in the personal drawer"

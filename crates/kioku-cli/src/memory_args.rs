@@ -1,0 +1,54 @@
+//! Reading the commands that replace and adopt memories.
+
+use crate::args::{Command, Parsed};
+use crate::failure::Failure;
+use kioku_core::render::escape_line;
+
+/// A memory number as typed: digits, with an optional `#` in front.
+pub(crate) fn number(text: &str) -> Result<i64, Failure> {
+    let digits = text.strip_prefix('#').unwrap_or(text);
+    digits
+        .parse::<i64>()
+        .ok()
+        .filter(|n| *n > 0)
+        .ok_or_else(|| Failure::usage(format!("'{}' is not a memory number", escape_line(text))))
+}
+
+pub(crate) fn supersede(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&["merge", "kind", "reason"], "supersede")?;
+    let usage = "usage: kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>";
+    let [first, title, body] = parsed.exactly(3, "supersede <number> <title> <body>")? else {
+        return Err(Failure::usage(usage));
+    };
+    let mut numbers = vec![number(first)?];
+    for text in parsed.values("merge") {
+        let merged = number(&text)?;
+        if numbers.contains(&merged) {
+            return Err(Failure::usage(format!(
+                "memory #{merged} is listed twice; list each memory once"
+            )));
+        }
+        numbers.push(merged);
+    }
+    let reason = parsed
+        .one("reason")?
+        .filter(|text| !text.trim().is_empty())
+        .ok_or_else(|| Failure::usage("--reason is required: say why the memory is replaced"))?;
+    Ok(Command::Supersede {
+        numbers,
+        kind: parsed.one("kind")?,
+        reason,
+        title: title.clone(),
+        body: body.clone(),
+    })
+}
+
+pub(crate) fn adopt(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&[], "adopt")?;
+    let [text] = parsed.exactly(1, "adopt <number>")? else {
+        return Err(Failure::usage("usage: kioku adopt <number>"));
+    };
+    Ok(Command::Adopt {
+        number: number(text)?,
+    })
+}

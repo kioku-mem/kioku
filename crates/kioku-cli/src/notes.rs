@@ -7,13 +7,13 @@ use kioku_core::render::{escape_line, memory_card, saved_line};
 use kioku_core::{DrawerChoice, Kind, NewMemory, Store, context};
 use std::io::{Read, Write};
 
-fn say(out: &mut dyn Write, text: &str) -> Result<(), Failure> {
+pub(crate) fn say(out: &mut dyn Write, text: &str) -> Result<(), Failure> {
     out.write_all(text.as_bytes())
         .and_then(|()| out.flush())
         .map_err(|error| Failure::refused(format!("cannot write the output: {error}")))
 }
 
-fn kind_from(text: Option<&str>) -> Result<Kind, Failure> {
+pub(crate) fn kind_from(text: Option<&str>) -> Result<Kind, Failure> {
     text.and_then(Kind::parse).ok_or_else(|| {
         let given = text.map_or_else(String::new, |t| format!(" (got '{}')", escape_line(t)));
         Failure::usage(format!(
@@ -23,7 +23,7 @@ fn kind_from(text: Option<&str>) -> Result<Kind, Failure> {
     })
 }
 
-fn read_body(body: String, input: &mut dyn Read) -> Result<String, Failure> {
+pub(crate) fn read_body(body: String, input: &mut dyn Read) -> Result<String, Failure> {
     if body != "-" {
         return Ok(body);
     }

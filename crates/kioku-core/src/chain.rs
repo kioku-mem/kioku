@@ -1,0 +1,150 @@
+//! Reading memories for the commands that replace, adopt and link them, and following a chain of replacements.
+
+use crate::agent::{AgentInfo, AgentKind};
+use crate::error::{Error, Result};
+use crate::origin;
+use rusqlite::{Connection, OptionalExtension};
+
+/// The most steps followed along a chain of replacements; a chain cannot loop, this only bounds the walk.
+const MAX_STEPS: usize = 100_000;
+
+/// A memory as the replacing commands need it.
+pub(crate) struct Row {
+    pub(crate) id: i64,
+    pub(crate) owner: String,
+    pub(crate) state: String,
+    pub(crate) drawer: String,
+    pub(crate) kind: String,
+    pub(crate) title: String,
+    pub(crate) body: String,
+    pub(crate) commit: Option<String>,
+}
+
+/// The refusal for a number that is not a memory the caller can see.
+pub(crate) fn missing(number: i64) -> Error {
+    Error::Refused(format!(
+        "there is no memory #{number}; use `kioku search` to find what you need"
+    ))
+}
+
+/// Refuses a worker: it reads and leaves notes, nothing else.
+pub(crate) fn require_writer(agent: &AgentInfo, verb: &str) -> Result<()> {
+    if agent.kind == AgentKind::Worker {
+        return Err(Error::Refused(format!(
+            "a worker does not {verb} memories; leave a note with `kioku jot` instead"
+        )));
+    }
+    Ok(())
+}
+
+fn row_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<Row> {
+    Ok(Row {
+        id: row.get(0)?,
+        owner: row.get(1)?,
+        state: row.get(2)?,
+        drawer: row.get(3)?,
+        kind: row.get(4)?,
+        title: row.get(5)?,
+        body: row.get(6)?,
+        commit: row.get(7)?,
+    })
+}
+
+/// Reads a memory the agent may see: an agent tied to some drawers does not see the others.
+pub(crate) fn find(conn: &Connection, agent: &AgentInfo, number: i64) -> Result<Row> {
+    let found = conn
+        .query_row(
+            "SELECT id, owner, state, drawer, kind, title, body, commit_hash FROM memory WHERE id = ?1",
+            [number],
+            row_from,
+        )
+        .optional()?;
+    found
+        .filter(|row| agent.drawers.is_empty() || agent.drawers.contains(&row.drawer))
+        .ok_or_else(|| missing(number))
+}
+
+/// Reads a memory with no regard to who is asking.
+pub(crate) fn find_any(conn: &Connection, number: i64) -> Result<Row> {
+    conn.query_row(
+        "SELECT id, owner, state, drawer, kind, title, body, commit_hash FROM memory WHERE id = ?1",
+        [number],
+        row_from,
+    )
+    .optional()?
+    .ok_or_else(|| missing(number))
+}
+
+/// The memory that counts today for `number`: the end of its chain of replacements.
+pub(crate) fn today(conn: &Connection, number: i64) -> Result<i64> {
+    let mut current = number;
+    for _ in 0..MAX_STEPS {
+        let next: Option<i64> = conn
+            .query_row(
+                "SELECT new FROM supersession WHERE old = ?1",
+                [current],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match next {
+            Some(next) => current = next,
+            None => return Ok(current),
+        }
+    }
+    Err(Error::Storage(
+        "a chain of replacements is too long to follow".to_owned(),
+    ))
+}
+
+/// The refusal for a memory that is not current, with the one that counts today when there is one.
+pub(crate) fn not_current(conn: &Connection, row: &Row) -> Result<Error> {
+    if row.state == "superseded" {
+        let now = today(conn, row.id)?;
+        return Ok(Error::Refused(format!(
+            "memory #{} is superseded; the one that counts today is #{now}; use #{now} instead",
+            row.id
+        )));
+    }
+    Ok(Error::Refused(format!(
+        "memory #{} is {}; the owner decides what happens to it",
+        row.id, row.state
+    )))
+}
+
+/// The copy of `source` that `caller` made by adopting it, if there is one.
+pub(crate) fn copy_of(conn: &Connection, caller: &str, source: &Row) -> Result<Option<i64>> {
+    Ok(conn
+        .query_row(
+            "SELECT id FROM memory WHERE owner = ?1 AND origin = ?2",
+            (caller, origin::adopted(&source.owner, source.id)),
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
+/// Copies `source` to `caller`, with the origin that says whose it was.
+pub(crate) fn make_copy(conn: &Connection, caller: &str, source: &Row) -> Result<i64> {
+    conn.execute(
+        "INSERT INTO memory (drawer, kind, title, body, owner, via, commit_hash, origin) \
+         VALUES (?1, ?2, ?3, ?4, ?5, 'cli', ?6, ?7)",
+        (
+            &source.drawer,
+            &source.kind,
+            &source.title,
+            &source.body,
+            caller,
+            &source.commit,
+            origin::adopted(&source.owner, source.id),
+        ),
+    )?;
+    Ok(conn.last_insert_rowid())
+}
+
+/// The class of a drawer.
+pub(crate) fn class_of(conn: &Connection, drawer: &str) -> Result<String> {
+    Ok(
+        conn.query_row("SELECT class FROM drawer WHERE id = ?1", [drawer], |row| {
+            row.get(0)
+        })?,
+    )
+}

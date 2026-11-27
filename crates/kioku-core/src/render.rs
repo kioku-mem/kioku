@@ -2,6 +2,7 @@
 
 use crate::memory::{MemoryView, Saved};
 use crate::search::{Found, Hit, MAX_LIMIT, Searched};
+use crate::supersede::{Adopted, Replaced};
 use std::fmt::Write;
 
 /// How many letters of a body a search shows.
@@ -61,6 +62,35 @@ pub fn saved_line(saved: &Saved) -> String {
         saved.id,
         saved.drawer,
         saved.kind.as_str()
+    )
+}
+
+/// The one line that says where a replacement fell and which memories it replaced.
+#[must_use]
+pub fn replaced_line(replaced: &Replaced) -> String {
+    let numbers = replaced
+        .supersedes
+        .iter()
+        .map(|number| format!("#{number}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!(
+        "saved #{} | drawer {} | loose | kind {} | supersedes {numbers}",
+        replaced.id,
+        replaced.drawer,
+        replaced.kind.as_str()
+    )
+}
+
+/// The one line that says where an adopted copy fell and where it came from.
+#[must_use]
+pub fn adopted_line(adopted: &Adopted) -> String {
+    format!(
+        "saved #{} | drawer {} | loose | kind {} | origin {}",
+        adopted.id,
+        adopted.drawer,
+        adopted.kind.as_str(),
+        adopted.origin
     )
 }
 

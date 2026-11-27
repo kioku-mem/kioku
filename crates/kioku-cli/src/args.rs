@@ -2,6 +2,7 @@
 
 use crate::admin_args;
 use crate::failure::Failure;
+use crate::memory_args;
 use kioku_core::AgentKind;
 use kioku_core::render::escape_line;
 use kioku_core::search;
@@ -46,6 +47,16 @@ pub enum Command {
     },
     /// Show a memory.
     Show { number: i64 },
+    /// Replace memories with a new one.
+    Supersede {
+        numbers: Vec<i64>,
+        kind: Option<String>,
+        reason: String,
+        title: String,
+        body: String,
+    },
+    /// Copy the memory of another agent to the caller.
+    Adopt { number: i64 },
     /// Search the memories by words.
     Search {
         drawer: Option<String>,
@@ -57,7 +68,9 @@ pub enum Command {
     Tokenizer { value: Option<String> },
 }
 
-const WITH_VALUE: [&str; 7] = ["owner", "kind", "drawer", "path", "name", "limit", "origin"];
+const WITH_VALUE: [&str; 9] = [
+    "owner", "kind", "drawer", "path", "name", "limit", "origin", "merge", "reason",
+];
 const FLAGS: [&str; 3] = ["personal", "version", "all"];
 
 /// The words and options found on the command line.
@@ -193,13 +206,9 @@ fn show_command(parsed: &Parsed) -> Result<Command, Failure> {
     let [text] = parsed.exactly(1, "show <number>")? else {
         return Err(Failure::usage("usage: kioku show <number>"));
     };
-    let digits = text.strip_prefix('#').unwrap_or(text);
-    let number = digits
-        .parse::<i64>()
-        .ok()
-        .filter(|n| *n > 0)
-        .ok_or_else(|| Failure::usage(format!("'{}' is not a memory number", escape_line(text))))?;
-    Ok(Command::Show { number })
+    Ok(Command::Show {
+        number: memory_args::number(text)?,
+    })
 }
 
 fn search_command(parsed: &Parsed) -> Result<Command, Failure> {
@@ -247,6 +256,8 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("admin") => admin_args::admin(&parsed),
         Some("save") => save_command(&parsed),
         Some("show") => show_command(&parsed),
+        Some("supersede") => memory_args::supersede(&parsed),
+        Some("adopt") => memory_args::adopt(&parsed),
         Some("search") => search_command(&parsed),
         Some(other) => Err(Failure::usage(format!(
             "unknown command '{}'",

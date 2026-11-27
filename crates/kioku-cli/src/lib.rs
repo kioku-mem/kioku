@@ -4,7 +4,9 @@ mod admin;
 mod admin_args;
 mod args;
 mod failure;
+mod memory_args;
 mod notes;
+mod replace;
 mod search;
 mod session;
 
@@ -40,6 +42,24 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
             out,
         ),
         Command::Show { number } => notes::show(number, out),
+        Command::Supersede {
+            numbers,
+            kind,
+            reason,
+            title,
+            body,
+        } => replace::supersede(
+            &replace::ReplaceRequest {
+                numbers: &numbers,
+                kind: kind.as_deref(),
+                reason: &reason,
+                title: &title,
+            },
+            body,
+            input,
+            out,
+        ),
+        Command::Adopt { number } => replace::adopt(number, out),
         Command::Search {
             drawer,
             all,
