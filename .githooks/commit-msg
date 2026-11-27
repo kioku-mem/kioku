@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs the commit message check on the file git passes in.
+set -eu
+
+if [ -z "${KIOKU_PRIVATE_TERMS:-}" ]; then
+    declared=$(git config --get kioku.privateTerms || true)
+    if [ -n "$declared" ]; then
+        KIOKU_PRIVATE_TERMS=$declared
+        export KIOKU_PRIVATE_TERMS
+    fi
+fi
+
+exec cargo xtask check-message "$1"

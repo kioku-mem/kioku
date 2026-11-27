@@ -1,0 +1,22 @@
+#!/bin/sh
+# Runs the repository checks on what is staged, not on what is in the working folder:
+# the index is written to a scratch folder inside the git directory and the checks run there.
+set -eu
+
+work="$(git rev-parse --absolute-git-dir)/kioku-check"
+CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$work/target}
+export CARGO_TARGET_DIR
+
+# The list of private terms is declared in git config; the checks read it from the environment.
+if [ -z "${KIOKU_PRIVATE_TERMS:-}" ]; then
+    declared=$(git config --get kioku.privateTerms || true)
+    if [ -n "$declared" ]; then
+        KIOKU_PRIVATE_TERMS=$declared
+        export KIOKU_PRIVATE_TERMS
+    fi
+fi
+
+cargo xtask stage "$work/tree"
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX
+cd "$work/tree"
+cargo xtask check
