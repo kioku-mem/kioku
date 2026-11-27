@@ -106,6 +106,57 @@ impl Sandbox {
     }
 }
 
+impl Sandbox {
+    /// Saves a memory as `agent` in the drawer of the house folder and checks that it was saved.
+    pub fn save(&self, agent: &str, kind: &str, title: &str, body: &str) -> TestResult {
+        let saved = self
+            .kioku(&["save", "--kind", kind, "--", title, body])
+            .agent(agent)
+            .run()?;
+        assert_eq!(saved.code, 0, "{saved:?}");
+        Ok(())
+    }
+
+    /// Adds a drawer for the folder `path` of the house, creating the folder, and returns the folder.
+    pub fn add_drawer(&self, id: &str, path: &str) -> Result<PathBuf, Box<dyn Error>> {
+        let folder = self.house().join(path);
+        std::fs::create_dir_all(&folder)?;
+        let added = self
+            .kioku(&["admin", "drawer", "add", id, "--path", path])
+            .run()?;
+        assert_eq!(added.code, 0, "{added:?}");
+        Ok(folder)
+    }
+
+    /// A raw connection that skips every rule of the program.
+    pub fn raw(&self) -> Result<rusqlite::Connection, Box<dyn Error>> {
+        Ok(rusqlite::Connection::open(self.database())?)
+    }
+}
+
+/// The numbers of the memories listed in the output of a search, in the order they appear.
+pub fn numbers(out: &Out) -> Vec<i64> {
+    out.stdout
+        .lines()
+        .filter_map(|line| line.trim_start_matches(' ').strip_prefix('#'))
+        .filter_map(|rest| {
+            let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+            digits.parse().ok()
+        })
+        .collect()
+}
+
+/// A text from the `fixtures` folder, without its final line break.
+pub fn fixture(name: &str) -> Result<String, Box<dyn Error>> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join(name);
+    Ok(std::fs::read_to_string(path)?
+        .trim_end_matches('\n')
+        .to_owned())
+}
+
 impl Drop for Sandbox {
     fn drop(&mut self) {
         std::fs::remove_dir_all(&self.root).ok();

@@ -4,7 +4,7 @@ use crate::args::Command;
 use crate::failure::Failure;
 use crate::session::{current_dir, declared_agent, open_store};
 use kioku_core::render::escape_line;
-use kioku_core::{AgentInfo, AgentKind, DrawerInfo, Store, home};
+use kioku_core::{AgentInfo, AgentKind, DrawerInfo, Store, Tokenizer, home};
 use std::io::Write;
 
 fn say(out: &mut dyn Write, text: &str) -> Result<(), Failure> {
@@ -61,6 +61,30 @@ fn drawer_line(drawer: &DrawerInfo) -> String {
     line
 }
 
+fn tokenizer(value: Option<&str>, store: &mut Store, out: &mut dyn Write) -> Result<(), Failure> {
+    let Some(text) = value else {
+        return say(
+            out,
+            &format!("search tokenizer {}\n", store.search_tokenizer()?.as_str()),
+        );
+    };
+    let wanted = Tokenizer::parse(text).ok_or_else(|| {
+        Failure::usage(format!(
+            "unknown tokenizer '{}'; use {}",
+            escape_line(text),
+            Tokenizer::list()
+        ))
+    })?;
+    let count = store.set_search_tokenizer(wanted)?;
+    say(
+        out,
+        &format!(
+            "search tokenizer {} | index rebuilt for {count} memories\n",
+            wanted.as_str()
+        ),
+    )
+}
+
 fn owned(command: &Command, store: &mut Store, out: &mut dyn Write) -> Result<(), Failure> {
     match command {
         Command::AgentAdd {
@@ -92,6 +116,7 @@ fn owned(command: &Command, store: &mut Store, out: &mut dyn Write) -> Result<()
             }
             Ok(())
         }
+        Command::Tokenizer { value } => tokenizer(value.as_deref(), store, out),
         _ => {
             for (name, value) in store.settings()? {
                 say(out, &format!("{name} {value}\n"))?;

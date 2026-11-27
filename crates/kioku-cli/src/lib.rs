@@ -1,9 +1,11 @@
 //! Command-line logic of Kioku, kept apart from the entry point so it can be tested.
 
 mod admin;
+mod admin_args;
 mod args;
 mod failure;
 mod notes;
+mod search;
 mod session;
 
 use args::Command;
@@ -27,6 +29,12 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
             body,
         } => notes::save(drawer.as_deref(), kind.as_deref(), &title, body, input, out),
         Command::Show { number } => notes::show(number, out),
+        Command::Search {
+            drawer,
+            all,
+            limit,
+            words,
+        } => search::run(drawer.as_deref(), all, limit, &words, out),
         admin_command => admin::run(&admin_command, out),
     }
 }

@@ -1,8 +1,10 @@
 //! Reading the command line into a command.
 
+use crate::admin_args;
 use crate::failure::Failure;
 use kioku_core::AgentKind;
 use kioku_core::render::escape_line;
+use kioku_core::search;
 use lexopt::{Arg, Parser, ValueExt};
 use std::ffi::OsString;
 
@@ -43,19 +45,28 @@ pub enum Command {
     },
     /// Show a memory.
     Show { number: i64 },
+    /// Search the memories by words.
+    Search {
+        drawer: Option<String>,
+        all: bool,
+        limit: usize,
+        words: Vec<String>,
+    },
+    /// Say or change the splitter of the search index.
+    Tokenizer { value: Option<String> },
 }
 
-const WITH_VALUE: [&str; 5] = ["owner", "kind", "drawer", "path", "name"];
-const FLAGS: [&str; 2] = ["personal", "version"];
+const WITH_VALUE: [&str; 6] = ["owner", "kind", "drawer", "path", "name", "limit"];
+const FLAGS: [&str; 3] = ["personal", "version", "all"];
 
 /// The words and options found on the command line.
-struct Parsed {
-    words: Vec<String>,
-    options: Vec<(String, Option<String>)>,
+pub(crate) struct Parsed {
+    pub(crate) words: Vec<String>,
+    pub(crate) options: Vec<(String, Option<String>)>,
 }
 
 impl Parsed {
-    fn allow(&self, allowed: &[&str], command: &str) -> Result<(), Failure> {
+    pub(crate) fn allow(&self, allowed: &[&str], command: &str) -> Result<(), Failure> {
         match self
             .options
             .iter()
@@ -68,7 +79,7 @@ impl Parsed {
         }
     }
 
-    fn values(&self, name: &str) -> Vec<String> {
+    pub(crate) fn values(&self, name: &str) -> Vec<String> {
         self.options
             .iter()
             .filter(|(found, _)| found == name)
@@ -76,7 +87,7 @@ impl Parsed {
             .collect()
     }
 
-    fn one(&self, name: &str) -> Result<Option<String>, Failure> {
+    pub(crate) fn one(&self, name: &str) -> Result<Option<String>, Failure> {
         let mut found = self.values(name);
         if found.len() > 1 {
             return Err(Failure::usage(format!(
@@ -86,16 +97,16 @@ impl Parsed {
         Ok(found.pop())
     }
 
-    fn required(&self, name: &str) -> Result<String, Failure> {
+    pub(crate) fn required(&self, name: &str) -> Result<String, Failure> {
         self.one(name)?
             .ok_or_else(|| Failure::usage(format!("the option --{name} is required")))
     }
 
-    fn flag(&self, name: &str) -> bool {
+    pub(crate) fn flag(&self, name: &str) -> bool {
         self.options.iter().any(|(found, _)| found == name)
     }
 
-    fn exactly(&self, count: usize, usage: &str) -> Result<&[String], Failure> {
+    pub(crate) fn exactly(&self, count: usize, usage: &str) -> Result<&[String], Failure> {
         let rest = self.words.get(leading_words(usage)..).unwrap_or_default();
         if rest.len() == count {
             Ok(rest)
@@ -160,89 +171,6 @@ fn scan(args: &[OsString]) -> Result<Parsed, Failure> {
     Ok(parsed)
 }
 
-fn admin(parsed: &Parsed) -> Result<Command, Failure> {
-    let second = parsed.words.get(1).map(String::as_str);
-    let third = parsed.words.get(2).map(String::as_str);
-    match (second, third) {
-        (Some("init"), _) => {
-            parsed.allow(&["owner"], "admin init")?;
-            parsed.exactly(0, "admin init")?;
-            Ok(Command::Init {
-                owner: parsed.required("owner")?,
-            })
-        }
-        (Some("doctor"), _) => {
-            parsed.allow(&[], "admin doctor")?;
-            parsed.exactly(0, "admin doctor")?;
-            Ok(Command::Doctor)
-        }
-        (Some("agent"), Some("list")) => {
-            parsed.allow(&[], "admin agent list")?;
-            parsed.exactly(0, "admin agent list")?;
-            Ok(Command::AgentList)
-        }
-        (Some("agent"), Some("add")) => agent_add(parsed),
-        (Some("drawer"), Some("list")) => {
-            parsed.allow(&[], "admin drawer list")?;
-            parsed.exactly(0, "admin drawer list")?;
-            Ok(Command::DrawerList)
-        }
-        (Some("drawer"), Some("add")) => drawer_add(parsed),
-        (Some("drawer"), Some("alias")) => {
-            parsed.allow(&[], "admin drawer alias")?;
-            let [drawer, alias] = parsed.exactly(2, "admin drawer alias <drawer> <alias>")? else {
-                return Err(Failure::usage(
-                    "usage: kioku admin drawer alias <drawer> <alias>",
-                ));
-            };
-            Ok(Command::DrawerAlias {
-                drawer: drawer.clone(),
-                alias: alias.clone(),
-            })
-        }
-        _ => Err(Failure::usage(
-            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|list",
-        )),
-    }
-}
-
-fn agent_add(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&["kind", "personal", "drawer"], "admin agent add")?;
-    let [name] = parsed.exactly(1, "admin agent add <name>")? else {
-        return Err(Failure::usage("usage: kioku admin agent add <name>"));
-    };
-    let kind = match parsed.one("kind")?.as_deref() {
-        None | Some("agent") => AgentKind::Agent,
-        Some("worker") => AgentKind::Worker,
-        Some(other) => {
-            return Err(Failure::usage(format!(
-                "unknown agent kind '{}'; use agent or worker",
-                escape_line(other)
-            )));
-        }
-    };
-    Ok(Command::AgentAdd {
-        name: name.clone(),
-        kind,
-        personal: parsed.flag("personal"),
-        drawers: parsed.values("drawer"),
-    })
-}
-
-fn drawer_add(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&["path", "name"], "admin drawer add")?;
-    let [id] = parsed.exactly(1, "admin drawer add <id>")? else {
-        return Err(Failure::usage(
-            "usage: kioku admin drawer add <id> --path <path>",
-        ));
-    };
-    Ok(Command::DrawerAdd {
-        id: id.clone(),
-        path: parsed.required("path")?,
-        name: parsed.one("name")?,
-    })
-}
-
 fn save_command(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["drawer", "kind"], "save")?;
     let [title, body] = parsed.exactly(2, "save <title> <body>")? else {
@@ -272,6 +200,36 @@ fn show_command(parsed: &Parsed) -> Result<Command, Failure> {
     Ok(Command::Show { number })
 }
 
+fn search_command(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&["drawer", "all", "limit"], "search")?;
+    let drawer = parsed.one("drawer")?;
+    let all = parsed.flag("all");
+    if all && drawer.is_some() {
+        return Err(Failure::usage(
+            "use --drawer to search one drawer or --all to search every drawer, not both",
+        ));
+    }
+    let limit = match parsed.one("limit")? {
+        None => search::DEFAULT_LIMIT,
+        Some(text) => text
+            .parse::<usize>()
+            .ok()
+            .filter(|n| (1..=search::MAX_LIMIT).contains(n))
+            .ok_or_else(|| {
+                Failure::usage(format!(
+                    "--limit must be a whole number from 1 to {}",
+                    search::MAX_LIMIT
+                ))
+            })?,
+    };
+    Ok(Command::Search {
+        drawer,
+        all,
+        limit,
+        words: parsed.words.get(1..).unwrap_or_default().to_vec(),
+    })
+}
+
 /// Reads the command line (without the program name) into a command.
 ///
 /// # Errors
@@ -282,11 +240,12 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
     match first {
         None if parsed.flag("version") && parsed.options.len() == 1 => Ok(Command::Version),
         None => Err(Failure::usage(
-            "missing command; try `kioku --version`, `kioku save`, `kioku show` or `kioku admin`",
+            "missing command; try `kioku --version`, `kioku save`, `kioku show`, `kioku search` or `kioku admin`",
         )),
-        Some("admin") => admin(&parsed),
+        Some("admin") => admin_args::admin(&parsed),
         Some("save") => save_command(&parsed),
         Some("show") => show_command(&parsed),
+        Some("search") => search_command(&parsed),
         Some(other) => Err(Failure::usage(format!(
             "unknown command '{}'",
             escape_line(other)

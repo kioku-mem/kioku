@@ -1,0 +1,104 @@
+//! Reading the `kioku admin` commands of the command line.
+
+use crate::args::{Command, Parsed};
+use crate::failure::Failure;
+use kioku_core::AgentKind;
+use kioku_core::render::escape_line;
+
+pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
+    let second = parsed.words.get(1).map(String::as_str);
+    let third = parsed.words.get(2).map(String::as_str);
+    match (second, third) {
+        (Some("init"), _) => {
+            parsed.allow(&["owner"], "admin init")?;
+            parsed.exactly(0, "admin init")?;
+            Ok(Command::Init {
+                owner: parsed.required("owner")?,
+            })
+        }
+        (Some("doctor"), _) => {
+            parsed.allow(&[], "admin doctor")?;
+            parsed.exactly(0, "admin doctor")?;
+            Ok(Command::Doctor)
+        }
+        (Some("agent"), Some("list")) => {
+            parsed.allow(&[], "admin agent list")?;
+            parsed.exactly(0, "admin agent list")?;
+            Ok(Command::AgentList)
+        }
+        (Some("agent"), Some("add")) => agent_add(parsed),
+        (Some("drawer"), Some("list")) => {
+            parsed.allow(&[], "admin drawer list")?;
+            parsed.exactly(0, "admin drawer list")?;
+            Ok(Command::DrawerList)
+        }
+        (Some("drawer"), Some("add")) => drawer_add(parsed),
+        (Some("drawer"), Some("alias")) => {
+            parsed.allow(&[], "admin drawer alias")?;
+            let [drawer, alias] = parsed.exactly(2, "admin drawer alias <drawer> <alias>")? else {
+                return Err(Failure::usage(
+                    "usage: kioku admin drawer alias <drawer> <alias>",
+                ));
+            };
+            Ok(Command::DrawerAlias {
+                drawer: drawer.clone(),
+                alias: alias.clone(),
+            })
+        }
+        (Some("search"), Some("tokenizer")) => tokenizer(parsed),
+        _ => Err(Failure::usage(
+            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|list | search tokenizer",
+        )),
+    }
+}
+
+fn agent_add(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&["kind", "personal", "drawer"], "admin agent add")?;
+    let [name] = parsed.exactly(1, "admin agent add <name>")? else {
+        return Err(Failure::usage("usage: kioku admin agent add <name>"));
+    };
+    let kind = match parsed.one("kind")?.as_deref() {
+        None | Some("agent") => AgentKind::Agent,
+        Some("worker") => AgentKind::Worker,
+        Some(other) => {
+            return Err(Failure::usage(format!(
+                "unknown agent kind '{}'; use agent or worker",
+                escape_line(other)
+            )));
+        }
+    };
+    Ok(Command::AgentAdd {
+        name: name.clone(),
+        kind,
+        personal: parsed.flag("personal"),
+        drawers: parsed.values("drawer"),
+    })
+}
+
+fn drawer_add(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&["path", "name"], "admin drawer add")?;
+    let [id] = parsed.exactly(1, "admin drawer add <id>")? else {
+        return Err(Failure::usage(
+            "usage: kioku admin drawer add <id> --path <path>",
+        ));
+    };
+    Ok(Command::DrawerAdd {
+        id: id.clone(),
+        path: parsed.required("path")?,
+        name: parsed.one("name")?,
+    })
+}
+
+fn tokenizer(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&[], "admin search tokenizer")?;
+    let rest = parsed.words.get(3..).unwrap_or_default();
+    match rest {
+        [] => Ok(Command::Tokenizer { value: None }),
+        [value] => Ok(Command::Tokenizer {
+            value: Some(value.clone()),
+        }),
+        _ => Err(Failure::usage(
+            "usage: kioku admin search tokenizer [unicode61|trigram]",
+        )),
+    }
+}
