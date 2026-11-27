@@ -52,3 +52,24 @@ pub(crate) fn adopt(parsed: &Parsed) -> Result<Command, Failure> {
         number: number(text)?,
     })
 }
+
+pub(crate) fn link(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&[], "link")?;
+    let [first, second] = parsed.exactly(2, "link <number> <number>")? else {
+        return Err(Failure::usage("usage: kioku link <number> <number>"));
+    };
+    Ok(Command::Link {
+        first: number(first)?,
+        second: number(second)?,
+    })
+}
+
+pub(crate) fn history(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&[], "history")?;
+    let [text] = parsed.exactly(1, "history <number>")? else {
+        return Err(Failure::usage("usage: kioku history <number>"));
+    };
+    Ok(Command::History {
+        number: number(text)?,
+    })
+}

@@ -60,6 +60,8 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
             out,
         ),
         Command::Adopt { number } => replace::adopt(number, out),
+        Command::Link { first, second } => replace::link(first, second, out),
+        Command::History { number } => replace::history(number, out),
         Command::Search {
             drawer,
             all,

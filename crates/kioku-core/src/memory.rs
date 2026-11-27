@@ -5,6 +5,7 @@ use crate::connection::Store;
 use crate::drawer;
 use crate::error::{Error, Result};
 use crate::origin;
+use crate::relations::{self, Step};
 use rusqlite::{OptionalExtension, TransactionBehavior};
 
 /// The most bytes in a title.
@@ -113,6 +114,14 @@ pub struct MemoryView {
     pub title: String,
     /// The body, as written.
     pub body: String,
+    /// The memories this one replaced, in order of number.
+    pub supersedes: Vec<i64>,
+    /// The replacement that made this memory superseded, if it is.
+    pub superseded_by: Option<Step>,
+    /// The memory that counts today, when this one is superseded.
+    pub valid_today: Option<i64>,
+    /// The memories linked to this one with "see also", in order of number.
+    pub see_also: Vec<i64>,
 }
 
 pub(crate) fn check_text(title: &str, body: &str) -> Result<()> {
@@ -250,16 +259,22 @@ impl Store {
                         title: row.get(7)?,
                         body: row.get(8)?,
                         origin: row.get(9)?,
+                        supersedes: Vec::new(),
+                        superseded_by: None,
+                        valid_today: None,
+                        see_also: Vec::new(),
                     })
                 },
             )
             .optional()?;
-        found
+        let mut memory = found
             .filter(|memory| info.drawers.is_empty() || info.drawers.contains(&memory.drawer))
             .ok_or_else(|| {
                 Error::Refused(format!(
                     "there is no memory #{number}; use `kioku search` to find what you need"
                 ))
-            })
+            })?;
+        relations::fill(&self.conn, &info, &mut memory)?;
+        Ok(memory)
     }
 }

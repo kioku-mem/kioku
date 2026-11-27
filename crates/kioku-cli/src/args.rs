@@ -57,6 +57,10 @@ pub enum Command {
     },
     /// Copy the memory of another agent to the caller.
     Adopt { number: i64 },
+    /// Join two memories with "see also".
+    Link { first: i64, second: i64 },
+    /// Show the replacements around a memory.
+    History { number: i64 },
     /// Search the memories by words.
     Search {
         drawer: Option<String>,
@@ -258,6 +262,8 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("show") => show_command(&parsed),
         Some("supersede") => memory_args::supersede(&parsed),
         Some("adopt") => memory_args::adopt(&parsed),
+        Some("link") => memory_args::link(&parsed),
+        Some("history") => memory_args::history(&parsed),
         Some("search") => search_command(&parsed),
         Some(other) => Err(Failure::usage(format!(
             "unknown command '{}'",
