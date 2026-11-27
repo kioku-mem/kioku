@@ -32,6 +32,8 @@ mod_module_files = "deny"
 too_many_lines = "deny"
 cognitive_complexity = "deny"
 allow_attributes_without_reason = "deny"
+# Asserting emptiness with is_empty reads well; the pedantic group would ask for a longer form.
+assert_is_empty = "allow"
 
 [profile.release]
 overflow-checks = true
