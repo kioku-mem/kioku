@@ -128,7 +128,11 @@ fn the_repository_is_the_one_of_the_drawer_wherever_the_command_runs() -> TestRe
     let (sandbox, app) = ready()?;
     let (first, second, _) = make_repo(&sandbox, &app)?;
     let from_outside = step(&sandbox, "Fix the roof")?;
-    let short = first.chars().take(9).collect::<String>();
+    // a bare token of digits only is read as the number of a memory, so the short hash keeps going until it has a letter
+    let short = (9..=first.len())
+        .map(|size| first.chars().take(size).collect::<String>())
+        .find(|text| text.chars().any(|letter| letter.is_ascii_alphabetic()))
+        .ok_or("a commit hash with no letter in it")?;
     let outside = sandbox
         .kioku(&[
             "close",
