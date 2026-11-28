@@ -80,6 +80,14 @@ fn a_replacing_insert_is_checked_too() -> TestResult {
     );
     refused(
         &conn,
+        &format!(
+            "INSERT OR REPLACE INTO meta (key, value) VALUES ('language', '{}')",
+            "a".repeat(33)
+        ),
+        FORM,
+    );
+    refused(
+        &conn,
         "INSERT INTO meta (key, value) VALUES ('language', 'a b') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
         FORM,
     );
