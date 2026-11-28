@@ -36,6 +36,9 @@ pub enum TaskCommand {
         proof: Option<String>,
         close_children: bool,
         children_to: Option<String>,
+        also: Vec<String>,
+        keep: Vec<String>,
+        keep_all: bool,
     },
     /// Reopen a task.
     Reopen { task: String, reason: String },

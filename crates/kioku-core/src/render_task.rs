@@ -97,6 +97,9 @@ pub fn closed_report(closed: &Closed) -> String {
             writeln!(text, "child {child}: moved to {place}").ok();
         }
     }
+    if !closed.also.is_empty() {
+        writeln!(text, "also closed: {}", closed.also.join(", ")).ok();
+    }
     text
 }
 

@@ -40,6 +40,7 @@ pub mod supersede;
 mod task;
 mod task_children;
 mod task_close;
+mod task_close_plan;
 mod task_contents;
 mod task_cycle;
 mod task_decision;

@@ -75,6 +75,9 @@ fn close_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
         proof,
         close_children,
         children_to,
+        also,
+        keep,
+        keep_all,
     } = command
     else {
         return Ok(());
@@ -86,6 +89,8 @@ fn close_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
         (false, Some(place)) => Children::MoveTo(place),
         (false, None) => Children::Unsaid,
     };
+    let also: Vec<&str> = also.iter().map(String::as_str).collect();
+    let keep: Vec<&str> = keep.iter().map(String::as_str).collect();
     let closed = store.close_task(
         &caller,
         task,
@@ -95,6 +100,9 @@ fn close_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
             proof: proof.as_deref(),
             children,
             dir: &dir,
+            also: &also,
+            keep: &keep,
+            keep_all: *keep_all,
         },
     )?;
     say(out, &closed_report(&closed))

@@ -14,12 +14,15 @@ pub(crate) fn close(parsed: &Parsed) -> Result<Command, Failure> {
             "proof",
             "close-children",
             "children-to",
+            "also",
+            "keep",
+            "keep-all",
         ],
         "close",
     )?;
     let [id] = parsed.exactly(1, "close <task>")? else {
         return Err(Failure::usage(
-            "usage: kioku close <task> --done --proof <proof> --reason <why>, or kioku close <task> --abandoned --reason <why>",
+            "usage: kioku close <task> --done --proof <proof> --reason <why> [--also <step>]... [--keep <step>]... [--keep-all], or kioku close <task> --abandoned --reason <why>",
         ));
     };
     let done = match (parsed.flag("done"), parsed.flag("abandoned")) {
@@ -54,5 +57,8 @@ pub(crate) fn close(parsed: &Parsed) -> Result<Command, Failure> {
         proof,
         close_children,
         children_to,
+        also: parsed.values("also"),
+        keep: parsed.values("keep"),
+        keep_all: parsed.flag("keep-all"),
     }))
 }

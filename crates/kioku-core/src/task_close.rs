@@ -32,6 +32,12 @@ pub struct CloseTask<'a> {
     pub children: Children<'a>,
     /// The folder a relative path of a proof starts from.
     pub dir: &'a Path,
+    /// The steps of the work that close together with the task.
+    pub also: &'a [&'a str],
+    /// The steps of the work that stay alive.
+    pub keep: &'a [&'a str],
+    /// Whether every step that the stop names stays alive.
+    pub keep_all: bool,
 }
 
 /// What closing did.
@@ -47,6 +53,8 @@ pub struct Closed {
     pub moved: Vec<String>,
     /// The parent they went to.
     pub moved_to: Option<String>,
+    /// The steps that closed together with the task.
+    pub also: Vec<String>,
 }
 
 struct Live {
@@ -182,6 +190,8 @@ impl Store {
             .map(|raw| task_proof::classify(&tx, &info, raw, close.dir))
             .transpose()?;
         crate::repo_commit::check_close(&tx, &home, &row, close.result, proof.as_deref())?;
+        let together =
+            crate::task_close_plan::plan(&tx, &info, &row, close, (&home, proof.as_deref()))?;
         let children = live_below(&tx, &row.id, close.children == Children::CloseAll)?;
         let mut done = Closed {
             id: row.id.clone(),
@@ -189,6 +199,7 @@ impl Store {
             closed: Vec::new(),
             moved: Vec::new(),
             moved_to: None,
+            also: Vec::new(),
         };
         let mut reason = close.reason.to_owned();
         let mut moved_to = None;
@@ -240,6 +251,8 @@ impl Store {
         }
         .write(&tx)?;
         done.moved_to = moved_to.filter(|_| !children.is_empty());
+        done.also =
+            together.close_together(&tx, caller, &row.id, close.reason, proof.as_deref())?;
         tx.commit()?;
         Ok(done)
     }
