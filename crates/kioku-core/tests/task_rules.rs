@@ -188,8 +188,6 @@ fn a_task_cannot_be_changed_or_deleted_by_hand() -> TestResult {
     conn.execute_batch(&task("home-bbbb", "Mend the roof", "ana"))?;
     conn.execute_batch(&step("home-bbbb", "ana", "take"))?;
     for change in [
-        "title = 'Changed'",
-        "why = 'Changed'",
         "drawer = 'app'",
         "created_by = 'bo'",
         "debt = 1",
@@ -200,7 +198,14 @@ fn a_task_cannot_be_changed_or_deleted_by_hand() -> TestResult {
         refused(
             &conn,
             &format!("UPDATE task SET {change} WHERE id = 'home-aaaa'"),
-            "a task keeps its title, reason, drawer, author and date",
+            "a task keeps its drawer, author and date",
+        );
+    }
+    for change in ["title = 'Changed'", "why = 'Changed'"] {
+        refused(
+            &conn,
+            &format!("UPDATE task SET {change} WHERE id = 'home-aaaa'"),
+            "a task changes its title, reason, description or name only through kioku edit",
         );
     }
     for change in [

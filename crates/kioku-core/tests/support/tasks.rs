@@ -96,6 +96,32 @@ pub fn reopen(task: &str, agent: &str, reason: &str) -> String {
     )
 }
 
+/// The statement that edits one column of a task: the other three keep what the task has. `value` is a piece of SQL.
+pub fn edit(task: &str, agent: &str, reason: &str, column: &str, value: &str) -> String {
+    let pick = |name: &str| {
+        if name == column {
+            value.to_owned()
+        } else {
+            name.to_owned()
+        }
+    };
+    format!(
+        "INSERT INTO task_edit (task, agent, reason, title, why, description, name) \
+         SELECT id, '{agent}', '{reason}', {}, {}, {}, {} FROM task WHERE id = '{task}'",
+        pick("title"),
+        pick("why"),
+        pick("description"),
+        pick("name")
+    )
+}
+
+/// The statement that hands a task over to another agent.
+pub fn hand(task: &str, agent: &str, to: &str, reason: &str) -> String {
+    format!(
+        "INSERT INTO task_handoff (task, agent, to_agent, reason) VALUES ('{task}', '{agent}', '{to}', '{reason}')"
+    )
+}
+
 /// One value, as text, from a query that gives one row; `-` stands for null.
 pub fn scalar(conn: &Connection, sql: &str) -> Result<String, Box<dyn Error>> {
     let value: Value = conn.query_row(sql, [], |row| row.get(0))?;
