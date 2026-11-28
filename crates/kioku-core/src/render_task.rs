@@ -191,6 +191,7 @@ pub fn task_card(view: &TaskView) -> String {
     if view.more_children > 0 {
         writeln!(text, "{} more live children", view.more_children).ok();
     }
+    text.push_str(&crate::render_task_rod::closed_step_lines(view));
     if let Some(holder) = &view.holder {
         let label = if view.state == "closed" {
             "closed by"

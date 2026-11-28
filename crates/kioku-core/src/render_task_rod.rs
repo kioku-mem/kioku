@@ -70,3 +70,32 @@ pub fn marked_line(marked: &Marked) -> String {
         None => format!("unstuck {}\n", marked.id),
     }
 }
+
+/// The closed steps of a work: a line for each one named, how many more there are, or, when the work is closed and they
+/// are folded, how many there are and how to see them.
+pub(crate) fn closed_step_lines(view: &TaskView) -> String {
+    let mut text: String = view.closed_steps.iter().map(child_line).collect();
+    if view.more_closed_steps > 0 {
+        writeln!(text, "{} more closed steps", view.more_closed_steps).ok();
+    }
+    match view.folded_steps {
+        0 => {}
+        1 => {
+            writeln!(
+                text,
+                "1 closed step (see it with: kioku show {} --all)",
+                view.id
+            )
+            .ok();
+        }
+        many => {
+            writeln!(
+                text,
+                "{many} closed steps (see them with: kioku show {} --all)",
+                view.id
+            )
+            .ok();
+        }
+    }
+    text
+}

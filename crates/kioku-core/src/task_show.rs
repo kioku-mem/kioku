@@ -88,6 +88,12 @@ pub struct TaskView {
     pub stuck: Option<String>,
     /// The memory it comes from and how it stands today, when it comes from one.
     pub decision: Option<crate::task_decision::DecisionView>,
+    /// Its steps that were closed, the first ones; a closed task leaves them folded unless all are asked for.
+    pub closed_steps: Vec<ChildView>,
+    /// How many closed steps it has that are not listed.
+    pub more_closed_steps: usize,
+    /// How many closed steps it keeps folded.
+    pub folded_steps: usize,
 }
 
 /// One thing that happened to a task.
@@ -208,7 +214,21 @@ impl Store {
             None
         };
         let decision = crate::task_decision::view(&self.conn, &agent, row.decision)?;
+        let folded = row.state == "closed" && !all;
+        let (closed_steps, more_closed_steps) = if folded {
+            (Vec::new(), 0)
+        } else {
+            task_children::closed_steps(&self.conn, &row.id, all)?
+        };
+        let folded_steps = if folded {
+            task_children::count_closed_steps(&self.conn, &row.id)?
+        } else {
+            0
+        };
         Ok(TaskView {
+            closed_steps,
+            more_closed_steps,
+            folded_steps,
             decision,
             parent,
             children,
