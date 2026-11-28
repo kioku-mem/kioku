@@ -36,12 +36,11 @@ fn fields(changes: &[Changed]) -> String {
 pub fn edited_report(edited: &Edited) -> String {
     let mut text = format!("edited {} | {}\n", edited.id, fields(&edited.changes));
     for change in &edited.changes {
+        let label = change.field.replace('-', " ");
         writeln!(
             text,
-            "{} was: {}\n{} now: {}",
-            change.field,
+            "{label} was: {}\n{label} now: {}",
             shown(change.before.as_deref()),
-            change.field,
             shown(change.after.as_deref())
         )
         .ok();

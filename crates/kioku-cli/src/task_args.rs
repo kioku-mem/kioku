@@ -19,6 +19,7 @@ pub enum TaskCommand {
         name: Option<String>,
         description: Option<String>,
         title: String,
+        done_when: Option<String>,
     },
     /// Take a task.
     Take { task: String },
@@ -45,6 +46,7 @@ pub enum TaskCommand {
         description: Option<String>,
         name: NameArg,
         reason: String,
+        done_when: Option<String>,
     },
     /// Hand a task over to another agent.
     Hand {
@@ -87,12 +89,13 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
             "why",
             "name",
             "description",
+            "done-when",
         ],
         "open",
     )?;
     let [title] = parsed.exactly(1, "open <title>")? else {
         return Err(Failure::usage(
-            "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] --why <why> [--] <title>",
+            "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] --why <why> [--] <title>",
         ));
     };
     let why = parsed
@@ -119,6 +122,7 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
         name: parsed.one("name")?,
         description: parsed.one("description")?,
         title: title.clone(),
+        done_when: parsed.one("done-when")?,
     }))
 }
 

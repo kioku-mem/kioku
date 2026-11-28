@@ -30,12 +30,14 @@ pub struct EditTask<'a> {
     pub name: NameChange<'a>,
     /// Why the task is edited.
     pub reason: &'a str,
+    /// The new done-when.
+    pub done_when: Option<&'a str>,
 }
 
 /// One field that an edit changed.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Changed {
-    /// `title`, `why`, `description` or `name`.
+    /// `title`, `why`, `description`, `name` or `done-when`.
     pub field: &'static str,
     /// What the field said before; `None` for a field that had nothing.
     pub before: Option<String>,
@@ -48,7 +50,7 @@ pub struct Changed {
 pub struct Edited {
     /// The id of the task.
     pub id: String,
-    /// The fields that changed, in the order title, why, description and name.
+    /// The fields that changed, in the order title, why, description, name and done-when.
     pub changes: Vec<Changed>,
 }
 
@@ -129,6 +131,9 @@ fn check_given(edit: &EditTask<'_>) -> Result<()> {
     if let NameChange::Set(name) = edit.name {
         task::check_name(name)?;
     }
+    if let Some(done_when) = edit.done_when {
+        crate::task_rod::check_done_when(done_when)?;
+    }
     Ok(())
 }
 
@@ -137,7 +142,8 @@ fn nothing_to_change(row: &TaskRow, edit: &EditTask<'_>) -> Error {
         && row.name.is_none()
         && edit.title.is_none()
         && edit.why.is_none()
-        && edit.description.is_none();
+        && edit.description.is_none()
+        && edit.done_when.is_none();
     if lone_removal {
         return Error::Refused(format!(
             "task {} already has no name, so there is no name to take away",
@@ -170,7 +176,8 @@ impl Store {
         if let Some(holder) = row.holder.as_deref().filter(|holder| *holder != caller) {
             return Err(task::held_by(&row.id, holder));
         }
-        let (next, changes) = plan(&row, edit);
+        let (next, mut changes) = plan(&row, edit);
+        changes.extend(crate::task_edit_rod::changes(&row, edit));
         if changes.is_empty() {
             return Err(nothing_to_change(&row, edit));
         }
@@ -189,8 +196,8 @@ impl Store {
             }
         }
         tx.execute(
-            "INSERT INTO task_edit (task, agent, reason, title, why, description, name) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "INSERT INTO task_edit (task, agent, reason, title, why, description, name, done_when, decision) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             (
                 &row.id,
                 caller,
@@ -199,6 +206,8 @@ impl Store {
                 &next.why,
                 &next.description,
                 &next.name,
+                edit.done_when.or(row.done_when.as_deref()),
+                row.decision,
             ),
         )?;
         tx.commit()?;

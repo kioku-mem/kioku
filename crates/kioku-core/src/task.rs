@@ -40,9 +40,12 @@ pub(crate) struct TaskRow {
     pub(crate) note_floor: i64,
     pub(crate) name: Option<String>,
     pub(crate) description: Option<String>,
+    pub(crate) done_when: Option<String>,
+    pub(crate) stuck: Option<String>,
+    pub(crate) decision: Option<i64>,
 }
 
-const COLUMNS: &str = "id, drawer, parent, title, why, state, result, holder, created_by, created_at, debt, proof, close_reason, note_floor, name, description";
+const COLUMNS: &str = "id, drawer, parent, title, why, state, result, holder, created_by, created_at, debt, proof, close_reason, note_floor, name, description, done_when, stuck, decision";
 
 fn row_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<TaskRow> {
     Ok(TaskRow {
@@ -62,6 +65,9 @@ fn row_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<TaskRow> {
         note_floor: row.get(13)?,
         name: row.get(14)?,
         description: row.get(15)?,
+        done_when: row.get(16)?,
+        stuck: row.get(17)?,
+        decision: row.get(18)?,
     })
 }
 

@@ -172,6 +172,7 @@ pub fn task_card(view: &TaskView) -> String {
     if let Some(description) = &view.description {
         writeln!(text, "description: {}", escape_line(description)).ok();
     }
+    text.push_str(&crate::render_task_rod::rod_lines(view));
     if let Some((id, title)) = &view.parent {
         writeln!(text, "parent: {id} | {}", escape_line(title)).ok();
     }

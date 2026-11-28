@@ -81,6 +81,8 @@ pub struct TaskView {
     pub notes_total: i64,
     /// Who reopened it last, when, and why, while it has not changed since.
     pub reopened: Option<(String, String, String)>,
+    /// When it is done, when it says so.
+    pub done_when: Option<String>,
 }
 
 /// One thing that happened to a task.
@@ -248,6 +250,7 @@ impl Store {
             debt: row.debt,
             proof: row.proof,
             close_reason: row.close_reason,
+            done_when: row.done_when,
         })
     }
 
