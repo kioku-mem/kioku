@@ -5,6 +5,7 @@ mod admin_args;
 mod args;
 mod failure;
 mod health;
+mod idle;
 mod jot;
 mod memory_args;
 mod notes;
@@ -72,6 +73,13 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Link { first, second } => replace::link(first, second, out),
         Command::History { number } => replace::history(number, out),
         Command::Pin { number, paper } => pin::run(number, &paper, out),
+        Command::Idle {
+            drawer,
+            all,
+            days,
+            no_mark,
+            limit,
+        } => idle::run(drawer.as_deref(), all, (days, !no_mark, limit), out),
         Command::Jot { drawer, task, text } => {
             jot::run(drawer.as_deref(), task.as_deref(), text, input, out)
         }
