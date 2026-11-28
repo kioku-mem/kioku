@@ -90,7 +90,7 @@ pub struct TaskEvent {
     pub at: String,
     /// Who.
     pub agent: String,
-    /// What: `opened`, `taken`, `parked`, `noted`, `closed`, `reopened` or `moved`.
+    /// What: `opened`, `taken`, `parked`, `noted`, `closed`, `reopened`, `moved`, `edited` or `handed`.
     pub action: String,
     /// What it carried: a note, a result with its reason and proof, a reason, or where a task went.
     pub detail: String,
@@ -182,6 +182,7 @@ fn event_detail(
             text
         }
         "reopened" => format!("reason: {}", reason.unwrap_or_default()),
+        "edited" | "handed" => detail.unwrap_or_default(),
         "moved" => {
             let mut text = detail.unwrap_or_default();
             if let Some(reason) = reason {

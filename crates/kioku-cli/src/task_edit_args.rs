@@ -1,0 +1,58 @@
+//! Reading the command that edits a task from the command line.
+
+use crate::args::Command;
+use crate::failure::Failure;
+use crate::parsed::Parsed;
+use crate::task_args::TaskCommand;
+
+/// What a command says about the short name of a task.
+#[derive(Debug, Eq, PartialEq)]
+pub enum NameArg {
+    /// Nothing: the name stays.
+    Keep,
+    /// The task gets this name.
+    Set(String),
+    /// The task has no name afterwards.
+    Clear,
+}
+
+pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(
+        &["title", "why", "description", "name", "no-name", "reason"],
+        "edit",
+    )?;
+    let [id] = parsed.exactly(1, "edit <task>")? else {
+        return Err(Failure::usage(
+            "usage: kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> | --no-name] --reason <why>",
+        ));
+    };
+    let reason = crate::task_args::blank_reason(parsed, "say why the task is edited")?;
+    let (title, why, description) = (
+        parsed.one("title")?,
+        parsed.one("why")?,
+        parsed.one("description")?,
+    );
+    let name = match (parsed.one("name")?, parsed.flag("no-name")) {
+        (Some(_), true) => {
+            return Err(Failure::usage(
+                "give --name to set a name or --no-name to take it away, not both",
+            ));
+        }
+        (Some(name), false) => NameArg::Set(name),
+        (None, true) => NameArg::Clear,
+        (None, false) => NameArg::Keep,
+    };
+    if title.is_none() && why.is_none() && description.is_none() && name == NameArg::Keep {
+        return Err(Failure::usage(
+            "there is nothing to change: give at least one of --title, --why, --description or --name (or --no-name to take the name away)",
+        ));
+    }
+    Ok(Command::Task(TaskCommand::Edit {
+        task: id.clone(),
+        title,
+        why,
+        description,
+        name,
+        reason,
+    }))
+}

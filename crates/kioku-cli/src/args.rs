@@ -5,6 +5,7 @@ use crate::failure::Failure;
 use crate::memory_args;
 use crate::parsed::{Parsed, scan};
 use crate::task_args::{self, TaskCommand};
+use crate::task_edit_args;
 use kioku_core::AgentKind;
 use kioku_core::render::escape_line;
 use kioku_core::search;
@@ -175,6 +176,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("note") => task_args::note(&parsed),
         Some("close") => task_args::close(&parsed),
         Some("reopen") => task_args::reopen(&parsed),
+        Some("edit") => task_edit_args::edit(&parsed),
         Some("list") => task_args::list(&parsed),
         Some(other) => Err(Failure::usage(format!(
             "unknown command '{}'",

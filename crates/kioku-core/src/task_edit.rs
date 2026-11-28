@@ -1,0 +1,210 @@
+//! Editing a task: its title, its reason, its description and its short name change with a reason, and the history
+//! keeps the text from before.
+
+use crate::connection::Store;
+use crate::error::{Error, Result};
+use crate::task::{self, MAX_REASON_BYTES, MAX_TITLE_BYTES, MAX_WHY_BYTES, TaskRow};
+use crate::task_door;
+
+/// What an edit does to the short name of a task.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NameChange<'a> {
+    /// The name stays as it is.
+    Keep,
+    /// The task gets this name.
+    Set(&'a str),
+    /// The task has no name afterwards.
+    Clear,
+}
+
+/// An edit to make: the fields that are given change, the others stay.
+#[derive(Clone, Copy, Debug)]
+pub struct EditTask<'a> {
+    /// The new title.
+    pub title: Option<&'a str>,
+    /// The new reason the task exists.
+    pub why: Option<&'a str>,
+    /// The new description.
+    pub description: Option<&'a str>,
+    /// What happens to the short name.
+    pub name: NameChange<'a>,
+    /// Why the task is edited.
+    pub reason: &'a str,
+}
+
+/// One field that an edit changed.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Changed {
+    /// `title`, `why`, `description` or `name`.
+    pub field: &'static str,
+    /// What the field said before; `None` for a field that had nothing.
+    pub before: Option<String>,
+    /// What the field says now; `None` for a field that has nothing now.
+    pub after: Option<String>,
+}
+
+/// What an edit did.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Edited {
+    /// The id of the task.
+    pub id: String,
+    /// The fields that changed, in the order title, why, description and name.
+    pub changes: Vec<Changed>,
+}
+
+/// The text of a task, as an edit leaves it.
+struct Text {
+    title: String,
+    why: String,
+    description: Option<String>,
+    name: Option<String>,
+}
+
+fn changed(field: &'static str, before: Option<&str>, after: Option<&str>) -> Changed {
+    Changed {
+        field,
+        before: before.map(str::to_owned),
+        after: after.map(str::to_owned),
+    }
+}
+
+/// What the task says after the edit, and the fields that change. A field that already says what is asked for is left
+/// alone.
+fn plan(row: &TaskRow, edit: &EditTask<'_>) -> (Text, Vec<Changed>) {
+    let mut next = Text {
+        title: row.title.clone(),
+        why: row.why.clone(),
+        description: row.description.clone(),
+        name: row.name.clone(),
+    };
+    let mut changes = Vec::new();
+    if let Some(title) = edit.title.filter(|title| *title != row.title) {
+        changes.push(changed("title", Some(&row.title), Some(title)));
+        title.clone_into(&mut next.title);
+    }
+    if let Some(why) = edit.why.filter(|why| *why != row.why) {
+        changes.push(changed("why", Some(&row.why), Some(why)));
+        why.clone_into(&mut next.why);
+    }
+    if let Some(text) = edit
+        .description
+        .filter(|text| Some(*text) != row.description.as_deref())
+    {
+        changes.push(changed(
+            "description",
+            row.description.as_deref(),
+            Some(text),
+        ));
+        next.description = Some(text.to_owned());
+    }
+    match edit.name {
+        NameChange::Set(name) if row.name.as_deref() != Some(name) => {
+            changes.push(changed("name", row.name.as_deref(), Some(name)));
+            next.name = Some(name.to_owned());
+        }
+        NameChange::Clear if row.name.is_some() => {
+            changes.push(changed("name", row.name.as_deref(), None));
+            next.name = None;
+        }
+        _ => {}
+    }
+    (next, changes)
+}
+
+fn check_given(edit: &EditTask<'_>) -> Result<()> {
+    task::check_text(
+        "reason for the edit (--reason)",
+        edit.reason,
+        MAX_REASON_BYTES,
+    )?;
+    if let Some(title) = edit.title {
+        task::check_text("title", title, MAX_TITLE_BYTES)?;
+    }
+    if let Some(why) = edit.why {
+        task::check_text("reason of the task (--why)", why, MAX_WHY_BYTES)?;
+    }
+    if let Some(description) = edit.description {
+        task::check_description(description)?;
+    }
+    if let NameChange::Set(name) = edit.name {
+        task::check_name(name)?;
+    }
+    Ok(())
+}
+
+fn nothing_to_change(row: &TaskRow, edit: &EditTask<'_>) -> Error {
+    let lone_removal = edit.name == NameChange::Clear
+        && row.name.is_none()
+        && edit.title.is_none()
+        && edit.why.is_none()
+        && edit.description.is_none();
+    if lone_removal {
+        return Error::Refused(format!(
+            "task {} already has no name, so there is no name to take away",
+            row.id
+        ));
+    }
+    Error::Refused(format!(
+        "task {} already says that: nothing was changed; see it with `kioku show {}`",
+        row.id, row.id
+    ))
+}
+
+impl Store {
+    /// Edits a task for `caller`: the fields that are given change, with the reason, and the history keeps the text
+    /// from before. A task that nobody holds is edited by any agent that may write in its drawer; one that an agent
+    /// holds, only by that agent; a closed one never.
+    ///
+    /// # Errors
+    /// Returns an error when the text is not allowed, the task does not exist, is closed, is held by another agent or
+    /// is in a drawer the caller may not write in, when nothing would change, or when the new title is the one of
+    /// another task that is alive.
+    pub fn edit_task(&mut self, caller: &str, token: &str, edit: &EditTask<'_>) -> Result<Edited> {
+        check_given(edit)?;
+        let (tx, info) = task::begin(self, caller, "edit")?;
+        let row = task::find(&tx, &info, token)?;
+        task::check_may_write(&tx, &info, &row)?;
+        if row.state == "closed" {
+            return Err(task::closed(&row));
+        }
+        if let Some(holder) = row.holder.as_deref().filter(|holder| *holder != caller) {
+            return Err(task::held_by(&row.id, holder));
+        }
+        let (next, changes) = plan(&row, edit);
+        if changes.is_empty() {
+            return Err(nothing_to_change(&row, edit));
+        }
+        if changes.iter().any(|change| change.field == "title") {
+            let twin = task_door::twin(
+                &tx,
+                &row.drawer,
+                row.parent.as_deref(),
+                &next.title,
+                Some(&row.id),
+            )?;
+            if let Some(twin) = twin {
+                return Err(Error::Refused(format!(
+                    "the same task is already alive: {twin}; take it with `kioku take {twin}` or choose another title"
+                )));
+            }
+        }
+        tx.execute(
+            "INSERT INTO task_edit (task, agent, reason, title, why, description, name) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            (
+                &row.id,
+                caller,
+                edit.reason,
+                &next.title,
+                &next.why,
+                &next.description,
+                &next.name,
+            ),
+        )?;
+        tx.commit()?;
+        Ok(Edited {
+            id: row.id,
+            changes,
+        })
+    }
+}

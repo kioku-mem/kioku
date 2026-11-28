@@ -266,7 +266,9 @@ impl Store {
                 closer = escape_line(closer)
             )));
         }
-        if let Some(twin) = task_door::twin(&tx, &row.drawer, row.parent.as_deref(), &row.title)? {
+        if let Some(twin) =
+            task_door::twin(&tx, &row.drawer, row.parent.as_deref(), &row.title, None)?
+        {
             return Err(Error::Refused(format!(
                 "the same task is already alive: {twin}; take it with `kioku take {twin}` instead of reopening {}",
                 row.id

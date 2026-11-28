@@ -4,11 +4,15 @@ use crate::failure::Failure;
 use crate::notes::say;
 use crate::session::{current_dir, locate_home, required_agent};
 use crate::task_args::TaskCommand;
+use crate::task_edit_args::NameArg;
 use kioku_core::render_task::{
-    closed_report, list_report, opened_line, show_report, taken_report, task_history_report,
+    closed_report, edited_report, list_report, opened_line, show_report, taken_report,
+    task_history_report,
 };
 use kioku_core::search::Scope;
-use kioku_core::{Children, CloseTask, DrawerChoice, ListTasks, NewTask, Store, context};
+use kioku_core::{
+    Children, CloseTask, DrawerChoice, EditTask, ListTasks, NameChange, NewTask, Store, context,
+};
 use std::io::Write;
 
 fn open_store() -> Result<(String, Store), Failure> {
@@ -145,6 +149,28 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
             let (caller, mut store) = open_store()?;
             let id = store.reopen_task(&caller, task, reason)?;
             say(out, &format!("reopened {id}\n"))
+        }
+        TaskCommand::Edit {
+            task,
+            title,
+            why,
+            description,
+            name,
+            reason,
+        } => {
+            let (caller, mut store) = open_store()?;
+            let edit = EditTask {
+                title: title.as_deref(),
+                why: why.as_deref(),
+                description: description.as_deref(),
+                name: match name {
+                    NameArg::Keep => NameChange::Keep,
+                    NameArg::Set(name) => NameChange::Set(name),
+                    NameArg::Clear => NameChange::Clear,
+                },
+                reason,
+            };
+            say(out, &edited_report(&store.edit_task(&caller, task, &edit)?))
         }
         TaskCommand::Show { task, all } => {
             let (caller, store) = open_store()?;

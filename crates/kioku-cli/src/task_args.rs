@@ -3,6 +3,7 @@
 use crate::args::Command;
 use crate::failure::Failure;
 use crate::parsed::Parsed;
+use crate::task_edit_args::NameArg;
 use kioku_core::render::escape_line;
 
 /// What the person asked for about a task.
@@ -36,6 +37,15 @@ pub enum TaskCommand {
     },
     /// Reopen a task.
     Reopen { task: String, reason: String },
+    /// Edit the title, the reason, the description or the short name of a task.
+    Edit {
+        task: String,
+        title: Option<String>,
+        why: Option<String>,
+        description: Option<String>,
+        name: NameArg,
+        reason: String,
+    },
     /// List tasks.
     List {
         drawer: Option<String>,
@@ -54,7 +64,7 @@ fn task(command: TaskCommand) -> Command {
     Command::Task(command)
 }
 
-fn blank_reason(parsed: &Parsed, how: &str) -> Result<String, Failure> {
+pub(crate) fn blank_reason(parsed: &Parsed, how: &str) -> Result<String, Failure> {
     parsed
         .one("reason")?
         .filter(|text| !text.trim().is_empty())

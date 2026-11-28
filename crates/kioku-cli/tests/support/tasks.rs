@@ -109,6 +109,34 @@ pub fn snapshot(sandbox: &Sandbox) -> Result<String, Box<dyn Error>> {
     )
 }
 
+/// What a refusal must not change: how many events, edits, handovers and notes there are, and for each task what it
+/// says and who holds it.
+pub fn wording(sandbox: &Sandbox) -> Result<String, Box<dyn Error>> {
+    text(
+        sandbox,
+        "SELECT (SELECT count(*) FROM event) || ' ' || (SELECT count(*) FROM task_edit) || ' ' || \
+         (SELECT count(*) FROM task_handoff) || ' ' || (SELECT count(*) FROM task_note) || ' ' || \
+         coalesce((SELECT group_concat(id || ':' || title || ':' || why || ':' || coalesce(name, '-') || ':' || \
+         coalesce(description, '-') || ':' || state || ':' || coalesce(holder, '-'), ';') \
+         FROM (SELECT * FROM task ORDER BY id)), '')",
+    )
+}
+
+/// Runs the program as `agent`, checks that it was refused with `code` and that it left nothing written, and returns
+/// what it said.
+pub fn refused(
+    sandbox: &Sandbox,
+    agent: &str,
+    code: i32,
+    args: &[&str],
+) -> Result<Out, Box<dyn Error>> {
+    let before = wording(sandbox)?;
+    let out = run(sandbox, agent, args)?;
+    assert_eq!(out.code, code, "{args:?}: {out:?}");
+    assert_eq!(wording(sandbox)?, before, "{args:?} left something written");
+    Ok(out)
+}
+
 /// Takes a task as `agent` and checks it worked.
 pub fn take(sandbox: &Sandbox, agent: &str, id: &str) -> Result<(), Box<dyn Error>> {
     said(sandbox, agent, 0, &["take", id])?;
