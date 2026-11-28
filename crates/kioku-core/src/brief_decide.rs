@@ -17,7 +17,7 @@ pub(crate) const NO_LIVE_CHILDREN: &str = "t.state <> 'closed' AND t.idea = 0 AN
 /// of another agent and was copied by someone else.
 pub(crate) const STALE_DECISION: &str = "t.state <> 'closed' AND t.idea = 0 AND t.area = 0 AND t.for_owner = 0 \
      AND t.decision IN (SELECT m.id FROM memory AS m WHERE m.state <> 'current' OR EXISTS ( \
-         SELECT 1 FROM memory AS c WHERE c.origin = 'adopted:' || m.owner || '#' || m.id AND c.owner <> m.owner))";
+         SELECT 1 FROM memory AS c WHERE c.origin = 'adopted:' || m.owner || '#' || m.id))";
 
 fn plain(row: &Row<'_>) -> rusqlite::Result<Pick> {
     Ok(Pick {
@@ -82,7 +82,7 @@ fn why(conn: &Connection, memory: i64) -> Result<String> {
         _ => {
             let copier: Option<String> = conn
                 .query_row(
-                    "SELECT c.owner FROM memory AS c WHERE c.origin = 'adopted:' || ?2 || '#' || ?1 AND c.owner <> ?2 \
+                    "SELECT c.owner FROM memory AS c WHERE c.origin = 'adopted:' || ?2 || '#' || ?1 \
                      ORDER BY c.id DESC LIMIT 1",
                     (memory, &owner),
                     |row| row.get(0),

@@ -8,7 +8,7 @@ mod harness;
 #[path = "support/tasks.rs"]
 mod tasks;
 
-use brief_help::{area, brief, brief_in, hung, ids, listed, section};
+use brief_help::{area, brief, brief_in, for_owner, hung, ids, listed, section};
 use harness::TestResult;
 use tasks::{open, ready, said};
 
@@ -279,5 +279,37 @@ fn the_archive_the_limit_the_whole_house_and_the_closing() -> TestResult {
         !section(&after, STALE).join("\n").contains("and "),
         "{after:?}"
     );
+    Ok(())
+}
+
+// a task of the owner is not a mother even when all its parts are closed, and is not a task to look at again either: it has
+// its own section.
+#[test]
+fn a_task_of_the_owner_is_not_decided_on() -> TestResult {
+    let (sandbox, app) = ready()?;
+    let waiting = for_owner(&sandbox, "bo", "app", "Approve the roof budget")?;
+    let part = hung(&sandbox, "bo", "app", &waiting, "Collect the quotes")?;
+    close(&sandbox, &part)?;
+    let door = decision(&sandbox, "ana", "Door is oak")?;
+    said(
+        &sandbox,
+        "ana",
+        0,
+        &[
+            "edit",
+            &waiting,
+            "--decision",
+            &door,
+            "--reason",
+            "It comes from the door",
+            "--ok",
+            "Go on",
+        ],
+    )?;
+    replace(&sandbox, "ana", &door, "Door is pine")?;
+    let out = brief_in(&sandbox, "ana", &app, &[])?;
+    assert!(!out.stdout.contains(MOTHERS), "{out:?}");
+    assert!(!out.stdout.contains(STALE), "{out:?}");
+    assert_eq!(ids(&out, "waiting for pat:"), [waiting], "{out:?}");
     Ok(())
 }
