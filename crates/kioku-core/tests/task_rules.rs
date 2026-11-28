@@ -214,7 +214,6 @@ fn a_task_cannot_be_changed_or_deleted_by_hand() -> TestResult {
         "state = 'closed', result = 'done', close_reason = 'x', proof = 'commit abc1234'",
         "close_reason = 'x'",
         "proof = 'commit abc1234'",
-        "parent = 'home-bbbb'",
         "note_floor = 5",
     ] {
         refused(
@@ -227,6 +226,12 @@ fn a_task_cannot_be_changed_or_deleted_by_hand() -> TestResult {
         &conn,
         "UPDATE task SET holder = 'bo' WHERE id = 'home-bbbb'",
         "a task changes state only through its steps",
+    );
+    // the parent is the work of moves now, and the rule that guards it says so
+    refused(
+        &conn,
+        "UPDATE task SET parent = 'home-bbbb' WHERE id = 'home-aaaa'",
+        "a task changes its parent only through kioku move",
     );
     // the number of a step that belongs to another task, or that was already applied, is no key
     refused(

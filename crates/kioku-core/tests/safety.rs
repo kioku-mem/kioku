@@ -27,7 +27,7 @@ fn every_connection_carries_its_settings() -> TestResult {
         ("synchronous", "full"),
         ("busy_timeout", "10000"),
         ("hard_heap_limit", "134217728"),
-        ("schema_version", "11"),
+        ("schema_version", "12"),
         ("integrity_check", "ok"),
         ("foreign_key_check", "ok"),
     ] {

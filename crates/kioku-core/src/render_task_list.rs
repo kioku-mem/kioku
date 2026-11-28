@@ -2,6 +2,7 @@
 
 use crate::render::escape_line;
 use crate::render_task::task_line;
+use crate::render_task_order::ready_report;
 use crate::task_list::{ListTasks, Listed, Looking};
 use std::fmt::Write as _;
 
@@ -73,6 +74,9 @@ pub fn list_report(list: &ListTasks<'_>, listed: &Listed) -> String {
         || "every drawer".to_owned(),
         |drawer| format!("drawer {drawer}"),
     );
+    if list.state == Some("ready") {
+        return ready_report(list, listed);
+    }
     let mut text = if list.looking == Looking::Today {
         let old = if list.old_decision {
             " from a memory that no longer counts"

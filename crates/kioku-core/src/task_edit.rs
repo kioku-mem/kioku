@@ -5,7 +5,7 @@ use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::task::{self, MAX_REASON_BYTES, MAX_TITLE_BYTES, MAX_WHY_BYTES, TaskRow};
 use crate::task_decision::DecisionChange;
-use crate::task_door;
+use crate::{task_door, task_order};
 
 /// What an edit does to the short name of a task.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -35,6 +35,10 @@ pub struct EditTask<'a> {
     pub done_when: Option<&'a str>,
     /// What happens to the memory the task comes from.
     pub decision: DecisionChange,
+    /// The tasks it goes after from now on, as the person named them.
+    pub after: &'a [String],
+    /// The tasks it stops going after, as the person named them.
+    pub drop_after: &'a [String],
 }
 
 /// One field that an edit changed.
@@ -55,6 +59,10 @@ pub struct Edited {
     pub id: String,
     /// The fields that changed, in the order title, why, description, name, done-when and decision.
     pub changes: Vec<Changed>,
+    /// The ids of the tasks it goes after now and did not before, by id.
+    pub added: Vec<String>,
+    /// The ids of the tasks it stopped going after, by id.
+    pub dropped: Vec<String>,
 }
 
 /// The text of a task, as an edit leaves it.
@@ -195,10 +203,11 @@ impl Store {
         if let Some(holder) = row.holder.as_deref().filter(|holder| *holder != caller) {
             return Err(task::held_by(&row.id, holder));
         }
+        let order = task_order::check_edit(&tx, &info, &row, edit.after, edit.drop_after)?;
         let (next, mut changes) = plan(&row, edit);
         let (more, decision) = crate::task_edit_rod::changes(&tx, &info, &row, edit)?;
         changes.extend(more);
-        if changes.is_empty() {
+        if changes.is_empty() && order.is_empty() {
             return Err(nothing_to_change(&row, edit));
         }
         if changes.iter().any(|change| change.field == "title") {
@@ -216,25 +225,30 @@ impl Store {
                 )));
             }
         }
-        tx.execute(
-            "INSERT INTO task_edit (task, agent, reason, title, why, description, name, done_when, decision) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-            (
-                &row.id,
-                caller,
-                edit.reason,
-                &next.title,
-                &next.why,
-                &next.description,
-                &next.name,
-                edit.done_when.or(row.done_when.as_deref()),
-                decision,
-            ),
-        )?;
+        if !changes.is_empty() {
+            tx.execute(
+                "INSERT INTO task_edit (task, agent, reason, title, why, description, name, done_when, decision) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                (
+                    &row.id,
+                    caller,
+                    edit.reason,
+                    &next.title,
+                    &next.why,
+                    &next.description,
+                    &next.name,
+                    edit.done_when.or(row.done_when.as_deref()),
+                    decision,
+                ),
+            )?;
+        }
+        task_order::apply(&tx, caller, &row.id, &order, edit.reason)?;
         tx.commit()?;
         Ok(Edited {
             id: row.id,
             changes,
+            added: order.add.into_iter().map(|before| before.id).collect(),
+            dropped: order.drop,
         })
     }
 }

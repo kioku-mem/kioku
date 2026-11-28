@@ -4,12 +4,15 @@
 use crate::render::escape_line;
 pub use crate::render_task_edit::{edited_report, handed_report};
 pub use crate::render_task_list::list_report;
+pub use crate::render_task_move::moved_report;
+use crate::render_task_order::order_lines;
 pub use crate::render_task_rod::marked_line;
 pub use crate::render_task_show::{show_report, taken_report};
 use crate::task_close::Closed;
+use crate::task_history::TaskHistory;
 use crate::task_line::TaskLine;
 use crate::task_open::Opened;
-use crate::task_show::{TaskHistory, TaskView};
+use crate::task_show::TaskView;
 use std::fmt::Write as _;
 
 /// The most letters of a line of a list.
@@ -31,6 +34,10 @@ pub fn opened_line(opened: &Opened) -> String {
     if let Some(parent) = &opened.parent {
         line.push_str(" | child of ");
         line.push_str(parent);
+    }
+    if !opened.after.is_empty() {
+        line.push_str(" | after ");
+        line.push_str(&opened.after.join(", "));
     }
     line
 }
@@ -129,6 +136,7 @@ pub fn task_card(view: &TaskView) -> String {
     if view.debt {
         text.push_str("debt: yes\n");
     }
+    order_lines(&mut text, &view.order);
     for child in &view.children {
         text.push_str(&crate::render_task_rod::child_line(child));
     }

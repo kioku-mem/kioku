@@ -7,7 +7,7 @@ agents and drawers.
 This stage has the database and the first commands: open a house, register agents and drawers, save a loose
 memory, show it, search the memories by words, replace, merge, adopt and link memories, leave jots, ask whether
 the memory works, and run the cycle of a task: open it, take it, park it, leave notes, close it with its proof, reopen
-it and list them, edit its text and hand it over to another agent, and give drawers a long name, more folders and a
+it and list them, edit its text, hand it over to another agent, hang it under another task and put tasks in order, and give drawers a long name, more folders and a
 description and list them with their work. A memory is never edited or deleted: a new one
 replaces it and the old one stays, with who, when and why. A task is never deleted either: it changes only through
 its steps, its edits and its handovers, each with its reason, and the history keeps what it said before.
@@ -63,17 +63,19 @@ quoted, with control characters escaped.
 | `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots and the tasks that match apart from them. |
 | `kioku jot [--drawer <id> \| --task <task>] [--] <text>` | Leaves a jot: a note that is not a memory. A text of `-` is read from the input. |
 | `kioku health` | Says in one line whether the memory works. |
-| `kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] [--why <why>] [--] <title>` | Opens a task, with a short name of at most 32 letters and a description of at most 600 letters when it has them. `--why` is required unless `--decision` gives the memory the task comes from: then the reason is its title. |
+| `kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] [--after <task>]... [--why <why>] [--] <title>` | Opens a task, with a short name of at most 32 letters and a description of at most 600 letters when it has them, and the tasks it goes after. `--why` is required unless `--decision` gives the memory the task comes from: then the reason is its title. |
 | `kioku take <task>` | Takes a task: it is active and the caller holds it. Shows its note, its decisions and its newest memories. |
 | `kioku park <task> --note <note>` | Parks the task the caller holds, with the note that says where it stands. |
 | `kioku note <task> <text>` | Leaves a signed note on a task, also on the task of another agent. |
 | `kioku close <task> --done --proof <proof> --reason <why> [--also <step>]... [--keep <step>]... [--keep-all]` | Closes a task as done, or with `--abandoned` and no proof. When it names an older live step of its work, it stops once (exit 4) and asks. |
 | `kioku reopen <task> --reason <why>` | Reopens a closed task. |
-| `kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> \| --no-name] [--done-when <text>] [--decision <memory> \| --no-decision] --reason <why>` | Changes only the fields given, with the reason; the history keeps the text from before. |
+| `kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> \| --no-name] [--done-when <text>] [--decision <memory> \| --no-decision] [--after <task>]... [--drop-after <task>]... --reason <why>` | Changes only the fields given, with the reason; the history keeps the text from before. `--after` puts an order and `--drop-after` takes one away. |
 | `kioku stuck <task> --missing <text>`, `kioku stuck <task> --clear` | Marks a task with what it lacks to go on, or takes the mark away. |
 | `kioku edit <task> --for <agent> --reason <why>` | Hands the task over to another agent without closing it: it comes parked for the receiver, with a note that says whose it was and why. |
+| `kioku move <task> --to <parent> --reason <why>` | Hangs the task, with its children, memories and notes, under another parent, also of another drawer. |
 | `kioku open [--drawer <id>] [--why <why>] --idea <text>` | Writes down an idea in passing: it is born parked with the note `idea`, held by who wrote it. |
 | `kioku list [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>] [--old-decision]` | Lists the live tasks of a drawer; `--old-decision` keeps those that come from a memory that no longer counts. |
+| `kioku list --ready [--drawer <id>\|--all] [--limit <n>] [--old-decision]` | Lists the open tasks of work that wait for nothing. |
 | `kioku list --ideas [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>]` | Lists the ideas, and only the ideas, with the same filters. |
 | `kioku list --today [--drawer <id>\|--all] [--limit <n>]` | Lists the tasks touched today, with their state and the closed ones last. |
 | `kioku idle [--days <n>] [--no-mark] [--drawer <id>\|--all] [--limit <n>]` | Lists the live tasks that did not move for more than `n` days (14 by default) and asks once about each one that it shows. |
@@ -280,6 +282,26 @@ records what its parent left owing.
   drawer (tied elsewhere, or no permission in the personal drawer), the agent that holds it already, a closed task
   and a worker that hands it over, and it cannot go with another change. The receiver never gets two tasks in
   progress: it takes the new one with `kioku take`, which parks the other.
+- `kioku move <task> --to <parent> --reason <why>` hangs the task under another parent and takes its children, its
+  memories and its notes with it; its id, title, state, holder and drawer stay, and the parent it leaves lives on. The
+  answer is `moved <id> | from <old parent or none> to <new parent>`, with ` | across drawers <a> to <b>` when the
+  parent is of another drawer. The database applies the move (a hand-written `UPDATE` of the parent is refused) and
+  writes `moved` in the task, `child_out` in the old parent and `child_in` in the new one, each with the reason.
+  It is refused for a parent that hangs inside the task (`cycle`), the task itself, a parent it already hangs from,
+  a closed task or parent, a task another agent holds, the same task alive under the new parent, a worker, and the
+  personal drawer mixed with the others. Who may move is who may edit. A parent whose children an agent tied to
+  some drawers does not see does not show or count them.
+- `--after <task>` (repeated for several) says that the task goes after others: it waits for them while one of them
+  is not closed. `kioku open` takes it and answers `... | after <ids>`; `kioku edit` puts orders with `--after` and
+  takes them away with `--drop-after`, each with the reason of the edit, and answers `edited <id> | after` with a
+  line `after added: <id>` or `after dropped: <id>` for each. One order that cannot be kept (itself, one that is
+  there already, one that is not there to take away, a circle) rejects the whole edit. An order may link tasks of
+  different drawers and may name a closed task or one another agent holds; it is never between the personal drawer
+  and the others. `kioku show <task>` lists what it goes after (`after <id> | <state> | <title>`, ten at most) and,
+  while it is open, `waits for: <ids>` (three ids, and how many more); `kioku show <parent>` ends the line of an open
+  child with ` | waits for <ids>`. What an agent tied to some drawers does not see is neither named nor counted, and
+  still makes the task wait. `kioku list --ready` brings the open tasks that nobody holds and that wait for nothing;
+  it does not go with the state filters or `--by`, and `--limit` cuts it as it cuts any list.
 - Every thing that happens to a task leaves an event.
 - A task says when it is done with `--done-when <text>` (one sentence of at most 300 letters, given when it opens or in
   an edit with its reason, changed and never taken away). A task with a done-when is called a step. `show` tells it as

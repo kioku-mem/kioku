@@ -8,6 +8,8 @@ use crate::parsed::{Parsed, scan};
 use crate::task_args::{self, TaskCommand};
 use crate::task_close_args;
 use crate::task_edit_args;
+use crate::task_list_args;
+use crate::task_move_args;
 use crate::task_open_args;
 use crate::task_stuck_args;
 use kioku_core::AgentKind;
@@ -241,8 +243,9 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("edit") => task_edit_args::edit(&parsed),
         Some("describe") => describe_command(&parsed),
         Some("list") if parsed.flag("drawers") => drawers_command(&parsed),
-        Some("list") => task_args::list(&parsed),
+        Some("list") => task_list_args::list(&parsed),
         Some("stuck") => task_stuck_args::stuck(&parsed),
+        Some("move") => task_move_args::mv(&parsed),
         Some(other) => Err(Failure::usage(format!(
             "unknown command '{}'",
             escape_line(other)

@@ -21,6 +21,8 @@ mod task_close_args;
 mod task_cmds;
 mod task_decision_args;
 mod task_edit_args;
+mod task_list_args;
+mod task_move_args;
 mod task_open_args;
 mod task_stuck_args;
 

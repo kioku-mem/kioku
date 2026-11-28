@@ -5,7 +5,7 @@ use crate::error::{Error, Result};
 use crate::memory::{self, DrawerChoice};
 use crate::render::escape_line;
 use crate::task::{self, MAX_TITLE_BYTES, MAX_WHY_BYTES};
-use crate::{chain, task_door};
+use crate::{chain, task_door, task_order};
 use rusqlite::Connection;
 
 /// The letters and digits that the last four characters of the id of a task are drawn from.
@@ -36,6 +36,8 @@ pub struct NewTask<'a> {
     pub done_when: Option<&'a str>,
     /// The number of the memory the task comes from, when it comes from one.
     pub decision: Option<i64>,
+    /// The tasks it goes after, as the person named them.
+    pub after: &'a [String],
 }
 
 /// Where an opened task fell.
@@ -51,6 +53,8 @@ pub struct Opened {
     pub debt: bool,
     /// Whether it is an idea.
     pub idea: bool,
+    /// The ids of the tasks it goes after, by id.
+    pub after: Vec<String>,
 }
 
 /// A free id for a task of the drawer: the drawer, a dash and four letters or digits.
@@ -125,6 +129,7 @@ impl Store {
             crate::task_decision::pin(&tx, &info, number)?;
         }
         task_door::check(&tx, &drawer, parent.as_deref(), new.title, new.allow_alike)?;
+        let earlier = task_order::check_opening(&tx, &info, &drawer, new.after)?;
         let id = free_id(&tx, &drawer)?;
         tx.execute(
             "INSERT INTO task (id, drawer, parent, title, why, created_by, debt, name, description, done_when, decision) \
@@ -143,6 +148,7 @@ impl Store {
                 new.decision,
             ),
         )?;
+        task_order::put(&tx, caller, &id, &earlier, None)?;
         tx.commit()?;
         Ok(Opened {
             id,
@@ -150,6 +156,7 @@ impl Store {
             parent,
             debt: new.debt,
             idea: false,
+            after: earlier.into_iter().map(|before| before.id).collect(),
         })
     }
 }

@@ -2,7 +2,8 @@
 //! people wrote comes out with its control characters escaped.
 
 use crate::render::escape_line;
-use crate::task_edit::{Changed, Edited};
+use crate::render_task_order::edit_lines;
+use crate::task_edit::Edited;
 use crate::task_hand::Handed;
 use std::fmt::Write as _;
 
@@ -22,19 +23,19 @@ fn shown(text: Option<&str>) -> String {
     format!("{}...", escape_line(&kept))
 }
 
-fn fields(changes: &[Changed]) -> String {
-    changes
-        .iter()
-        .map(|change| change.field)
-        .collect::<Vec<_>>()
-        .join(", ")
+fn fields(edited: &Edited) -> String {
+    let mut named: Vec<&str> = edited.changes.iter().map(|change| change.field).collect();
+    if !edited.added.is_empty() || !edited.dropped.is_empty() {
+        named.push("after");
+    }
+    named.join(", ")
 }
 
 /// What an edit says: a line with the task and the fields that changed, what each said before and says now, and the
 /// way to see the history.
 #[must_use]
 pub fn edited_report(edited: &Edited) -> String {
-    let mut text = format!("edited {} | {}\n", edited.id, fields(&edited.changes));
+    let mut text = format!("edited {} | {}\n", edited.id, fields(edited));
     for change in &edited.changes {
         let label = change.field.replace('-', " ");
         writeln!(
@@ -45,6 +46,7 @@ pub fn edited_report(edited: &Edited) -> String {
         )
         .ok();
     }
+    edit_lines(&mut text, &edited.added, &edited.dropped);
     writeln!(
         text,
         "see the whole history with: kioku history {}",

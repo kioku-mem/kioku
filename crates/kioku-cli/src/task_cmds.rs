@@ -6,8 +6,8 @@ use crate::session::{current_dir, locate_home, required_agent};
 use crate::task_args::TaskCommand;
 use crate::task_edit_args::NameArg;
 use kioku_core::render_task::{
-    closed_report, edited_report, handed_report, list_report, marked_line, opened_line,
-    show_report, taken_report, task_history_report,
+    closed_report, edited_report, handed_report, list_report, marked_line, moved_report,
+    opened_line, show_report, taken_report, task_history_report,
 };
 use kioku_core::search::Scope;
 use kioku_core::{
@@ -34,6 +34,7 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
         title,
         done_when,
         decision,
+        after,
     } = command
     else {
         return Ok(());
@@ -63,6 +64,7 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
             allow_alike: *new,
             done_when: done_when.as_deref(),
             decision: *decision,
+            after,
         },
     )?;
     say(out, &format!("{}\n", opened_line(&opened)))
@@ -175,6 +177,11 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
         TaskCommand::OpenIdea { .. } => open_idea(command, out),
         TaskCommand::Close { .. } => close_task(command, out),
         TaskCommand::List { .. } => list_tasks(command, out),
+        TaskCommand::Move(moving) => {
+            let (caller, mut store) = open_store()?;
+            let moved = store.move_task(&caller, &moving.task, &moving.to, &moving.reason)?;
+            say(out, &moved_report(&moved))
+        }
         TaskCommand::Take { task } => {
             let (caller, mut store) = open_store()?;
             let taken = store.take_task(&caller, task)?;
@@ -204,6 +211,8 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
             reason,
             done_when,
             decision,
+            after,
+            drop_after,
         } => {
             let (caller, mut store) = open_store()?;
             let edit = EditTask {
@@ -218,6 +227,8 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
                 reason,
                 done_when: done_when.as_deref(),
                 decision: *decision,
+                after,
+                drop_after,
             };
             say(out, &edited_report(&store.edit_task(&caller, task, &edit)?))
         }

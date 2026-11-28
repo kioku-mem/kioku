@@ -1,31 +1,50 @@
 //! The children of a task as `show` tells them.
 
+use crate::agent::AgentInfo;
 use crate::error::Result;
+use crate::task_order::{self, Waits};
 use crate::task_show::ChildView;
 use rusqlite::Connection;
 
 /// How many live children of a task are named.
 const CHILDREN_SHOWN: i64 = 10;
 
-/// The first live children of a task, and how many more it has.
-pub(crate) fn live(conn: &Connection, id: &str) -> Result<(Vec<ChildView>, usize)> {
-    let mut statement = conn.prepare(
-        "SELECT id, state, title, debt, stuck FROM task WHERE parent = ?1 AND state <> 'closed' ORDER BY id LIMIT ?2",
-    )?;
-    let children = statement
-        .query_map((id, CHILDREN_SHOWN), |found| {
+/// The live children of a task that the agent sees: an agent tied to some drawers sees only the children of those
+/// drawers, and the others are neither listed nor counted.
+pub(crate) fn children_of(
+    conn: &Connection,
+    agent: &AgentInfo,
+    id: &str,
+) -> Result<(Vec<ChildView>, usize)> {
+    let seen = if agent.drawers.is_empty() {
+        String::new()
+    } else {
+        let marks = vec!["?"; agent.drawers.len()].join(", ");
+        format!(" AND drawer IN ({marks})")
+    };
+    let mut args: Vec<rusqlite::types::Value> = vec![id.to_owned().into()];
+    args.extend(agent.drawers.iter().map(|drawer| drawer.clone().into()));
+    let mut statement = conn.prepare(&format!(
+        "SELECT id, state, title, debt, stuck FROM task WHERE parent = ?1 AND state <> 'closed'{seen} ORDER BY id LIMIT {CHILDREN_SHOWN}"
+    ))?;
+    let mut children = statement
+        .query_map(rusqlite::params_from_iter(&args), |found| {
             Ok(ChildView {
                 id: found.get(0)?,
                 state: found.get(1)?,
                 title: found.get(2)?,
                 debt: found.get(3)?,
                 stuck: found.get(4)?,
+                waits: Waits::default(),
             })
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
+    for child in children.iter_mut().filter(|child| child.state == "open") {
+        child.waits = task_order::waits(conn, agent, &child.id)?;
+    }
     let total: i64 = conn.query_row(
-        "SELECT count(*) FROM task WHERE parent = ?1 AND state <> 'closed'",
-        [id],
+        &format!("SELECT count(*) FROM task WHERE parent = ?1 AND state <> 'closed'{seen}"),
+        rusqlite::params_from_iter(&args),
         |found| found.get(0),
     )?;
     let shown = i64::try_from(children.len()).unwrap_or(i64::MAX);
@@ -60,6 +79,7 @@ pub(crate) fn closed_steps(
                 title: found.get(2)?,
                 debt: found.get(3)?,
                 stuck: found.get(4)?,
+                waits: Waits::default(),
             })
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;

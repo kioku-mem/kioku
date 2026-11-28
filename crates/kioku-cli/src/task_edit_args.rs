@@ -30,12 +30,14 @@ pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
             "done-when",
             "decision",
             "no-decision",
+            "after",
+            "drop-after",
         ],
         "edit",
     )?;
     let [id] = parsed.exactly(1, "edit <task>")? else {
         return Err(Failure::usage(
-            "usage: kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> | --no-name] [--done-when <text>] [--decision <memory> | --no-decision] --reason <why>, or kioku edit <task> --for <agent> --reason <why>",
+            "usage: kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> | --no-name] [--done-when <text>] [--decision <memory> | --no-decision] [--after <task>] [--drop-after <task>] --reason <why>, or kioku edit <task> --for <agent> --reason <why>",
         ));
     };
     let reason = crate::task_args::blank_reason(parsed, "say why the task is edited")?;
@@ -56,16 +58,19 @@ pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
     };
     let done_when = parsed.one("done-when")?;
     let decision = crate::task_decision_args::change(parsed)?;
+    let (after, drop_after) = (parsed.values("after"), parsed.values("drop-after"));
     let none = title.is_none()
         && why.is_none()
         && description.is_none()
         && name == NameArg::Keep
         && done_when.is_none()
-        && decision == DecisionChange::Keep;
+        && decision == DecisionChange::Keep
+        && after.is_empty()
+        && drop_after.is_empty();
     if let Some(to) = parsed.one("for")? {
         if !none {
             return Err(Failure::usage(
-                "--for hands the task over and goes alone: give --for <agent> with --reason, and change the title, the reason, the description, the name, the done-when or the memory in another command",
+                "--for hands the task over and goes alone: give --for <agent> with --reason, and change the title, the reason, the description, the name, the done-when, the memory or the order in another command",
             ));
         }
         return Ok(Command::Task(TaskCommand::Hand {
@@ -76,7 +81,7 @@ pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
     }
     if none {
         return Err(Failure::usage(
-            "there is nothing to change: give at least one of --title, --why, --description, --name (or --no-name to take the name away), --done-when or --decision (or --no-decision to take the memory away), or hand the task over with --for <agent>",
+            "there is nothing to change: give at least one of --title, --why, --description, --name (or --no-name to take the name away), --done-when, --decision (or --no-decision to take the memory away), --after or --drop-after, or hand the task over with --for <agent>",
         ));
     }
     Ok(Command::Task(TaskCommand::Edit {
@@ -88,5 +93,7 @@ pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
         reason,
         done_when,
         decision,
+        after,
+        drop_after,
     }))
 }

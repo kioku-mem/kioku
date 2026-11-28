@@ -4,6 +4,7 @@ use crate::args::Command;
 use crate::failure::Failure;
 use crate::parsed::Parsed;
 use crate::task_edit_args::NameArg;
+use crate::task_move_args::MoveArgs;
 use kioku_core::Looking;
 use kioku_core::render::escape_line;
 
@@ -22,6 +23,7 @@ pub enum TaskCommand {
         title: String,
         done_when: Option<String>,
         decision: Option<i64>,
+        after: Vec<String>,
     },
     /// Write down an idea.
     OpenIdea {
@@ -59,6 +61,8 @@ pub enum TaskCommand {
         reason: String,
         done_when: Option<String>,
         decision: kioku_core::DecisionChange,
+        after: Vec<String>,
+        drop_after: Vec<String>,
     },
     /// Hand a task over to another agent.
     Hand {
@@ -85,6 +89,8 @@ pub enum TaskCommand {
         task: String,
         missing: Option<String>,
     },
+    /// Move a task under another parent.
+    Move(MoveArgs),
 }
 
 pub(crate) fn task(command: TaskCommand) -> Command {
@@ -156,67 +162,6 @@ pub(crate) fn reopen(parsed: &Parsed) -> Result<Command, Failure> {
         task: id.clone(),
         reason,
     }))
-}
-
-pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(
-        &[
-            "open",
-            "active",
-            "parked",
-            "closed",
-            "by",
-            "drawer",
-            "all",
-            "limit",
-            "ideas",
-            "today",
-            "old-decision",
-        ],
-        "list",
-    )?;
-    parsed.exactly(0, "list")?;
-    let states: Vec<&'static str> = ["open", "active", "parked", "closed"]
-        .into_iter()
-        .filter(|state| parsed.flag(state))
-        .collect();
-    if states.len() > 1 {
-        return Err(Failure::usage(
-            "choose one of --open, --active, --parked and --closed, not several",
-        ));
-    }
-    let looking = looking(parsed, !states.is_empty())?;
-    let drawer = parsed.one("drawer")?;
-    let all = parsed.flag("all");
-    if all && drawer.is_some() {
-        return Err(Failure::usage(
-            "use --drawer to list one drawer or --all to list every drawer, not both",
-        ));
-    }
-    Ok(task(TaskCommand::List {
-        drawer,
-        all,
-        state: states.first().copied(),
-        by: parsed.one("by")?,
-        looking,
-        limit: parsed.limit(kioku_core::DEFAULT_LIST_LIMIT)?,
-        old_decision: parsed.flag("old-decision"),
-    }))
-}
-
-/// What a list is of: the work, only the ideas, or what was touched today, which goes alone or with the place.
-fn looking(parsed: &Parsed, has_state: bool) -> Result<Looking, Failure> {
-    let (ideas, today) = (parsed.flag("ideas"), parsed.flag("today"));
-    if today && (ideas || has_state || parsed.flag("by")) {
-        return Err(Failure::usage(
-            "--today goes alone, or with --drawer, --all and --limit: it does not go with --open, --active, --parked, --closed, --by or --ideas",
-        ));
-    }
-    Ok(match (ideas, today) {
-        (true, _) => Looking::Ideas,
-        (_, true) => Looking::Today,
-        _ => Looking::Work,
-    })
 }
 
 /// Whether text has the form of the id of a task: a drawer, a dash and four letters or digits.

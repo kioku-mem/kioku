@@ -5,7 +5,7 @@ use crate::failure::Failure;
 use crate::parsed::Parsed;
 use crate::task_args::{TaskCommand, task};
 
-const OPEN_USAGE: &str = "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] --why <why> [--] <title>, or kioku open [--drawer <id>] [--why <why>] --idea <text>";
+const OPEN_USAGE: &str = "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] [--after <task>] --why <why> [--] <title>, or kioku open [--drawer <id>] [--why <why>] --idea <text>";
 
 fn open_idea(parsed: &Parsed, mut ideas: Vec<String>) -> Result<Command, Failure> {
     let (Some(text), true) = (ideas.pop(), ideas.is_empty()) else {
@@ -31,6 +31,7 @@ fn open_idea(parsed: &Parsed, mut ideas: Vec<String>) -> Result<Command, Failure
         "description",
         "done-when",
         "decision",
+        "after",
     ] {
         if parsed.flag(other) {
             return Err(Failure::usage(format!(
@@ -64,6 +65,7 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
             "idea",
             "done-when",
             "decision",
+            "after",
         ],
         "open",
     )?;
@@ -99,5 +101,6 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
         title: title.clone(),
         done_when: parsed.one("done-when")?,
         decision,
+        after: parsed.values("after"),
     }))
 }

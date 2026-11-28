@@ -2,6 +2,7 @@
 //! out with its control characters escaped.
 
 use crate::render::escape_line;
+use crate::render_task_order::waits_suffix;
 use crate::task_decision::DecisionView;
 use crate::task_show::{ChildView, TaskView};
 use crate::task_stuck::Marked;
@@ -43,8 +44,8 @@ fn decision_lines(id: &str, decision: &DecisionView) -> String {
     text
 }
 
-/// A child of a task as a line of its card: its state, its title, whether it is a debt and, when it is stuck, what it
-/// lacks.
+/// A child of a task as a line of its card: its state, its title, whether it is a debt, what it lacks when it is stuck
+/// and what it waits for.
 pub(crate) fn child_line(child: &ChildView) -> String {
     let mut line = format!(
         "child {} | {} | {}",
@@ -58,6 +59,7 @@ pub(crate) fn child_line(child: &ChildView) -> String {
     if let Some(missing) = &child.stuck {
         write!(line, " | stuck: {}", escape_line(missing)).ok();
     }
+    line.push_str(&waits_suffix(&child.waits));
     line.push('\n');
     line
 }
