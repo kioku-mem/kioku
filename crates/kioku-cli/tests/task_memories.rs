@@ -321,11 +321,11 @@ fn a_memory_says_its_task_when_it_is_shown_and_found() -> TestResult {
         shown
             .stdout
             .lines()
-            .any(|line| line == format!("task: {fence}")),
+            .any(|line| line == format!("task {fence}")),
         "{shown:?}"
     );
     let loose = said(&sandbox, "bo", 0, &["show", "2"])?;
-    assert!(!loose.stdout.contains("task:"), "{loose:?}");
+    assert!(!loose.stdout.contains("task "), "{loose:?}");
     let found = said(&sandbox, "bo", 0, &["search", "primer"])?;
     let header = |number: &str| {
         found

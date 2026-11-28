@@ -185,7 +185,7 @@ pub fn memory_card(memory: &MemoryView, viewer: &str) -> String {
         memory.id, memory.state, memory.kind, memory.drawer, owner, memory.created_at
     );
     if let Some(task) = &memory.task {
-        writeln!(out, "task: {task}").ok();
+        writeln!(out, "task {task}").ok();
     }
     if let Some(commit) = &memory.commit_hash {
         writeln!(out, "commit: {commit}").ok();
