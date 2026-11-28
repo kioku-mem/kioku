@@ -38,6 +38,7 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
         done_when,
         decision,
         after,
+        for_owner,
     } = command
     else {
         return Ok(());
@@ -68,6 +69,7 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
             done_when: done_when.as_deref(),
             decision: *decision,
             after,
+            for_owner: *for_owner,
         },
     )?;
     say(out, &format!("{}\n", opened_line(&opened)))?;
@@ -122,6 +124,7 @@ fn close_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
         also,
         keep,
         keep_all,
+        ok,
     } = command
     else {
         return Ok(());
@@ -147,6 +150,7 @@ fn close_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
             also: &also,
             keep: &keep,
             keep_all: *keep_all,
+            ok: ok.as_deref(),
         },
     )?;
     say(out, &closed_report(&closed))
@@ -198,7 +202,13 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
         TaskCommand::List { .. } => list_tasks(command, out),
         TaskCommand::Move(moving) => {
             let (caller, mut store) = open_store()?;
-            let moved = store.move_task(&caller, &moving.task, &moving.to, &moving.reason)?;
+            let moved = store.move_task(
+                &caller,
+                &moving.task,
+                &moving.to,
+                &moving.reason,
+                moving.ok.as_deref(),
+            )?;
             say(out, &moved_report(&moved))?;
             rung::finish(out, &store, &moved.id, How::Fix)
         }
@@ -232,6 +242,7 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
             decision,
             after,
             drop_after,
+            ok,
         } => {
             let (caller, mut store) = open_store()?;
             let edit = EditTask {
@@ -248,19 +259,25 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
                 decision: *decision,
                 after,
                 drop_after,
+                ok: ok.as_deref(),
             };
             let edited = store.edit_task(&caller, task, &edit)?;
             say(out, &edited_report(&edited))?;
             rung::finish(out, &store, &edited.id, How::Touch)
         }
-        TaskCommand::Stuck { task, missing } => {
+        TaskCommand::Stuck { task, missing, ok } => {
             let (caller, mut store) = open_store()?;
-            let marked = store.mark_task(&caller, task, missing.as_deref())?;
+            let marked = store.mark_task(&caller, task, missing.as_deref(), ok.as_deref())?;
             say(out, &marked_line(&marked))
         }
-        TaskCommand::Hand { task, to, reason } => {
+        TaskCommand::Hand {
+            task,
+            to,
+            reason,
+            ok,
+        } => {
             let (caller, mut store) = open_store()?;
-            let handed = store.hand_task(&caller, task, to, reason)?;
+            let handed = store.hand_task(&caller, task, to, reason, ok.as_deref())?;
             say(out, &handed_report(&handed))?;
             rung::release(out, &store, &handed.id, &handed.to)
         }

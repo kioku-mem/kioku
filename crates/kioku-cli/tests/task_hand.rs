@@ -284,9 +284,11 @@ fn a_personal_task_is_handed_over_only_with_permission_on_both_sides() -> TestRe
             "edit",
             &personal,
             "--for",
-            "pat",
+            "owner",
             "--reason",
             "The owner takes it",
+            "--ok",
+            "Let him have it",
         ],
     )?;
     Ok(())

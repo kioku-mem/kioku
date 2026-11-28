@@ -96,6 +96,7 @@ impl Store {
             debt: false,
             idea: true,
             after: Vec::new(),
+            for_owner: false,
         })
     }
 }

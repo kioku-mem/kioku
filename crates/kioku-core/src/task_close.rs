@@ -1,11 +1,12 @@
 //! Closing a task, with what happens to its children, and reopening it.
 
+use crate::agent::{AgentInfo, AgentKind};
 use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::render::escape_line;
 use crate::task::{self, MAX_REASON_BYTES, Step, TaskRow};
 use crate::task_close_place::check_place;
-use crate::{task_door, task_proof};
+use crate::{task_owner, task_owner_close, task_proof};
 use rusqlite::Connection;
 use std::path::Path;
 
@@ -39,6 +40,8 @@ pub struct CloseTask<'a> {
     pub keep: &'a [&'a str],
     /// Whether every step that the stop names stays alive.
     pub keep_all: bool,
+    /// The phrase of the owner that closes a task that waits for him, kept as the proof, when there is one.
+    pub ok: Option<&'a str>,
 }
 
 /// What closing did.
@@ -56,6 +59,8 @@ pub struct Closed {
     pub moved_to: Option<String>,
     /// The steps that closed together with the task.
     pub also: Vec<String>,
+    /// The number of the decision that keeps the phrase of the owner, when one was given.
+    pub phrase: Option<i64>,
 }
 
 struct Live {
@@ -63,6 +68,7 @@ struct Live {
     state: String,
     holder: Option<String>,
     title: String,
+    for_owner: bool,
 }
 
 fn live_below(conn: &Connection, id: &str, all: bool) -> Result<Vec<Live>> {
@@ -72,7 +78,7 @@ fn live_below(conn: &Connection, id: &str, all: bool) -> Result<Vec<Live>> {
              UNION ALL \
              SELECT t.id, b.depth + 1 FROM task AS t JOIN below AS b ON t.parent = b.id \
              WHERE t.state <> 'closed' AND ?2 = 1) \
-         SELECT t.id, t.state, t.holder, t.title FROM below AS b JOIN task AS t ON t.id = b.id \
+         SELECT t.id, t.state, t.holder, t.title, t.for_owner FROM below AS b JOIN task AS t ON t.id = b.id \
          ORDER BY b.depth DESC, t.id",
     )?;
     let found = statement
@@ -82,6 +88,7 @@ fn live_below(conn: &Connection, id: &str, all: bool) -> Result<Vec<Live>> {
                 state: row.get(1)?,
                 holder: row.get(2)?,
                 title: row.get(3)?,
+                for_owner: row.get(4)?,
             })
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -106,6 +113,21 @@ fn refuse_children(row: &TaskRow, children: &[Live]) -> Error {
         id = row.id,
         names = names(children)
     ))
+}
+
+/// An agent does not pass on, with the mother, a live child that waits for the owner: moving it needs his phrase.
+fn owner_children(info: &AgentInfo, children: &[Live], mother: &str, place: &str) -> Option<Error> {
+    if info.kind != AgentKind::Agent {
+        return None;
+    }
+    let waiting: Vec<&Live> = children.iter().filter(|child| child.for_owner).collect();
+    let first = waiting.first()?;
+    let names: Vec<&str> = waiting.iter().map(|child| child.id.as_str()).collect();
+    Some(Error::Refused(format!(
+        "the children of {mother} include tasks that wait for the owner ({}), and an agent does not pass those on with --children-to; nothing was closed or moved; move each first with `kioku move {} --to {place} --reason <why> --ok \"<what the owner said>\"`, or let the owner close {mother}",
+        names.join(", "),
+        first.id
+    )))
 }
 
 fn held_children(caller: &str, children: &[Live]) -> Option<Error> {
@@ -146,13 +168,19 @@ impl Store {
         if row.state == "closed" {
             return Err(task::closed(&row));
         }
-        if let Some(holder) = row.holder.as_deref().filter(|holder| *holder != caller) {
+        task_owner::check_applies(&row, close.ok)?;
+        if let Some(holder) = row
+            .holder
+            .as_deref()
+            .filter(|holder| *holder != caller && !row.for_owner)
+        {
             return Err(task::held_by(&row.id, holder));
         }
         let proof = close
             .proof
             .map(|raw| task_proof::classify(&tx, &info, raw, close.dir))
             .transpose()?;
+        task_owner_close::gate(&tx, &info, &row, close, proof.as_deref())?;
         crate::repo_commit::check_close(&tx, &home, &row, close.result, proof.as_deref())?;
         let together =
             crate::task_close_plan::plan(&tx, &info, &row, close, (&home, proof.as_deref()))?;
@@ -164,6 +192,7 @@ impl Store {
             moved: Vec::new(),
             moved_to: None,
             also: Vec::new(),
+            phrase: None,
         };
         let mut reason = close.reason.to_owned();
         let mut moved_to = None;
@@ -202,10 +231,21 @@ impl Store {
                     ))
                 })?;
                 check_place(&tx, &row, &target)?;
+                if let Some(refusal) = owner_children(&info, &children, &row.id, &target.id) {
+                    return Err(refusal);
+                }
                 done.moved = ids(&children);
                 moved_to = Some(target.id);
             }
         }
+        done.phrase = close
+            .ok
+            .map(|text| task_owner::keep(&tx, caller, &row, text, false))
+            .transpose()?;
+        let proof = done
+            .phrase
+            .map(|number| format!("memory #{number}"))
+            .or(proof);
         Step {
             result: Some(close.result),
             reason: Some(&reason),
@@ -219,52 +259,5 @@ impl Store {
             together.close_together(&tx, caller, &row.id, close.reason, proof.as_deref())?;
         tx.commit()?;
         Ok(done)
-    }
-
-    /// Reopens a closed task for the agent who closed it: it is open, nobody holds it, and what its closing and
-    /// its parking left on it no longer shows. The history keeps all of it.
-    ///
-    /// # Errors
-    /// Returns an error when the reason is not allowed, the task is not closed, was closed by another agent, or
-    /// another live task is the same.
-    pub fn reopen_task(&mut self, caller: &str, token: &str, reason: &str) -> Result<String> {
-        task::check_text("reason (--reason)", reason, MAX_REASON_BYTES)?;
-        let (tx, info) = task::begin(self, caller, "reopen")?;
-        let row = task::find(&tx, &info, token)?;
-        task::check_may_write(&tx, &info, &row)?;
-        if row.state != "closed" {
-            return Err(Error::Refused(format!(
-                "task {} is not closed (it is {}); if you want to work on it, `kioku take {}`",
-                row.id, row.state, row.id
-            )));
-        }
-        if let Some(closer) = row.holder.as_deref().filter(|closer| *closer != caller) {
-            return Err(Error::Refused(format!(
-                "task {id} was closed by {closer}, and only the one who closed a task reopens it; open a new task under it with `kioku open --parent {id} --why <why> <title>`",
-                id = row.id,
-                closer = escape_line(closer)
-            )));
-        }
-        let found = task_door::twin(
-            &tx,
-            &row.drawer,
-            row.parent.as_deref(),
-            &row.title,
-            row.idea,
-            None,
-        )?;
-        if let Some(twin) = found {
-            return Err(Error::Refused(format!(
-                "the same task is already alive: {twin}; take it with `kioku take {twin}` instead of reopening {}",
-                row.id
-            )));
-        }
-        Step {
-            reason: Some(reason),
-            ..Step::new(&row.id, caller, "reopen")
-        }
-        .write(&tx)?;
-        tx.commit()?;
-        Ok(row.id)
     }
 }

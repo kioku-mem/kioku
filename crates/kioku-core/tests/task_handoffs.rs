@@ -124,6 +124,11 @@ fn a_handing_over_that_breaks_a_rule_is_refused() -> TestResult {
         &hand("home-bbbb", "ana", "bo", "Closed"),
         "kioku reopen",
     );
+    // giving a task to the owner needs his phrase: a decision of the task, the newest memory, linked to the change
+    conn.execute_batch(
+        "INSERT INTO memory (drawer, task, kind, title, body, owner) VALUES ('personal', 'personal-cccc', 'decision', 'Take it', 'The owner takes it', 'kai');
+         INSERT INTO owner_phrase (task, agent, memory) VALUES ('personal-cccc', 'kai', (SELECT max(id) FROM memory))",
+    )?;
     conn.execute_batch(&hand("personal-cccc", "kai", "pat", "The owner takes over"))?;
     assert_eq!(scalar(&conn, "SELECT count(*) FROM task_handoff")?, "2");
     assert_eq!(scalar(&conn, "SELECT count(*) FROM task_note")?, "2");

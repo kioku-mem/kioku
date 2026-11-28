@@ -67,9 +67,14 @@ pub(crate) fn child_line(child: &ChildView) -> String {
 /// What marking a task says: one line that names the task and what it lacks, or that the mark is gone.
 #[must_use]
 pub fn marked_line(marked: &Marked) -> String {
+    let proof = crate::render_task_edit::proof_line(marked.phrase);
     match &marked.missing {
-        Some(text) => format!("stuck {} | missing: {}\n", marked.id, escape_line(text)),
-        None => format!("unstuck {}\n", marked.id),
+        Some(text) => format!(
+            "stuck {} | missing: {}\n{proof}",
+            marked.id,
+            escape_line(text)
+        ),
+        None => format!("unstuck {}\n{proof}", marked.id),
     }
 }
 

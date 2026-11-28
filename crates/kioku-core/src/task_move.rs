@@ -10,6 +10,7 @@ use crate::render::escape_line;
 use crate::task::{self, MAX_REASON_BYTES, TaskRow};
 use crate::task_close_place::is_inside;
 use crate::task_order_rules::check_work;
+use crate::task_owner;
 use crate::task_words;
 use rusqlite::Connection;
 
@@ -24,6 +25,8 @@ pub struct Moved {
     pub to: String,
     /// The drawer of the task and the drawer of its new parent, when they are not the same drawer.
     pub across: Option<(String, String)>,
+    /// The number of the decision that keeps the phrase of the owner, when one was given.
+    pub phrase: Option<i64>,
 }
 
 pub(crate) fn is_personal(conn: &Connection, drawer: &str) -> Result<bool> {
@@ -52,7 +55,11 @@ fn check_task(row: &TaskRow, caller: &str) -> Result<()> {
     if row.state == "closed" {
         return Err(task::closed(row));
     }
-    match row.holder.as_deref().filter(|holder| *holder != caller) {
+    match row
+        .holder
+        .as_deref()
+        .filter(|holder| *holder != caller && !row.for_owner)
+    {
         Some(holder) => Err(task::held_by(&row.id, holder)),
         None => Ok(()),
     }
@@ -127,6 +134,7 @@ impl Store {
         token: &str,
         to: &str,
         reason: &str,
+        ok: Option<&str>,
     ) -> Result<Moved> {
         task::check_text("reason for the move (--reason)", reason, MAX_REASON_BYTES)?;
         let (tx, info) = task::begin(self, caller, "move")?;
@@ -144,11 +152,14 @@ impl Store {
         )?;
         check_drawers(&tx, &info, &row, &mother)?;
         check_task(&row, caller)?;
+        task_owner::check_phrase_given(&info, &row, ok, "moving it (--to)")?;
         check_parent(&tx, &row, &mother)?;
+        let phrase = task_owner::keep_given(&tx, caller, &row, ok)?;
         tx.execute(
             "INSERT INTO task_move (task, agent, to_parent, reason) VALUES (?1, ?2, ?3, ?4)",
             (&row.id, caller, &mother.id, reason),
         )?;
+        task_owner::seal(&tx, phrase)?;
         tx.commit()?;
         let across = (row.drawer != mother.drawer).then_some((row.drawer, mother.drawer));
         Ok(Moved {
@@ -156,6 +167,7 @@ impl Store {
             from: row.parent,
             to: mother.id,
             across,
+            phrase,
         })
     }
 }

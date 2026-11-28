@@ -98,6 +98,10 @@ pub struct TaskView {
     pub folded_steps: usize,
     /// The tasks it goes after and what it waits for.
     pub order: OrderView,
+    /// Whether it waits for the owner of the house.
+    pub for_owner: bool,
+    /// The disputes that name a memory of the task.
+    pub disputes: crate::dispute::Disputes,
 }
 
 fn notes_of(conn: &Connection, row: &TaskRow) -> Result<Vec<NoteView>> {
@@ -174,7 +178,10 @@ impl Store {
             0
         };
         let order = task_order::view(&self.conn, &agent, &row)?;
+        let disputes = crate::dispute::of_task(&self.conn, &agent, &row.id)?;
         Ok(TaskView {
+            disputes,
+            for_owner: row.for_owner,
             closed_steps,
             more_closed_steps,
             folded_steps,

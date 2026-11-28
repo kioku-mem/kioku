@@ -72,6 +72,12 @@ pub enum Command {
     },
     /// Show a memory.
     Show { number: i64 },
+    /// Put two memories that clash to the owner of the house.
+    Dispute {
+        first: i64,
+        second: i64,
+        why: Option<String>,
+    },
     /// Replace memories with a new one.
     Supersede {
         numbers: Vec<i64>,
@@ -241,6 +247,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("admin") => admin_args::admin(&parsed),
         Some("save") => save_command(&parsed),
         Some("show") => show_command(&parsed),
+        Some("dispute") => crate::dispute::parse(&parsed),
         Some("supersede") => memory_args::supersede(&parsed),
         Some("adopt") => memory_args::adopt(&parsed),
         Some("link") => memory_args::link(&parsed),

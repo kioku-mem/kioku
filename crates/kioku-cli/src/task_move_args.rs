@@ -14,13 +14,15 @@ pub struct MoveArgs {
     pub to: String,
     /// Why it moves.
     pub reason: String,
+    /// The phrase of the owner, when the task waits for him.
+    pub ok: Option<String>,
 }
 
 pub(crate) fn mv(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&["to", "reason"], "move")?;
+    parsed.allow(&["to", "reason", "ok"], "move")?;
     let [id] = parsed.exactly(1, "move <task>")? else {
         return Err(Failure::usage(
-            "usage: kioku move <task> --to <parent task> --reason <why>",
+            "usage: kioku move <task> --to <parent task> --reason <why> [--ok <phrase>]",
         ));
     };
     let to = parsed
@@ -36,5 +38,6 @@ pub(crate) fn mv(parsed: &Parsed) -> Result<Command, Failure> {
         task: id.clone(),
         to,
         reason,
+        ok: crate::task_args::phrase(parsed)?,
     })))
 }

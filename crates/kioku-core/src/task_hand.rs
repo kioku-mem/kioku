@@ -1,11 +1,12 @@
 //! Handing a task over to another agent: it is not closed and no other is opened; it comes parked for the receiver
 //! with a note that says whose it was and why.
 
-use crate::agent::AgentKind;
+use crate::agent::{AgentInfo, AgentKind};
 use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::render::escape_line;
 use crate::task::{self, MAX_REASON_BYTES, TaskRow};
+use crate::task_owner;
 use rusqlite::Connection;
 
 /// What handing a task over did.
@@ -17,6 +18,10 @@ pub struct Handed {
     pub from: Option<String>,
     /// The agent that holds it now.
     pub to: String,
+    /// Whether the task waits for the owner now.
+    pub for_owner: bool,
+    /// The number of the decision that keeps the phrase of the owner, when one was given.
+    pub phrase: Option<i64>,
 }
 
 fn agents(conn: &Connection) -> Result<String> {
@@ -27,9 +32,32 @@ fn agents(conn: &Connection) -> Result<String> {
     Ok(names.join(", "))
 }
 
+/// Where the task goes when `--for owner` says the word that names the owner of the house.
+const OWNER_WORD: &str = "owner";
+
+/// Refuses a handing over that would not be the way of an owner task: the owner is given a task with the word
+/// `owner`, never with his name; only a task that nobody holds goes to him.
+fn check_owner_way(row: &TaskRow, receiver: &AgentInfo, word: bool) -> Result<()> {
+    if receiver.kind == AgentKind::Owner && !word {
+        return Err(Error::Refused(format!(
+            "the owner is given a task with --for owner, not with the name of the owner; `kioku edit {} --for owner --reason <why> --ok <phrase>`",
+            row.id
+        )));
+    }
+    let held = row.holder.is_some() && row.state != "closed" && !row.for_owner;
+    if receiver.kind == AgentKind::Owner && held {
+        return Err(Error::Refused(format!(
+            "task {id} is held by {holder}, and only a task that nobody holds goes to the owner; open a task under it for the owner with `kioku open --parent {id} --for owner --why <why> <title>`",
+            id = row.id,
+            holder = escape_line(row.holder.as_deref().unwrap_or_default())
+        )));
+    }
+    Ok(())
+}
+
 /// Refuses a receiver that is not an agent that can hold the task: it must be registered, not a worker, allowed to
 /// write in the drawer of the task, and not the one that holds it already.
-fn check_receiver(conn: &Connection, row: &TaskRow, to: &str) -> Result<()> {
+fn check_receiver(conn: &Connection, row: &TaskRow, to: &str) -> Result<AgentInfo> {
     let Some(receiver) = crate::agent::load(conn, to)? else {
         return Err(Error::Refused(format!(
             "'{}' is not an agent; the agents are: {}",
@@ -51,7 +79,7 @@ fn check_receiver(conn: &Connection, row: &TaskRow, to: &str) -> Result<()> {
             row.id
         )));
     }
-    Ok(())
+    Ok(receiver)
 }
 
 impl Store {
@@ -68,6 +96,7 @@ impl Store {
         token: &str,
         to: &str,
         reason: &str,
+        ok: Option<&str>,
     ) -> Result<Handed> {
         task::check_text(
             "reason for the handing over (--reason)",
@@ -80,16 +109,38 @@ impl Store {
         if row.state == "closed" {
             return Err(task::closed(&row));
         }
-        check_receiver(&tx, &row, to)?;
+        let word = to == OWNER_WORD;
+        let to = if word {
+            task_owner::owner_name(&tx)?
+        } else {
+            to.to_owned()
+        };
+        let receiver = check_receiver(&tx, &row, &to)?;
+        check_owner_way(&row, &receiver, word)?;
+        let to_owner = receiver.kind == AgentKind::Owner;
+        if row.for_owner || to_owner {
+            let what = if to_owner {
+                "giving it to the owner"
+            } else {
+                "taking it from the owner"
+            };
+            task_owner::need_phrase(&info, &row, ok, what)?;
+        } else {
+            task_owner::check_applies(&row, ok)?;
+        }
+        let phrase = task_owner::keep_given(&tx, caller, &row, ok)?;
         tx.execute(
             "INSERT INTO task_handoff (task, agent, to_agent, reason) VALUES (?1, ?2, ?3, ?4)",
-            (&row.id, caller, to, reason),
+            (&row.id, caller, &to, reason),
         )?;
+        task_owner::seal(&tx, phrase)?;
         tx.commit()?;
         Ok(Handed {
             id: row.id,
             from: row.holder,
-            to: to.to_owned(),
+            to,
+            for_owner: to_owner,
+            phrase,
         })
     }
 }

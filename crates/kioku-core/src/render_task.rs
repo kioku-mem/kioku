@@ -18,6 +18,9 @@ use std::fmt::Write as _;
 /// The most letters of a line of a list.
 pub const LINE_LETTERS: usize = 300;
 
+/// What the line of a task that waits for the owner ends with.
+const OWNER_MARK: &str = " | for owner";
+
 /// The one line that says where an opened task fell.
 #[must_use]
 pub fn opened_line(opened: &Opened) -> String {
@@ -26,6 +29,9 @@ pub fn opened_line(opened: &Opened) -> String {
             "opened {} | drawer {} | parked | idea",
             opened.id, opened.drawer
         );
+    }
+    if opened.for_owner {
+        return owner_line(opened);
     }
     let mut line = format!("opened {} | drawer {} | open", opened.id, opened.drawer);
     if opened.debt {
@@ -42,14 +48,33 @@ pub fn opened_line(opened: &Opened) -> String {
     line
 }
 
+/// The answer for a task of the owner: the first line is always the same, and where it hangs and what it goes after
+/// come under it.
+fn owner_line(opened: &Opened) -> String {
+    let mut text = format!(
+        "opened {} | drawer {} | parked | for owner\n",
+        opened.id, opened.drawer
+    );
+    if let Some(parent) = &opened.parent {
+        writeln!(text, "child of {parent}").ok();
+    }
+    text.pop();
+    text
+}
+
+/// Cuts a line to `room` letters; what does not fit is replaced by three dots.
+fn fit(line: &str, room: usize) -> String {
+    if line.chars().count() <= room {
+        return line.to_owned();
+    }
+    let kept: String = line.chars().take(room.saturating_sub(3)).collect();
+    format!("{kept}...")
+}
+
 /// Cuts a line to the most letters a line may have; what does not fit is replaced by three dots.
 #[must_use]
 pub fn cut_line(line: &str) -> String {
-    if line.chars().count() <= LINE_LETTERS {
-        return line.to_owned();
-    }
-    let kept: String = line.chars().take(LINE_LETTERS.saturating_sub(3)).collect();
-    format!("{kept}...")
+    fit(line, LINE_LETTERS)
 }
 
 fn standing(line: &TaskLine) -> Option<String> {
@@ -95,13 +120,19 @@ pub fn task_line(line: &TaskLine, mark: Option<&str>, with_drawer: bool) -> Stri
         parts.push("debt".to_owned());
     }
     parts.extend(newest(line));
-    cut_line(&parts.join(" | "))
+    let joined = parts.join(" | ");
+    if line.for_owner {
+        let room = LINE_LETTERS.saturating_sub(OWNER_MARK.chars().count());
+        return format!("{}{OWNER_MARK}", fit(&joined, room));
+    }
+    cut_line(&joined)
 }
 
 /// What closing says: one line, and under it what happened to the children.
 #[must_use]
 pub fn closed_report(closed: &Closed) -> String {
     let mut text = format!("closed {} ({})\n", closed.id, closed.result);
+    text.push_str(&crate::render_task_edit::proof_line(closed.phrase));
     for child in &closed.closed {
         writeln!(text, "child {child}: closed (abandoned)").ok();
     }
@@ -122,6 +153,10 @@ pub fn task_card(view: &TaskView) -> String {
     let mut text = format!("{} | {}\n", view.id, escape_line(&view.title));
     writeln!(text, "state: {}", view.state).ok();
     writeln!(text, "drawer: {}", view.drawer).ok();
+    if let (true, Some(holder)) = (view.for_owner, &view.holder) {
+        writeln!(text, "for owner: {}", escape_line(holder)).ok();
+    }
+    text.push_str(&crate::render_dispute::dispute_lines(&view.disputes));
     writeln!(text, "why: {}", escape_line(&view.why)).ok();
     if let Some(name) = &view.name {
         writeln!(text, "name: {}", escape_line(name)).ok();

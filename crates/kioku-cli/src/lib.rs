@@ -5,6 +5,7 @@ mod admin_args;
 mod args;
 mod brief;
 mod describe;
+mod dispute;
 mod failure;
 mod hash_hint;
 mod health;
@@ -89,6 +90,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
             input,
             out,
         ),
+        Command::Dispute { first, second, why } => dispute::run(first, second, why.as_deref(), out),
         Command::Adopt { number } => replace::adopt(number, out),
         Command::Link { first, second } => replace::link(first, second, out),
         Command::History { number } => replace::history(number, out),

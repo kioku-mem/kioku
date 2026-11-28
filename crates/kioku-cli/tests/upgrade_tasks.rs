@@ -33,7 +33,7 @@ fn a_house_of_the_previous_piece_gets_tasks_and_keeps_its_history() -> TestResul
     let events = "SELECT group_concat(id || action || coalesce(memory, '-') || coalesce(detail, ''), ';') FROM (SELECT * FROM event ORDER BY id)";
     let before: String = sandbox.raw()?.query_row(events, [], |row| row.get(0))?;
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 15\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 16\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     for table in ["task", "task_step", "task_note"] {
         let found: i64 = raw.query_row(

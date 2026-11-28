@@ -4,7 +4,7 @@
 use crate::failure::Failure;
 use crate::notes::say;
 use crate::nucleus_disk::Folder;
-use crate::session::declared_session;
+use crate::session::{declared_session, required_agent};
 use kioku_core::Store;
 use std::io::Write;
 
@@ -17,8 +17,8 @@ pub(crate) enum How {
     Fix,
 }
 
-/// Notes the task as the rung of the session of the caller. Without a session nothing is written, and an idea is
-/// never a rung. A rung that cannot be kept never fails the command that worked: it is said in a note.
+/// Notes the task as the rung of the session of the caller. Without a session nothing is written, and an idea, or a task that waits for the owner and the caller
+/// does not hold, is never a rung. A rung that cannot be kept never fails the command that worked: it is said in a note.
 ///
 /// # Errors
 /// Returns the failure of writing the output.
@@ -32,6 +32,14 @@ pub(crate) fn finish(
         return Ok(());
     };
     if store.is_idea(task).unwrap_or(false) {
+        return Ok(());
+    }
+    // a task that the owner holds is not where a session goes: the session never took it
+    if let Ok(caller) = required_agent()
+        && store
+            .is_owner_task_of_another(task, &caller)
+            .unwrap_or(false)
+    {
         return Ok(());
     }
     let told = match Folder::of(store.home()) {

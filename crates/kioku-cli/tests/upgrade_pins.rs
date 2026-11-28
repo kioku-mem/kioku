@@ -61,7 +61,7 @@ fn a_house_of_the_previous_piece_gets_pins_and_questions_and_keeps_its_events() 
         .query_row("SELECT max(id) FROM event", [], |row| row.get(0))?;
     assert!(last > 10, "the old house has its history: {before}");
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 15\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 16\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     let kept: String = raw.query_row(EVENTS, [], |row| row.get(0))?;
     assert_eq!(kept, before);

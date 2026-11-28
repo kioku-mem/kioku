@@ -17,12 +17,13 @@ pub(crate) fn close(parsed: &Parsed) -> Result<Command, Failure> {
             "also",
             "keep",
             "keep-all",
+            "ok",
         ],
         "close",
     )?;
     let [id] = parsed.exactly(1, "close <task>")? else {
         return Err(Failure::usage(
-            "usage: kioku close <task> --done --proof <proof> --reason <why> [--also <step>]... [--keep <step>]... [--keep-all], or kioku close <task> --abandoned --reason <why>",
+            "usage: kioku close <task> --done --proof <proof> --reason <why> [--also <step>]... [--keep <step>]... [--keep-all], or kioku close <task> --abandoned --reason <why>, or kioku close <task> --done|--abandoned --reason <why> --ok <phrase> for a task that waits for the owner",
         ));
     };
     let done = match (parsed.flag("done"), parsed.flag("abandoned")) {
@@ -36,9 +37,15 @@ pub(crate) fn close(parsed: &Parsed) -> Result<Command, Failure> {
     };
     let reason = blank_reason(parsed, "say why the task is closed")?;
     let proof = parsed.one("proof")?;
-    if done && proof.as_deref().is_none_or(|text| text.trim().is_empty()) {
+    let ok = crate::task_args::phrase(parsed)?;
+    if ok.is_some() && proof.is_some() {
         return Err(Failure::usage(
-            "--proof is required to close a task as done: a commit hash, the number of a memory, or the path of a file that exists",
+            "--ok and --proof do not go together: --ok keeps the phrase of the owner as the proof of the closing",
+        ));
+    }
+    if done && ok.is_none() && proof.as_deref().is_none_or(|text| text.trim().is_empty()) {
+        return Err(Failure::usage(
+            "--proof is required to close a task as done: a commit hash, the number of a memory, or the path of a file that exists; a task that waits for the owner is closed with the phrase of the owner, --ok <phrase>",
         ));
     }
     let close_children = parsed.flag("close-children");
@@ -60,5 +67,6 @@ pub(crate) fn close(parsed: &Parsed) -> Result<Command, Failure> {
         also: parsed.values("also"),
         keep: parsed.values("keep"),
         keep_all: parsed.flag("keep-all"),
+        ok,
     }))
 }

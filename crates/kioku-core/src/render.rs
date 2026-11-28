@@ -240,6 +240,7 @@ pub fn memory_card(memory: &MemoryView, viewer: &str) -> String {
     if let Some(paper) = &memory.pinned {
         writeln!(out, "lives in: {}", escape_line(paper)).ok();
     }
+    out.push_str(&crate::render_dispute::dispute_lines(&memory.disputes));
     writeln!(out, "title: {}", escape_line(&memory.title)).ok();
     out.push_str("body:\n");
     out.push_str(&quote_body(&memory.body));
