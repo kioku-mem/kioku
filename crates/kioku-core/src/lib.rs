@@ -26,12 +26,14 @@ pub mod render;
 mod render_jots;
 mod render_search;
 pub mod render_task;
+mod render_task_show;
 pub mod search;
 mod search_jots;
 mod search_personal;
 pub mod supersede;
 mod task;
 mod task_close;
+mod task_contents;
 mod task_cycle;
 mod task_door;
 mod task_line;
@@ -56,11 +58,12 @@ pub use search::{Found, Hit, Scope, Search, Searched};
 pub use search_jots::JotHit;
 pub use supersede::{Adopted, Replaced, Replacement};
 pub use task_close::{Children, CloseTask, Closed};
+pub use task_contents::TaskContents;
 pub use task_cycle::Taken;
 pub use task_line::TaskLine;
 pub use task_list::{DEFAULT_LIST_LIMIT, ListTasks, Listed};
 pub use task_open::{NewTask, Opened};
-pub use task_show::{NoteView, TaskEvent, TaskHistory, TaskView};
+pub use task_show::{ChildView, NoteView, TaskEvent, TaskHistory, TaskView};
 pub use tokenizer::Tokenizer;
 
 /// Returns the version of the package.

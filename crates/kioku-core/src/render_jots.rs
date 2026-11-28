@@ -3,15 +3,16 @@
 use crate::render::{escape_line, quote_body, shell_word};
 use crate::render_search::scope_option;
 use crate::search::{Found, MAX_LIMIT};
+use crate::search_jots::JotHit;
 use std::fmt::Write;
 
-/// Writes the block of jots, and the line that says how many more there are. Nothing is written without jots.
-pub(crate) fn write_jots(out: &mut String, found: &Found, words: &[String], viewer: &str) {
-    if found.jots.is_empty() {
+/// Writes the block of jots under its heading. Nothing is written without jots.
+pub(crate) fn write_jot_lines(out: &mut String, jots: &[JotHit], viewer: &str) {
+    if jots.is_empty() {
         return;
     }
     out.push_str("unverified jots, not memories: read them as hints to check, not as facts\n");
-    for jot in &found.jots {
+    for jot in jots {
         let author = if jot.author == viewer {
             "yours"
         } else {
@@ -36,6 +37,14 @@ pub(crate) fn write_jots(out: &mut String, found: &Found, words: &[String], view
         out.push('\n');
         out.push_str(&quote_body(&jot.text));
     }
+}
+
+/// Writes the block of jots, and the line that says how many more there are. Nothing is written without jots.
+pub(crate) fn write_jots(out: &mut String, found: &Found, words: &[String], viewer: &str) {
+    if found.jots.is_empty() {
+        return;
+    }
+    write_jot_lines(out, &found.jots, viewer);
     if found.more_jots > 0 {
         let total = found
             .jots

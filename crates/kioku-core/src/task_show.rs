@@ -3,6 +3,7 @@
 use crate::connection::Store;
 use crate::error::Result;
 use crate::task::{self, TaskRow};
+use crate::task_contents::{self, TaskContents};
 use rusqlite::{Connection, OptionalExtension};
 use std::fmt::Write as _;
 
@@ -20,6 +21,19 @@ pub struct NoteView {
     pub at: String,
     /// What it says.
     pub text: String,
+}
+
+/// A live child of a task.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ChildView {
+    /// The id.
+    pub id: String,
+    /// `open`, `active` or `parked`.
+    pub state: String,
+    /// The title.
+    pub title: String,
+    /// Whether it is a debt.
+    pub debt: bool,
 }
 
 /// A task as `show` tells it.
@@ -51,8 +65,12 @@ pub struct TaskView {
     pub close_reason: Option<String>,
     /// The id and the title of its parent.
     pub parent: Option<(String, String)>,
-    /// Its live children, as ids.
-    pub children: Vec<String>,
+    /// Its live children, the first ones.
+    pub children: Vec<ChildView>,
+    /// How many live children it has that are not listed.
+    pub more_children: usize,
+    /// What it holds: its memories and its jots.
+    pub contents: TaskContents,
     /// Its newest notes, the oldest of them first.
     pub notes: Vec<NoteView>,
     /// How many notes it has that show, those that are not listed too.
@@ -103,6 +121,32 @@ fn notes_of(conn: &Connection, row: &TaskRow) -> Result<Vec<NoteView>> {
     Ok(notes)
 }
 
+fn children_of(conn: &Connection, id: &str) -> Result<(Vec<ChildView>, usize)> {
+    let mut statement = conn.prepare(
+        "SELECT id, state, title, debt FROM task WHERE parent = ?1 AND state <> 'closed' ORDER BY id LIMIT ?2",
+    )?;
+    let children = statement
+        .query_map((id, CHILDREN_SHOWN), |found| {
+            Ok(ChildView {
+                id: found.get(0)?,
+                state: found.get(1)?,
+                title: found.get(2)?,
+                debt: found.get(3)?,
+            })
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let total: i64 = conn.query_row(
+        "SELECT count(*) FROM task WHERE parent = ?1 AND state <> 'closed'",
+        [id],
+        |found| found.get(0),
+    )?;
+    let shown = i64::try_from(children.len()).unwrap_or(i64::MAX);
+    Ok((
+        children,
+        usize::try_from(total.saturating_sub(shown)).unwrap_or(0),
+    ))
+}
+
 fn reopened(conn: &Connection, row: &TaskRow) -> Result<Option<(String, String, String)>> {
     Ok(conn
         .query_row(
@@ -146,11 +190,12 @@ fn event_detail(
 }
 
 impl Store {
-    /// Reads a task for `caller`. Reading does not take it.
+    /// Reads a task for `caller`, with what it holds; `all` adds the memories that no longer count. Reading does
+    /// not take it.
     ///
     /// # Errors
     /// Returns an error when the caller is not registered or the task does not exist.
-    pub fn view_task(&self, caller: &str, token: &str) -> Result<TaskView> {
+    pub fn view_task(&self, caller: &str, token: &str, all: bool) -> Result<TaskView> {
         let agent = self.agent(caller)?;
         let row = task::find(&self.conn, &agent, token)?;
         let parent = match &row.parent {
@@ -163,13 +208,8 @@ impl Store {
                 .map(|title| (id.clone(), title)),
             None => None,
         };
-        let mut statement = self.conn.prepare(
-            "SELECT id FROM task WHERE parent = ?1 AND state <> 'closed' ORDER BY id LIMIT ?2",
-        )?;
-        let children = statement
-            .query_map((&row.id, CHILDREN_SHOWN), |found| found.get::<_, String>(0))?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        drop(statement);
+        let (children, more_children) = children_of(&self.conn, &row.id)?;
+        let contents = task_contents::read(&self.conn, &agent, &row.id, all)?;
         let notes = notes_of(&self.conn, &row)?;
         let notes_total = self.conn.query_row(
             "SELECT count(*) FROM task_note WHERE task = ?1 AND (parking = 0 OR id > ?2)",
@@ -184,6 +224,8 @@ impl Store {
         Ok(TaskView {
             parent,
             children,
+            more_children,
+            contents,
             notes,
             notes_total,
             reopened,

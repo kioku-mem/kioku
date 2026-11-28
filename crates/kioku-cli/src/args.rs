@@ -102,12 +102,19 @@ fn save_command(parsed: &Parsed) -> Result<Command, Failure> {
 }
 
 fn show_command(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&[], "show")?;
+    parsed.allow(&["all"], "show")?;
     let [text] = parsed.exactly(1, "show <number>")? else {
-        return Err(Failure::usage("usage: kioku show <number>"));
+        return Err(Failure::usage(
+            "usage: kioku show <number> | <task> [--all]",
+        ));
     };
     if task_args::is_task_id(text) {
-        return Ok(task_args::show(text));
+        return Ok(task_args::show(text, parsed.flag("all")));
+    }
+    if parsed.flag("all") {
+        return Err(Failure::usage(
+            "--all is for tasks: it shows the memories of a task that no longer count; a memory is shown whole as it is",
+        ));
     }
     Ok(Command::Show {
         number: memory_args::number(text)?,

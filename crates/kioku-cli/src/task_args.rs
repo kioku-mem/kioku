@@ -42,8 +42,8 @@ pub enum TaskCommand {
         by: Option<String>,
         limit: usize,
     },
-    /// Show a task.
-    Show { task: String },
+    /// Show a task, with the memories that no longer count when `all`.
+    Show { task: String, all: bool },
     /// Show what happened to a task.
     History { task: String },
 }
@@ -248,9 +248,10 @@ pub(crate) fn is_task_id(text: &str) -> bool {
         && tail.chars().all(plain)
 }
 
-pub(crate) fn show(id: &str) -> Command {
+pub(crate) fn show(id: &str, all: bool) -> Command {
     Command::Task(TaskCommand::Show {
         task: escape_line(id),
+        all,
     })
 }
 

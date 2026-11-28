@@ -5,7 +5,7 @@ use crate::notes::say;
 use crate::session::{current_dir, locate_home, required_agent};
 use crate::task_args::TaskCommand;
 use kioku_core::render_task::{
-    closed_report, list_report, opened_line, taken_report, task_card, task_history_report,
+    closed_report, list_report, opened_line, show_report, taken_report, task_history_report,
 };
 use kioku_core::search::Scope;
 use kioku_core::{Children, CloseTask, DrawerChoice, ListTasks, NewTask, Store, context};
@@ -142,9 +142,10 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
             let id = store.reopen_task(&caller, task, reason)?;
             say(out, &format!("reopened {id}\n"))
         }
-        TaskCommand::Show { task } => {
+        TaskCommand::Show { task, all } => {
             let (caller, store) = open_store()?;
-            say(out, &task_card(&store.view_task(&caller, task)?))
+            let view = store.view_task(&caller, task, *all)?;
+            say(out, &show_report(&view, &caller))
         }
         TaskCommand::History { task } => {
             let (caller, store) = open_store()?;

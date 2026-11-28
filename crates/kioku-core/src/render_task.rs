@@ -2,6 +2,7 @@
 //! escaped.
 
 use crate::render::escape_line;
+pub use crate::render_task_show::show_report;
 use crate::task_close::Closed;
 use crate::task_cycle::Taken;
 use crate::task_line::TaskLine;
@@ -189,8 +190,19 @@ pub fn task_card(view: &TaskView) -> String {
     if view.debt {
         text.push_str("debt: yes\n");
     }
-    if !view.children.is_empty() {
-        writeln!(text, "live children: {}", view.children.join(", ")).ok();
+    for child in &view.children {
+        write!(
+            text,
+            "child {} | {} | {}",
+            child.id,
+            child.state,
+            escape_line(&child.title)
+        )
+        .ok();
+        text.push_str(if child.debt { " | debt\n" } else { "\n" });
+    }
+    if view.more_children > 0 {
+        writeln!(text, "{} more live children", view.more_children).ok();
     }
     if let Some(holder) = &view.holder {
         let label = if view.state == "closed" {

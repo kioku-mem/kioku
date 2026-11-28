@@ -75,3 +75,35 @@ pub(crate) fn find(
     let more = usize::try_from(total.saturating_sub(shown)).unwrap_or(0);
     Ok((hits, more))
 }
+
+/// The newest unverified jots of one task, at most `limit`, and how many more there are. The task must be one the
+/// caller may see: this does not check it.
+pub(crate) fn of_task(conn: &Connection, task: &str, limit: i64) -> Result<(Vec<JotHit>, usize)> {
+    let mut statement = conn.prepare(
+        "SELECT id, author, created_at, drawer, job, text, task FROM jot \
+         WHERE task = ?1 AND state = 'unverified' ORDER BY id DESC LIMIT ?2",
+    )?;
+    let hits = statement
+        .query_map((task, limit), |row| {
+            Ok(JotHit {
+                id: row.get(0)?,
+                author: row.get(1)?,
+                created_at: row.get(2)?,
+                drawer: row.get(3)?,
+                job: row.get(4)?,
+                text: row.get(5)?,
+                task: row.get(6)?,
+            })
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let total: i64 = conn.query_row(
+        "SELECT count(*) FROM jot WHERE task = ?1 AND state = 'unverified'",
+        [task],
+        |row| row.get(0),
+    )?;
+    let shown = i64::try_from(hits.len()).unwrap_or(i64::MAX);
+    Ok((
+        hits,
+        usize::try_from(total.saturating_sub(shown)).unwrap_or(0),
+    ))
+}

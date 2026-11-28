@@ -38,7 +38,9 @@ pub fn excerpt(body: &str, goes_on: bool) -> (String, bool) {
     (shown, cut)
 }
 
-fn write_hit(out: &mut String, hit: &Hit, viewer: &str) {
+/// The line that heads a memory: its number, type, owner, day, drawer, task and state, and `title`, which the
+/// caller has already escaped.
+pub(crate) fn hit_header(hit: &Hit, viewer: &str, title: &str) -> String {
     let owner = if hit.owner == viewer {
         "yours"
     } else {
@@ -54,19 +56,14 @@ fn write_hit(out: &mut String, hit: &Hit, viewer: &str) {
         .task
         .as_ref()
         .map_or_else(String::new, |id| format!("task {id} | "));
-    writeln!(
-        out,
+    format!(
         "#{} | {} | {} | {} | drawer {} | {}{}{}",
-        hit.id,
-        hit.kind,
-        owner,
-        day,
-        hit.drawer,
-        task,
-        state,
-        escape_line(&hit.title)
+        hit.id, hit.kind, owner, day, hit.drawer, task, state, title
     )
-    .ok();
+}
+
+pub(crate) fn write_hit(out: &mut String, hit: &Hit, viewer: &str) {
+    writeln!(out, "{}", hit_header(hit, viewer, &escape_line(&hit.title))).ok();
     if hit.state != "current" {
         match hit.valid_today {
             Some(today) => writeln!(
@@ -93,7 +90,7 @@ fn write_hit(out: &mut String, hit: &Hit, viewer: &str) {
 }
 
 /// The lines under a memory for what lies one hop away, and the line that counts what was left out.
-fn write_hops(out: &mut String, hit: &Hit) {
+pub(crate) fn write_hops(out: &mut String, hit: &Hit) {
     for hop in &hit.hops {
         let label = match hop.kind {
             HopKind::SupersededBy => "superseded by",
