@@ -206,3 +206,20 @@ fn replacing_the_replaced_memory_of_another_leaves_no_copy_behind() -> TestResul
     assert_eq!(memories(&sandbox)?, "2");
     Ok(())
 }
+
+// an archived memory is neither adopted nor replaced: the owner decides what happens to it.
+#[test]
+fn an_archived_memory_is_neither_adopted_nor_replaced() -> TestResult {
+    let sandbox = ready()?;
+    let raw = sandbox.raw()?;
+    raw.execute_batch("DROP TRIGGER memory_keep")?;
+    raw.execute_batch("UPDATE memory SET state = 'archived' WHERE id = 1")?;
+    let adopt = run(&sandbox, "bo", &["adopt", "1"])?;
+    assert_eq!(adopt.code, 1, "{adopt:?}");
+    assert!(adopt.stderr.contains("archived"), "{adopt:?}");
+    let replace = replace(&sandbox, "ana", "1", "Rewritten")?;
+    assert_eq!(replace.code, 1, "{replace:?}");
+    assert!(replace.stderr.contains("archived"), "{replace:?}");
+    assert_eq!(memories(&sandbox)?, "1");
+    Ok(())
+}

@@ -283,3 +283,42 @@ fn a_worker_does_not_replace() -> TestResult {
     assert_eq!(count(&sandbox, "SELECT count(*) FROM memory")?, 1);
     Ok(())
 }
+
+// several agents replacing the same memory at the same moment: one wins, the others are refused, nothing is half done.
+#[test]
+fn replacing_the_same_memory_at_the_same_time_leaves_exactly_one_winner() -> TestResult {
+    let sandbox = ready()?;
+    sandbox.save("ana", "lesson", "Contested", "contested body")?;
+    let codes: Vec<i32> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..6)
+            .map(|n| {
+                let sandbox = &sandbox;
+                scope.spawn(move || {
+                    let title = format!("Winner {n}");
+                    sandbox
+                        .kioku(&["supersede", "1", "--reason", "race", "--", &title, "body"])
+                        .agent("ana")
+                        .run()
+                        .map_or(-1, |out| out.code)
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap_or(-1))
+            .collect()
+    });
+    assert_eq!(
+        codes.iter().filter(|code| **code == 0).count(),
+        1,
+        "{codes:?}"
+    );
+    assert_eq!(
+        codes.iter().filter(|code| **code == 1).count(),
+        5,
+        "{codes:?}"
+    );
+    assert_eq!(count(&sandbox, "SELECT count(*) FROM supersession")?, 1);
+    assert_eq!(count(&sandbox, "SELECT count(*) FROM memory")?, 2);
+    Ok(())
+}

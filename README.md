@@ -5,7 +5,8 @@ Kioku is a memory store for AI assistants, written in Rust on top of SQLite. A *
 agents and drawers.
 
 This stage has the database and the first commands: open a house, register agents and drawers, save a loose
-memory, show it and search the memories by words. There are no tasks and no replacing of memories yet.
+memory, show it, search the memories by words, and replace, merge, adopt and link memories. A memory is never
+edited or deleted: a new one replaces it and the old one stays, with who, when and why. There are no tasks yet.
 
 ## Layout
 
@@ -44,8 +45,12 @@ quoted, with control characters escaped.
 | `kioku admin drawer alias <drawer> <alias>` | Gives a drawer another name. |
 | `kioku admin drawer list` | Lists the drawers. |
 | `kioku admin doctor` | Prints the settings of the connection and the result of the health checks. |
-| `kioku save [--drawer <id>] --kind <task\|lesson\|knowledge\|decision> <title> <body>` | Saves a loose memory. A body of `-` is read from the standard input. |
-| `kioku show <number>` | Shows a memory. |
+| `kioku save [--drawer <id>] --kind <task\|lesson\|knowledge\|decision> [--origin engram:<number>] <title> <body>` | Saves a loose memory. A body of `-` is read from the standard input. |
+| `kioku show <number>` | Shows a memory, what it replaced or what replaced it, where it came from and what it is linked to. |
+| `kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>` | Replaces one or more memories with a new one. |
+| `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
+| `kioku link <number> <number>` | Joins two current memories with "see also". |
+| `kioku history <number>` | Lists the replacements around a memory, with who, when and why. |
 | `kioku search [--drawer <id> \| --all] [--limit <n>] [--] <words>...` | Searches the memories by words. |
 | `kioku admin search tokenizer [unicode61\|trigram]` | Says or changes how the search index cuts text into pieces. |
 
@@ -53,6 +58,32 @@ Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written,
 database does not answer. `kioku admin` commands run without `KIOKU_AGENT` or as the owner.
 
 In every command `--` ends the options: what comes after it is text, even when it starts with a dash.
+
+### Replacing, adopting and linking
+
+- `supersede` makes a new current memory in the drawer of the old one, with its type unless `--kind` says
+  otherwise. The old memory is left whole and marked `superseded`, with who replaced it, when and why. The answer
+  is one line: `saved #<new> | drawer <id> | loose | kind <type> | supersedes #<old>`. `--reason` is required.
+- A memory that is already superseded is not replaced again: the answer names the memory that counts today, the
+  one at the end of the chain. A number that does not exist points at `kioku search`.
+- `--merge` puts several memories under one new memory. The same memory twice is badly written (exit 2); one that
+  is already superseded is refused with the memory that counts today. Either all of the list is replaced or
+  nothing is. The memories of a list must be in one drawer.
+- The memory of another agent is never touched. Replacing or merging it first makes a copy for the caller, with
+  the origin `adopted:<agent>#<number>`, and replaces the copy, in one transaction. A copy made before is reused:
+  the copy of today is the one replaced. `adopt` makes the copy alone, once; it refuses what is the caller's own,
+  what was adopted already and what is superseded, and says which memory counts.
+- `link` has no direction and never repeats: joining two memories that are joined says so and adds nothing.
+  Joining a memory to itself, to one that does not exist or to one that is superseded is refused.
+- `save --origin engram:<1 to 18 digits>` keeps where a memory came from. Any other origin is refused and points at
+  `kioku adopt`. An owner does not hold the same origin twice while it is current; another owner may, and a
+  replaced memory frees its origin. `kioku search engram:<number>` as the whole search finds the memories with
+  that origin in any drawer, replaced ones included.
+- The database keeps these rules even when it is written to without the program: a supersession or a link cannot
+  be changed or deleted; what is superseded is not superseded again; a memory does not replace itself or form a
+  cycle; a link joins two current memories, smaller number first, once; the state of a memory goes from `current`
+  to `superseded` only when its supersession is born; the origin of a memory is checked when it is written and
+  never changes. Each supersession and each link leaves an event.
 
 ### Searching
 
@@ -68,7 +99,10 @@ In every command `--` ends the options: what comes after it is text, even when i
 - Five memories come by default. When there are more, the last line says how many and gives the command with
   `--limit` that shows them.
 - Current memories come first, then the best match with the title weighing three times the body, then the
-  newest.
+  newest. A superseded memory comes without its body and with the command to read the memory that counts today.
+- Under each memory come the memories one hop away, at most five: the one that replaced it and the ones it is
+  linked to. A line counts the rest and says how to see them. A hop the agent cannot see is neither shown nor
+  counted.
 - The index follows the memories: saving a memory indexes it in the same transaction. A house made before the
   index existed gets it, built from its memories, the first time the program opens it.
 - The splitter is a setting of the house. `unicode61` is the default: words, with capitals and accents ignored.
