@@ -4,6 +4,7 @@ use crate::chain;
 use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::render::shell_word;
+use crate::search::Hit;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 /// The most letters in a paper.
@@ -18,6 +19,19 @@ pub struct Pinned {
     pub paper: String,
     /// The paper where it lived before, when it was pinned elsewhere.
     pub was: Option<String>,
+}
+
+/// One time a memory was pinned, as the history of a memory tells it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PinEvent {
+    /// The memory that was pinned.
+    pub memory: i64,
+    /// The agent that pinned it.
+    pub agent: String,
+    /// When, in UTC.
+    pub at: String,
+    /// The paper it was pinned to.
+    pub paper: String,
 }
 
 /// Checks that a paper is one line of at most 200 letters that is not blank.
@@ -43,6 +57,40 @@ pub(crate) fn paper_of(conn: &Connection, memory: i64) -> Result<Option<String>>
             |row| row.get(0),
         )
         .optional()?)
+}
+
+/// Says in each hit where its memory lives, when it is pinned.
+pub(crate) fn attach(conn: &Connection, hits: &mut [Hit]) -> Result<()> {
+    for hit in hits {
+        hit.pinned = paper_of(conn, hit.id)?;
+    }
+    Ok(())
+}
+
+/// Every time one of `memories` was pinned, the oldest first.
+pub(crate) fn events_of(conn: &Connection, memories: &[i64]) -> Result<Vec<PinEvent>> {
+    let mut statement = conn.prepare(
+        "SELECT id, memory, agent, at, detail FROM event WHERE action = 'pinned' AND memory = ?1",
+    )?;
+    let mut found: Vec<(i64, PinEvent)> = Vec::new();
+    for memory in memories {
+        let rows = statement
+            .query_map([memory], |row| {
+                Ok((
+                    row.get(0)?,
+                    PinEvent {
+                        memory: row.get(1)?,
+                        agent: row.get(2)?,
+                        at: row.get(3)?,
+                        paper: row.get::<_, Option<String>>(4)?.unwrap_or_default(),
+                    },
+                ))
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        found.extend(rows);
+    }
+    found.sort_by_key(|(id, _)| *id);
+    Ok(found.into_iter().map(|(_, event)| event).collect())
 }
 
 impl Store {

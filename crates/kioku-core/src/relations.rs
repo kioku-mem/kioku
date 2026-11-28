@@ -6,6 +6,7 @@ use crate::chain;
 use crate::connection::Store;
 use crate::error::Result;
 use crate::memory::MemoryView;
+use crate::pin::{self, PinEvent};
 use rusqlite::Connection;
 
 /// One replacement: the old memory, the new one, and who, when and why.
@@ -34,6 +35,8 @@ pub struct History {
     pub steps: Vec<Step>,
     /// The memory that counts today at the end of the chain.
     pub today: i64,
+    /// Every time a memory of the chain was pinned, the oldest first.
+    pub pins: Vec<PinEvent>,
 }
 
 fn visible(agent: &AgentInfo, drawer: &str) -> bool {
@@ -124,11 +127,20 @@ impl Store {
             }
         }
         found.sort_by_key(|(rowid, _)| *rowid);
+        let mut chain_of = vec![number];
+        for (_, step) in &found {
+            for id in [step.old, step.new] {
+                if !chain_of.contains(&id) {
+                    chain_of.push(id);
+                }
+            }
+        }
         Ok(History {
             number,
             state: row.state,
             steps: found.into_iter().map(|(_, step)| step).collect(),
             today,
+            pins: pin::events_of(&self.conn, &chain_of)?,
         })
     }
 }

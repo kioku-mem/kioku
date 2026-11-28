@@ -91,6 +91,8 @@ pub struct MemoryView {
     pub valid_today: Option<i64>,
     /// The memories linked to this one with "see also", in order of number.
     pub see_also: Vec<i64>,
+    /// The paper where the rule of the memory lives, when it is pinned.
+    pub pinned: Option<String>,
 }
 
 pub(crate) fn check_text(title: &str, body: &str) -> Result<()> {
@@ -233,6 +235,7 @@ impl Store {
                         superseded_by: None,
                         valid_today: None,
                         see_also: Vec::new(),
+                        pinned: None,
                     })
                 },
             )
@@ -245,6 +248,7 @@ impl Store {
                 ))
             })?;
         relations::fill(&self.conn, &info, &mut memory)?;
+        memory.pinned = crate::pin::paper_of(&self.conn, memory.id)?;
         Ok(memory)
     }
 }

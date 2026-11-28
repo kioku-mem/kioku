@@ -4,6 +4,7 @@
 use crate::agent::AgentInfo;
 use crate::error::Result;
 use crate::hops;
+use crate::pin;
 use crate::search::{BODY_LETTERS, Hit, hit_from_row};
 use crate::search_jots::{self, JotHit};
 use rusqlite::Connection;
@@ -76,6 +77,8 @@ fn read_memories(
     let hits = statement
         .query_map((task, letters, limit), hit_from_row)?
         .collect::<std::result::Result<Vec<_>, _>>()?;
+    let mut hits = hits;
+    pin::attach(conn, &mut hits)?;
     Ok(hits)
 }
 

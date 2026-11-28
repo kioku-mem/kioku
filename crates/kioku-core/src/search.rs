@@ -5,6 +5,7 @@ use crate::connection::Store;
 use crate::drawer;
 use crate::error::{Error, Result};
 use crate::hops::{self, Hop};
+use crate::pin;
 use crate::search_jots::{self, JotHit};
 use crate::search_personal;
 use crate::search_tasks;
@@ -104,6 +105,8 @@ pub struct Hit {
     pub valid_today: Option<i64>,
     /// The id of the task the memory lives in, if it does.
     pub task: Option<String>,
+    /// The paper where the rule of the memory lives, when it is pinned.
+    pub pinned: Option<String>,
 }
 
 /// The answer to a search.
@@ -145,6 +148,7 @@ pub(crate) fn hit_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Hit> {
         hops: Vec::new(),
         more_hops: 0,
         valid_today: None,
+        pinned: None,
     })
 }
 
@@ -242,6 +246,7 @@ impl Store {
             |row| row.get(0),
         )?;
         hops::attach(&self.conn, &agent, &mut hits)?;
+        pin::attach(&self.conn, &mut hits)?;
         let shown = i64::try_from(hits.len()).unwrap_or(i64::MAX);
         let more = usize::try_from(total.saturating_sub(shown)).unwrap_or(0);
         let (jots, more_jots) =

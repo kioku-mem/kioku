@@ -57,9 +57,12 @@ pub(crate) fn hit_header(hit: &Hit, viewer: &str, title: &str) -> String {
         .task
         .as_ref()
         .map_or_else(String::new, |id| format!("task {id} | "));
+    let lives = hit.pinned.as_ref().map_or_else(String::new, |paper| {
+        format!(" | lives in {}", escape_line(paper))
+    });
     format!(
-        "#{} | {} | {} | {} | drawer {} | {}{}{}",
-        hit.id, hit.kind, owner, day, hit.drawer, task, state, title
+        "#{} | {} | {} | {} | drawer {} | {}{}{}{}",
+        hit.id, hit.kind, owner, day, hit.drawer, task, state, title, lives
     )
 }
 
