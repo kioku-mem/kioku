@@ -368,6 +368,6 @@ fn the_house_has_one_owner_and_three_drawers_and_every_table_is_strict() -> Test
         [],
         |r| r.get(0),
     )?;
-    assert_eq!(version, "7");
+    assert_eq!(version, "8");
     Ok(())
 }
