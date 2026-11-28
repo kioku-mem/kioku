@@ -1,14 +1,19 @@
 //! The schema and its migrations. Each migration runs in one short transaction that takes the write turn first.
 
 use crate::error::{Error, Result};
+use crate::tokenizer;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 /// The migrations, in order. Migration `n` takes the schema from version `n - 1` to version `n`.
-const MIGRATIONS: [&str; 3] = [
+const MIGRATIONS: [&str; 4] = [
     include_str!("sql/0001_base.sql"),
     include_str!("sql/0002_search.sql"),
     include_str!("sql/0003_supersede.sql"),
+    include_str!("sql/0004_jots.sql"),
 ];
+
+/// The migration that adds the index of the jots; the splitter of the house is applied to it afterwards.
+const JOT_INDEX_VERSION: i64 = 4;
 
 /// The newest schema version this program knows.
 #[must_use]
@@ -70,6 +75,9 @@ pub fn upgrade(conn: &mut Connection) -> Result<()> {
             continue;
         }
         tx.execute_batch(sql)?;
+        if version == JOT_INDEX_VERSION {
+            tokenizer::align_jot_index(&tx)?;
+        }
         tx.execute(
             "INSERT INTO meta (key, value) VALUES ('schema_version', ?1) \
              ON CONFLICT (key) DO UPDATE SET value = excluded.value",

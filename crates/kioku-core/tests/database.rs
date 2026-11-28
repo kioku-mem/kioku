@@ -352,7 +352,7 @@ fn the_house_has_one_owner_and_three_drawers_and_every_table_is_strict() -> Test
     // the search index is a virtual table and cannot be strict; neither can the tables it keeps for itself.
     let loose: i64 = conn.query_row(
         "SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' \
-         AND name NOT LIKE 'memory_fts%' AND sql NOT LIKE '%STRICT%'",
+         AND name NOT LIKE 'memory_fts%' AND name NOT LIKE 'jot_fts%' AND sql NOT LIKE '%STRICT%'",
         [],
         |r| r.get(0),
     )?;
@@ -368,6 +368,6 @@ fn the_house_has_one_owner_and_three_drawers_and_every_table_is_strict() -> Test
         [],
         |r| r.get(0),
     )?;
-    assert_eq!(version, "3");
+    assert_eq!(version, "4");
     Ok(())
 }
