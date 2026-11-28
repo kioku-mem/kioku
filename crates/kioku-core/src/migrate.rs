@@ -5,7 +5,7 @@ use crate::tokenizer;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 /// The migrations, in order. Migration `n` takes the schema from version `n - 1` to version `n`.
-const MIGRATIONS: [&str; 17] = [
+const MIGRATIONS: [&str; 18] = [
     include_str!("sql/0001_base.sql"),
     include_str!("sql/0002_search.sql"),
     include_str!("sql/0003_supersede.sql"),
@@ -23,6 +23,7 @@ const MIGRATIONS: [&str; 17] = [
     include_str!("sql/0015_ways_and_dates.sql"),
     include_str!("sql/0016_owner_tasks.sql"),
     include_str!("sql/0017_areas.sql"),
+    include_str!("sql/0018_common_areas.sql"),
 ];
 
 /// The migration that adds the index of the jots; the splitter of the house is applied to it afterwards.
