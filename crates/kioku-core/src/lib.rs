@@ -34,6 +34,7 @@ mod search_jots;
 mod search_personal;
 mod search_tasks;
 mod search_terms;
+pub mod stems;
 pub mod supersede;
 mod task;
 mod task_close;
