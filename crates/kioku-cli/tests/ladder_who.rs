@@ -134,3 +134,20 @@ fn a_tied_agent_does_not_see_the_tasks_of_other_drawers() -> TestResult {
     assert_eq!(lines_with(&all, "Gate choice alphaa"), 1);
     Ok(())
 }
+
+// an agent that is not registered is refused with its name, also when the session has no rung and there is nothing else to
+// say; nothing is written.
+#[test]
+fn an_unregistered_agent_is_refused_even_without_a_rung() -> TestResult {
+    let (sandbox, _) = ready()?;
+    let gate = open_plain(&sandbox, None, "Mend the gate")?;
+    let before = (snapshot(&sandbox)?, names(&folder(&sandbox)));
+    for task in [None, Some(gate.as_str())] {
+        let out = ask(&sandbox, "ghost", Some("s1"), task)?;
+        assert_eq!(out.code, 1, "{out:?}");
+        assert!(out.all().contains("ghost"), "{out:?}");
+        assert_eq!(lines_with(&out, "no rung"), 0);
+    }
+    assert_eq!(before, (snapshot(&sandbox)?, names(&folder(&sandbox))));
+    Ok(())
+}
