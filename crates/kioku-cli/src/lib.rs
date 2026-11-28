@@ -2,6 +2,7 @@
 
 mod admin;
 mod admin_args;
+mod admin_relocate;
 mod args;
 mod describe;
 mod failure;

@@ -48,10 +48,41 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
                 alias: alias.clone(),
             })
         }
+        (Some("relocate"), _) => relocate(parsed),
         (Some("search"), Some("tokenizer")) => tokenizer(parsed),
         _ => Err(Failure::usage(
-            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | search tokenizer",
+            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | search tokenizer",
         )),
+    }
+}
+
+fn relocate(parsed: &Parsed) -> Result<Command, Failure> {
+    const USAGE: &str =
+        "usage: kioku admin relocate [<task> --to <drawer> [--yes] | --undo <number> [--yes]]";
+    parsed.allow(&["to", "undo", "yes"], "admin relocate")?;
+    let words = parsed.words.get(2..).unwrap_or_default();
+    let yes = parsed.flag("yes");
+    if let Some(text) = parsed.one("undo")? {
+        if !words.is_empty() || parsed.one("to")?.is_some() {
+            return Err(Failure::usage(format!(
+                "--undo goes alone: leave out the task and --to; {USAGE}"
+            )));
+        }
+        let number = text.parse::<i64>().ok().filter(|n| *n >= 1).ok_or_else(|| {
+            Failure::usage(
+                "--undo takes the number of a relocation, like 3; list them with `kioku admin relocate`",
+            )
+        })?;
+        return Ok(Command::RelocateUndo { number, yes });
+    }
+    match words {
+        [] if !yes && parsed.one("to")?.is_none() => Ok(Command::RelocateList),
+        [task] => Ok(Command::Relocate {
+            task: task.clone(),
+            to: parsed.required("to")?,
+            yes,
+        }),
+        _ => Err(Failure::usage(USAGE)),
     }
 }
 

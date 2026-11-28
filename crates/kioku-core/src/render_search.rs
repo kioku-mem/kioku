@@ -100,7 +100,17 @@ pub(crate) fn write_hops(out: &mut String, hit: &Hit) {
             HopKind::SupersededBy => "superseded by",
             HopKind::SeeAlso => "see also",
         };
-        writeln!(out, "  {label} #{}: {}", hop.id, escape_line(&hop.title)).ok();
+        let place = hop
+            .drawer
+            .as_ref()
+            .map_or_else(String::new, |drawer| format!(" (drawer {drawer})"));
+        writeln!(
+            out,
+            "  {label} #{}{place}: {}",
+            hop.id,
+            escape_line(&hop.title)
+        )
+        .ok();
     }
     if hit.more_hops > 0 {
         writeln!(

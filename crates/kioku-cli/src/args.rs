@@ -56,6 +56,12 @@ pub enum Command {
     FolderRemove { drawer: String, path: String },
     /// List the extra folders of the drawers or of one.
     FolderList { drawer: Option<String> },
+    /// List the relocations of trees of tasks.
+    RelocateList,
+    /// Relocate the tree of a task to another drawer, or say what would happen.
+    Relocate { task: String, to: String, yes: bool },
+    /// Undo a relocation, or say what would happen.
+    RelocateUndo { number: i64, yes: bool },
     /// Report the settings of the connection.
     Doctor,
     /// Save a loose memory.
