@@ -146,7 +146,7 @@ fn the_list_of_areas_counts_what_lives_under_each_one() -> TestResult {
         0,
         &["open", "--idea", "Maybe sell honey", "--why", "Bees"],
     )?;
-    area_in_app(&sandbox)?;
+    area_in_app(&sandbox, &billing)?;
     let out = said(&sandbox, "ana", 0, &["list", "--areas"])?;
     assert!(
         out.stdout.starts_with("drawer home: alive areas"),
@@ -190,7 +190,7 @@ fn the_list_of_areas_counts_what_lives_under_each_one() -> TestResult {
     Ok(())
 }
 
-fn area_in_app(sandbox: &Sandbox) -> TestResult {
+fn area_in_app(sandbox: &Sandbox, billing: &str) -> TestResult {
     said(
         sandbox,
         "ana",
@@ -206,6 +206,26 @@ fn area_in_app(sandbox: &Sandbox) -> TestResult {
             "--drawer",
             "app",
         ],
+    )?;
+    // a task of another drawer that was moved into the area lives somewhere else and does not count here
+    let far = opened_id(&said(
+        sandbox,
+        "ana",
+        0,
+        &[
+            "open",
+            "--why",
+            "A cheque is owed",
+            "--drawer",
+            "app",
+            "Mail the cheque",
+        ],
+    )?);
+    said(
+        sandbox,
+        "ana",
+        0,
+        &["move", &far, "--to", billing, "--reason", "It is billing"],
     )?;
     Ok(())
 }

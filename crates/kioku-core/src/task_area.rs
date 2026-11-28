@@ -59,6 +59,14 @@ pub(crate) fn name_taken(name: &str, other: &str) -> Error {
     ))
 }
 
+/// The refusal for moving an area under a task.
+pub(crate) fn not_moved(row: &TaskRow) -> Error {
+    Error::Refused(format!(
+        "task {id} is an area, and an area stays at the first level: it is not moved under any task, not even under another area; put the tasks of its topic in it with `kioku move <task> --to {id}`",
+        id = row.id
+    ))
+}
+
 fn in_an_order(conn: &Connection, id: &str) -> Result<bool> {
     Ok(conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM task_after WHERE task = ?1 OR earlier = ?1)",

@@ -8,6 +8,7 @@ use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::render::escape_line;
 use crate::task::{self, MAX_REASON_BYTES, TaskRow};
+use crate::task_area;
 use crate::task_close_place::is_inside;
 use crate::task_order_rules::check_work;
 use crate::task_words;
@@ -142,6 +143,9 @@ impl Store {
             &mother,
             "no task of work hangs from it; choose a task of work with --to <task>",
         )?;
+        if row.area {
+            return Err(task_area::not_moved(&row));
+        }
         check_drawers(&tx, &info, &row, &mother)?;
         check_task(&row, caller)?;
         check_parent(&tx, &row, &mother)?;

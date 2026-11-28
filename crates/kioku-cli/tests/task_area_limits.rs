@@ -82,6 +82,14 @@ fn an_area_stays_at_the_first_level_and_tasks_move_into_it() -> TestResult {
         moved.stdout.lines().next(),
         Some(format!("moved {step} | from {work} to {billing}").as_str())
     );
+    // not even under a task that hangs from it, where the cycle would be what stops any other task
+    let out = refused(
+        &sandbox,
+        "ana",
+        1,
+        &["move", &billing, "--to", &step, "--reason", "Tuck it away"],
+    )?;
+    assert!(out.stderr.contains("first level"), "{out:?}");
     Ok(())
 }
 
