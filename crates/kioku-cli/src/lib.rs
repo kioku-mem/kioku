@@ -4,6 +4,7 @@ mod admin;
 mod admin_args;
 mod args;
 mod failure;
+mod health;
 mod jot;
 mod memory_args;
 mod notes;
@@ -64,6 +65,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Link { first, second } => replace::link(first, second, out),
         Command::History { number } => replace::history(number, out),
         Command::Jot { drawer, text } => jot::run(drawer.as_deref(), text, input, out),
+        Command::Health => health::run(out),
         Command::Search {
             drawer,
             all,
@@ -87,9 +89,16 @@ pub fn run(
     let outcome = args::parse(args).and_then(|command| execute(command, input, out));
     match outcome {
         Ok(()) => SUCCESS,
-        Err(failure) => match writeln!(err, "kioku: {}", failure.message) {
-            Ok(()) => failure.code,
-            Err(_) => IO_ERROR,
-        },
+        Err(failure) => {
+            let written = if failure.whole {
+                writeln!(out, "{}", failure.message)
+            } else {
+                writeln!(err, "kioku: {}", failure.message)
+            };
+            match written {
+                Ok(()) => failure.code,
+                Err(_) => IO_ERROR,
+            }
+        }
     }
 }

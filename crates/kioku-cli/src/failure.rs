@@ -16,6 +16,8 @@ pub struct Failure {
     pub code: u8,
     /// What to tell the person, in plain ASCII English.
     pub message: String,
+    /// Whether the message is a whole answer, printed as it is on the standard output.
+    pub whole: bool,
 }
 
 impl Failure {
@@ -25,6 +27,7 @@ impl Failure {
         Self {
             code: USAGE,
             message: message.into(),
+            whole: false,
         }
     }
 
@@ -34,6 +37,7 @@ impl Failure {
         Self {
             code: REFUSED,
             message: message.into(),
+            whole: false,
         }
     }
 
@@ -43,6 +47,17 @@ impl Failure {
         Self {
             code: NO_HOME,
             message: message.into(),
+            whole: false,
+        }
+    }
+
+    /// An answer that is one line of its own, printed as it is on the standard output, with the given status.
+    #[must_use]
+    pub fn answer(code: u8, line: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: line.into(),
+            whole: true,
         }
     }
 }
@@ -57,6 +72,7 @@ impl From<kioku_core::Error> for Failure {
         Self {
             code,
             message: error.to_string(),
+            whole: false,
         }
     }
 }

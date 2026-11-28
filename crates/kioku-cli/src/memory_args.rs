@@ -64,6 +64,12 @@ pub(crate) fn link(parsed: &Parsed) -> Result<Command, Failure> {
     })
 }
 
+pub(crate) fn health(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&[], "health")?;
+    parsed.exactly(0, "health")?;
+    Ok(Command::Health)
+}
+
 pub(crate) fn jot(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["drawer"], "jot")?;
     let [text] = parsed.exactly(1, "jot <text>")? else {
