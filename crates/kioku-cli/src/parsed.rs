@@ -2,6 +2,7 @@
 
 use crate::failure::Failure;
 use crate::hash_hint::{option_example, with_hint};
+use crate::way;
 use kioku_core::render::escape_line;
 use kioku_core::search;
 use lexopt::{Arg, Parser, ValueExt};
@@ -155,18 +156,38 @@ fn leading_words(usage: &str) -> usize {
         .count()
 }
 
+/// The name, without dashes, of an option that the reader knows and that takes a value.
+fn valued_option(option: &str) -> Option<&str> {
+    option
+        .strip_prefix("--")
+        .filter(|name| WITH_VALUE.contains(name) || *name == "area")
+}
+
+/// The name, without dashes, of an option that the reader knows and that takes no value.
+fn plain_option(option: &str) -> Option<&str> {
+    option
+        .strip_prefix("--")
+        .filter(|name| FLAGS.contains(name))
+}
+
 fn lexopt_failure(error: &lexopt::Error) -> Failure {
+    let line = Failure::usage(escape_line(&error.to_string()));
     match error {
         lexopt::Error::NonUnicodeValue(_) => {
             Failure::usage("an argument is not valid UTF-8; every argument must be UTF-8 text")
         }
-        lexopt::Error::MissingValue {
-            option: Some(option),
-        } if option_example(option).is_some() => with_hint(
-            &Failure::usage(escape_line(&error.to_string())),
-            &option_example(option).unwrap_or_default(),
-        ),
-        other => Failure::usage(escape_line(&other.to_string())),
+        lexopt::Error::MissingValue { option } => {
+            let named = option.as_deref().and_then(valued_option);
+            let failure = way::missing_value(line, named);
+            match option.as_deref().and_then(option_example) {
+                Some(example) => with_hint(&failure, &example),
+                None => failure,
+            }
+        }
+        lexopt::Error::UnexpectedValue { option, .. } => {
+            way::extra_value(line, plain_option(option))
+        }
+        _ => line,
     }
 }
 
@@ -194,16 +215,16 @@ pub(crate) fn scan(args: &[OsString]) -> Result<Parsed, Failure> {
                 parsed.options.push((name.to_owned(), None));
             }
             Arg::Long(name) => {
-                return Err(Failure::usage(format!(
+                return Err(way::unknown_option(Failure::usage(format!(
                     "unknown option --{}",
                     escape_line(name)
-                )));
+                ))));
             }
             Arg::Short(letter) => {
-                return Err(Failure::usage(format!(
+                return Err(way::unknown_option(Failure::usage(format!(
                     "unknown option -{}",
                     escape_line(&letter.to_string())
-                )));
+                ))));
             }
             Arg::Value(value) => parsed
                 .words
@@ -211,4 +232,112 @@ pub(crate) fn scan(args: &[OsString]) -> Result<Parsed, Failure> {
         }
     }
     Ok(parsed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn refused(words: &[&str]) -> Option<Failure> {
+        let args: Vec<OsString> = words.iter().map(OsString::from).collect();
+        scan(&args).err()
+    }
+
+    fn hints(failure: &Failure) -> Vec<&str> {
+        failure.message.lines().skip(1).collect()
+    }
+
+    // every option that takes a value, put last, says how to give it and keeps the line it always had.
+    #[test]
+    fn every_option_with_a_value_says_how_to_give_it() {
+        for name in WITH_VALUE {
+            let flag = format!("--{name}");
+            let Some(failure) = refused(&[&flag]) else {
+                panic!("--{name} was accepted without its value");
+            };
+            let first = format!("missing argument for option '--{name}'");
+            assert_eq!(failure.message.lines().next(), Some(first.as_str()));
+            assert_eq!(failure.code, crate::failure::USAGE);
+            assert!(
+                hints(&failure).iter().any(|line| line.starts_with("hint: ")
+                    && line.contains(&format!("--{name} <value>"))),
+                "{failure:?}"
+            );
+        }
+        let Some(area) = refused(&["open", "--area"]) else {
+            panic!("--area was accepted without its value in open");
+        };
+        assert!(area.message.contains("--area <value>"), "{area:?}");
+    }
+
+    // every option that takes no value says so when it gets one, without the equals sign and without the value.
+    #[test]
+    fn every_option_without_a_value_says_it_takes_none() {
+        for name in FLAGS {
+            if name == "area" {
+                continue;
+            }
+            let stuck = format!("--{name}=zzvalue");
+            let Some(failure) = refused(&[&stuck]) else {
+                panic!("--{name} took a value");
+            };
+            let first = format!("unexpected argument for option '--{name}': \"zzvalue\"");
+            assert_eq!(failure.message.lines().next(), Some(first.as_str()));
+            let text = hints(&failure).join("\n");
+            assert!(text.contains(&format!("--{name}")), "{failure:?}");
+            assert!(!text.contains(&format!("--{name}=")), "{failure:?}");
+            assert!(!text.contains("zzvalue"), "{failure:?}");
+        }
+    }
+
+    // the lists do not overlap, so that an option is only ever one of the two.
+    #[test]
+    fn no_option_is_in_both_lists() {
+        for name in WITH_VALUE {
+            assert!(!FLAGS.contains(&name), "{name}");
+        }
+    }
+
+    // the way names an option only when the reader knows it: what comes from the line of a caller is not repeated.
+    #[test]
+    fn the_way_names_only_an_option_the_reader_knows() {
+        assert_eq!(valued_option("--drawer"), Some("drawer"));
+        assert_eq!(valued_option("--bogus"), None);
+        assert_eq!(valued_option("-x"), None);
+        assert_eq!(valued_option("--all"), None);
+        assert_eq!(plain_option("--all"), Some("all"));
+        assert_eq!(plain_option("--bogus"), None);
+        assert_eq!(plain_option("--drawer"), None);
+        let missing = lexopt_failure(&lexopt::Error::MissingValue {
+            option: Some("--zzz".to_owned()),
+        });
+        assert!(!missing.message.contains("zzz\n"), "{missing:?}");
+        assert!(!hints(&missing).join("\n").contains("zzz"), "{missing:?}");
+        let unnamed = lexopt_failure(&lexopt::Error::MissingValue { option: None });
+        assert_eq!(unnamed.code, crate::failure::USAGE);
+        assert!(!hints(&unnamed).is_empty(), "{unnamed:?}");
+        let extra = lexopt_failure(&lexopt::Error::UnexpectedValue {
+            option: "--zzz".to_owned(),
+            value: OsString::from("v"),
+        });
+        assert!(!hints(&extra).join("\n").contains("zzz"), "{extra:?}");
+        assert!(!hints(&extra).is_empty(), "{extra:?}");
+    }
+
+    // an unknown option gets the way, long or short, with the first line as it was.
+    #[test]
+    fn an_unknown_option_keeps_its_line_and_gains_the_way() {
+        for (word, first) in [
+            ("--bogus", "unknown option --bogus"),
+            ("-x", "unknown option -x"),
+            ("-abc", "unknown option -a"),
+            ("--bogus=1", "unknown option --bogus"),
+        ] {
+            let Some(failure) = refused(&[word]) else {
+                panic!("{word} was accepted");
+            };
+            assert_eq!(failure.message.lines().next(), Some(first));
+            assert_eq!(hints(&failure).len(), 2, "{failure:?}");
+        }
+    }
 }

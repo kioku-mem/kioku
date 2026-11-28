@@ -847,6 +847,14 @@ words and undoes it all in a transaction that is never committed, so no row, eve
   `kioku take`; changing by hand who holds a task names `kioku edit <task> --for <agent>`; changing its state names
   `kioku take`, `park`, `close` and `reopen`; replacing a memory that was replaced names the memory that replaced it and
   `kioku supersede`; changing or deleting a memory names `kioku supersede`; deleting a task names `kioku close`.
+- The reader of the command line, which is the same for every command, says the way after its own line, in lines that
+  start with `hint: `. The first line is the one it always had and the lines of the way are fixed text that repeats
+  nothing of what was typed. An option that no command knows (`--bogus`, `-x`, `--help`) says where the usage is read
+  (a command that lacks a word it needs says its usage line) and that `--` ends the options. An option that lost its
+  value says how to give it, as in `--drawer <value>` or `--drawer=<value>`. An option that takes no value and got one
+  (`--all=1`) says that it takes none and that it is written alone. The options that carry the number of a memory
+  (`--proof`, `--decision`, `--merge`) say both things, the way to give a value and the hint about `#`. The exit status
+  is 2 and nothing is written.
 - A number written with `#` in a terminal never arrives, because `#` starts a comment and the rest of the line is lost.
   Where a command then lacks a number (`show`, `history`, `adopt`, `pin`, `link`, `supersede` and the options `--proof`,
   `--decision` and `--merge`) it exits with 2, says that `#` starts a comment and shows the command written without it.
