@@ -11,11 +11,17 @@ mod jot;
 mod list_drawers;
 mod memory_args;
 mod notes;
+mod nucleus;
+mod nucleus_cmds;
+mod nucleus_disk;
+mod nucleus_memory;
 mod parsed;
 mod pin;
 mod replace;
+mod rung;
 mod search;
 mod session;
+mod session_args;
 mod task_args;
 mod task_close_args;
 mod task_cmds;
@@ -95,6 +101,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Task(task) => task_cmds::run(&task, out),
         Command::ListDrawers => list_drawers::run(out),
         Command::Describe { drawer, text } => describe::run(drawer.as_deref(), text, input, out),
+        Command::Session(session) => nucleus_cmds::run(&session, out),
         Command::Search {
             drawer,
             all,

@@ -76,6 +76,7 @@ impl Sandbox {
             dir: self.house(),
             stdin: Vec::new(),
             path: std::env::var_os("PATH"),
+            extra_env: Vec::new(),
         }
     }
 
@@ -172,6 +173,7 @@ pub struct Run<'a> {
     dir: PathBuf,
     stdin: Vec<u8>,
     path: Option<OsString>,
+    extra_env: Vec<(OsString, OsString)>,
 }
 
 impl Run<'_> {
@@ -205,6 +207,18 @@ impl Run<'_> {
         self
     }
 
+    /// Sets one more environment variable for this run.
+    pub fn env(mut self, name: &str, value: &str) -> Self {
+        self.extra_env
+            .push((OsString::from(name), OsString::from(value)));
+        self
+    }
+
+    /// Says the session of the caller, as the launcher does.
+    pub fn session(self, name: &str) -> Self {
+        self.env("KIOKU_SESSION", name)
+    }
+
     pub fn env_path(mut self, path: &str) -> Self {
         self.path = Some(OsString::from(path));
         self
@@ -228,6 +242,9 @@ impl Run<'_> {
             .stderr(Stdio::piped());
         if let Some(home) = &self.home {
             command.env("KIOKU_HOME", home);
+        }
+        for (name, value) in &self.extra_env {
+            command.env(name, value);
         }
         if let Some(agent) = &self.agent {
             command.env("KIOKU_AGENT", agent);

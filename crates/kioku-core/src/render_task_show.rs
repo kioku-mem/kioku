@@ -106,6 +106,8 @@ fn write_take_hits(out: &mut String, hits: &[Hit], viewer: &str) {
 pub fn taken_report(taken: &Taken, viewer: &str) -> String {
     let mut text = if taken.already {
         format!("you already hold {}\n", taken.id)
+    } else if taken.relayed {
+        format!("relayed {}: {}\n", taken.id, escape_line(&taken.title))
     } else {
         format!("taken {}: {}\n", taken.id, escape_line(&taken.title))
     };

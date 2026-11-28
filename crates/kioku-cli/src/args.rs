@@ -5,6 +5,7 @@ use crate::failure::Failure;
 use crate::idle;
 use crate::memory_args;
 use crate::parsed::{Parsed, scan};
+use crate::session_args::{self, SessionCommand};
 use crate::task_args::{self, TaskCommand};
 use crate::task_close_args;
 use crate::task_edit_args;
@@ -117,6 +118,8 @@ pub enum Command {
     },
     /// Something about a task.
     Task(TaskCommand),
+    /// Something about the notes of the session.
+    Session(SessionCommand),
     /// Say or change the splitter of the search index.
     Tokenizer { value: Option<String> },
 }
@@ -246,6 +249,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("list") => task_list_args::list(&parsed),
         Some("stuck") => task_stuck_args::stuck(&parsed),
         Some("move") => task_move_args::mv(&parsed),
+        Some("session") => session_args::session(&parsed),
         Some(other) => Err(Failure::usage(format!(
             "unknown command '{}'",
             escape_line(other)

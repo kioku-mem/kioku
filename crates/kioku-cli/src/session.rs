@@ -11,6 +11,40 @@ pub const HOME_VAR: &str = "KIOKU_HOME";
 pub const AGENT_VAR: &str = "KIOKU_AGENT";
 /// The environment variable with the job a jot belongs to.
 pub const JOB_VAR: &str = "KIOKU_JOB";
+/// The environment variable with the session of the caller.
+pub const SESSION_VAR: &str = "KIOKU_SESSION";
+
+/// The session the launcher gave; `None` when the variable is not set, is empty or is not a session name. No other
+/// variable and nothing about the calling process gives a session.
+#[must_use]
+pub fn declared_session() -> Option<String> {
+    session_from(std::env::var_os(SESSION_VAR))
+}
+
+fn session_from(value: Option<OsString>) -> Option<String> {
+    value
+        .and_then(|text| text.into_string().ok())
+        .filter(|text| kioku_core::task_session::is_session(text))
+}
+
+/// The session, required.
+///
+/// # Errors
+/// Returns a usage failure that names `KIOKU_SESSION` and says who gives it, when the variable is not set or is not
+/// a session name.
+pub fn required_session() -> Result<String, Failure> {
+    let given = std::env::var_os(SESSION_VAR).filter(|value| !value.is_empty());
+    match given {
+        None => Err(Failure::usage(format!(
+            "{SESSION_VAR} is not set; whoever launches the program gives the session in it, and the program does not guess it"
+        ))),
+        Some(value) => session_from(Some(value)).ok_or_else(|| {
+            Failure::usage(format!(
+                "{SESSION_VAR} is not a session name: use 1 to 128 letters, digits, - and _; whoever launches the program gives it"
+            ))
+        }),
+    }
+}
 
 /// The job the launcher gave, as text; `None` when the variable is not set or is empty. Whether it is a job label
 /// is for the library to say.
@@ -92,6 +126,18 @@ pub fn open_store() -> Result<(PathBuf, Store), Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_session_is_what_the_launcher_gave_when_it_is_a_name() {
+        assert_eq!(session_from(None), None);
+        assert_eq!(session_from(Some(OsString::new())), None);
+        assert_eq!(session_from(Some(OsString::from("a b"))), None);
+        assert_eq!(session_from(Some(OsString::from("../x"))), None);
+        assert_eq!(
+            session_from(Some(OsString::from("run-1_a"))),
+            Some("run-1_a".to_owned())
+        );
+    }
 
     #[test]
     fn the_job_is_what_the_launcher_gave_unless_it_is_not_set_or_empty() {

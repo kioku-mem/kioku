@@ -64,7 +64,7 @@ quoted, with control characters escaped.
 | `kioku jot [--drawer <id> \| --task <task>] [--] <text>` | Leaves a jot: a note that is not a memory. A text of `-` is read from the input. |
 | `kioku health` | Says in one line whether the memory works. |
 | `kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] [--after <task>]... [--why <why>] [--] <title>` | Opens a task, with a short name of at most 32 letters and a description of at most 600 letters when it has them, and the tasks it goes after. `--why` is required unless `--decision` gives the memory the task comes from: then the reason is its title. |
-| `kioku take <task>` | Takes a task: it is active and the caller holds it. Shows its note, its decisions and its newest memories. |
+| `kioku take <task> [--relay]` | Takes a task: it is active and the caller holds it. Shows its note, its decisions and its newest memories. `--relay` takes over a task that another live session of the caller holds. |
 | `kioku park <task> --note <note>` | Parks the task the caller holds, with the note that says where it stands. |
 | `kioku note <task> <text>` | Leaves a signed note on a task, also on the task of another agent. |
 | `kioku close <task> --done --proof <proof> --reason <why> [--also <step>]... [--keep <step>]... [--keep-all]` | Closes a task as done, or with `--abandoned` and no proof. When it names an older live step of its work, it stops once (exit 4) and asks. |
@@ -80,6 +80,11 @@ quoted, with control characters escaped.
 | `kioku list --today [--drawer <id>\|--all] [--limit <n>]` | Lists the tasks touched today, with their state and the closed ones last. |
 | `kioku idle [--days <n>] [--no-mark] [--drawer <id>\|--all] [--limit <n>]` | Lists the live tasks that did not move for more than `n` days (14 by default) and asks once about each one that it shows. |
 | `kioku show <task> [--all]`, `kioku history <task>` | Say what a task is now, with its children, memories and jots, and everything that happened to it. |
+| `kioku session show` | Shows the notes of the session: its agreements, its pending items and its rung. |
+| `kioku session agree <key> <text>` | Notes an agreement of the session; the same key replaces the line. |
+| `kioku session pending <key> <text> [--from <who>]` | Notes something that is left to review; `--from` says who it comes from. |
+| `kioku session drop <key>` | Takes one line out of the notes. |
+| `kioku session close` | Ends the session: its notes go to the archive and its tasks are free to be taken. |
 | `kioku admin search tokenizer [unicode61\|trigram]` | Says or changes how the search index cuts text into pieces. |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
@@ -431,6 +436,41 @@ Today is the day of the clock in UTC, whatever the time zone of the process. Whe
   honest even when it is written to without the program: an event `asked` has only the text of the program, the
   date of the database and never the name of a worker, and for a task of the personal drawer only the name of who
   may write there.
+
+### Sessions
+
+A session is one run of an agent. Whoever launches the program gives the session in `KIOKU_SESSION`: 1 to 128
+letters, digits, `-` and `_`. The program never guesses it. When it is missing, empty or not of that form, the
+`session` commands exit with 2 and say so, and every other command works as always and writes nothing about a session.
+
+- The notes of a session are one private file, `<house>/.kioku/session/<session>.json` (the folder is mode 700 and the
+  file 600), outside the database. They hold 8 lines at most: an agreement or a pending item, each with a key of 24
+  letters at most (kept in lowercase) and a text of 200 letters at most on one line. The rung takes no line.
+- The same key replaces the line and the answer says `was:` with the old one. A ninth line is refused and says how to
+  make room with `kioku session drop`.
+- The notes are written whole to a temporary file and renamed, under a lock, so two runs at once do not mix. A file
+  that cannot be read is moved aside as `<session>.damaged-<stamp>-<n>`, the answer says where, and the notes start
+  again; when it cannot be moved aside, the command stops and says so. `kioku session close` moves the file to
+  `archive/`; any `session` command in the same session restores it.
+- A session is alive when its file exists and was written less than 24 hours ago. Reading does not renew that time;
+  writing, and restoring from the archive, do.
+- An agreement of an agent is also kept as a memory of the kind `task` of the task the session holds (not a decision), with the
+  title `Session agreement: <key> (<first 8 letters of the session>)`. Changing the agreement replaces that memory
+  with the reason `The agreement changed`; saying the same again writes nothing. With no task taken the answer says
+  the agreement dies with the session. A worker keeps the line in the file only.
+- The rung is the task the session is on. `kioku take` and `kioku move` fix it: the task taken or moved is the rung
+  until another take or move. `park`, `note`, `edit` (but not `edit --for`), `open` and a save with `--task` only touch
+  it: they set it when there is none and never move a fixed one. `close`, `reopen`, `stuck`, `pin` and `idle` do not
+  note it. An idea and the parent of the ideas are never a rung. `edit <task> --for <agent>` lets go of the rung of the
+  session that handed the task over when the rung was that task, and says `rung none | <task> went to <agent>`; the
+  rung of another session stays as it was. The rung cannot fail a command: when it cannot be kept, the command goes on
+  and prints a `note:` line.
+- Taking is tied to the session. A task taken in session A is refused to session B of the same agent with the way
+  forward (`kioku take <task> --relay`), unless A is dead (closed, or not written for 24 hours), and a take from the
+  session that holds it says `you already hold` and writes nothing. A take parks the other active tasks of the agent
+  in the drawer, except the ones held by another live session and the ideas (taking an idea parks nothing). A task taken with `--relay` leaves one event, shown in
+  the history as `taken | relayed from another session`. The database keeps one active task for each agent, drawer and
+  session, and a take with no session counts as one more session; an idea does not count for that rule.
 
 ### Health
 

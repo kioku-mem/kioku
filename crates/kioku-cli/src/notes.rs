@@ -1,6 +1,7 @@
 //! The `kioku save` and `kioku show` commands.
 
 use crate::failure::Failure;
+use crate::rung::{self, How};
 use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::memory::MAX_BODY_BYTES;
 use kioku_core::render::{escape_line, memory_card, saved_line};
@@ -85,7 +86,11 @@ pub fn save(
             task: request.task,
         },
     )?;
-    say(out, &format!("{}\n", saved_line(&saved)))
+    say(out, &format!("{}\n", saved_line(&saved)))?;
+    match &saved.task {
+        Some(task) => rung::finish(out, &store, task, How::Touch),
+        None => Ok(()),
+    }
 }
 
 /// Shows a memory.
