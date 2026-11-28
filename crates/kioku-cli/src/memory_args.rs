@@ -65,6 +65,19 @@ pub(crate) fn link(parsed: &Parsed) -> Result<Command, Failure> {
     })
 }
 
+pub(crate) fn pin(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&[], "pin")?;
+    let [text, paper] = parsed.exactly(2, "pin <number> <paper>")? else {
+        return Err(Failure::usage("usage: kioku pin <number> <paper>"));
+    };
+    let number = number(text)?;
+    kioku_core::pin::check_paper(paper)?;
+    Ok(Command::Pin {
+        number,
+        paper: paper.clone(),
+    })
+}
+
 pub(crate) fn health(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&[], "health")?;
     parsed.exactly(0, "health")?;

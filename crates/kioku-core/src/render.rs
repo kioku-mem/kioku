@@ -5,6 +5,7 @@ pub use crate::render_search::{excerpt, origin_report, search_report};
 use crate::jot::Jotted;
 use crate::link::Linked;
 use crate::memory::{MemoryView, Saved};
+use crate::pin::Pinned;
 use crate::relations::History;
 use crate::supersede::{Adopted, Replaced};
 use std::fmt::Write;
@@ -141,6 +142,21 @@ pub fn linked_line(linked: Linked) -> String {
         Linked::Made(a, b) => format!("linked #{a} and #{b}"),
         Linked::Already(a, b) => format!("#{a} and #{b} were already linked"),
     }
+}
+
+/// The one line that says where a pinned memory lives, and where it lived before when that changed.
+#[must_use]
+pub fn pinned_line(pinned: &Pinned) -> String {
+    let mut line = format!(
+        "pinned #{} | lives in {}",
+        pinned.id,
+        escape_line(&pinned.paper)
+    );
+    if let Some(was) = &pinned.was {
+        line.push_str(" | was ");
+        line.push_str(&escape_line(was));
+    }
+    line
 }
 
 /// The history of a memory: each replacement with who, when and why, and the memory that counts today.

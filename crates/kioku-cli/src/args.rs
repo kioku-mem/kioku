@@ -64,6 +64,8 @@ pub enum Command {
     Link { first: i64, second: i64 },
     /// Show the replacements around a memory.
     History { number: i64 },
+    /// Say in which paper the rule of a memory lives.
+    Pin { number: i64, paper: String },
     /// Say in one line whether the memory works.
     Health,
     /// Leave a jot.
@@ -167,6 +169,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("adopt") => memory_args::adopt(&parsed),
         Some("link") => memory_args::link(&parsed),
         Some("history") => memory_args::history(&parsed),
+        Some("pin") => memory_args::pin(&parsed),
         Some("jot") => memory_args::jot(&parsed),
         Some("health") => memory_args::health(&parsed),
         Some("search") => search_command(&parsed),

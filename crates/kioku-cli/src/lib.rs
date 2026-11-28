@@ -9,6 +9,7 @@ mod jot;
 mod memory_args;
 mod notes;
 mod parsed;
+mod pin;
 mod replace;
 mod search;
 mod session;
@@ -70,6 +71,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Adopt { number } => replace::adopt(number, out),
         Command::Link { first, second } => replace::link(first, second, out),
         Command::History { number } => replace::history(number, out),
+        Command::Pin { number, paper } => pin::run(number, &paper, out),
         Command::Jot { drawer, task, text } => {
             jot::run(drawer.as_deref(), task.as_deref(), text, input, out)
         }
