@@ -61,6 +61,8 @@ pub struct Closed {
     pub also: Vec<String>,
     /// The number of the decision that keeps the phrase of the owner, when one was given.
     pub phrase: Option<i64>,
+    /// The tasks that wait for the owner, older than the task and alike to it, as the lines that show them.
+    pub seen: Vec<String>,
 }
 
 struct Live {
@@ -208,6 +210,7 @@ impl Store {
             moved_to: None,
             also: Vec::new(),
             phrase: None,
+            seen: together.seen.clone(),
         };
         let mut reason = close.reason.to_owned();
         let mut moved_to = None;

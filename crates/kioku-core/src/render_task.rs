@@ -152,6 +152,9 @@ pub fn closed_report(closed: &Closed) -> String {
     if !closed.also.is_empty() {
         writeln!(text, "also closed: {}", closed.also.join(", ")).ok();
     }
+    for line in &closed.seen {
+        writeln!(text, "see {line}").ok();
+    }
     text
 }
 
