@@ -37,6 +37,12 @@ pub enum Command {
     DrawerAlias { drawer: String, alias: String },
     /// List the drawers.
     DrawerList,
+    /// Give a drawer a folder besides its root.
+    FolderAdd { drawer: String, path: String },
+    /// Take a folder away from a drawer.
+    FolderRemove { drawer: String, path: String },
+    /// List the extra folders of the drawers or of one.
+    FolderList { drawer: Option<String> },
     /// Report the settings of the connection.
     Doctor,
     /// Save a loose memory.

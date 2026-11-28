@@ -116,6 +116,41 @@ fn owned(command: &Command, store: &mut Store, out: &mut dyn Write) -> Result<()
             }
             Ok(())
         }
+        Command::FolderAdd { drawer, path } => {
+            let folder = store.add_folder(drawer, path)?;
+            say(
+                out,
+                &format!(
+                    "added folder {} | drawer {}\n",
+                    escape_line(&folder.path),
+                    folder.drawer
+                ),
+            )
+        }
+        Command::FolderRemove { drawer, path } => {
+            let folder = store.remove_folder(drawer, path)?;
+            say(
+                out,
+                &format!(
+                    "removed folder {} | drawer {}\n",
+                    escape_line(&folder.path),
+                    folder.drawer
+                ),
+            )
+        }
+        Command::FolderList { drawer } => {
+            let folders = store.folders(drawer.as_deref())?;
+            if folders.is_empty() {
+                return say(out, "no extra folders\n");
+            }
+            for folder in folders {
+                say(
+                    out,
+                    &format!("{} | drawer {}\n", escape_line(&folder.path), folder.drawer),
+                )?;
+            }
+            Ok(())
+        }
         Command::Tokenizer { value } => tokenizer(value.as_deref(), store, out),
         _ => {
             for (name, value) in store.settings()? {

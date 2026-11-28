@@ -41,12 +41,15 @@ pub(crate) fn unknown(token: &str) -> Error {
     ))
 }
 
-/// Finds the drawer whose path is exactly `path`.
+/// Finds the drawer whose root or extra folder is exactly `path`.
 pub(crate) fn by_path(conn: &Connection, path: &str) -> Result<Option<String>> {
     Ok(conn
-        .query_row("SELECT id FROM drawer WHERE path = ?1", [path], |row| {
-            row.get(0)
-        })
+        .query_row(
+            "SELECT id FROM drawer WHERE path = ?1 \
+             UNION ALL SELECT drawer FROM drawer_folder WHERE path = ?1",
+            [path],
+            |row| row.get(0),
+        )
         .optional()?)
 }
 

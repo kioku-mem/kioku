@@ -42,6 +42,16 @@ fn repository_root(start: &Path, limit: Option<&Path>) -> Option<PathBuf> {
     None
 }
 
+/// The root of the repository that holds `dir`, a folder below `home`: the nearest folder at or above `dir` that
+/// has a `.git` entry, never `home` itself or anything above it. `dir` need not exist.
+#[must_use]
+pub fn repository_below(home: &Path, dir: &Path) -> Option<PathBuf> {
+    dir.ancestors()
+        .take_while(|folder| *folder != home && folder.starts_with(home))
+        .find(|folder| folder.join(".git").exists())
+        .map(Path::to_path_buf)
+}
+
 fn is_hash(text: &str) -> bool {
     matches!(text.len(), 40 | 64)
         && text

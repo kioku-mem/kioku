@@ -34,6 +34,7 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
             Ok(Command::DrawerList)
         }
         (Some("drawer"), Some("add")) => drawer_add(parsed),
+        (Some("drawer"), Some("folder")) => folder(parsed),
         (Some("drawer"), Some("alias")) => {
             parsed.allow(&[], "admin drawer alias")?;
             let [drawer, alias] = parsed.exactly(2, "admin drawer alias <drawer> <alias>")? else {
@@ -48,7 +49,49 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
         }
         (Some("search"), Some("tokenizer")) => tokenizer(parsed),
         _ => Err(Failure::usage(
-            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|list | search tokenizer",
+            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|list|folder | search tokenizer",
+        )),
+    }
+}
+
+fn folder(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&[], "admin drawer folder")?;
+    match parsed.words.get(3).map(String::as_str) {
+        Some("add") => {
+            let [drawer, path] = parsed.exactly(2, "admin drawer folder add <drawer> <path>")?
+            else {
+                return Err(Failure::usage(
+                    "usage: kioku admin drawer folder add <drawer> <path>",
+                ));
+            };
+            Ok(Command::FolderAdd {
+                drawer: drawer.clone(),
+                path: path.clone(),
+            })
+        }
+        Some("remove") => {
+            let [drawer, path] = parsed.exactly(2, "admin drawer folder remove <drawer> <path>")?
+            else {
+                return Err(Failure::usage(
+                    "usage: kioku admin drawer folder remove <drawer> <path>",
+                ));
+            };
+            Ok(Command::FolderRemove {
+                drawer: drawer.clone(),
+                path: path.clone(),
+            })
+        }
+        Some("list") => match parsed.words.get(4..).unwrap_or_default() {
+            [] => Ok(Command::FolderList { drawer: None }),
+            [drawer] => Ok(Command::FolderList {
+                drawer: Some(drawer.clone()),
+            }),
+            _ => Err(Failure::usage(
+                "usage: kioku admin drawer folder list [<drawer>]",
+            )),
+        },
+        _ => Err(Failure::usage(
+            "usage: kioku admin drawer folder add|remove <drawer> <path> | list [<drawer>]",
         )),
     }
 }
