@@ -58,7 +58,7 @@ fn a_house_of_the_previous_piece_gets_folders_and_descriptions_and_keeps_its_eve
         "{listed:?}"
     );
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 14\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 15\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     raw.execute_batch("PRAGMA foreign_keys = ON")?;
     let kept: String = raw.query_row(EVENTS, [], |row| row.get(0))?;

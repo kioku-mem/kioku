@@ -109,6 +109,7 @@ fn what_happens_to_a_task_moves_it_and_a_question_or_a_jot_does_not() -> TestRes
         "INSERT INTO task_edit (task, agent, reason, title, why) VALUES ('home-ffff', 'ana', 'Clearer', 'Plain', 'Because it is needed')",
     )?;
     conn.execute_batch(&hand("home-hhhh", "ana", "bo", "Bo knows"))?;
+    conn.execute_batch("DROP TRIGGER IF EXISTS memory_dated_by_database")?;
     conn.execute_batch(
         "INSERT INTO memory (drawer, kind, title, body, owner, task, created_at) VALUES ('home', 'lesson', 'Old', 'Written long ago', 'ana', 'home-gggg', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days'))",
     )?;

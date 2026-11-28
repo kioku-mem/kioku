@@ -107,7 +107,7 @@ impl Store {
         for number in request.numbers {
             let row = chain::find(&tx, &agent, *number)?;
             if row.state != "current" {
-                return Err(chain::not_current(&tx, &row)?);
+                return Err(chain::not_replaceable(&tx, &row)?);
             }
             rows.push(row);
         }
@@ -231,7 +231,7 @@ fn mine(tx: &rusqlite::Transaction<'_>, caller: &str, row: &Row) -> Result<i64> 
             let now = chain::today(tx, copy)?;
             let found = chain::find_any(tx, now)?;
             if found.state != "current" {
-                return Err(chain::not_current(tx, &found)?);
+                return Err(chain::not_replaceable(tx, &found)?);
             }
             Ok(now)
         }

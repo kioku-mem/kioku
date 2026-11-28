@@ -2,6 +2,7 @@
 
 use crate::admin_args;
 use crate::failure::Failure;
+use crate::hash_hint::exactly_numbered;
 use crate::idle;
 use crate::memory_args;
 use crate::parsed::{Parsed, scan};
@@ -152,7 +153,7 @@ fn save_command(parsed: &Parsed) -> Result<Command, Failure> {
 
 fn show_command(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["all"], "show")?;
-    let [text] = parsed.exactly(1, "show <number>")? else {
+    let [text] = exactly_numbered(parsed, 1, "show <number>", (1, "kioku show 5"))? else {
         return Err(Failure::usage(
             "usage: kioku show <number> | <task> [--all]",
         ));

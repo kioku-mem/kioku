@@ -8,6 +8,10 @@ fn past(days: i64) -> String {
     format!("strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-{days} days')")
 }
 
+/// The rules that make an event or a memory carry the date of the database, taken out of a house that is told a
+/// past.
+const DROP_THE_DATE_RULES: &str = "DROP TRIGGER IF EXISTS event_dated_by_database; DROP TRIGGER IF EXISTS memory_dated_by_database";
+
 /// A task that was opened `days` days ago by `by`, with its event of that day. The rule that writes the event of an
 /// opened task is taken out of the house of the test, so that the past is the one the test writes.
 pub fn old_task(
@@ -21,6 +25,7 @@ pub fn old_task(
     let when = past(days);
     let raw = sandbox.raw()?;
     raw.execute_batch("DROP TRIGGER IF EXISTS task_opened_event")?;
+    raw.execute_batch(DROP_THE_DATE_RULES)?;
     raw.execute_batch(&format!(
         "INSERT INTO task (id, drawer, title, why, created_by, created_at) \
          VALUES ('{id}', '{drawer}', '{title}', 'Because it is needed', '{by}', {when});
@@ -41,6 +46,7 @@ pub fn old_held_task(
     let when = past(days);
     let raw = sandbox.raw()?;
     raw.execute_batch("DROP TRIGGER IF EXISTS task_step_event")?;
+    raw.execute_batch(DROP_THE_DATE_RULES)?;
     raw.execute_batch(&format!(
         "INSERT INTO task_step (task, agent, action, at) VALUES ('{id}', '{holder}', 'take', {when});
          INSERT INTO event (at, agent, action, task) VALUES ({when}, '{holder}', 'taken', '{id}');"
@@ -71,6 +77,7 @@ pub fn old_marked_task(
     let name = name.map_or_else(|| "NULL".to_owned(), |name| format!("'{name}'"));
     let raw = sandbox.raw()?;
     raw.execute_batch("DROP TRIGGER IF EXISTS task_opened_event")?;
+    raw.execute_batch(DROP_THE_DATE_RULES)?;
     raw.execute_batch(&format!(
         "INSERT INTO task (id, drawer, title, why, created_by, created_at, idea, name) \
          VALUES ('{id}', '{drawer}', '{title}', 'Because it is needed', 'ana', {when}, {idea}, {name});

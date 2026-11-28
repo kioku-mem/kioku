@@ -147,13 +147,7 @@ fn target(conn: &Connection, agent: &AgentInfo, scope: Scope<'_>) -> Result<Opti
     let tied = |id: &str| agent.drawers.is_empty() || agent.drawers.iter().any(|d| d == id);
     match scope {
         Scope::All => Ok(None),
-        Scope::Drawer(token) => {
-            let id = drawer::resolve(conn, token)?;
-            if !tied(&id) {
-                return Err(drawer::unknown(token));
-            }
-            Ok(Some(id))
-        }
+        Scope::Drawer(token) => Ok(Some(drawer::resolve_for(conn, agent, token)?)),
         Scope::Here(path) => {
             let id = path
                 .map(|path| drawer::by_path(conn, path))

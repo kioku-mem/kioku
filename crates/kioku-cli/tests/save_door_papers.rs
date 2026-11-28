@@ -101,8 +101,12 @@ fn an_archived_memory_cannot_be_written_by_hand() -> TestResult {
         "UPDATE memory SET state = 'archived' WHERE id = ?1",
         [first],
     );
-    let message = refused.err().map(|error| error.to_string());
-    assert_eq!(message.as_deref(), Some("a memory cannot be changed"));
+    let message = refused.err().map_or_default(|error| error.to_string());
+    // the refusal keeps its words and says the way to replace a memory
+    assert!(
+        message.starts_with("a memory cannot be changed; replace it with `kioku supersede"),
+        "{message}"
+    );
     stopped(&sandbox, "ana", &task, ALIKE.0, ALIKE.1)?;
     Ok(())
 }

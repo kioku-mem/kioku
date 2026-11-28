@@ -5,6 +5,7 @@ mod admin_args;
 mod args;
 mod describe;
 mod failure;
+mod hash_hint;
 mod health;
 mod idle;
 mod jot;

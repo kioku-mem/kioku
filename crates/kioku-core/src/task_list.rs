@@ -93,13 +93,7 @@ impl Store {
         let tied = |id: &str| agent.drawers.is_empty() || agent.drawers.iter().any(|d| d == id);
         let drawer = match list.scope {
             Scope::All => None,
-            Scope::Drawer(token) => {
-                let id = drawer::resolve(&self.conn, token)?;
-                if !tied(&id) {
-                    return Err(drawer::unknown(token));
-                }
-                Some(id)
-            }
+            Scope::Drawer(token) => Some(drawer::resolve_for(&self.conn, &agent, token)?),
             Scope::Here(path) => {
                 let id = path
                     .map(|path| drawer::by_path(&self.conn, path))

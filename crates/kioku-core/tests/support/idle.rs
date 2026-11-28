@@ -24,9 +24,13 @@ pub fn later(conn: &Connection, days: &str) -> Result<String, Box<dyn Error>> {
     )
 }
 
+/// The rules that make an event or a memory carry the date of the database, taken out of a house that is told a past.
+const DROP_THE_DATE_RULES: &str = "DROP TRIGGER IF EXISTS event_dated_by_database; DROP TRIGGER IF EXISTS memory_dated_by_database";
+
 /// A task that was opened `days` days ago, with its event of that day.
 pub fn old_task(conn: &Connection, id: &str, title: &str, by: &str, days: i64) -> TestResult {
     let drawer = id.rsplit_once('-').map_or(id, |(drawer, _)| drawer);
+    conn.execute_batch(DROP_THE_DATE_RULES)?;
     conn.execute_batch(&format!(
         "INSERT INTO task (id, drawer, title, why, created_by, created_at) \
          VALUES ('{id}', '{drawer}', '{title}', 'Because it is needed', '{by}', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-{days} days'));
@@ -36,8 +40,9 @@ pub fn old_task(conn: &Connection, id: &str, title: &str, by: &str, days: i64) -
     Ok(())
 }
 
-/// A question about a task that was written `days` days ago: the rule of the date is taken out of this house first.
+/// A question about a task that was written `days` days ago: the rules of the date are taken out of this house first.
 pub fn old_question(conn: &Connection, id: &str, by: &str, days: i64) -> TestResult {
+    conn.execute_batch(DROP_THE_DATE_RULES)?;
     conn.execute_batch("DROP TRIGGER IF EXISTS event_asked_dated_by_database")?;
     conn.execute_batch(&format!(
         "INSERT INTO event (at, agent, action, task, detail) \
@@ -77,6 +82,7 @@ pub fn ids(idled: &Idled) -> String {
 
 /// An event of a task that happened `days` days ago.
 pub fn old_event(conn: &Connection, id: &str, by: &str, action: &str, days: i64) -> TestResult {
+    conn.execute_batch(DROP_THE_DATE_RULES)?;
     conn.execute_batch(&format!(
         "INSERT INTO event (at, agent, action, task) \
          VALUES (strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-{days} days'), '{by}', '{action}', '{id}')"

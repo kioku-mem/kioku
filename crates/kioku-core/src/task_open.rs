@@ -111,7 +111,7 @@ impl Store {
                 ))
             })?;
             if let DrawerChoice::Named(asked) = new.drawer {
-                let wanted = crate::drawer::resolve(&tx, asked)?;
+                let wanted = crate::drawer::resolve_for(&tx, &info, asked)?;
                 if wanted != mother.drawer {
                     return Err(Error::Refused(format!(
                         "a child task lives in the drawer of its parent {}, which is {}; drop --drawer or choose a parent of drawer {wanted}",
@@ -121,7 +121,7 @@ impl Store {
             }
             (mother.drawer.clone(), Some(mother.id))
         } else {
-            (memory::choose_drawer(&tx, new.drawer)?, None)
+            (memory::choose_drawer(&tx, &info, new.drawer)?, None)
         };
         let class = chain::class_of(&tx, &drawer)?;
         memory::check_may_write(&info, &drawer, &class)?;

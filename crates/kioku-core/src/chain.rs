@@ -116,6 +116,19 @@ pub(crate) fn not_current(conn: &Connection, row: &Row) -> Result<Error> {
     )))
 }
 
+/// The refusal for replacing a memory that is not current: as `not_current`, and for a memory that was replaced it
+/// gives the command that replaces the one that counts today.
+pub(crate) fn not_replaceable(conn: &Connection, row: &Row) -> Result<Error> {
+    if row.state == "superseded" {
+        let now = today(conn, row.id)?;
+        return Ok(Error::Refused(format!(
+            "memory #{} is superseded; the one that counts today is #{now}; use #{now} instead, with `kioku supersede {now} --reason <why> <title> <body>`",
+            row.id
+        )));
+    }
+    not_current(conn, row)
+}
+
 /// The copy of `source` that `caller` made by adopting it, if there is one.
 pub(crate) fn copy_of(conn: &Connection, caller: &str, source: &Row) -> Result<Option<i64>> {
     Ok(conn

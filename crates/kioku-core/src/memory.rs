@@ -123,10 +123,11 @@ pub(crate) fn check_text(title: &str, body: &str) -> Result<()> {
 
 pub(crate) fn choose_drawer(
     conn: &rusqlite::Connection,
+    agent: &AgentInfo,
     choice: DrawerChoice<'_>,
 ) -> Result<String> {
     match choice {
-        DrawerChoice::Named(token) => drawer::resolve(conn, token),
+        DrawerChoice::Named(token) => drawer::resolve_for(conn, agent, token),
         DrawerChoice::Here(path) => path
             .map(|path| drawer::by_path(conn, path))
             .transpose()?
@@ -149,7 +150,7 @@ pub(crate) fn check_may_write(agent: &AgentInfo, drawer: &str, class: &str) -> R
     }
     if !agent.drawers.is_empty() && !agent.drawers.iter().any(|tied| tied == drawer) {
         return Err(Error::Refused(format!(
-            "agent '{}' is tied to other drawers and cannot write in '{drawer}'; ask the owner",
+            "agent '{}' is tied to other drawers and cannot write here; pass --drawer <id>",
             agent.name
         )));
     }
@@ -173,7 +174,15 @@ impl Store {
         if info.kind == AgentKind::Worker {
             return Err(Error::WorkerSave);
         }
-        let (id, task) = task_memory::place(&tx, &info, new.drawer, new.task)?;
+        let (id, task) = task_memory::place(
+            &tx,
+            &info,
+            new.drawer,
+            (
+                new.task,
+                ", or save the memory loose with `kioku save --drawer <id> --kind <kind> <title> <body>`",
+            ),
+        )?;
         if let Some(origin) = origin {
             let held: Option<i64> = tx
                 .query_row(

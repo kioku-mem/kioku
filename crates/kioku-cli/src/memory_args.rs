@@ -2,6 +2,7 @@
 
 use crate::args::Command;
 use crate::failure::Failure;
+use crate::hash_hint::exactly_numbered;
 use crate::parsed::Parsed;
 use kioku_core::render::escape_line;
 
@@ -18,7 +19,13 @@ pub(crate) fn number(text: &str) -> Result<i64, Failure> {
 pub(crate) fn supersede(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["merge", "kind", "reason"], "supersede")?;
     let usage = "usage: kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>";
-    let [first, title, body] = parsed.exactly(3, "supersede <number> <title> <body>")? else {
+    let [first, title, body] = exactly_numbered(
+        parsed,
+        3,
+        "supersede <number> <title> <body>",
+        (1, "kioku supersede 5 --reason <why> <title> <body>"),
+    )?
+    else {
         return Err(Failure::usage(usage));
     };
     let mut numbers = vec![number(first)?];
@@ -46,7 +53,7 @@ pub(crate) fn supersede(parsed: &Parsed) -> Result<Command, Failure> {
 
 pub(crate) fn adopt(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&[], "adopt")?;
-    let [text] = parsed.exactly(1, "adopt <number>")? else {
+    let [text] = exactly_numbered(parsed, 1, "adopt <number>", (1, "kioku adopt 5"))? else {
         return Err(Failure::usage("usage: kioku adopt <number>"));
     };
     Ok(Command::Adopt {
@@ -56,7 +63,9 @@ pub(crate) fn adopt(parsed: &Parsed) -> Result<Command, Failure> {
 
 pub(crate) fn link(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&[], "link")?;
-    let [first, second] = parsed.exactly(2, "link <number> <number>")? else {
+    let [first, second] =
+        exactly_numbered(parsed, 2, "link <number> <number>", (2, "kioku link 5 6"))?
+    else {
         return Err(Failure::usage("usage: kioku link <number> <number>"));
     };
     Ok(Command::Link {
@@ -67,7 +76,13 @@ pub(crate) fn link(parsed: &Parsed) -> Result<Command, Failure> {
 
 pub(crate) fn pin(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&[], "pin")?;
-    let [text, paper] = parsed.exactly(2, "pin <number> <paper>")? else {
+    let [text, paper] = exactly_numbered(
+        parsed,
+        2,
+        "pin <number> <paper>",
+        (1, "kioku pin 5 <paper>"),
+    )?
+    else {
         return Err(Failure::usage("usage: kioku pin <number> <paper>"));
     };
     let number = number(text)?;
@@ -100,7 +115,7 @@ pub(crate) fn jot(parsed: &Parsed) -> Result<Command, Failure> {
 
 pub(crate) fn history(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&[], "history")?;
-    let [text] = parsed.exactly(1, "history <number>")? else {
+    let [text] = exactly_numbered(parsed, 1, "history <number>", (1, "kioku history 5"))? else {
         return Err(Failure::usage("usage: kioku history <number>"));
     };
     if crate::task_args::is_task_id(text) {

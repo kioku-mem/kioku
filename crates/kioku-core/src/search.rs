@@ -181,10 +181,7 @@ impl Store {
         match scope {
             Scope::All => Ok(Searched::Everywhere),
             Scope::Drawer(token) => {
-                let id = drawer::resolve(&self.conn, token)?;
-                if !may_see(agent, &id) {
-                    return Err(drawer::unknown(token));
-                }
+                let id = drawer::resolve_for(&self.conn, agent, token)?;
                 Ok(Searched::Drawer {
                     id,
                     by_default: false,

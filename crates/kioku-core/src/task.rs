@@ -74,16 +74,26 @@ fn row_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<TaskRow> {
     })
 }
 
-/// The refusal for an id that is not a task the caller can see.
-pub(crate) fn missing(id: &str) -> Error {
+/// The refusal for an id that is not a task the caller can see, with `other_way` after the way to find it.
+fn missing_saying(id: &str, other_way: &str) -> Error {
     Error::Refused(format!(
-        "there is no task '{}'; use `kioku list` or `kioku search` to find it",
+        "there is no task '{}'; use `kioku list` or `kioku search` to find it{other_way}",
         escape_line(id)
     ))
 }
 
 /// Reads a task the agent may see: an agent tied to some drawers does not see the others.
 pub(crate) fn find(conn: &Connection, agent: &AgentInfo, id: &str) -> Result<TaskRow> {
+    find_saying(conn, agent, id, "")
+}
+
+/// Reads a task the agent may see; when there is none, the refusal ends with `other_way`.
+pub(crate) fn find_saying(
+    conn: &Connection,
+    agent: &AgentInfo,
+    id: &str,
+    other_way: &str,
+) -> Result<TaskRow> {
     let found = conn
         .query_row(
             &format!("SELECT {COLUMNS} FROM task WHERE id = ?1"),
@@ -93,7 +103,7 @@ pub(crate) fn find(conn: &Connection, agent: &AgentInfo, id: &str) -> Result<Tas
         .optional()?;
     found
         .filter(|row| agent.drawers.is_empty() || agent.drawers.contains(&row.drawer))
-        .ok_or_else(|| missing(id))
+        .ok_or_else(|| missing_saying(id, other_way))
 }
 
 /// Starts a short transaction that takes the turn to write, and says who writes. A worker reads and leaves jots:
@@ -189,8 +199,8 @@ pub(crate) fn held_by(id: &str, holder: &str) -> Error {
 pub(crate) fn closed(row: &TaskRow) -> Error {
     let result = row.result.as_deref().unwrap_or("closed");
     Error::Refused(format!(
-        "task {} is closed ({result}); reopen it with `kioku reopen {} --reason <why>` if the work goes on",
-        row.id, row.id
+        "task {} is closed ({result}); reopen it with `kioku reopen {} --reason <why>` if the work goes on, or open a task under it with `kioku open --parent {} --why <why> <title>`",
+        row.id, row.id, row.id
     ))
 }
 
