@@ -5,9 +5,10 @@ Kioku is a memory store for AI assistants, written in Rust on top of SQLite. A *
 agents and drawers.
 
 This stage has the database and the first commands: open a house, register agents and drawers, save a loose
-memory, show it, search the memories by words, replace, merge, adopt and link memories, leave jots, and ask whether
-the memory works. A memory is never edited or deleted: a new one replaces it and the old one stays, with who, when
-and why. There are no tasks yet.
+memory, show it, search the memories by words, replace, merge, adopt and link memories, leave jots, ask whether
+the memory works, and run the cycle of a task: open it, take it, park it, leave notes, close it with its proof, reopen
+it and list them. A memory is never edited or deleted: a new one replaces it and the old one stays, with who, when
+and why. A task is never edited or deleted either: it changes only through its steps.
 
 ## Layout
 
@@ -55,6 +56,14 @@ quoted, with control characters escaped.
 | `kioku search [--drawer <id> \| --all] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots that match apart from them. |
 | `kioku jot [--drawer <id>] [--] <text>` | Leaves a jot: a note that is not a memory. A text of `-` is read from the input. |
 | `kioku health` | Says in one line whether the memory works. |
+| `kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] --why <why> [--] <title>` | Opens a task. |
+| `kioku take <task>` | Takes a task: it is active and the caller holds it. |
+| `kioku park <task> --note <note>` | Parks the task the caller holds, with the note that says where it stands. |
+| `kioku note <task> <text>` | Leaves a signed note on a task, also on the task of another agent. |
+| `kioku close <task> --done --proof <proof> --reason <why>` | Closes a task as done, or with `--abandoned` and no proof. |
+| `kioku reopen <task> --reason <why>` | Reopens a closed task. |
+| `kioku list [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>]` | Lists the live tasks of a drawer. |
+| `kioku show <task>`, `kioku history <task>` | Say what a task is now and everything that happened to it. |
 | `kioku admin search tokenizer [unicode61\|trigram]` | Says or changes how the search index cuts text into pieces. |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
@@ -154,6 +163,36 @@ In every command `--` ends the options: what comes after it is text, even when i
   `trigram` cuts text into pieces of three letters, ignores accents too and also finds a language that has no
   spaces; a piece shorter than three letters finds nothing. Only the owner changes it, and the whole index is
   rebuilt in one transaction.
+
+### Tasks
+
+A task has a drawer, a title, the reason it exists (`--why`, required), a state (`open`, `active`, `parked`,
+`closed`) and, when closed, a result (`done` or `abandoned`), a reason and a proof. Its id is the id of its drawer, a
+dash and four letters or digits (`app-k3f9`). A child task lives in the drawer of its parent; a debt is a child that
+records what its parent left owing.
+
+- A task is born open, with nobody holding it. The state and who holds it change only through a step (`take`,
+  `park`, `close`, `reopen`): the database checks each step and applies it, so a hand-written `UPDATE` of the
+  state, the holder, the title, the reason or the drawer is refused, and so is deleting a task, a step or a note.
+- The door of `open` (words, not a language): two titles are the same when they have the same words, in any order,
+  once lowercased and without accents; they are alike when they share more than half of the words of the shorter
+  one. A live task of the same drawer that is the same, in the same place of the tree (the same parent, or one of the
+  two has none), is never opened twice, not even with `--new`. Alike ones stop the opening with up to five lines
+  and the ways forward (`kioku take`, `--parent`, `--new`). The database compares the title without capitals and
+  extra spaces; the program does the whole comparison in the same write. Two that open the same task at once leave
+  one.
+- An agent holds one active task in each drawer: taking another parks the previous one with the note `took <id>`.
+  The task another agent holds is not taken, parked or closed by anyone else; leave a note or open a task under it.
+- Parking needs a note. A note is signed by who writes it. A worker reads (`list`, `show`, `history`) and writes
+  nothing here; it leaves a jot.
+- A proof is read by its form: 7 to 64 letters and digits is a `commit`, up to 18 digits (with or without `#`) is a
+  `memory` the closer can see, and a file that exists is a `path`, kept absolute. The truth of a proof is not checked.
+- A task with live children is not closed. With `--abandoned`, `--close-children` closes all the live descendants as
+  abandoned (nothing is touched when another agent holds one) and `--children-to <task>` passes the live children to
+  another live task of the same drawer.
+- Only the agent who closed a task reopens it, with a reason. Reopening leaves it open and without a holder, and its
+  closing and its old parking note stop showing; the history keeps them.
+- Every thing that happens to a task leaves an event.
 
 ### Health
 
