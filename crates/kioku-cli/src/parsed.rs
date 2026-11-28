@@ -1,6 +1,7 @@
 //! The words and options found on a command line.
 
 use crate::failure::Failure;
+use crate::hash_hint::{option_example, with_hint};
 use kioku_core::render::escape_line;
 use kioku_core::search;
 use lexopt::{Arg, Parser, ValueExt};
@@ -148,6 +149,12 @@ fn lexopt_failure(error: &lexopt::Error) -> Failure {
         lexopt::Error::NonUnicodeValue(_) => {
             Failure::usage("an argument is not valid UTF-8; every argument must be UTF-8 text")
         }
+        lexopt::Error::MissingValue {
+            option: Some(option),
+        } if option_example(option).is_some() => with_hint(
+            &Failure::usage(escape_line(&error.to_string())),
+            &option_example(option).unwrap_or_default(),
+        ),
         other => Failure::usage(escape_line(&other.to_string())),
     }
 }
