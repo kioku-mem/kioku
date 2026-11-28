@@ -5,7 +5,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// How long git may take to answer before it is given up on.
-const GIT_PATIENCE: Duration = Duration::from_secs(5);
+pub(crate) const GIT_PATIENCE: Duration = Duration::from_secs(5);
 
 /// What is known about where the caller stands.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -30,7 +30,7 @@ fn relative_to(home: &Path, base: &Path) -> Option<String> {
 }
 
 /// The nearest folder at or above `start` that holds a `.git` entry, looking no higher than `limit` when given.
-fn repository_root(start: &Path, limit: Option<&Path>) -> Option<PathBuf> {
+pub(crate) fn repository_root(start: &Path, limit: Option<&Path>) -> Option<PathBuf> {
     for dir in start.ancestors() {
         if dir.join(".git").exists() {
             return Some(dir.to_path_buf());

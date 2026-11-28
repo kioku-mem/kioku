@@ -30,6 +30,7 @@ pub mod render_task;
 mod render_task_edit;
 mod render_task_rod;
 mod render_task_show;
+mod repo_commit;
 pub mod search;
 mod search_jots;
 mod search_personal;

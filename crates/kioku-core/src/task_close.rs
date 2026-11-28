@@ -167,6 +167,7 @@ impl Store {
         close: &CloseTask<'_>,
     ) -> Result<Closed> {
         crate::task::check_text("reason (--reason)", close.reason, MAX_REASON_BYTES)?;
+        let home = self.home.clone();
         let (tx, info) = task::begin(self, caller, "close")?;
         let row = task::find(&tx, &info, token)?;
         task::check_may_write(&tx, &info, &row)?;
@@ -180,6 +181,7 @@ impl Store {
             .proof
             .map(|raw| task_proof::classify(&tx, &info, raw, close.dir))
             .transpose()?;
+        crate::repo_commit::check_close(&tx, &home, &row, close.result, proof.as_deref())?;
         let children = live_below(&tx, &row.id, close.children == Children::CloseAll)?;
         let mut done = Closed {
             id: row.id.clone(),
