@@ -66,7 +66,7 @@ fn a_house_of_the_previous_piece_keeps_its_old_dates_and_refuses_new_ones() -> T
     assert!(events.contains("2001-02-03T04:05:06.789Z"), "{events}");
     assert!(memories.contains("2002-03-04T05:06:07.890Z"), "{memories}");
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 18\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 19\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     assert_eq!(
         raw.query_row::<String, _, _>(EVENTS, [], |row| row.get(0))?,

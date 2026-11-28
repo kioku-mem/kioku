@@ -97,6 +97,8 @@ quoted, with control characters escaped.
 | `kioku session close` | Ends the session: its notes go to the archive and its tasks are free to be taken. |
 | `kioku admin search tokenizer [unicode61\|trigram]` | Says or changes how the search index cuts text into pieces. |
 | `kioku admin language [spanish\|english\|none]` | Says or changes the language of the house, which decides what a word is when two texts are compared (see Tasks). |
+| `kioku admin common [<area> (--folder <path>\|--drawer <drawer>) [--remove]]` | Marks an area as common to the drawers under a folder, or to one drawer; with `--remove` takes that mark away; with no arguments lists the marked areas (see Common areas). |
+| `kioku common [--drawer <id>]` | Says which areas are common to a drawer, each with its memories (see Common areas). |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
 database does not answer, 4 a command stopped to ask before it wrote anything: `kioku close` and `kioku save --task` (its answer is on the standard output). `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
@@ -220,6 +222,33 @@ In every command `--` ends the options: what comes after it is text, even when i
   `legacy_alter_table` on (see `migrate.rs`: a migration that rebuilds a table is marked, and no foreign key may be
   broken when it ends). The rule about the form of the id of a task is the trigger `task_id_has_a_form`, which looks
   at the birth of the task only.
+
+### Common areas
+
+- An area is common to a drawer when the owner marked it for that drawer, it is alive, the drawer is not the one it
+  lives in, and neither the drawer nor the area is in the personal or the internal drawer. It is worked out when it
+  is read: nothing is copied, and closing or reopening an area, or adding a drawer, writes nothing.
+- A mark is by folder (`--folder <path>`, relative to the house or absolute inside it, kept relative and clean) or by
+  drawer (`--drawer <drawer>`, by id or alias, kept by id). A folder reaches every drawer whose root is below it,
+  also one added later, and no other: `clients` reaches `clients/motos` and not `clients-old/yard`. Only the root of
+  a drawer counts, not its extra folders.
+- Only the owner marks, takes away and lists the marks (anybody else gets status 1 and the word `owner`). The
+  answer to a mark is `common <area> | folder <path> | enters: <drawers>` or `... | drawer <id> | ...`, and to a
+  removal `uncommon <area> | ...`; `enters` is where the area is common now, by id, or `none`. With no arguments the
+  command writes `common areas: <n>` (or `none`) and a line for each marked area, closed ones too:
+  `<area> | <short name> | drawer <drawer of the area> | <marks> | enters: <drawers>`.
+- Refused with status 1 and nothing written: a task that does not exist or is not an area, a closed area, an area of
+  the personal drawer, the personal drawer as a target, the own drawer of the area, a drawer that does not exist, a
+  folder outside the house, the house itself as a folder (use `--drawer`), the same mark twice and taking away a
+  mark that is not there (`nothing removed`). A folder badly written, no target or two, no area, two areas or an
+  option that does not exist is status 2. The database refuses the same when it is written to without the program,
+  and refuses a change to a mark; closing an area keeps its marks, and reading leaves it out.
+- `kioku common` is read by every agent, the worker too, for the drawer of the folder or `--drawer <id>`. It writes
+  `drawer <id>: common areas: <n>` (or `none`) and a line for each area, by short name and then by id:
+  `<area> | <short name> | drawer <drawer of the area> | memories <m>`, where `<m>` is the count of `kioku list
+  --areas`: the current memories of the area and of what hangs from it at any level in its drawer, whether the task
+  is closed or not. An agent tied to some drawers sees only the areas that live in them, and a drawer it is tied
+  away from is answered as a drawer that does not exist, with the words it wrote and no other drawer.
 
 ### The personal drawer
 

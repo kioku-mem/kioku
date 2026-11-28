@@ -153,6 +153,8 @@ pub enum Command {
     Tokenizer { value: Option<String> },
     /// Say or change the language of the house.
     Language { value: Option<String> },
+    /// Something about common areas.
+    Common(crate::common_args::CommonCommand),
 }
 
 fn save_command(parsed: &Parsed) -> Result<Command, Failure> {
@@ -223,16 +225,6 @@ fn search_command(parsed: &Parsed) -> Result<Command, Failure> {
     })
 }
 
-fn drawers_command(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.exactly(0, "list")?;
-    if parsed.options.len() > 1 {
-        return Err(Failure::usage(
-            "--drawers lists every drawer with its work and goes alone: leave out the other options",
-        ));
-    }
-    Ok(Command::ListDrawers)
-}
-
 fn describe_command(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["drawer"], "describe")?;
     let text = match parsed.words.get(1..).unwrap_or_default() {
@@ -263,6 +255,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
             "missing command; try `kioku --version`, `kioku save`, `kioku show`, `kioku search`, `kioku jot`, `kioku health` or `kioku admin`",
         )),
         Some("admin") => admin_args::admin(&parsed),
+        Some("common") => crate::common_args::read(&parsed),
         Some("save") => save_command(&parsed),
         Some("show") => show_command(&parsed),
         Some("dispute") => crate::dispute::parse(&parsed),
@@ -286,7 +279,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("reopen") => task_args::reopen(&parsed),
         Some("edit") => task_edit_args::edit(&parsed),
         Some("describe") => describe_command(&parsed),
-        Some("list") if parsed.flag("drawers") => drawers_command(&parsed),
+        Some("list") if parsed.flag("drawers") => task_list_args::drawers(&parsed),
         Some("list") => task_list_args::list(&parsed),
         Some("stuck") => task_stuck_args::stuck(&parsed),
         Some("move") => task_move_args::mv(&parsed),

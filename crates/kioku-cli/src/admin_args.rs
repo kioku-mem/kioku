@@ -52,8 +52,9 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
         (Some("relocate"), _) => relocate(parsed),
         (Some("search"), Some("tokenizer")) => tokenizer(parsed),
         (Some("language"), _) => language(parsed),
+        (Some("common"), _) => crate::common_args::admin(parsed),
         _ => Err(Failure::usage(
-            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | search tokenizer | language",
+            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | search tokenizer | language | common",
         )),
     }
 }

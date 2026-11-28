@@ -168,7 +168,7 @@ fn a_house_of_the_previous_piece_is_rebuilt_and_keeps_every_event_and_row() -> T
         "the old house has its history: {events}"
     );
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 18\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 19\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     raw.pragma_update(None, "foreign_keys", true)?;
     let kept_events: String = raw.query_row(EVENTS, [], |row| row.get(0))?;

@@ -60,15 +60,21 @@ const BELOW: &str = "WITH RECURSIVE below (id) AS ( \
 const WAITS: &str = "EXISTS (SELECT 1 FROM task_after AS a JOIN task AS e ON e.id = a.earlier \
      WHERE a.task = t.id AND e.state <> 'closed')";
 
-fn counted(conn: &Connection, id: &str, drawer: &str) -> Result<(i64, i64, i64, i64)> {
-    let memories = conn.query_row(
+/// The current memories of an area and of the tasks under it that live in its drawer, at any level, whether the task is
+/// closed or not. The same number everywhere an area says how many memories it has.
+pub(crate) fn memories_under(conn: &Connection, id: &str, drawer: &str) -> Result<i64> {
+    Ok(conn.query_row(
         &format!(
             "{BELOW} SELECT count(*) FROM memory WHERE state = 'current' \
              AND (task = ?1 OR task IN (SELECT id FROM below))"
         ),
         (id, drawer),
         |row| row.get(0),
-    )?;
+    )?)
+}
+
+fn counted(conn: &Connection, id: &str, drawer: &str) -> Result<(i64, i64, i64, i64)> {
+    let memories = memories_under(conn, id, drawer)?;
     let (active, ready, waiting) = conn.query_row(
         &format!(
             "{BELOW} SELECT \

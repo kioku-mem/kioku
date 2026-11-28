@@ -5,7 +5,7 @@ use crate::tokenizer;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 /// The migrations, in order. Migration `n` takes the schema from version `n - 1` to version `n`.
-const MIGRATIONS: [&str; 18] = [
+const MIGRATIONS: [&str; 19] = [
     include_str!("sql/0001_base.sql"),
     include_str!("sql/0002_search.sql"),
     include_str!("sql/0003_supersede.sql"),
@@ -24,6 +24,7 @@ const MIGRATIONS: [&str; 18] = [
     include_str!("sql/0016_owner_tasks.sql"),
     include_str!("sql/0017_areas.sql"),
     include_str!("sql/0018_relocation.sql"),
+    include_str!("sql/0019_common_areas.sql"),
 ];
 
 /// The migration that adds the index of the jots; the splitter of the house is applied to it afterwards.
@@ -269,7 +270,7 @@ mod tests {
     #[test]
     fn only_the_rebuild_is_marked() {
         assert_eq!(REBUILDING, [18]);
-        assert_eq!(MIGRATIONS.len(), 18);
+        assert_eq!(MIGRATIONS.len(), 19);
     }
 
     #[test]

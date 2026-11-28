@@ -83,3 +83,14 @@ fn looking(parsed: &Parsed, has_state: bool) -> Result<Looking, Failure> {
         _ => Looking::Work,
     })
 }
+
+/// Reads `kioku list --drawers`, which goes alone.
+pub(crate) fn drawers(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.exactly(0, "list")?;
+    if parsed.options.len() > 1 {
+        return Err(Failure::usage(
+            "--drawers lists every drawer with its work and goes alone: leave out the other options",
+        ));
+    }
+    Ok(Command::ListDrawers)
+}
