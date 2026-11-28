@@ -40,6 +40,11 @@ fn forged_parents(drop: &str, message: &str, key_only: bool) -> TestResult {
     );
     // the newest move of another task is no key
     conn.execute_batch(&mv("home-eeee", "ana", "home-aaaa", "The beds"))?;
+    // from here on a move is written and not applied, to the parent its task already has, so that its number can be
+    // tried as a key
+    conn.execute_batch("DROP TRIGGER task_move_changes_the_parent")?;
+    conn.execute_batch("DROP TRIGGER task_move_applies")?;
+    conn.execute_batch(&mv("home-eeee", "ana", "home-aaaa", "Again"))?;
     refused(
         &conn,
         "UPDATE task SET parent = 'home-aaaa', move = (SELECT max(id) FROM task_move) WHERE id = 'home-dddd'",
@@ -52,10 +57,7 @@ fn forged_parents(drop: &str, message: &str, key_only: bool) -> TestResult {
         message,
     );
     if key_only {
-        // a move that was never applied, to the parent the task already has, is no reason to take its number
-        conn.execute_batch("DROP TRIGGER task_move_changes_the_parent")?;
-        conn.execute_batch("DROP TRIGGER task_move_applies")?;
-        conn.execute_batch(&mv("home-eeee", "ana", "home-aaaa", "Again"))?;
+        // the number alone, with the parent as it is, is no change that the state may let by
         refused(
             &conn,
             "UPDATE task SET move = (SELECT max(id) FROM task_move) WHERE id = 'home-eeee'",
