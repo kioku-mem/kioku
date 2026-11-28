@@ -5,7 +5,7 @@ use crate::tokenizer;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 /// The migrations, in order. Migration `n` takes the schema from version `n - 1` to version `n`.
-const MIGRATIONS: [&str; 13] = [
+const MIGRATIONS: [&str; 14] = [
     include_str!("sql/0001_base.sql"),
     include_str!("sql/0002_search.sql"),
     include_str!("sql/0003_supersede.sql"),
@@ -19,12 +19,17 @@ const MIGRATIONS: [&str; 13] = [
     include_str!("sql/0011_task_rod.sql"),
     include_str!("sql/0012_task_move_order.sql"),
     include_str!("sql/0013_task_sessions.sql"),
+    include_str!("sql/0014_relocation.sql"),
 ];
 
 /// The migration that adds the index of the jots; the splitter of the house is applied to it afterwards.
 const JOT_INDEX_VERSION: i64 = 4;
 /// The migration that adds the index of the tasks; the splitter of the house is applied to it afterwards.
 const TASK_INDEX_VERSION: i64 = 6;
+/// The migrations that rebuild a table that other tables point to. Each runs with foreign keys off, outside its
+/// transaction, and with `legacy_alter_table` on, and checks every foreign key before it commits (the procedure of
+/// the SQLite documentation for changing a table). A migration that is not in this list runs as it always did.
+const REBUILDING: [i64; 1] = [14];
 
 /// The newest schema version this program knows.
 #[must_use]
@@ -79,26 +84,73 @@ pub fn refuse_newer(found: i64) -> Result<()> {
 /// # Errors
 /// Returns an error when a migration fails; the failed migration leaves no trace.
 pub fn upgrade(conn: &mut Connection) -> Result<()> {
+    upgrade_marked(conn, &REBUILDING)
+}
+
+/// Brings the schema up to the newest version; the migrations in `rebuilding` run as rebuilds of a table.
+fn upgrade_marked(conn: &mut Connection, rebuilding: &[i64]) -> Result<()> {
     for (index, sql) in MIGRATIONS.iter().enumerate() {
         let version = i64::try_from(index.saturating_add(1)).unwrap_or(i64::MAX);
-        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        if stored_version(&tx)? >= version {
-            continue;
+        if rebuilding.contains(&version) {
+            if stored_version(conn)? < version {
+                rebuild(conn, version, sql)?;
+            }
+        } else {
+            apply(conn, version, sql, false)?;
         }
-        tx.execute_batch(sql)?;
-        if version == JOT_INDEX_VERSION {
-            tokenizer::align_jot_index(&tx)?;
-        }
-        if version == TASK_INDEX_VERSION {
-            tokenizer::align_task_index(&tx)?;
-        }
-        tx.execute(
-            "INSERT INTO meta (key, value) VALUES ('schema_version', ?1) \
-             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-            [version.to_string()],
-        )?;
-        tx.commit()?;
     }
+    Ok(())
+}
+
+/// Runs a migration that rebuilds a table: foreign keys off and `legacy_alter_table` on while it runs, and both put
+/// back as they were afterwards, whether it passed or not.
+fn rebuild(conn: &mut Connection, version: i64, sql: &str) -> Result<()> {
+    let keys: bool = conn.pragma_query_value(None, "foreign_keys", |row| row.get(0))?;
+    conn.pragma_update(None, "foreign_keys", false)?;
+    conn.pragma_update(None, "legacy_alter_table", true)?;
+    let done = apply(conn, version, sql, true);
+    let legacy = conn.pragma_update(None, "legacy_alter_table", false);
+    let restored = conn.pragma_update(None, "foreign_keys", keys);
+    done?;
+    legacy?;
+    restored?;
+    Ok(())
+}
+
+/// Runs one migration in a transaction that takes the write turn first. When `check_keys` is set, no foreign key may
+/// be broken when the migration ends: if one is, nothing is kept.
+fn apply(conn: &mut Connection, version: i64, sql: &str, check_keys: bool) -> Result<()> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if stored_version(&tx)? >= version {
+        return Ok(());
+    }
+    tx.execute_batch(sql)?;
+    if version == JOT_INDEX_VERSION {
+        tokenizer::align_jot_index(&tx)?;
+    }
+    if version == TASK_INDEX_VERSION {
+        tokenizer::align_task_index(&tx)?;
+    }
+    if check_keys {
+        let broken: Option<String> = tx
+            .query_row(
+                "SELECT \"table\" FROM pragma_foreign_key_check LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(table) = broken {
+            return Err(Error::Storage(format!(
+                "migration {version} would break a foreign key of the table {table}; nothing was changed"
+            )));
+        }
+    }
+    tx.execute(
+        "INSERT INTO meta (key, value) VALUES ('schema_version', ?1) \
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        [version.to_string()],
+    )?;
+    tx.commit()?;
     Ok(())
 }
 
@@ -117,6 +169,103 @@ mod tests {
         assert_eq!(stored_version(conn).ok(), Some(latest()));
         assert!(upgrade(conn).is_ok());
         assert_eq!(stored_version(conn).ok(), Some(latest()));
+    }
+
+    /// A house at schema 13 with two tasks, made by running the migrations as they were.
+    fn house_at_13() -> Connection {
+        let conn = Connection::open_in_memory().expect("memory database");
+        conn.pragma_update(None, "foreign_keys", true)
+            .expect("keys on");
+        for sql in MIGRATIONS.iter().take(13) {
+            conn.execute_batch(sql).expect("old migration");
+        }
+        conn.execute_batch(
+            "INSERT INTO meta (key, value) VALUES ('house_id', '0123456789abcdef0123456789abcdef'), ('schema_version', '13');
+             INSERT INTO drawer (id, name, class, path) VALUES ('home', 'Home', 'home', '.');
+             INSERT INTO agent (name, kind, personal) VALUES ('pat', 'owner', 1), ('ana', 'agent', 0);
+             INSERT INTO task (id, drawer, title, why, created_by)
+             VALUES ('home-aaaa', 'home', 'Dig the well', 'Water', 'ana'), ('home-bbbb', 'home', 'Fell the oak', 'Shade', 'ana');",
+        )
+        .expect("old rows");
+        conn
+    }
+
+    fn setting(conn: &Connection, name: &str) -> i64 {
+        conn.pragma_query_value(None, name, |row| row.get(0))
+            .expect("pragma")
+    }
+
+    fn triggers_named(conn: &Connection, name: &str) -> i64 {
+        conn.query_row(
+            "SELECT count(*) FROM sqlite_schema WHERE type = 'trigger' AND name = ?1",
+            [name],
+            |row| row.get(0),
+        )
+        .expect("count")
+    }
+
+    // the migration that rebuilds task runs with foreign keys off and the old rename, and gives both settings back.
+    #[test]
+    fn a_marked_migration_rebuilds_with_keys_off_and_gives_the_settings_back() {
+        let mut conn = house_at_13();
+        assert_eq!(triggers_named(&conn, "task_id_has_a_form"), 0);
+        upgrade_marked(&mut conn, &REBUILDING).expect("upgrade");
+        assert_eq!(stored_version(&conn).ok(), Some(latest()));
+        assert_eq!(setting(&conn, "foreign_keys"), 1);
+        assert_eq!(setting(&conn, "legacy_alter_table"), 0);
+        assert_eq!(triggers_named(&conn, "task_id_has_a_form"), 1);
+        let kept: i64 = conn
+            .query_row("SELECT count(*) FROM task", [], |row| row.get(0))
+            .expect("count");
+        assert_eq!(kept, 2);
+    }
+
+    // without its mark the migration cannot rebuild: it fails and leaves the house as it was.
+    #[test]
+    fn the_rebuild_without_its_mark_fails_and_leaves_nothing() {
+        let mut conn = house_at_13();
+        let failure = upgrade_marked(&mut conn, &[]).expect_err("must fail");
+        assert!(failure.to_string().contains("FOREIGN KEY"), "{failure}");
+        assert_eq!(stored_version(&conn).ok(), Some(13));
+        assert_eq!(triggers_named(&conn, "task_id_has_a_form"), 0);
+        assert_eq!(triggers_named(&conn, "task_known_drawer"), 1);
+        let kept: i64 = conn
+            .query_row("SELECT count(*) FROM task", [], |row| row.get(0))
+            .expect("count");
+        assert_eq!(kept, 2);
+    }
+
+    // a foreign key that is broken when the rebuild ends stops the migration and keeps nothing.
+    #[test]
+    fn a_broken_foreign_key_stops_the_rebuild_and_leaves_nothing() {
+        let mut conn = house_at_13();
+        conn.pragma_update(None, "foreign_keys", false)
+            .expect("keys off");
+        conn.execute_batch(
+            "DROP TRIGGER task_known_parent;
+             INSERT INTO task (id, drawer, title, why, created_by, parent)
+             VALUES ('home-cccc', 'home', 'Lay the path', 'Mud', 'ana', 'home-zzzz');",
+        )
+        .expect("a dangling row");
+        conn.pragma_update(None, "foreign_keys", true)
+            .expect("keys on");
+        let failure = upgrade_marked(&mut conn, &REBUILDING).expect_err("must fail");
+        assert!(failure.to_string().contains("foreign key"), "{failure}");
+        assert_eq!(stored_version(&conn).ok(), Some(13));
+        assert_eq!(setting(&conn, "foreign_keys"), 1);
+        assert_eq!(setting(&conn, "legacy_alter_table"), 0);
+        assert_eq!(triggers_named(&conn, "task_id_has_a_form"), 0);
+        let kept: i64 = conn
+            .query_row("SELECT count(*) FROM task", [], |row| row.get(0))
+            .expect("count");
+        assert_eq!(kept, 3);
+    }
+
+    // only the migration that rebuilds task is marked; every other one runs as it always did.
+    #[test]
+    fn only_the_rebuild_is_marked() {
+        assert_eq!(REBUILDING, [14]);
+        assert_eq!(MIGRATIONS.len(), 14);
     }
 
     #[test]
