@@ -125,7 +125,7 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
         TaskCommand::Take { task } => {
             let (caller, mut store) = open_store()?;
             let taken = store.take_task(&caller, task)?;
-            say(out, &taken_report(&taken))
+            say(out, &taken_report(&taken, &caller))
         }
         TaskCommand::Park { task, note } => {
             let (caller, mut store) = open_store()?;

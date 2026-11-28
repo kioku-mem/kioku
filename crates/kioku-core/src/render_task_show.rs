@@ -7,6 +7,7 @@ use crate::render_search::{hit_header, write_hit, write_hops};
 use crate::render_task::task_card;
 use crate::search::Hit;
 use crate::task_contents::TaskContents;
+use crate::task_cycle::Taken;
 use crate::task_show::TaskView;
 use std::fmt::Write as _;
 
@@ -90,5 +91,68 @@ fn contents_report(task: &str, contents: &TaskContents, viewer: &str) -> String 
 pub fn show_report(view: &TaskView, viewer: &str) -> String {
     let mut text = task_card(view);
     text.push_str(&contents_report(&view.id, &view.contents, viewer));
+    text
+}
+
+fn write_take_hits(out: &mut String, hits: &[Hit], viewer: &str) {
+    for hit in hits {
+        write_hit(out, hit, viewer);
+    }
+}
+
+/// What taking a task says: the line that names it, the tasks that were parked to make room, the note that says
+/// where it stood, and what the task holds that is worth knowing: its decisions and its newest other memories.
+#[must_use]
+pub fn taken_report(taken: &Taken, viewer: &str) -> String {
+    let mut text = if taken.already {
+        format!("you already hold {}\n", taken.id)
+    } else {
+        format!("taken {}: {}\n", taken.id, escape_line(&taken.title))
+    };
+    for parked in &taken.parked {
+        writeln!(text, "parked {parked}: took {}", taken.id).ok();
+    }
+    if let Some((author, note)) = &taken.later_note {
+        writeln!(
+            text,
+            "note by {}: {}",
+            escape_line(author),
+            escape_line(note)
+        )
+        .ok();
+    } else if let Some((author, note)) = &taken.parking_note {
+        writeln!(
+            text,
+            "parking note by {}: {}",
+            escape_line(author),
+            escape_line(note)
+        )
+        .ok();
+    }
+    let contents = &taken.contents;
+    if !contents.decisions.is_empty() {
+        text.push_str("decisions:\n");
+        write_take_hits(&mut text, &contents.decisions, viewer);
+        if contents.more_decisions > 0 {
+            writeln!(
+                text,
+                "{} more decisions; see them with: kioku show {}",
+                contents.more_decisions, taken.id
+            )
+            .ok();
+        }
+    }
+    if !contents.others.is_empty() {
+        text.push_str("memories:\n");
+        write_take_hits(&mut text, &contents.others, viewer);
+        if contents.more_others > 0 {
+            writeln!(
+                text,
+                "{} more; see them with: kioku show {}",
+                contents.more_others, taken.id
+            )
+            .ok();
+        }
+    }
     text
 }

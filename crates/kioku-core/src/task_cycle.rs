@@ -4,6 +4,7 @@ use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::render::{escape_line, shell_word};
 use crate::task::{self, MAX_NOTE_BYTES, Step};
+use crate::task_contents::{self, TakeContents};
 use rusqlite::{Connection, OptionalExtension};
 
 /// What taking a task did.
@@ -17,18 +18,36 @@ pub struct Taken {
     pub already: bool,
     /// The note that parked it, as `(author, text)`, when it was parked.
     pub parking_note: Option<(String, String)>,
+    /// The note somebody left after the one that parked it, as `(author, text)`.
+    pub later_note: Option<(String, String)>,
     /// The tasks of the caller in the same drawer that were parked to make room.
     pub parked: Vec<String>,
+    /// What the task holds that is worth knowing when starting.
+    pub contents: TakeContents,
 }
 
-fn parking_note(conn: &Connection, id: &str, floor: i64) -> Result<Option<(String, String)>> {
-    Ok(conn
+/// The note that parked the task and, when somebody left another note after it, that one.
+type Notes = (Option<(String, String)>, Option<(String, String)>);
+
+fn parking_notes(conn: &Connection, id: &str, floor: i64) -> Result<Notes> {
+    let parking: Option<(i64, String, String)> = conn
         .query_row(
-            "SELECT author, text FROM task_note WHERE task = ?1 AND parking = 1 AND id > ?2 ORDER BY id DESC LIMIT 1",
+            "SELECT id, author, text FROM task_note WHERE task = ?1 AND parking = 1 AND id > ?2 ORDER BY id DESC LIMIT 1",
             (id, floor),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?;
+    let Some((note, author, text)) = parking else {
+        return Ok((None, None));
+    };
+    let later = conn
+        .query_row(
+            "SELECT author, text FROM task_note WHERE task = ?1 AND parking = 0 AND id > ?2 ORDER BY id DESC LIMIT 1",
+            (id, note),
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
-        .optional()?)
+        .optional()?;
+    Ok((Some((author, text)), later))
 }
 
 impl Store {
@@ -53,14 +72,18 @@ impl Store {
             title: row.title.clone(),
             already: row.state == "active",
             parking_note: None,
+            later_note: None,
             parked: Vec::new(),
+            contents: TakeContents::default(),
         };
         if out.already {
+            out.contents = task_contents::read_for_take(&tx, &row.id, true)?;
             return Ok(out);
         }
         if row.state == "parked" {
-            out.parking_note = parking_note(&tx, &row.id, row.note_floor)?;
+            (out.parking_note, out.later_note) = parking_notes(&tx, &row.id, row.note_floor)?;
         }
+        out.contents = task_contents::read_for_take(&tx, &row.id, false)?;
         let mut statement = tx.prepare(
             "SELECT id FROM task WHERE holder = ?1 AND state = 'active' AND drawer = ?2 AND id <> ?3 ORDER BY id",
         )?;

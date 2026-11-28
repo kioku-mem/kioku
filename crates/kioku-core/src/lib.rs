@@ -60,7 +60,7 @@ pub use search::{Found, Hit, Scope, Search, Searched};
 pub use search_jots::JotHit;
 pub use supersede::{Adopted, Replaced, Replacement};
 pub use task_close::{Children, CloseTask, Closed};
-pub use task_contents::TaskContents;
+pub use task_contents::{TakeContents, TaskContents};
 pub use task_cycle::Taken;
 pub use task_line::TaskLine;
 pub use task_list::{DEFAULT_LIST_LIMIT, ListTasks, Listed};

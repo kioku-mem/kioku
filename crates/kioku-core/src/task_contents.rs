@@ -14,6 +14,10 @@ pub const WITH_BODY: usize = 10;
 pub const INDEX_LINES: usize = 20;
 /// The most unverified jots shown.
 pub const JOTS_SHOWN: usize = 10;
+/// The most decisions shown when a task is taken.
+pub const DECISIONS_SHOWN: usize = 8;
+/// The most other current memories shown when a task is taken.
+pub const OTHERS_SHOWN: usize = 5;
 
 const NEWEST_FIRST: &str = "id DESC";
 /// Memories with no origin first, the newest first; then the ones that came from another store, by the number of
@@ -42,27 +46,30 @@ pub struct TaskContents {
     pub more_jots: usize,
 }
 
-fn count(conn: &Connection, task: &str, current: bool) -> Result<usize> {
-    let sql = if current {
-        "SELECT count(*) FROM memory WHERE task = ?1 AND state = 'current'"
-    } else {
-        "SELECT count(*) FROM memory WHERE task = ?1 AND state <> 'current'"
-    };
-    let total: i64 = conn.query_row(sql, [task], |row| row.get(0))?;
+const CURRENT: &str = "state = 'current'";
+const NOT_CURRENT: &str = "state <> 'current'";
+const DECISIONS: &str = "state = 'current' AND kind = 'decision'";
+const OTHERS: &str = "state = 'current' AND kind <> 'decision'";
+
+fn count(conn: &Connection, task: &str, filter: &str) -> Result<usize> {
+    let total: i64 = conn.query_row(
+        &format!("SELECT count(*) FROM memory WHERE task = ?1 AND {filter}"),
+        [task],
+        |row| row.get(0),
+    )?;
     Ok(usize::try_from(total).unwrap_or(0))
 }
 
 fn read_memories(
     conn: &Connection,
     task: &str,
-    current: bool,
+    filter: &str,
     order: &str,
     (letters, limit): (usize, usize),
 ) -> Result<Vec<Hit>> {
-    let state = if current { "=" } else { "<>" };
     let mut statement = conn.prepare(&format!(
         "SELECT id, kind, drawer, owner, state, created_at, title, substr(body, 1, ?2), length(body) > ?2, task \
-         FROM memory WHERE task = ?1 AND state {state} 'current' ORDER BY {order} LIMIT ?3"
+         FROM memory WHERE task = ?1 AND {filter} ORDER BY {order} LIMIT ?3"
     ))?;
     let letters = i64::try_from(letters).unwrap_or(i64::MAX);
     let limit = i64::try_from(limit).unwrap_or(i64::MAX);
@@ -80,13 +87,13 @@ pub(crate) fn read(
     task: &str,
     all: bool,
 ) -> Result<TaskContents> {
-    let current_total = count(conn, task, true)?;
-    let not_current = count(conn, task, false)?;
+    let current_total = count(conn, task, CURRENT)?;
+    let not_current = count(conn, task, NOT_CURRENT)?;
     let indexed = current_total > WITH_BODY;
     let mut current = if indexed {
-        read_memories(conn, task, true, BY_ORIGIN, (0, INDEX_LINES))?
+        read_memories(conn, task, CURRENT, BY_ORIGIN, (0, INDEX_LINES))?
     } else {
-        read_memories(conn, task, true, NEWEST_FIRST, (BODY_LETTERS, WITH_BODY))?
+        read_memories(conn, task, CURRENT, NEWEST_FIRST, (BODY_LETTERS, WITH_BODY))?
     };
     if !indexed {
         hops::attach(conn, agent, &mut current)?;
@@ -94,7 +101,7 @@ pub(crate) fn read(
     let more = current_total.saturating_sub(current.len());
     let mut replaced = Vec::new();
     if all {
-        replaced = read_memories(conn, task, false, NEWEST_FIRST, (0, INDEX_LINES))?;
+        replaced = read_memories(conn, task, NOT_CURRENT, NEWEST_FIRST, (0, INDEX_LINES))?;
         hops::attach(conn, agent, &mut replaced)?;
     }
     let more_replaced = if all {
@@ -113,5 +120,56 @@ pub(crate) fn read(
         more_replaced,
         jots,
         more_jots,
+    })
+}
+
+/// What taking a task shows of its inside.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct TakeContents {
+    /// The newest current decisions, with the start of their body.
+    pub decisions: Vec<Hit>,
+    /// How many more current decisions there are than `decisions` holds.
+    pub more_decisions: usize,
+    /// The newest current memories that are not decisions.
+    pub others: Vec<Hit>,
+    /// How many more of them there are than `others` holds.
+    pub more_others: usize,
+}
+
+/// Reads what taking the task `task` shows: its decisions and, unless `decisions_only`, its newest other current
+/// memories.
+pub(crate) fn read_for_take(
+    conn: &Connection,
+    task: &str,
+    decisions_only: bool,
+) -> Result<TakeContents> {
+    let decisions = read_memories(
+        conn,
+        task,
+        DECISIONS,
+        NEWEST_FIRST,
+        (BODY_LETTERS, DECISIONS_SHOWN),
+    )?;
+    let more_decisions = count(conn, task, DECISIONS)?.saturating_sub(decisions.len());
+    if decisions_only {
+        return Ok(TakeContents {
+            decisions,
+            more_decisions,
+            ..TakeContents::default()
+        });
+    }
+    let others = read_memories(
+        conn,
+        task,
+        OTHERS,
+        NEWEST_FIRST,
+        (BODY_LETTERS, OTHERS_SHOWN),
+    )?;
+    let more_others = count(conn, task, OTHERS)?.saturating_sub(others.len());
+    Ok(TakeContents {
+        decisions,
+        more_decisions,
+        others,
+        more_others,
     })
 }

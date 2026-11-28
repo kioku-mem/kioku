@@ -2,9 +2,8 @@
 //! escaped.
 
 use crate::render::escape_line;
-pub use crate::render_task_show::show_report;
+pub use crate::render_task_show::{show_report, taken_report};
 use crate::task_close::Closed;
-use crate::task_cycle::Taken;
 use crate::task_line::TaskLine;
 use crate::task_list::{ListTasks, Listed};
 use crate::task_open::Opened;
@@ -77,29 +76,6 @@ pub fn task_line(line: &TaskLine, mark: Option<&str>, with_drawer: bool) -> Stri
     }
     parts.extend(newest(line));
     cut_line(&parts.join(" | "))
-}
-
-/// What taking a task says: the line that names it, the tasks that were parked to make room, and the note that
-/// parked it.
-#[must_use]
-pub fn taken_report(taken: &Taken) -> String {
-    if taken.already {
-        return format!("you already hold {}\n", taken.id);
-    }
-    let mut text = format!("taken {}: {}\n", taken.id, escape_line(&taken.title));
-    for parked in &taken.parked {
-        writeln!(text, "parked {parked}: took {}", taken.id).ok();
-    }
-    if let Some((author, note)) = &taken.parking_note {
-        writeln!(
-            text,
-            "parking note by {}: {}",
-            escape_line(author),
-            escape_line(note)
-        )
-        .ok();
-    }
-    text
 }
 
 /// What closing says: one line, and under it what happened to the children.
