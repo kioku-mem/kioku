@@ -3,7 +3,7 @@
 use crate::failure::Failure;
 use crate::notes::{kind_from, read_body, say};
 use crate::session::{current_dir, locate_home, required_agent};
-use kioku_core::render::{adopted_line, history_report, linked_line, replaced_line};
+use kioku_core::render::{adopted_line, history_report, linked_line, replaced_report};
 use kioku_core::{Replacement, Store, context};
 use std::io::{Read, Write};
 
@@ -46,7 +46,7 @@ pub fn supersede(
             commit: place.commit.as_deref(),
         },
     )?;
-    say(out, &format!("{}\n", replaced_line(&replaced)))
+    say(out, &replaced_report(&replaced))
 }
 
 /// Copies the memory of another agent to the caller and says where the copy fell.

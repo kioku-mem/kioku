@@ -4,8 +4,9 @@ use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::render::escape_line;
 use crate::task::{self, MAX_REASON_BYTES, Step, TaskRow};
+use crate::task_close_place::check_place;
 use crate::{task_door, task_proof};
-use rusqlite::{Connection, OptionalExtension, Transaction};
+use rusqlite::Connection;
 use std::path::Path;
 
 /// What happens to the live children of a task that is closed.
@@ -32,6 +33,12 @@ pub struct CloseTask<'a> {
     pub children: Children<'a>,
     /// The folder a relative path of a proof starts from.
     pub dir: &'a Path,
+    /// The steps of the work that close together with the task.
+    pub also: &'a [&'a str],
+    /// The steps of the work that stay alive.
+    pub keep: &'a [&'a str],
+    /// Whether every step that the stop names stays alive.
+    pub keep_all: bool,
 }
 
 /// What closing did.
@@ -47,6 +54,8 @@ pub struct Closed {
     pub moved: Vec<String>,
     /// The parent they went to.
     pub moved_to: Option<String>,
+    /// The steps that closed together with the task.
+    pub also: Vec<String>,
 }
 
 struct Live {
@@ -91,43 +100,6 @@ fn ids(children: &[Live]) -> Vec<String> {
     children.iter().map(|child| child.id.clone()).collect()
 }
 
-fn is_inside(conn: &Connection, id: &str, outer: &str) -> Result<bool> {
-    let mut at = Some(id.to_owned());
-    for _ in 0..1_000 {
-        let Some(current) = at else {
-            return Ok(false);
-        };
-        if current == outer {
-            return Ok(true);
-        }
-        at = conn
-            .query_row("SELECT parent FROM task WHERE id = ?1", [&current], |row| {
-                row.get(0)
-            })
-            .optional()?
-            .flatten();
-    }
-    Ok(false)
-}
-
-fn check_place(tx: &Transaction<'_>, row: &TaskRow, place: &TaskRow) -> Result<()> {
-    let why = if place.state == "closed" {
-        format!("task {} is closed", place.id)
-    } else if place.id == row.id {
-        "it is the task being closed".to_owned()
-    } else if place.drawer != row.drawer {
-        format!("it is in drawer {}, not {}", place.drawer, row.drawer)
-    } else if is_inside(tx, &place.id, &row.id)? {
-        format!("it hangs inside {}", row.id)
-    } else {
-        return Ok(());
-    };
-    Err(Error::Refused(format!(
-        "the children of {} cannot go to {}: {why}; choose a live task of the same drawer that is not inside it",
-        row.id, place.id
-    )))
-}
-
 fn refuse_children(row: &TaskRow, children: &[Live]) -> Error {
     Error::Refused(format!(
         "task {id} has live children: {names}; say what happens to them: close them as abandoned with --close-children, or pass them to another task with --children-to <task> (both go with --abandoned)",
@@ -167,6 +139,7 @@ impl Store {
         close: &CloseTask<'_>,
     ) -> Result<Closed> {
         crate::task::check_text("reason (--reason)", close.reason, MAX_REASON_BYTES)?;
+        let home = self.home.clone();
         let (tx, info) = task::begin(self, caller, "close")?;
         let row = task::find(&tx, &info, token)?;
         task::check_may_write(&tx, &info, &row)?;
@@ -180,6 +153,9 @@ impl Store {
             .proof
             .map(|raw| task_proof::classify(&tx, &info, raw, close.dir))
             .transpose()?;
+        crate::repo_commit::check_close(&tx, &home, &row, close.result, proof.as_deref())?;
+        let together =
+            crate::task_close_plan::plan(&tx, &info, &row, close, (&home, proof.as_deref()))?;
         let children = live_below(&tx, &row.id, close.children == Children::CloseAll)?;
         let mut done = Closed {
             id: row.id.clone(),
@@ -187,6 +163,7 @@ impl Store {
             closed: Vec::new(),
             moved: Vec::new(),
             moved_to: None,
+            also: Vec::new(),
         };
         let mut reason = close.reason.to_owned();
         let mut moved_to = None;
@@ -238,6 +215,8 @@ impl Store {
         }
         .write(&tx)?;
         done.moved_to = moved_to.filter(|_| !children.is_empty());
+        done.also =
+            together.close_together(&tx, caller, &row.id, close.reason, proof.as_deref())?;
         tx.commit()?;
         Ok(done)
     }

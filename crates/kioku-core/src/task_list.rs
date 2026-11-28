@@ -33,6 +33,8 @@ pub struct ListTasks<'a> {
     pub by: Option<&'a str>,
     /// How many tasks to return at most.
     pub limit: usize,
+    /// Only the tasks that come from a memory that no longer counts.
+    pub old_decision: bool,
 }
 
 /// The tasks a list found.
@@ -67,6 +69,9 @@ fn filter(looking: Looking) -> String {
         }
     }
 }
+
+/// What `--old-decision` adds to the filter: the task is pinned to a memory that no longer counts.
+const OLD_DECISION: &str = " AND t.decision IN (SELECT id FROM memory WHERE state <> 'current')";
 
 const ORDER: &str = "ORDER BY CASE t.state WHEN 'active' THEN 0 WHEN 'parked' THEN 1 WHEN 'open' THEN 2 ELSE 3 END, \
      CASE WHEN t.state = 'closed' THEN -t.step ELSE 0 END, t.created_at, t.id LIMIT ?5";
@@ -121,7 +126,10 @@ impl Store {
             }
         }
         let limit = i64::try_from(list.limit).unwrap_or(i64::MAX);
-        let filter = filter(list.looking);
+        let mut filter = filter(list.looking);
+        if list.old_decision {
+            filter.push_str(OLD_DECISION);
+        }
         let mut statement = self
             .conn
             .prepare(&select_lines(&format!("{filter} {ORDER}")))?;

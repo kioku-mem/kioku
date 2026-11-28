@@ -11,7 +11,8 @@ const MATCHING: &str = "JOIN task_fts ON task_fts.task = t.id WHERE task_fts MAT
      AND (CASE ?2 WHEN 1 THEN t.drawer = ?3 \
           ELSE t.drawer IN (SELECT id FROM drawer WHERE class NOT IN ('personal', 'system')) END) \
      AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = ?4) \
-          OR t.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?4))";
+          OR t.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?4)) \
+     AND NOT (t.state = 'closed' AND t.done_when IS NOT NULL)";
 
 /// The tasks that match `expression` in the place that was searched, as `agent` may see them: the alive ones
 /// first, then the best match; at most `limit`, and how many more there are. A search inside one task finds none.

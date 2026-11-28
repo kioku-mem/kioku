@@ -32,6 +32,10 @@ pub struct NewTask<'a> {
     pub description: Option<&'a str>,
     /// Whether tasks that are alike are no reason to stop; the same task always is.
     pub allow_alike: bool,
+    /// When the task is done, in one sentence, when it has one.
+    pub done_when: Option<&'a str>,
+    /// The number of the memory the task comes from, when it comes from one.
+    pub decision: Option<i64>,
 }
 
 /// Where an opened task fell.
@@ -91,6 +95,9 @@ impl Store {
         if let Some(description) = new.description {
             task::check_description(description)?;
         }
+        if let Some(done_when) = new.done_when {
+            crate::task_rod::check_done_when(done_when)?;
+        }
         let (tx, info) = task::begin(self, caller, "open")?;
         let (drawer, parent) = if let Some(token) = new.parent {
             let mother = task::find(&tx, &info, token).map_err(|_| {
@@ -114,11 +121,14 @@ impl Store {
         };
         let class = chain::class_of(&tx, &drawer)?;
         memory::check_may_write(&info, &drawer, &class)?;
+        if let Some(number) = new.decision {
+            crate::task_decision::pin(&tx, &info, number)?;
+        }
         task_door::check(&tx, &drawer, parent.as_deref(), new.title, new.allow_alike)?;
         let id = free_id(&tx, &drawer)?;
         tx.execute(
-            "INSERT INTO task (id, drawer, parent, title, why, created_by, debt, name, description) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            "INSERT INTO task (id, drawer, parent, title, why, created_by, debt, name, description, done_when, decision) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             (
                 &id,
                 &drawer,
@@ -129,6 +139,8 @@ impl Store {
                 new.debt,
                 new.name,
                 new.description,
+                new.done_when,
+                new.decision,
             ),
         )?;
         tx.commit()?;

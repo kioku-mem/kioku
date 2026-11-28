@@ -39,6 +39,8 @@ pub struct Replaced {
     pub kind: Kind,
     /// The memories of the caller that it replaced, in order of number.
     pub supersedes: Vec<i64>,
+    /// The tasks that hang from what was replaced.
+    pub hanging: crate::task_hanging::Hanging,
 }
 
 /// What an adoption made.
@@ -157,6 +159,7 @@ impl Store {
                 (old, id, caller, request.reason),
             )?;
         }
+        let hanging = crate::task_hanging::of_replacement(&tx, &agent, &rows, &olds)?;
         tx.commit()?;
         Ok(Replaced {
             id,
@@ -164,6 +167,7 @@ impl Store {
             task,
             kind,
             supersedes: sorted,
+            hanging,
         })
     }
 

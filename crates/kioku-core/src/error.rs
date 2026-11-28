@@ -13,6 +13,8 @@ pub enum Class {
     Usage,
     /// There is no house, or the database does not answer.
     Home,
+    /// The request stopped to ask something before it wrote anything; the message is the whole question.
+    Asked,
 }
 
 /// Everything that can go wrong in the core library.
@@ -54,6 +56,8 @@ pub enum Error {
     Refused(String),
     /// The request is badly written.
     Usage(String),
+    /// The request stopped to ask something before it wrote anything.
+    Asked(String),
 }
 
 impl Error {
@@ -75,6 +79,7 @@ impl Error {
             | Self::WorkerSave
             | Self::Refused(_) => Class::Refused,
             Self::Usage(_) => Class::Usage,
+            Self::Asked(_) => Class::Asked,
         }
     }
 }
@@ -110,9 +115,11 @@ impl fmt::Display for Error {
                 f,
                 "a worker does not save memories; leave a note with `kioku jot` and put it in your report instead"
             ),
-            Self::NoHome(why) | Self::Storage(why) | Self::Refused(why) | Self::Usage(why) => {
-                write!(f, "{why}")
-            }
+            Self::NoHome(why)
+            | Self::Storage(why)
+            | Self::Refused(why)
+            | Self::Usage(why)
+            | Self::Asked(why) => write!(f, "{why}"),
         }
     }
 }

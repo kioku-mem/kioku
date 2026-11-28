@@ -4,6 +4,7 @@
 use crate::render::escape_line;
 pub use crate::render_task_edit::{edited_report, handed_report};
 pub use crate::render_task_list::list_report;
+pub use crate::render_task_rod::marked_line;
 pub use crate::render_task_show::{show_report, taken_report};
 use crate::task_close::Closed;
 use crate::task_line::TaskLine;
@@ -102,6 +103,9 @@ pub fn closed_report(closed: &Closed) -> String {
             writeln!(text, "child {child}: moved to {place}").ok();
         }
     }
+    if !closed.also.is_empty() {
+        writeln!(text, "also closed: {}", closed.also.join(", ")).ok();
+    }
     text
 }
 
@@ -118,6 +122,7 @@ pub fn task_card(view: &TaskView) -> String {
     if let Some(description) = &view.description {
         writeln!(text, "description: {}", escape_line(description)).ok();
     }
+    text.push_str(&crate::render_task_rod::rod_lines(view));
     if let Some((id, title)) = &view.parent {
         writeln!(text, "parent: {id} | {}", escape_line(title)).ok();
     }
@@ -125,19 +130,12 @@ pub fn task_card(view: &TaskView) -> String {
         text.push_str("debt: yes\n");
     }
     for child in &view.children {
-        write!(
-            text,
-            "child {} | {} | {}",
-            child.id,
-            child.state,
-            escape_line(&child.title)
-        )
-        .ok();
-        text.push_str(if child.debt { " | debt\n" } else { "\n" });
+        text.push_str(&crate::render_task_rod::child_line(child));
     }
     if view.more_children > 0 {
         writeln!(text, "{} more live children", view.more_children).ok();
     }
+    text.push_str(&crate::render_task_rod::closed_step_lines(view));
     if let Some(holder) = &view.holder {
         let label = if view.state == "closed" {
             "closed by"

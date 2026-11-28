@@ -5,7 +5,7 @@ use crate::failure::Failure;
 use crate::parsed::Parsed;
 use crate::task_args::{TaskCommand, task};
 
-const OPEN_USAGE: &str = "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] --why <why> [--] <title>, or kioku open [--drawer <id>] [--why <why>] --idea <text>";
+const OPEN_USAGE: &str = "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] --why <why> [--] <title>, or kioku open [--drawer <id>] [--why <why>] --idea <text>";
 
 fn open_idea(parsed: &Parsed, mut ideas: Vec<String>) -> Result<Command, Failure> {
     let (Some(text), true) = (ideas.pop(), ideas.is_empty()) else {
@@ -23,7 +23,15 @@ fn open_idea(parsed: &Parsed, mut ideas: Vec<String>) -> Result<Command, Failure
             "--idea is the text of the idea itself: leave out the title, or open a task without --idea",
         ));
     }
-    for other in ["parent", "debt", "new", "name", "description"] {
+    for other in [
+        "parent",
+        "debt",
+        "new",
+        "name",
+        "description",
+        "done-when",
+        "decision",
+    ] {
         if parsed.flag(other) {
             return Err(Failure::usage(format!(
                 "--idea does not go with --{other}: an idea is its text and, when wanted, --why, and it hangs from the ideas of its drawer; leave out --{other}, or open a task without --idea"
@@ -54,6 +62,8 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
             "name",
             "description",
             "idea",
+            "done-when",
+            "decision",
         ],
         "open",
     )?;
@@ -64,14 +74,13 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
     let [title] = parsed.words.get(1..).unwrap_or_default() else {
         return Err(Failure::usage(OPEN_USAGE));
     };
-    let why = parsed
-        .one("why")?
-        .filter(|text| !text.trim().is_empty())
-        .ok_or_else(|| {
-            Failure::usage(
-                "--why is required: say why the task exists, for example `kioku open --why \"the printer must work on Monday\" \"Fix the printer\"`, or write an idea down with `kioku open --idea \"<text>\"`",
-            )
-        })?;
+    let decision = crate::task_decision_args::given(parsed)?;
+    let why = parsed.one("why")?.filter(|text| !text.trim().is_empty());
+    if why.is_none() && decision.is_none() {
+        return Err(Failure::usage(
+            "--why is required: say why the task exists, for example `kioku open --why \"the printer must work on Monday\" \"Fix the printer\"`, give the memory it comes from with --decision <number>, or write an idea down with `kioku open --idea \"<text>\"`",
+        ));
+    }
     let parent = parsed.one("parent")?;
     let debt = parsed.flag("debt");
     if debt && parent.is_none() {
@@ -88,5 +97,7 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
         name: parsed.one("name")?,
         description: parsed.one("description")?,
         title: title.clone(),
+        done_when: parsed.one("done-when")?,
+        decision,
     }))
 }

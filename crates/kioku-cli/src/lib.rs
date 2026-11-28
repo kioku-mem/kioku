@@ -17,9 +17,12 @@ mod replace;
 mod search;
 mod session;
 mod task_args;
+mod task_close_args;
 mod task_cmds;
+mod task_decision_args;
 mod task_edit_args;
 mod task_open_args;
+mod task_stuck_args;
 
 use args::Command;
 use failure::Failure;

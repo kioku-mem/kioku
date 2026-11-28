@@ -6,8 +6,8 @@ use crate::session::{current_dir, locate_home, required_agent};
 use crate::task_args::TaskCommand;
 use crate::task_edit_args::NameArg;
 use kioku_core::render_task::{
-    closed_report, edited_report, handed_report, list_report, opened_line, show_report,
-    taken_report, task_history_report,
+    closed_report, edited_report, handed_report, list_report, marked_line, opened_line,
+    show_report, taken_report, task_history_report,
 };
 use kioku_core::search::Scope;
 use kioku_core::{
@@ -32,6 +32,8 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
         name,
         description,
         title,
+        done_when,
+        decision,
     } = command
     else {
         return Ok(());
@@ -40,6 +42,11 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
     let home = locate_home()?;
     let folder = context::folder(&home, &current_dir()?);
     let mut store = Store::open(&home)?;
+    let why = match (why, decision) {
+        (Some(text), _) => text.clone(),
+        (None, Some(number)) => store.decision_title(&caller, *number)?,
+        (None, None) => String::new(),
+    };
     let choice = drawer
         .as_deref()
         .map_or(DrawerChoice::Here(folder.as_deref()), DrawerChoice::Named);
@@ -49,11 +56,13 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
             drawer: choice,
             parent: parent.as_deref(),
             debt: *debt,
-            why,
+            why: &why,
             title,
             name: name.as_deref(),
             description: description.as_deref(),
             allow_alike: *new,
+            done_when: done_when.as_deref(),
+            decision: *decision,
         },
     )?;
     say(out, &format!("{}\n", opened_line(&opened)))
@@ -89,6 +98,9 @@ fn close_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
         proof,
         close_children,
         children_to,
+        also,
+        keep,
+        keep_all,
     } = command
     else {
         return Ok(());
@@ -100,6 +112,8 @@ fn close_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
         (false, Some(place)) => Children::MoveTo(place),
         (false, None) => Children::Unsaid,
     };
+    let also: Vec<&str> = also.iter().map(String::as_str).collect();
+    let keep: Vec<&str> = keep.iter().map(String::as_str).collect();
     let closed = store.close_task(
         &caller,
         task,
@@ -109,6 +123,9 @@ fn close_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
             proof: proof.as_deref(),
             children,
             dir: &dir,
+            also: &also,
+            keep: &keep,
+            keep_all: *keep_all,
         },
     )?;
     say(out, &closed_report(&closed))
@@ -122,6 +139,7 @@ fn list_tasks(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
         by,
         looking,
         limit,
+        old_decision,
     } = command
     else {
         return Ok(());
@@ -141,6 +159,7 @@ fn list_tasks(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
         state: *state,
         by: by.as_deref(),
         limit: *limit,
+        old_decision: *old_decision,
     };
     let listed = store.list_tasks(&caller, &request)?;
     say(out, &list_report(&request, &listed))
@@ -183,6 +202,8 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
             description,
             name,
             reason,
+            done_when,
+            decision,
         } => {
             let (caller, mut store) = open_store()?;
             let edit = EditTask {
@@ -195,8 +216,15 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
                     NameArg::Clear => NameChange::Clear,
                 },
                 reason,
+                done_when: done_when.as_deref(),
+                decision: *decision,
             };
             say(out, &edited_report(&store.edit_task(&caller, task, &edit)?))
+        }
+        TaskCommand::Stuck { task, missing } => {
+            let (caller, mut store) = open_store()?;
+            let marked = store.mark_task(&caller, task, missing.as_deref())?;
+            say(out, &marked_line(&marked))
         }
         TaskCommand::Hand { task, to, reason } => {
             let (caller, mut store) = open_store()?;

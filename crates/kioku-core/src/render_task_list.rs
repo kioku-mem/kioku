@@ -32,6 +32,13 @@ fn offered(list: &ListTasks<'_>, scoped: bool) -> String {
 
 fn what_is_listed(list: &ListTasks<'_>) -> &'static str {
     let ideas = list.looking == Looking::Ideas;
+    if list.old_decision && list.state.is_none() {
+        return if ideas {
+            "alive ideas from a memory that no longer counts"
+        } else {
+            "alive tasks from a memory that no longer counts"
+        };
+    }
     match (list.state, ideas) {
         (None, false) => "alive tasks",
         (None, true) => "alive ideas",
@@ -67,7 +74,12 @@ pub fn list_report(list: &ListTasks<'_>, listed: &Listed) -> String {
         |drawer| format!("drawer {drawer}"),
     );
     let mut text = if list.looking == Looking::Today {
-        format!("{place}: tasks touched today\n")
+        let old = if list.old_decision {
+            " from a memory that no longer counts"
+        } else {
+            ""
+        };
+        format!("{place}: tasks touched today{old}\n")
     } else {
         let by = list.by.map_or_else(String::new, |agent| {
             format!(", held by {}", escape_line(agent))
