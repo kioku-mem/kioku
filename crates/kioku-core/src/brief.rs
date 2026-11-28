@@ -67,6 +67,8 @@ pub struct DrawerCard {
 pub enum Place {
     /// No drawer could be chosen.
     Outside,
+    /// The personal drawer, which the brief never opens: it only says how to search it.
+    Personal,
     /// One drawer.
     Drawer(DrawerCard),
     /// Every drawer the caller sees, without the personal one.
@@ -86,6 +88,18 @@ pub struct Brief {
     pub parked: Rows,
     /// The open tasks.
     pub open: Rows,
+}
+
+impl Brief {
+    fn without_work(owner: String, place: Place) -> Self {
+        Self {
+            owner,
+            place,
+            active: Rows::default(),
+            parked: Rows::default(),
+            open: Rows::default(),
+        }
+    }
 }
 
 enum Target {
@@ -115,6 +129,13 @@ fn choose(conn: &Connection, agent: &AgentInfo, scope: Scope<'_>) -> Result<Targ
                 .map_or(Target::Outside, Target::One))
         }
     }
+}
+
+fn is_personal(conn: &Connection, id: &str) -> Result<bool> {
+    let class: String = conn.query_row("SELECT class FROM drawer WHERE id = ?1", [id], |row| {
+        row.get(0)
+    })?;
+    Ok(class == "personal")
 }
 
 fn owner_name(conn: &Connection) -> Result<String> {
@@ -147,7 +168,8 @@ fn card(store: &Store, conn: &Connection, id: &str) -> Result<DrawerCard> {
 impl Store {
     /// Gathers the brief of the drawer that `scope` says, or of the whole house, as `caller` sees it. It only reads,
     /// from one snapshot of the database, and it takes no turn to write. When `scope` is the folder the caller is in
-    /// and no drawer belongs to it (or the agent is tied to other drawers) the place is `Outside` and there is no work.
+    /// and no drawer belongs to it (or the agent is tied to other drawers) the place is `Outside` and there is no work;
+    /// the personal drawer is never read, whoever asks, and its place is `Personal`.
     ///
     /// # Errors
     /// Returns an error when the caller is not registered, or the drawer asked for does not exist or is not seen by the
@@ -158,14 +180,9 @@ impl Store {
             .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
         let owner = owner_name(&tx)?;
         let (place, drawer) = match choose(&tx, &agent, scope)? {
-            Target::Outside => {
-                return Ok(Brief {
-                    owner,
-                    place: Place::Outside,
-                    active: Rows::default(),
-                    parked: Rows::default(),
-                    open: Rows::default(),
-                });
+            Target::Outside => return Ok(Brief::without_work(owner, Place::Outside)),
+            Target::One(id) if is_personal(&tx, &id)? => {
+                return Ok(Brief::without_work(owner, Place::Personal));
             }
             Target::All => (Place::Everywhere, None),
             Target::One(id) => (Place::Drawer(card(self, &tx, &id)?), Some(id)),

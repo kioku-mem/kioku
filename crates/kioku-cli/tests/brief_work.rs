@@ -187,7 +187,7 @@ fn the_rest_is_counted_with_the_command_that_lists_it() -> TestResult {
 }
 
 // the brief of the whole house puts the drawer in front of each line and leaves the personal drawer out, even for
-// an agent that may write in it; the personal drawer opens by its name.
+// an agent that may write in it; the personal drawer does not open by its name either.
 #[test]
 fn every_drawer_names_the_drawer_of_each_line_and_leaves_the_personal_one_out() -> TestResult {
     let (sandbox, _) = ready()?;
@@ -233,10 +233,7 @@ fn every_drawer_names_the_drawer_of_each_line_and_leaves_the_personal_one_out() 
     );
     assert!(!all.stdout.contains("secret tax"), "{all:?}");
     let personal = brief(&sandbox, "kai", &["--drawer", "personal"])?;
-    assert!(
-        personal.stdout.contains("Pay the secret tax"),
-        "{personal:?}"
-    );
+    assert!(!personal.stdout.contains("secret tax"), "{personal:?}");
     assert!(!personal.stdout.contains("Sweep the yard"), "{personal:?}");
     Ok(())
 }

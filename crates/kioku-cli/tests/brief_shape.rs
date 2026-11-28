@@ -89,13 +89,6 @@ fn the_drawer_line_says_how_it_was_reached_and_who_comes_in() -> TestResult {
             .is_some_and(|line| line.starts_with("drawer app (chosen with --drawer) ")),
         "{by_id:?}"
     );
-    let personal = brief(&sandbox, "kai", &["--drawer", "personal"])?;
-    assert!(
-        lines(&personal)
-            .get(1)
-            .is_some_and(|line| line.starts_with("drawer personal (chosen with --drawer) ")),
-        "{personal:?}"
-    );
     Ok(())
 }
 
@@ -257,5 +250,60 @@ fn the_brief_of_every_drawer_names_the_house_and_has_no_description() -> TestRes
             FOOTER,
         ]
     );
+    Ok(())
+}
+
+const PERSONAL: &str = "personal drawer | not opened in the brief | search it with kioku search --drawer personal <words>";
+
+// the personal drawer never comes into the brief, not even when it is asked for by its name and not even for who may
+// write in it: the brief only says how to search it. Nothing of it shows, and nothing is written.
+#[test]
+fn the_personal_drawer_is_never_opened_in_the_brief() -> TestResult {
+    let (sandbox, _) = ready()?;
+    let described = run(
+        &sandbox,
+        "kai",
+        &["describe", "--drawer", "personal", "A secret about the tax"],
+    )?;
+    assert_eq!(described.code, 0, "{described:?}");
+    let opened = said(
+        &sandbox,
+        "kai",
+        0,
+        &[
+            "open",
+            "--drawer",
+            "personal",
+            "--why",
+            "Because it is needed",
+            "Pay the secret tax",
+        ],
+    )?;
+    let task = tasks::opened_id(&opened);
+    said(&sandbox, "kai", 0, &["take", &task])?;
+    said(&sandbox, "kai", 0, &["note", &task, "Hidden note"])?;
+    let before = trace(&sandbox)?;
+    for agent in ["kai", "bo", "pat", "wil"] {
+        let out = brief(&sandbox, agent, &["--drawer", "personal"])?;
+        let first = lines(&out).first().copied().unwrap_or_default();
+        assert_eq!(
+            lines(&out),
+            [first, PERSONAL, NOTICE, FOOTER],
+            "{agent}: {out:?}"
+        );
+        assert!(first.starts_with("kioku ok"), "{agent}: {out:?}");
+        for secret in ["secret", "Hidden", "tax"] {
+            assert!(!out.stdout.contains(secret), "{agent}: {out:?}");
+        }
+    }
+    assert_eq!(trace(&sandbox)?, before);
+    let added = run(
+        &sandbox,
+        "pat",
+        &["admin", "agent", "add", "tia", "--drawer", "app"],
+    )?;
+    assert_eq!(added.code, 0, "{added:?}");
+    let tied = said(&sandbox, "tia", 1, &["brief", "--drawer", "personal"])?;
+    assert!(tied.all().contains("unknown drawer"), "{tied:?}");
     Ok(())
 }
