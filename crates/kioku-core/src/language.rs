@@ -61,6 +61,21 @@ fn stored(conn: &Connection) -> Result<String> {
     })
 }
 
+/// The language of the house, as the doors use it.
+///
+/// # Errors
+/// Returns a refusal that names `kioku admin language` when the setting is a word that this program does not know:
+/// the program does not guess a language.
+pub(crate) fn current(conn: &Connection) -> Result<Language> {
+    let text = stored(conn)?;
+    Language::parse(&text).ok_or_else(|| {
+        Error::Refused(format!(
+            "the language of this house is set to '{text}', which this program does not know; the owner sets it with `kioku admin language` to {}",
+            Language::list()
+        ))
+    })
+}
+
 impl Store {
     /// The language setting as it is stored: a word of lowercase letters, which may be one this program does not
     /// know when it was written by hand.
