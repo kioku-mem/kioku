@@ -217,3 +217,29 @@ fn list_reads_for_a_worker_and_leaves_the_personal_drawer_out() -> TestResult {
     assert!(own.stdout.contains("Private chore"), "{own:?}");
     Ok(())
 }
+
+// without --limit a list shows up to thirty tasks, so the live tasks of a drawer are seen; --limit still cuts and
+// says how many more there are.
+#[test]
+fn list_shows_thirty_by_default() -> TestResult {
+    let (sandbox, _) = ready()?;
+    let words = [
+        "amber", "birch", "cedar", "dune", "ember", "falcon", "garnet", "heron", "iris", "jasper",
+        "kelp", "lotus", "maple", "nectar", "onyx", "pebble", "quartz", "raven", "sorrel",
+        "thistle", "umber", "violet", "willow", "xylem", "yarrow", "zinc", "acorn", "basil",
+        "clover", "daisy", "elder",
+    ];
+    for word in words {
+        open(&sandbox, "ana", &format!("{word} work"))?;
+    }
+    let out = said(&sandbox, "ana", 0, &["list"])?;
+    assert_eq!(ids(&out).len(), 30, "{out:?}");
+    assert!(
+        out.stdout.contains("1 more") && out.stdout.contains("--limit"),
+        "{out:?}"
+    );
+    let few = said(&sandbox, "ana", 0, &["list", "--limit", "2"])?;
+    assert_eq!(ids(&few).len(), 2, "{few:?}");
+    assert!(few.stdout.contains("29 more"), "{few:?}");
+    Ok(())
+}

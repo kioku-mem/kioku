@@ -232,7 +232,7 @@ pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
         all,
         state: states.first().copied(),
         by: parsed.one("by")?,
-        limit: parsed.limit()?,
+        limit: parsed.limit(kioku_core::DEFAULT_LIST_LIMIT)?,
     }))
 }
 

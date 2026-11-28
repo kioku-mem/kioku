@@ -5,7 +5,6 @@ use crate::agent::{self, AgentInfo, AgentKind};
 use crate::chain;
 use crate::connection::Store;
 use crate::error::{Error, Result};
-use crate::memory;
 use crate::render::escape_line;
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 
@@ -104,7 +103,19 @@ pub(crate) fn begin<'a>(
 /// agents the owner allowed, and an agent tied to some drawers writes only in those.
 pub(crate) fn check_may_write(conn: &Connection, agent: &AgentInfo, task: &TaskRow) -> Result<()> {
     let class = chain::class_of(conn, &task.drawer)?;
-    memory::check_may_write(agent, &task.drawer, &class)
+    if class == "personal" && !agent.personal {
+        return Err(Error::Refused(format!(
+            "task {} is in the personal drawer, where only the owner and the agents the owner allowed write",
+            task.id
+        )));
+    }
+    if !agent.drawers.is_empty() && !agent.drawers.contains(&task.drawer) {
+        return Err(Error::Refused(format!(
+            "agent '{}' is tied to other drawers and cannot write in '{}'; ask the owner",
+            agent.name, task.drawer
+        )));
+    }
+    Ok(())
 }
 
 /// The refusal for text that is blank, too long or holds a NUL character.

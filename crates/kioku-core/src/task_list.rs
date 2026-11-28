@@ -6,6 +6,9 @@ use crate::error::{Error, Result};
 use crate::search::Scope;
 use crate::task_line::{TaskLine, line_from_row, select_lines};
 
+/// How many tasks a list shows when the caller does not say.
+pub const DEFAULT_LIST_LIMIT: usize = 30;
+
 /// A list to read.
 #[derive(Clone, Copy, Debug)]
 pub struct ListTasks<'a> {

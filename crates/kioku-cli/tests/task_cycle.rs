@@ -265,6 +265,17 @@ fn notes_are_signed_and_leave_their_event() -> TestResult {
     let denied = said(&sandbox, "bo", 1, &["note", &private_id, "Not allowed"])?;
     assert!(denied.stderr.contains("personal"), "{denied:?}");
     said(&sandbox, "kai", 0, &["note", &private_id, "Allowed"])?;
+    for args in [
+        vec!["take", private_id.as_str()],
+        vec!["park", private_id.as_str(), "--note", "x"],
+        vec!["close", private_id.as_str(), "--abandoned", "--reason", "x"],
+        vec!["reopen", private_id.as_str(), "--reason", "x"],
+        vec!["note", private_id.as_str(), "x"],
+    ] {
+        let out = said(&sandbox, "bo", 1, &args)?;
+        assert!(out.stderr.contains("personal"), "{out:?}");
+        assert!(!out.stderr.contains("--drawer"), "{out:?}");
+    }
     Ok(())
 }
 

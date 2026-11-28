@@ -85,9 +85,9 @@ impl Parsed {
         self.options.iter().any(|(found, _)| found == name)
     }
 
-    pub(crate) fn limit(&self) -> Result<usize, Failure> {
+    pub(crate) fn limit(&self, default: usize) -> Result<usize, Failure> {
         match self.one("limit")? {
-            None => Ok(search::DEFAULT_LIMIT),
+            None => Ok(default),
             Some(text) => text
                 .parse::<usize>()
                 .ok()

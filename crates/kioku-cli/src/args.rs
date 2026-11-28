@@ -7,6 +7,7 @@ use crate::parsed::{Parsed, scan};
 use crate::task_args::{self, TaskCommand};
 use kioku_core::AgentKind;
 use kioku_core::render::escape_line;
+use kioku_core::search;
 use std::ffi::OsString;
 
 /// What the person asked for.
@@ -119,7 +120,7 @@ fn search_command(parsed: &Parsed) -> Result<Command, Failure> {
             "use --drawer to search one drawer or --all to search every drawer, not both",
         ));
     }
-    let limit = parsed.limit()?;
+    let limit = parsed.limit(search::DEFAULT_LIMIT)?;
     Ok(Command::Search {
         drawer,
         all,

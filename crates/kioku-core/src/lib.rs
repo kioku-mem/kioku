@@ -56,7 +56,7 @@ pub use supersede::{Adopted, Replaced, Replacement};
 pub use task_close::{Children, CloseTask, Closed};
 pub use task_cycle::Taken;
 pub use task_line::TaskLine;
-pub use task_list::{ListTasks, Listed};
+pub use task_list::{DEFAULT_LIST_LIMIT, ListTasks, Listed};
 pub use task_open::{NewTask, Opened};
 pub use task_show::{NoteView, TaskEvent, TaskHistory, TaskView};
 pub use tokenizer::Tokenizer;
