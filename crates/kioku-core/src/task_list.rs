@@ -37,6 +37,7 @@ const FILTER: &str = "WHERE (?3 IS NOT NULL OR t.drawer IN (SELECT id FROM drawe
      AND (?3 IS NULL OR t.drawer = ?3) \
      AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = ?1) OR t.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?1)) \
      AND (?2 IS NULL OR t.holder = ?2) \
+     AND t.idea = 0 \
      AND (CASE WHEN ?4 IS NULL THEN t.state <> 'closed' ELSE t.state = ?4 END)";
 
 const ORDER: &str = "ORDER BY CASE t.state WHEN 'active' THEN 0 WHEN 'parked' THEN 1 WHEN 'open' THEN 2 ELSE 3 END, \

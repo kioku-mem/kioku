@@ -14,6 +14,7 @@ mod search;
 mod session;
 mod task_args;
 mod task_cmds;
+mod task_open_args;
 
 use args::Command;
 use failure::Failure;

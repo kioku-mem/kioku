@@ -17,6 +17,12 @@ pub enum TaskCommand {
         why: String,
         title: String,
     },
+    /// Write down an idea.
+    OpenIdea {
+        drawer: Option<String>,
+        why: Option<String>,
+        text: String,
+    },
     /// Take a task.
     Take { task: String },
     /// Park a task with a note.
@@ -48,7 +54,7 @@ pub enum TaskCommand {
     History { task: String },
 }
 
-fn task(command: TaskCommand) -> Command {
+pub(crate) fn task(command: TaskCommand) -> Command {
     Command::Task(command)
 }
 
@@ -57,38 +63,6 @@ fn blank_reason(parsed: &Parsed, how: &str) -> Result<String, Failure> {
         .one("reason")?
         .filter(|text| !text.trim().is_empty())
         .ok_or_else(|| Failure::usage(format!("--reason is required: {how}")))
-}
-
-pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&["drawer", "parent", "debt", "new", "why"], "open")?;
-    let [title] = parsed.exactly(1, "open <title>")? else {
-        return Err(Failure::usage(
-            "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] --why <why> [--] <title>",
-        ));
-    };
-    let why = parsed
-        .one("why")?
-        .filter(|text| !text.trim().is_empty())
-        .ok_or_else(|| {
-            Failure::usage(
-                "--why is required: say why the task exists, for example `kioku open --why \"the printer must work on Monday\" \"Fix the printer\"`",
-            )
-        })?;
-    let parent = parsed.one("parent")?;
-    let debt = parsed.flag("debt");
-    if debt && parent.is_none() {
-        return Err(Failure::usage(
-            "--debt needs --parent: a debt is a child task that records what its parent left owing",
-        ));
-    }
-    Ok(task(TaskCommand::Open {
-        drawer: parsed.one("drawer")?,
-        parent,
-        debt,
-        new: parsed.flag("new"),
-        why,
-        title: title.clone(),
-    }))
 }
 
 pub(crate) fn take(parsed: &Parsed) -> Result<Command, Failure> {

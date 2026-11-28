@@ -41,9 +41,12 @@ pub struct Opened {
     pub parent: Option<String>,
     /// Whether it is a debt.
     pub debt: bool,
+    /// Whether it is an idea.
+    pub idea: bool,
 }
 
-fn free_id(conn: &Connection, drawer: &str) -> Result<String> {
+/// A free id for a task of the drawer: the drawer, a dash and four letters or digits.
+pub(crate) fn free_id(conn: &Connection, drawer: &str) -> Result<String> {
     for _ in 0..DRAWS {
         let bytes: Vec<u8> = conn.query_row("SELECT randomblob(8)", [], |row| row.get(0))?;
         let tail: String = bytes
@@ -113,6 +116,7 @@ impl Store {
             drawer,
             parent,
             debt: new.debt,
+            idea: false,
         })
     }
 }

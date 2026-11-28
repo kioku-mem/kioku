@@ -29,19 +29,21 @@ fn closer(one: &Candidate, other: &Candidate) -> Ordering {
 
 /// The live tasks of the drawer that are the same as the new one or alike to it, the same ones first and then the
 /// closest. The parent of the new task is left out. A task is the same only when it is in the same place of the
-/// tree: it has the same parent, or one of the two has none.
+/// tree: it has the same parent, or one of the two has none. Only tasks with the same idea mark are compared: a
+/// task of work, an idea and the parent of the ideas each keep their own company.
 fn candidates(
     conn: &Connection,
     drawer: &str,
     parent: Option<&str>,
     title: &str,
+    idea: i64,
 ) -> Result<Vec<Candidate>> {
     let mine = task_words::words(title);
     let mut statement = conn.prepare(
-        "SELECT id, parent, title FROM task WHERE drawer = ?1 AND state <> 'closed' ORDER BY id",
+        "SELECT id, parent, title FROM task WHERE drawer = ?1 AND state <> 'closed' AND idea = ?2 ORDER BY id",
     )?;
     let rows = statement
-        .query_map([drawer], |row| {
+        .query_map((drawer, idea), |row| {
             Ok((
                 row.get::<_, String>(0)?,
                 row.get::<_, Option<String>>(1)?,
@@ -83,7 +85,8 @@ fn lines(conn: &Connection, shown: &[&Candidate]) -> Result<String> {
     Ok(text)
 }
 
-/// The live task of the drawer that is the same as `title` in the same place of the tree, when there is one.
+/// The live task of the drawer with the idea mark `idea` that is the same as `title` in the same place of the
+/// tree, when there is one.
 ///
 /// # Errors
 /// Returns an error when the tasks cannot be read.
@@ -92,8 +95,9 @@ pub(crate) fn twin(
     drawer: &str,
     parent: Option<&str>,
     title: &str,
+    idea: i64,
 ) -> Result<Option<String>> {
-    Ok(candidates(conn, drawer, parent, title)?
+    Ok(candidates(conn, drawer, parent, title, idea)?
         .into_iter()
         .find(|candidate| candidate.same)
         .map(|candidate| candidate.id))
@@ -111,7 +115,7 @@ pub(crate) fn check(
     title: &str,
     allow_alike: bool,
 ) -> Result<()> {
-    let found = candidates(conn, drawer, parent, title)?;
+    let found = candidates(conn, drawer, parent, title, 0)?;
     let Some(first) = found.first() else {
         return Ok(());
     };

@@ -8,7 +8,7 @@ use kioku_core::render_task::{
     closed_report, list_report, opened_line, show_report, taken_report, task_history_report,
 };
 use kioku_core::search::Scope;
-use kioku_core::{Children, CloseTask, DrawerChoice, ListTasks, NewTask, Store, context};
+use kioku_core::{Children, CloseTask, DrawerChoice, ListTasks, NewIdea, NewTask, Store, context};
 use std::io::Write;
 
 fn open_store() -> Result<(String, Store), Failure> {
@@ -45,6 +45,28 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
             why,
             title,
             allow_alike: *new,
+        },
+    )?;
+    say(out, &format!("{}\n", opened_line(&opened)))
+}
+
+fn open_idea(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
+    let TaskCommand::OpenIdea { drawer, why, text } = command else {
+        return Ok(());
+    };
+    let caller = required_agent()?;
+    let home = locate_home()?;
+    let folder = context::folder(&home, &current_dir()?);
+    let mut store = Store::open(&home)?;
+    let choice = drawer
+        .as_deref()
+        .map_or(DrawerChoice::Here(folder.as_deref()), DrawerChoice::Named);
+    let opened = store.open_idea(
+        &caller,
+        &NewIdea {
+            drawer: choice,
+            why: why.as_deref(),
+            text,
         },
     )?;
     say(out, &format!("{}\n", opened_line(&opened)))
@@ -120,6 +142,7 @@ fn list_tasks(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
 pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
     match command {
         TaskCommand::Open { .. } => open_task(command, out),
+        TaskCommand::OpenIdea { .. } => open_idea(command, out),
         TaskCommand::Close { .. } => close_task(command, out),
         TaskCommand::List { .. } => list_tasks(command, out),
         TaskCommand::Take { task } => {

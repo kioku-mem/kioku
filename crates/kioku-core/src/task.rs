@@ -34,9 +34,11 @@ pub(crate) struct TaskRow {
     pub(crate) proof: Option<String>,
     pub(crate) close_reason: Option<String>,
     pub(crate) note_floor: i64,
+    /// 0 for a task of work, 1 for an idea, 2 for the parent of the ideas of a drawer.
+    pub(crate) idea: i64,
 }
 
-const COLUMNS: &str = "id, drawer, parent, title, why, state, result, holder, created_by, created_at, debt, proof, close_reason, note_floor";
+const COLUMNS: &str = "id, drawer, parent, title, why, state, result, holder, created_by, created_at, debt, proof, close_reason, note_floor, idea";
 
 fn row_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<TaskRow> {
     Ok(TaskRow {
@@ -54,6 +56,7 @@ fn row_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<TaskRow> {
         proof: row.get(11)?,
         close_reason: row.get(12)?,
         note_floor: row.get(13)?,
+        idea: row.get(14)?,
     })
 }
 

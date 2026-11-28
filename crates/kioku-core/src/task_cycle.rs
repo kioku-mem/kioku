@@ -52,7 +52,8 @@ fn parking_notes(conn: &Connection, id: &str, floor: i64) -> Result<Notes> {
 
 impl Store {
     /// Takes a task for `caller`: it is active and the caller holds it. The tasks the caller held in progress in
-    /// the same drawer are parked, each with a note that names the new one.
+    /// the same drawer are parked, each with a note that names the new one. An idea does not take the place of
+    /// the task in progress, and an idea in progress is not parked to make room for a task.
     ///
     /// # Errors
     /// Returns an error when the caller may not write in the drawer, the task does not exist, is closed or is
@@ -84,15 +85,18 @@ impl Store {
             (out.parking_note, out.later_note) = parking_notes(&tx, &row.id, row.note_floor)?;
         }
         out.contents = task_contents::read_for_take(&tx, &row.id, false)?;
-        let mut statement = tx.prepare(
-            "SELECT id FROM task WHERE holder = ?1 AND state = 'active' AND drawer = ?2 AND id <> ?3 ORDER BY id",
-        )?;
-        let others = statement
-            .query_map((caller, &row.drawer, &row.id), |found| {
-                found.get::<_, String>(0)
-            })?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        drop(statement);
+        let others = if row.idea == 1 {
+            Vec::new()
+        } else {
+            let mut statement = tx.prepare(
+                "SELECT id FROM task WHERE holder = ?1 AND state = 'active' AND drawer = ?2 AND id <> ?3 AND idea <> 1 ORDER BY id",
+            )?;
+            statement
+                .query_map((caller, &row.drawer, &row.id), |found| {
+                    found.get::<_, String>(0)
+                })?
+                .collect::<std::result::Result<Vec<_>, _>>()?
+        };
         let why = format!("took {}", row.id);
         for other in others {
             Step {

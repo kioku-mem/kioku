@@ -16,6 +16,12 @@ pub const LINE_LETTERS: usize = 300;
 /// The one line that says where an opened task fell.
 #[must_use]
 pub fn opened_line(opened: &Opened) -> String {
+    if opened.idea {
+        return format!(
+            "opened {} | drawer {} | parked | idea",
+            opened.id, opened.drawer
+        );
+    }
     let mut line = format!("opened {} | drawer {} | open", opened.id, opened.drawer);
     if opened.debt {
         line.push_str(" | debt");

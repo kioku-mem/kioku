@@ -1,0 +1,78 @@
+//! Reading `kioku open`: a task with its title and its reason, or an idea with `--idea`.
+
+use crate::args::Command;
+use crate::failure::Failure;
+use crate::parsed::Parsed;
+use crate::task_args::{TaskCommand, task};
+
+const OPEN_USAGE: &str = "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] --why <why> [--] <title>, or kioku open [--drawer <id>] [--why <why>] --idea <text>";
+
+fn open_idea(parsed: &Parsed, mut ideas: Vec<String>) -> Result<Command, Failure> {
+    let (Some(text), true) = (ideas.pop(), ideas.is_empty()) else {
+        return Err(Failure::usage(
+            "--idea was given twice: an idea is one thought, so write one per `kioku open --idea`",
+        ));
+    };
+    if text.trim().is_empty() {
+        return Err(Failure::usage(
+            "--idea needs the text of the idea, for example `kioku open --idea \"a quieter fan\"`",
+        ));
+    }
+    if parsed.words.len() > 1 {
+        return Err(Failure::usage(
+            "--idea is the text of the idea itself: leave out the title, or open a task without --idea",
+        ));
+    }
+    for other in ["parent", "debt", "new"] {
+        if parsed.flag(other) {
+            return Err(Failure::usage(format!(
+                "--idea does not go with --{other}: an idea hangs from the ideas of its drawer and never stops for tasks that are alike; leave out --{other}, or open a task without --idea"
+            )));
+        }
+    }
+    let why = parsed.one("why")?;
+    if why.as_deref().is_some_and(|why| why.trim().is_empty()) {
+        return Err(Failure::usage(
+            "--why cannot be blank with --idea: leave it out and the text of the idea is the reason",
+        ));
+    }
+    Ok(task(TaskCommand::OpenIdea {
+        drawer: parsed.one("drawer")?,
+        why,
+        text,
+    }))
+}
+
+pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&["drawer", "parent", "debt", "new", "why", "idea"], "open")?;
+    let ideas = parsed.values("idea");
+    if parsed.flag("idea") {
+        return open_idea(parsed, ideas);
+    }
+    let [title] = parsed.words.get(1..).unwrap_or_default() else {
+        return Err(Failure::usage(OPEN_USAGE));
+    };
+    let why = parsed
+        .one("why")?
+        .filter(|text| !text.trim().is_empty())
+        .ok_or_else(|| {
+            Failure::usage(
+                "--why is required: say why the task exists, for example `kioku open --why \"the printer must work on Monday\" \"Fix the printer\"`, or write an idea down with `kioku open --idea \"<text>\"`",
+            )
+        })?;
+    let parent = parsed.one("parent")?;
+    let debt = parsed.flag("debt");
+    if debt && parent.is_none() {
+        return Err(Failure::usage(
+            "--debt needs --parent: a debt is a child task that records what its parent left owing",
+        ));
+    }
+    Ok(task(TaskCommand::Open {
+        drawer: parsed.one("drawer")?,
+        parent,
+        debt,
+        new: parsed.flag("new"),
+        why,
+        title: title.clone(),
+    }))
+}
