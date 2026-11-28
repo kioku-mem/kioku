@@ -168,6 +168,11 @@ In every command `--` ends the options: what comes after it is text, even when i
 - An agent tied to some drawers with `--drawer` sees and writes only in those: the other drawers answer as if they
   held nothing, and `--all` searches only the drawers it is tied to. The personal drawer is its own only when it is
   on its list; without it the agent gets no hint about it either.
+- Naming with `--drawer` a drawer that is not on its list (by id, by alias, `home`, `personal`, or a name that is not
+  there) is answered, in every command that reads and in every command that writes, as a drawer that does not exist:
+  status 1 and `unknown drawer '<name as typed>'`, with the ids of the drawers it sees. It is never told that the
+  drawer exists, who it belongs to, or what alias is behind the id. From the folder of another drawer, with no
+  `--drawer`, a write says that the agent is tied and to pass `--drawer <id>`, and names no drawer.
 
 ### Workers and jots
 
@@ -442,6 +447,28 @@ words and undoes it all in a transaction that is never committed, so no row, eve
 - `kioku fails | write | <cause>` or `kioku fails | search | <cause>` with status 1; for example when another writer
   holds the turn for longer than the wait. A caller the house does not know gives `kioku fails | agent | <cause>`.
 - `kioku unreachable | <cause>` with status 3 when there is no house or the file is not a database or is damaged.
+
+### What a refusal says
+
+- A refusal says its cause and what to do instead, and keeps nothing written. A message that gets a way added keeps
+  every word it had: taking a closed task names `kioku reopen` and `kioku open --parent`; saving into a task that does
+  not exist names `kioku list`, `kioku search` and a loose `kioku save --drawer <id> --kind <kind>`; replacing a memory
+  that was replaced names the one that counts today and `kioku supersede <number>`; a drawer that does not exist lists
+  the drawers the agent sees.
+- The database says the way too when it is written to without the program: parking a task that is not active names
+  `kioku take`; changing by hand who holds a task names `kioku edit <task> --for <agent>`; changing its state names
+  `kioku take`, `park`, `close` and `reopen`; replacing a memory that was replaced names the memory that replaced it and
+  `kioku supersede`; changing or deleting a memory names `kioku supersede`; deleting a task names `kioku close`.
+- A number written with `#` in a terminal never arrives, because `#` starts a comment and the rest of the line is lost.
+  Where a command then lacks a number (`show`, `history`, `adopt`, `pin`, `link`, `supersede` and the options `--proof`,
+  `--decision` and `--merge`) it exits with 2, says that `#` starts a comment and shows the command written without it.
+  Where something else is missing, or the number is there and wrong, there is no hint. Between quotes the number
+  arrives whole and works.
+- The database refuses a row of an event or of a memory written by hand with a date that is not the one of the
+  database. The program never writes a date, so what it writes carries the date of the database and is not touched. The
+  rules are `event_dated_by_database` and `memory_dated_by_database`; the question of a quiet task keeps its own rule.
+  Whoever rebuilds the table of events or of memories creates them again after copying the rows, and a test that needs
+  old dates drops them before it writes.
 
 ## Checks
 
