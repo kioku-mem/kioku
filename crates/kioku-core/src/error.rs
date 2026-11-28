@@ -101,7 +101,7 @@ impl fmt::Display for Error {
             Self::NotOwner => write!(f, "only the owner can do this; ask the owner"),
             Self::WorkerSave => write!(
                 f,
-                "a worker does not save memories; leave a note with `kioku jot` instead"
+                "a worker does not save memories; leave a note with `kioku jot` and put it in your report instead"
             ),
             Self::NoHome(why) | Self::Storage(why) | Self::Refused(why) | Self::Usage(why) => {
                 write!(f, "{why}")

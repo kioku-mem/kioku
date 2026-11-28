@@ -31,7 +31,7 @@ pub(crate) fn missing(number: i64) -> Error {
 pub(crate) fn require_writer(agent: &AgentInfo, verb: &str) -> Result<()> {
     if agent.kind == AgentKind::Worker {
         return Err(Error::Refused(format!(
-            "a worker does not {verb} memories; leave a note with `kioku jot` instead"
+            "a worker does not {verb} memories; leave a note with `kioku jot` and put it in your report instead"
         )));
     }
     Ok(())
