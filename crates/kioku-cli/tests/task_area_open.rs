@@ -345,3 +345,26 @@ fn an_area_is_not_opened_with_what_makes_a_task_something_else() -> TestResult {
     );
     Ok(())
 }
+
+// an area stops at the door of the tasks that are alike, as any task does, and `--new` opens it anyway.
+#[test]
+fn an_area_stops_at_the_door_of_alike_tasks() -> TestResult {
+    let (sandbox, _) = ready()?;
+    let printer = open(&sandbox, "ana", "Fix the printer")?;
+    let args = [
+        "open",
+        "--area",
+        "Fix the old printer",
+        "--name",
+        "Print",
+        "--why",
+        "x",
+    ];
+    let out = refused(&sandbox, "ana", 1, &args)?;
+    assert!(out.stderr.contains(&printer), "{out:?}");
+    assert!(out.stderr.contains("--new"), "{out:?}");
+    let mut with_new = args.to_vec();
+    with_new.push("--new");
+    said(&sandbox, "ana", 0, &with_new)?;
+    Ok(())
+}
