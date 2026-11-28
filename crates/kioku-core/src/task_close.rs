@@ -1,5 +1,6 @@
 //! Closing a task, with what happens to its children, and reopening it.
 
+use crate::agent::{AgentInfo, AgentKind};
 use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::render::escape_line;
@@ -67,6 +68,7 @@ struct Live {
     state: String,
     holder: Option<String>,
     title: String,
+    for_owner: bool,
 }
 
 fn live_below(conn: &Connection, id: &str, all: bool) -> Result<Vec<Live>> {
@@ -76,7 +78,7 @@ fn live_below(conn: &Connection, id: &str, all: bool) -> Result<Vec<Live>> {
              UNION ALL \
              SELECT t.id, b.depth + 1 FROM task AS t JOIN below AS b ON t.parent = b.id \
              WHERE t.state <> 'closed' AND ?2 = 1) \
-         SELECT t.id, t.state, t.holder, t.title FROM below AS b JOIN task AS t ON t.id = b.id \
+         SELECT t.id, t.state, t.holder, t.title, t.for_owner FROM below AS b JOIN task AS t ON t.id = b.id \
          ORDER BY b.depth DESC, t.id",
     )?;
     let found = statement
@@ -86,6 +88,7 @@ fn live_below(conn: &Connection, id: &str, all: bool) -> Result<Vec<Live>> {
                 state: row.get(1)?,
                 holder: row.get(2)?,
                 title: row.get(3)?,
+                for_owner: row.get(4)?,
             })
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -110,6 +113,21 @@ fn refuse_children(row: &TaskRow, children: &[Live]) -> Error {
         id = row.id,
         names = names(children)
     ))
+}
+
+/// An agent does not pass on, with the mother, a live child that waits for the owner: moving it needs his phrase.
+fn owner_children(info: &AgentInfo, children: &[Live], mother: &str, place: &str) -> Option<Error> {
+    if info.kind != AgentKind::Agent {
+        return None;
+    }
+    let waiting: Vec<&Live> = children.iter().filter(|child| child.for_owner).collect();
+    let first = waiting.first()?;
+    let names: Vec<&str> = waiting.iter().map(|child| child.id.as_str()).collect();
+    Some(Error::Refused(format!(
+        "the children of {mother} include tasks that wait for the owner ({}), and an agent does not pass those on with --children-to; nothing was closed or moved; move each first with `kioku move {} --to {place} --reason <why> --ok \"<what the owner said>\"`, or let the owner close {mother}",
+        names.join(", "),
+        first.id
+    )))
 }
 
 fn held_children(caller: &str, children: &[Live]) -> Option<Error> {
@@ -213,6 +231,9 @@ impl Store {
                     ))
                 })?;
                 check_place(&tx, &row, &target)?;
+                if let Some(refusal) = owner_children(&info, &children, &row.id, &target.id) {
+                    return Err(refusal);
+                }
                 done.moved = ids(&children);
                 moved_to = Some(target.id);
             }

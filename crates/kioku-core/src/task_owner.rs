@@ -53,13 +53,24 @@ pub(crate) fn check_applies(row: &TaskRow, ok: Option<&str>) -> Result<()> {
 
 /// Refuses a change that comes without the phrase of the owner, when the one who changes it is not the owner, and a
 /// phrase that cannot be kept. `what` says the change, as it is worded in the refusal.
-pub(crate) fn need_phrase(info: &AgentInfo, id: &str, ok: Option<&str>, what: &str) -> Result<()> {
+pub(crate) fn need_phrase(
+    info: &AgentInfo,
+    row: &TaskRow,
+    ok: Option<&str>,
+    what: &str,
+) -> Result<()> {
     if let Some(text) = ok {
         return check_phrase(text);
     }
     if info.kind == AgentKind::Agent {
+        let id = &row.id;
+        let whose = if row.for_owner {
+            " is an owner task"
+        } else {
+            ""
+        };
         return Err(Error::Usage(format!(
-            "task {id} is an owner task: {what} needs the phrase of the owner; add --ok \"<what the owner said>\", which is kept as a decision of the task; the owner needs no phrase"
+            "task {id}{whose}: {what} needs the phrase of the owner; add --ok \"<what the owner said>\", which is kept as a decision of the task; the owner needs no phrase"
         )));
     }
     Ok(())
@@ -74,7 +85,7 @@ pub(crate) fn check_phrase_given(
 ) -> Result<()> {
     check_applies(row, ok)?;
     if row.for_owner {
-        need_phrase(info, &row.id, ok, what)?;
+        need_phrase(info, row, ok, what)?;
     }
     Ok(())
 }

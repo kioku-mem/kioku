@@ -124,7 +124,7 @@ impl Store {
             } else {
                 "taking it from the owner"
             };
-            task_owner::need_phrase(&info, &row.id, ok, what)?;
+            task_owner::need_phrase(&info, &row, ok, what)?;
         } else {
             task_owner::check_applies(&row, ok)?;
         }

@@ -18,13 +18,15 @@ use tasks::{count, open, ready, said, state, take};
 fn an_open_task_goes_to_the_owner_with_his_phrase() -> TestResult {
     let (sandbox, _app) = ready()?;
     let id = open(&sandbox, "bo", "Wire the garden")?;
-    refuse(
+    let out = refuse(
         &sandbox,
         "ana",
         2,
         &["edit", &id, "--for", "owner", "--reason", "He should look"],
-        &["--ok"],
+        &["--ok", "giving it to the owner needs the phrase"],
     )?;
+    // the task is not the owner's yet, and the answer does not say it is
+    assert!(!out.all().contains("owner task"), "{out:?}");
     assert_eq!(state(&sandbox, &id)?, "open -");
     let out = said(
         &sandbox,

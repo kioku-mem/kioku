@@ -858,3 +858,15 @@ CREATE TRIGGER dispute_keep_delete BEFORE DELETE ON dispute
 BEGIN
     SELECT RAISE(ABORT, 'a dispute cannot be deleted');
 END;
+
+-- Closing a task and passing its children on moves every live child with it, and that is a move of a child that waits
+-- for the owner, which needs his phrase: an agent does not pass such a child on, and the owner does.
+CREATE TRIGGER task_step_owner_children_are_not_passed_on BEFORE INSERT ON task_step
+WHEN NEW.action = 'close' AND NEW.children_to IS NOT NULL
+    AND EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent AND kind = 'agent')
+    AND EXISTS (SELECT 1 FROM task WHERE parent = NEW.task AND for_owner = 1 AND state <> 'closed')
+BEGIN
+    SELECT RAISE(ABORT, 'a task that waits for the owner is not passed on with children_to: ' || (
+        SELECT id FROM task WHERE parent = NEW.task AND for_owner = 1 AND state <> 'closed' ORDER BY id LIMIT 1
+    ) || ' needs the phrase of the owner to move: kioku move <task> --to <task> --reason <why> --ok <phrase> first, or the owner closes the mother');
+END;
