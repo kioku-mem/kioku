@@ -143,7 +143,11 @@ fn read(
     Ok(tasks)
 }
 
-fn target(conn: &Connection, agent: &AgentInfo, scope: Scope<'_>) -> Result<Option<String>> {
+pub(crate) fn target(
+    conn: &Connection,
+    agent: &AgentInfo,
+    scope: Scope<'_>,
+) -> Result<Option<String>> {
     let tied = |id: &str| agent.drawers.is_empty() || agent.drawers.iter().any(|d| d == id);
     match scope {
         Scope::All => Ok(None),

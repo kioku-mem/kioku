@@ -1,6 +1,8 @@
 //! Showing what people wrote as data: quoted, with every control character escaped.
 
+pub use crate::render_duplicates::duplicates_report;
 pub use crate::render_idle::idle_report;
+pub use crate::render_review::review_report;
 pub use crate::render_search::{excerpt, origin_report, search_report};
 
 use crate::jot::Jotted;

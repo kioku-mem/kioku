@@ -42,7 +42,7 @@ const WITH_VALUE: [&str; 33] = [
     "ok",
     "against",
 ];
-const FLAGS: [&str; 25] = [
+const FLAGS: [&str; 26] = [
     "personal",
     "version",
     "all",
@@ -68,6 +68,7 @@ const FLAGS: [&str; 25] = [
     "relay",
     "area",
     "areas",
+    "tasks",
 ];
 
 /// The words and options found on the command line.

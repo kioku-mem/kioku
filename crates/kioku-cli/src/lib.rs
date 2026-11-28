@@ -6,6 +6,7 @@ mod args;
 mod brief;
 mod describe;
 mod dispute;
+mod duplicates;
 mod failure;
 mod hash_hint;
 mod health;
@@ -23,6 +24,7 @@ mod nucleus_peek;
 mod parsed;
 mod pin;
 mod replace;
+mod review;
 mod rung;
 mod search;
 mod session;
@@ -98,6 +100,13 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Link { first, second } => replace::link(first, second, out),
         Command::History { number } => replace::history(number, out),
         Command::Pin { number, paper } => pin::run(number, &paper, out),
+        Command::Duplicates {
+            drawer,
+            all,
+            tasks,
+            limit,
+        } => duplicates::run((drawer.as_deref(), all, tasks), limit, out),
+        Command::Review { drawer, all, limit } => review::run(drawer.as_deref(), all, limit, out),
         Command::Idle {
             drawer,
             all,
