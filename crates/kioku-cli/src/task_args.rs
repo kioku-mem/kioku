@@ -15,11 +15,12 @@ pub enum TaskCommand {
         parent: Option<String>,
         debt: bool,
         new: bool,
-        why: String,
+        why: Option<String>,
         name: Option<String>,
         description: Option<String>,
         title: String,
         done_when: Option<String>,
+        decision: Option<i64>,
     },
     /// Take a task.
     Take { task: String },
@@ -47,6 +48,7 @@ pub enum TaskCommand {
         name: NameArg,
         reason: String,
         done_when: Option<String>,
+        decision: kioku_core::DecisionChange,
     },
     /// Hand a task over to another agent.
     Hand {
@@ -95,22 +97,25 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
             "name",
             "description",
             "done-when",
+            "decision",
         ],
         "open",
     )?;
     let [title] = parsed.exactly(1, "open <title>")? else {
         return Err(Failure::usage(
-            "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] --why <why> [--] <title>",
+            "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] --why <why> [--] <title>",
         ));
     };
-    let why = parsed
-        .one("why")?
-        .filter(|text| !text.trim().is_empty())
-        .ok_or_else(|| {
-            Failure::usage(
-                "--why is required: say why the task exists, for example `kioku open --why \"the printer must work on Monday\" \"Fix the printer\"`",
-            )
-        })?;
+    let decision = crate::task_decision_args::given(parsed)?;
+    let why = match parsed.one("why")? {
+        Some(text) if text.trim().is_empty() => None,
+        other => other,
+    };
+    if why.is_none() && decision.is_none() {
+        return Err(Failure::usage(
+            "--why is required: say why the task exists, for example `kioku open --why \"the printer must work on Monday\" \"Fix the printer\"`, or give the memory it comes from with --decision <number>",
+        ));
+    }
     let parent = parsed.one("parent")?;
     let debt = parsed.flag("debt");
     if debt && parent.is_none() {
@@ -128,6 +133,7 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
         description: parsed.one("description")?,
         title: title.clone(),
         done_when: parsed.one("done-when")?,
+        decision,
     }))
 }
 

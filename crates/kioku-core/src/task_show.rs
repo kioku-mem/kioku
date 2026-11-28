@@ -86,6 +86,8 @@ pub struct TaskView {
     pub done_when: Option<String>,
     /// What it lacks to go on, when it is marked stuck.
     pub stuck: Option<String>,
+    /// The memory it comes from and how it stands today, when it comes from one.
+    pub decision: Option<crate::task_decision::DecisionView>,
 }
 
 /// One thing that happened to a task.
@@ -205,7 +207,9 @@ impl Store {
         } else {
             None
         };
+        let decision = crate::task_decision::view(&self.conn, &agent, row.decision)?;
         Ok(TaskView {
+            decision,
             parent,
             children,
             more_children,

@@ -15,6 +15,7 @@ mod session;
 mod task_args;
 mod task_close_args;
 mod task_cmds;
+mod task_decision_args;
 mod task_edit_args;
 mod task_stuck_args;
 

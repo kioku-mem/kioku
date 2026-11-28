@@ -34,6 +34,8 @@ pub struct NewTask<'a> {
     pub allow_alike: bool,
     /// When the task is done, in one sentence, when it has one.
     pub done_when: Option<&'a str>,
+    /// The number of the memory the task comes from, when it comes from one.
+    pub decision: Option<i64>,
 }
 
 /// Where an opened task fell.
@@ -116,11 +118,14 @@ impl Store {
         };
         let class = chain::class_of(&tx, &drawer)?;
         memory::check_may_write(&info, &drawer, &class)?;
+        if let Some(number) = new.decision {
+            crate::task_decision::pin(&tx, &info, number)?;
+        }
         task_door::check(&tx, &drawer, parent.as_deref(), new.title, new.allow_alike)?;
         let id = free_id(&tx, &drawer)?;
         tx.execute(
-            "INSERT INTO task (id, drawer, parent, title, why, created_by, debt, name, description, done_when) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            "INSERT INTO task (id, drawer, parent, title, why, created_by, debt, name, description, done_when, decision) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             (
                 &id,
                 &drawer,
@@ -132,6 +137,7 @@ impl Store {
                 new.name,
                 new.description,
                 new.done_when,
+                new.decision,
             ),
         )?;
         tx.commit()?;

@@ -32,6 +32,7 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
         description,
         title,
         done_when,
+        decision,
     } = command
     else {
         return Ok(());
@@ -40,6 +41,11 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
     let home = locate_home()?;
     let folder = context::folder(&home, &current_dir()?);
     let mut store = Store::open(&home)?;
+    let why = match (why, decision) {
+        (Some(text), _) => text.clone(),
+        (None, Some(number)) => store.decision_title(&caller, *number)?,
+        (None, None) => String::new(),
+    };
     let choice = drawer
         .as_deref()
         .map_or(DrawerChoice::Here(folder.as_deref()), DrawerChoice::Named);
@@ -49,12 +55,13 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
             drawer: choice,
             parent: parent.as_deref(),
             debt: *debt,
-            why,
+            why: &why,
             title,
             name: name.as_deref(),
             description: description.as_deref(),
             allow_alike: *new,
             done_when: done_when.as_deref(),
+            decision: *decision,
         },
     )?;
     say(out, &format!("{}\n", opened_line(&opened)))
@@ -160,6 +167,7 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
             name,
             reason,
             done_when,
+            decision,
         } => {
             let (caller, mut store) = open_store()?;
             let edit = EditTask {
@@ -173,6 +181,7 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
                 },
                 reason,
                 done_when: done_when.as_deref(),
+                decision: *decision,
             };
             say(out, &edited_report(&store.edit_task(&caller, task, &edit)?))
         }

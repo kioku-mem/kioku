@@ -2,6 +2,7 @@
 //! out with its control characters escaped.
 
 use crate::render::escape_line;
+use crate::task_decision::DecisionView;
 use crate::task_show::{ChildView, TaskView};
 use crate::task_stuck::Marked;
 use std::fmt::Write as _;
@@ -14,6 +15,30 @@ pub(crate) fn rod_lines(view: &TaskView) -> String {
     }
     if let Some(missing) = &view.stuck {
         writeln!(text, "stuck: {}", escape_line(missing)).ok();
+    }
+    if let Some(decision) = &view.decision {
+        text.push_str(&decision_lines(&view.id, decision));
+    }
+    text
+}
+
+/// The memory a task comes from: its number, its title and whether it still counts; when it was replaced, the command
+/// that pins the task to the one that counts today. An agent that does not see the memory is told only the number.
+fn decision_lines(id: &str, decision: &DecisionView) -> String {
+    let Some(title) = &decision.title else {
+        return format!("decision: #{} | not visible to you\n", decision.number);
+    };
+    let standing = match decision.today {
+        Some(today) => format!("superseded by #{today}"),
+        None => decision.standing.clone(),
+    };
+    let mut text = format!(
+        "decision: #{} | {} | {standing}\n",
+        decision.number,
+        escape_line(title)
+    );
+    if let Some(today) = decision.today {
+        writeln!(text, "kioku edit {id} --decision {today} --reason <why>").ok();
     }
     text
 }
