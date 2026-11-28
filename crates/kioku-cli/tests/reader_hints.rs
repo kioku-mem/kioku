@@ -267,3 +267,31 @@ fn a_hostile_value_that_is_not_wanted_makes_no_other_line() -> TestResult {
     }
     Ok(())
 }
+
+// the way tells the truth: every command it names between quotes is a command of the program, and running it says
+// its usage line, does not end in another refusal of the reader and writes nothing.
+#[test]
+fn the_commands_that_the_way_names_exist_and_say_their_usage() -> TestResult {
+    let (sandbox, _) = ready()?;
+    let refused = run_as(&sandbox, CALLERS[0], &["list", "--bogus"])?;
+    let mut named = 0;
+    for line in refused.stderr.lines().skip(1) {
+        for piece in line.split('`').skip(1).step_by(2) {
+            let Some(words) = piece.strip_prefix("kioku ") else {
+                continue;
+            };
+            named += 1;
+            let words: Vec<&str> = words.split(' ').collect();
+            let before = tree(sandbox.root())?;
+            let out = run_as(&sandbox, CALLERS[0], &words)?;
+            assert_eq!(out.code, 2, "{words:?} {out:?}");
+            assert!(out.stderr.contains("usage: kioku "), "{words:?} {out:?}");
+            for refusal in ["unknown option", "unknown command", "unexpected argument"] {
+                assert!(!out.stderr.contains(refusal), "{words:?} {out:?}");
+            }
+            assert_eq!(tree(sandbox.root())?, before, "{words:?} wrote");
+        }
+    }
+    assert!(named >= 1, "the way names no command: {refused:?}");
+    Ok(())
+}
