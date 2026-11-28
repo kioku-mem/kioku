@@ -3,6 +3,7 @@
 
 use crate::render::escape_line;
 use crate::task_edit::{Changed, Edited};
+use crate::task_hand::Handed;
 use std::fmt::Write as _;
 
 /// The most letters of a text that the answer of an edit repeats; the history keeps it whole.
@@ -52,4 +53,21 @@ pub fn edited_report(edited: &Edited) -> String {
     )
     .ok();
     text
+}
+
+/// What handing a task over says: a line with the task, from whom to whom, and that it is parked, and how the
+/// receiver goes on.
+#[must_use]
+pub fn handed_report(handed: &Handed) -> String {
+    let from = handed
+        .from
+        .as_deref()
+        .map_or_else(|| "nobody".to_owned(), escape_line);
+    format!(
+        "handed {} | from {from} to {} | parked\n{} goes on with: kioku take {}\n",
+        handed.id,
+        escape_line(&handed.to),
+        escape_line(&handed.to),
+        handed.id
+    )
 }

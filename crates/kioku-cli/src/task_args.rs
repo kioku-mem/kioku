@@ -46,6 +46,12 @@ pub enum TaskCommand {
         name: NameArg,
         reason: String,
     },
+    /// Hand a task over to another agent.
+    Hand {
+        task: String,
+        to: String,
+        reason: String,
+    },
     /// List tasks.
     List {
         drawer: Option<String>,

@@ -18,12 +18,20 @@ pub enum NameArg {
 
 pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(
-        &["title", "why", "description", "name", "no-name", "reason"],
+        &[
+            "title",
+            "why",
+            "description",
+            "name",
+            "no-name",
+            "for",
+            "reason",
+        ],
         "edit",
     )?;
     let [id] = parsed.exactly(1, "edit <task>")? else {
         return Err(Failure::usage(
-            "usage: kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> | --no-name] --reason <why>",
+            "usage: kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> | --no-name] --reason <why>, or kioku edit <task> --for <agent> --reason <why>",
         ));
     };
     let reason = crate::task_args::blank_reason(parsed, "say why the task is edited")?;
@@ -42,9 +50,22 @@ pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
         (None, true) => NameArg::Clear,
         (None, false) => NameArg::Keep,
     };
-    if title.is_none() && why.is_none() && description.is_none() && name == NameArg::Keep {
+    let none = title.is_none() && why.is_none() && description.is_none() && name == NameArg::Keep;
+    if let Some(to) = parsed.one("for")? {
+        if !none {
+            return Err(Failure::usage(
+                "--for hands the task over and goes alone: give --for <agent> with --reason, and change the title, the reason, the description or the name in another command",
+            ));
+        }
+        return Ok(Command::Task(TaskCommand::Hand {
+            task: id.clone(),
+            to,
+            reason,
+        }));
+    }
+    if none {
         return Err(Failure::usage(
-            "there is nothing to change: give at least one of --title, --why, --description or --name (or --no-name to take the name away)",
+            "there is nothing to change: give at least one of --title, --why, --description or --name (or --no-name to take the name away), or hand the task over with --for <agent>",
         ));
     }
     Ok(Command::Task(TaskCommand::Edit {

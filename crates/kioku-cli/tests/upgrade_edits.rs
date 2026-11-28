@@ -110,6 +110,37 @@ fn a_house_of_the_previous_piece_gets_edits_and_handovers_and_keeps_its_events()
         |row| row.get(0),
     )?;
     assert_eq!(state, "Dig the old well|active|bo");
+    // the program edits and hands over in the upgraded house
+    let edited = sandbox
+        .kioku(&[
+            "edit",
+            "home-dddd",
+            "--name",
+            "Tiles",
+            "--reason",
+            "A short name",
+        ])
+        .agent("bo")
+        .run()?;
+    assert_eq!(edited.code, 0, "{edited:?}");
+    let handed = sandbox
+        .kioku(&[
+            "edit",
+            "home-dddd",
+            "--for",
+            "ana",
+            "--reason",
+            "Ana buys tiles",
+        ])
+        .agent("bo")
+        .run()?;
+    assert_eq!(handed.code, 0, "{handed:?}");
+    let last_row: String = raw.query_row(
+        "SELECT name || '|' || state || '|' || holder FROM task WHERE id = 'home-dddd'",
+        [],
+        |row| row.get(0),
+    )?;
+    assert_eq!(last_row, "Tiles|parked|ana");
     raw.execute_batch("PRAGMA foreign_keys = ON")?;
     let broken: i64 = raw.query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| {
         r.get(0)
