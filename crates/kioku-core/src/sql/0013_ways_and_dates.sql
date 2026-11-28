@@ -221,6 +221,46 @@ BEGIN
     SELECT RAISE(ABORT, 'a worker cannot replace a memory; it leaves a jot instead');
 END;
 
+-- A memory and a task that are changed or deleted by hand are told the command that does what they wanted: a memory is
+-- replaced, and a task is closed. Each is the only rule of its kind that runs on its table and event, so no other
+-- rule is created again behind it.
+DROP TRIGGER memory_keep;
+DROP TRIGGER memory_keep_delete;
+DROP TRIGGER task_keep_delete;
+
+CREATE TRIGGER memory_keep BEFORE UPDATE ON memory
+WHEN OLD.uid LIKE '%-%'
+    AND NEW.task IS OLD.task
+    AND NOT (
+        OLD.state = 'current'
+        AND NEW.state = 'superseded'
+        AND EXISTS (SELECT 1 FROM supersession WHERE old = OLD.id)
+        AND NEW.id IS OLD.id
+        AND NEW.uid IS OLD.uid
+        AND NEW.drawer IS OLD.drawer
+        AND NEW.kind IS OLD.kind
+        AND NEW.title IS OLD.title
+        AND NEW.body IS OLD.body
+        AND NEW.owner IS OLD.owner
+        AND NEW.created_at IS OLD.created_at
+        AND NEW.origin IS OLD.origin
+        AND NEW.via IS OLD.via
+        AND NEW.commit_hash IS OLD.commit_hash
+    )
+BEGIN
+    SELECT RAISE(ABORT, 'a memory cannot be changed; replace it with `kioku supersede <number> --reason <why> <title> <body>`');
+END;
+
+CREATE TRIGGER memory_keep_delete BEFORE DELETE ON memory
+BEGIN
+    SELECT RAISE(ABORT, 'a memory cannot be deleted; replace it with `kioku supersede <number> --reason <why> <title> <body>`');
+END;
+
+CREATE TRIGGER task_keep_delete BEFORE DELETE ON task
+BEGIN
+    SELECT RAISE(ABORT, 'a task cannot be deleted; close it with `kioku close <task> --abandoned --reason <why>`');
+END;
+
 -- An event and a memory carry the date of the database: a row written by hand with another date is refused. The
 -- program never writes a date, so what it writes is not touched. The question of a quiet task has its own rule for
 -- its date and is left to it. Whoever rebuilds the table of events or of memories creates these two rules again after

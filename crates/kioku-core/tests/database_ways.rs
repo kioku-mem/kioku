@@ -180,3 +180,30 @@ fn the_rules_created_after_the_current_one_still_answer_before_it() -> TestResul
     );
     Ok(())
 }
+
+// changing or deleting a memory by hand names the command that replaces it, and deleting a task names the command that
+// closes it; the rule that guards the task of a memory still answers before the one that keeps a memory whole.
+#[test]
+fn changing_or_deleting_by_hand_names_the_command_that_does_it() -> TestResult {
+    let (_temp, conn) = ready()?;
+    conn.execute_batch(&task("home-aaaa", "Mend the roof", "ana"))?;
+    let change = "UPDATE memory SET body = 'other' WHERE id = 1";
+    refused(&conn, change, "a memory cannot be changed");
+    refused(&conn, change, "kioku supersede <number> --reason <why>");
+    let delete = "DELETE FROM memory WHERE id = 1";
+    refused(&conn, delete, "a memory cannot be deleted");
+    refused(&conn, delete, "kioku supersede <number> --reason <why>");
+    let close = "DELETE FROM task WHERE id = 'home-aaaa'";
+    refused(&conn, close, "a task cannot be deleted");
+    refused(
+        &conn,
+        close,
+        "kioku close <task> --abandoned --reason <why>",
+    );
+    refused(
+        &conn,
+        "UPDATE memory SET body = 'other', task = 'home-aaaa' WHERE id = 1",
+        "the task of a memory cannot change",
+    );
+    Ok(())
+}
