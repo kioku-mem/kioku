@@ -123,6 +123,8 @@ fn the_task_of_another_does_not_move() -> TestResult {
     let (sandbox, _) = ready()?;
     let id = open(&sandbox, "ana", "Harvest apples")?;
     take(&sandbox, "ana", &id)?;
+    let mine = open(&sandbox, "bo", "Bake bread")?;
+    take(&sandbox, "bo", &mine)?;
     let before = snapshot(&sandbox)?;
     for args in [
         vec!["take", id.as_str()],
@@ -136,6 +138,8 @@ fn the_task_of_another_does_not_move() -> TestResult {
             "{out:?}"
         );
     }
+    assert_eq!(state(&sandbox, &mine)?, "active bo");
+    assert_eq!(snapshot(&sandbox)?, before);
     said(&sandbox, "ana", 0, &["park", &id, "--note", "Still mine"])?;
     let out = said(&sandbox, "bo", 1, &["take", &id])?;
     assert!(out.stderr.contains("held by ana"), "{out:?}");
