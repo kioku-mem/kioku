@@ -91,7 +91,7 @@ fn ids(children: &[Live]) -> Vec<String> {
     children.iter().map(|child| child.id.clone()).collect()
 }
 
-fn is_inside(conn: &Connection, id: &str, outer: &str) -> Result<bool> {
+pub(crate) fn is_inside(conn: &Connection, id: &str, outer: &str) -> Result<bool> {
     let mut at = Some(id.to_owned());
     for _ in 0..1_000 {
         let Some(current) = at else {

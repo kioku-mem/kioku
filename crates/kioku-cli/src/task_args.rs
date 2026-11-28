@@ -4,6 +4,7 @@ use crate::args::Command;
 use crate::failure::Failure;
 use crate::parsed::Parsed;
 use crate::task_edit_args::NameArg;
+use crate::task_move_args::MoveArgs;
 use kioku_core::render::escape_line;
 
 /// What the person asked for about a task.
@@ -64,6 +65,8 @@ pub enum TaskCommand {
     Show { task: String, all: bool },
     /// Show what happened to a task.
     History { task: String },
+    /// Move a task under another parent.
+    Move(MoveArgs),
 }
 
 fn task(command: TaskCommand) -> Command {

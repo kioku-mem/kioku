@@ -6,8 +6,8 @@ use crate::session::{current_dir, locate_home, required_agent};
 use crate::task_args::TaskCommand;
 use crate::task_edit_args::NameArg;
 use kioku_core::render_task::{
-    closed_report, edited_report, handed_report, list_report, opened_line, show_report,
-    taken_report, task_history_report,
+    closed_report, edited_report, handed_report, list_report, moved_report, opened_line,
+    show_report, taken_report, task_history_report,
 };
 use kioku_core::search::Scope;
 use kioku_core::{
@@ -130,6 +130,11 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
         TaskCommand::Open { .. } => open_task(command, out),
         TaskCommand::Close { .. } => close_task(command, out),
         TaskCommand::List { .. } => list_tasks(command, out),
+        TaskCommand::Move(moving) => {
+            let (caller, mut store) = open_store()?;
+            let moved = store.move_task(&caller, &moving.task, &moving.to, &moving.reason)?;
+            say(out, &moved_report(&moved))
+        }
         TaskCommand::Take { task } => {
             let (caller, mut store) = open_store()?;
             let taken = store.take_task(&caller, task)?;

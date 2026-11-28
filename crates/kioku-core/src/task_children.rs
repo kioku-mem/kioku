@@ -1,0 +1,49 @@
+//! The live children of a task, as an agent sees them.
+
+use crate::agent::AgentInfo;
+use crate::error::Result;
+use crate::task_show::ChildView;
+use rusqlite::Connection;
+
+/// How many live children of a task are named.
+const CHILDREN_SHOWN: i64 = 10;
+
+/// The live children of a task that the agent sees: an agent tied to some drawers sees only the children of those
+/// drawers, and the others are neither listed nor counted.
+pub(crate) fn children_of(
+    conn: &Connection,
+    agent: &AgentInfo,
+    id: &str,
+) -> Result<(Vec<ChildView>, usize)> {
+    let seen = if agent.drawers.is_empty() {
+        String::new()
+    } else {
+        let marks = vec!["?"; agent.drawers.len()].join(", ");
+        format!(" AND drawer IN ({marks})")
+    };
+    let mut args: Vec<rusqlite::types::Value> = vec![id.to_owned().into()];
+    args.extend(agent.drawers.iter().map(|drawer| drawer.clone().into()));
+    let mut statement = conn.prepare(&format!(
+        "SELECT id, state, title, debt FROM task WHERE parent = ?1 AND state <> 'closed'{seen} ORDER BY id LIMIT {CHILDREN_SHOWN}"
+    ))?;
+    let children = statement
+        .query_map(rusqlite::params_from_iter(&args), |found| {
+            Ok(ChildView {
+                id: found.get(0)?,
+                state: found.get(1)?,
+                title: found.get(2)?,
+                debt: found.get(3)?,
+            })
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let total: i64 = conn.query_row(
+        &format!("SELECT count(*) FROM task WHERE parent = ?1 AND state <> 'closed'{seen}"),
+        rusqlite::params_from_iter(&args),
+        |found| found.get(0),
+    )?;
+    let shown = i64::try_from(children.len()).unwrap_or(i64::MAX);
+    Ok((
+        children,
+        usize::try_from(total.saturating_sub(shown)).unwrap_or(0),
+    ))
+}

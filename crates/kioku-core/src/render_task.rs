@@ -3,6 +3,7 @@
 
 use crate::render::escape_line;
 pub use crate::render_task_edit::{edited_report, handed_report};
+pub use crate::render_task_move::moved_report;
 pub use crate::render_task_show::{show_report, taken_report};
 use crate::task_close::Closed;
 use crate::task_line::TaskLine;
