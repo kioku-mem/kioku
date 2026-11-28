@@ -171,7 +171,15 @@ impl Store {
         if info.kind == AgentKind::Worker {
             return Err(Error::WorkerSave);
         }
-        let (id, task) = task_memory::place(&tx, &info, new.drawer, new.task)?;
+        let (id, task) = task_memory::place(
+            &tx,
+            &info,
+            new.drawer,
+            (
+                new.task,
+                ", or save the memory loose with `kioku save --drawer <id> --kind <kind> <title> <body>`",
+            ),
+        )?;
         if let Some(origin) = origin {
             let held: Option<i64> = tx
                 .query_row(
