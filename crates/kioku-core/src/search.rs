@@ -5,6 +5,7 @@ use crate::connection::Store;
 use crate::drawer;
 use crate::error::{Error, Result};
 use crate::hops::{self, Hop};
+use crate::search_personal;
 
 /// How many memories a search shows when the caller does not say.
 pub const DEFAULT_LIMIT: usize = 5;
@@ -91,6 +92,9 @@ pub struct Found {
     pub hits: Vec<Hit>,
     /// How many more memories match than are in `hits`.
     pub more: usize,
+    /// When nothing was found: how many memories of the personal drawer match, if the caller may read them and
+    /// did not ask for that drawer; 0 otherwise.
+    pub personal: usize,
 }
 
 fn is_word_letter(c: char) -> bool {
@@ -255,10 +259,16 @@ impl Store {
         hops::attach(&self.conn, &agent, &mut hits)?;
         let shown = i64::try_from(hits.len()).unwrap_or(i64::MAX);
         let more = usize::try_from(total.saturating_sub(shown)).unwrap_or(0);
+        let personal = if hits.is_empty() {
+            search_personal::count(&self.conn, &agent, &searched, &expression)?
+        } else {
+            0
+        };
         Ok(Found {
             searched,
             hits,
             more,
+            personal,
         })
     }
 }

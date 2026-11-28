@@ -143,7 +143,10 @@ pub(crate) fn check_text(title: &str, body: &str) -> Result<()> {
     Ok(())
 }
 
-fn choose_drawer(conn: &rusqlite::Connection, choice: DrawerChoice<'_>) -> Result<String> {
+pub(crate) fn choose_drawer(
+    conn: &rusqlite::Connection,
+    choice: DrawerChoice<'_>,
+) -> Result<String> {
     match choice {
         DrawerChoice::Named(token) => drawer::resolve(conn, token),
         DrawerChoice::Here(path) => path
@@ -162,7 +165,7 @@ fn choose_drawer(conn: &rusqlite::Connection, choice: DrawerChoice<'_>) -> Resul
 pub(crate) fn check_may_write(agent: &AgentInfo, drawer: &str, class: &str) -> Result<()> {
     if class == "personal" && !agent.personal {
         return Err(Error::Refused(
-            "only the owner and the agents the owner allowed write in the personal drawer"
+            "only the owner and the agents the owner allowed write in the personal drawer; choose another drawer with --drawer <id>"
                 .to_owned(),
         ));
     }

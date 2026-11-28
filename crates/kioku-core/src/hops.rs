@@ -33,29 +33,36 @@ fn visible(agent: &AgentInfo, drawer: &str) -> bool {
     agent.drawers.is_empty() || agent.drawers.iter().any(|tied| tied == drawer)
 }
 
-fn hops_of(conn: &Connection, agent: &AgentInfo, id: i64) -> Result<Vec<Hop>> {
+/// The memories a hop away from `id` that `agent` may be shown. The personal drawer is shown only when the memory
+/// itself is in it, so a common memory never leads to a personal one.
+fn hops_of(conn: &Connection, agent: &AgentInfo, id: i64, personal_ok: bool) -> Result<Vec<Hop>> {
     let mut found = Vec::new();
     for (kind, sql) in [
         (
             HopKind::SupersededBy,
-            "SELECT m.id, m.title, m.drawer FROM supersession AS s JOIN memory AS m ON m.id = s.new \
-             WHERE s.old = ?1 ORDER BY m.id",
+            "SELECT m.id, m.title, m.drawer, d.class FROM supersession AS s JOIN memory AS m ON m.id = s.new \
+             JOIN drawer AS d ON d.id = m.drawer WHERE s.old = ?1 ORDER BY m.id",
         ),
         (
             HopKind::SeeAlso,
-            "SELECT m.id, m.title, m.drawer FROM link AS l \
+            "SELECT m.id, m.title, m.drawer, d.class FROM link AS l \
              JOIN memory AS m ON m.id = CASE WHEN l.a = ?1 THEN l.b ELSE l.a END \
-             WHERE l.a = ?1 OR l.b = ?1 ORDER BY m.id",
+             JOIN drawer AS d ON d.id = m.drawer WHERE l.a = ?1 OR l.b = ?1 ORDER BY m.id",
         ),
     ] {
         let rows = conn
             .prepare(sql)?
             .query_map([id], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get::<_, String>(2)?))
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                ))
             })?
-            .collect::<std::result::Result<Vec<(i64, String, String)>, _>>()?;
-        for (other, title, drawer) in rows {
-            if visible(agent, &drawer) {
+            .collect::<std::result::Result<Vec<(i64, String, String, String)>, _>>()?;
+        for (other, title, drawer, class) in rows {
+            if visible(agent, &drawer) && (personal_ok || class != "personal") {
                 found.push(Hop {
                     kind,
                     id: other,
@@ -70,7 +77,8 @@ fn hops_of(conn: &Connection, agent: &AgentInfo, id: i64) -> Result<Vec<Hop>> {
 /// Fills in the hops of every hit, as `agent` sees them, and the memory that counts today for a replaced one.
 pub(crate) fn attach(conn: &Connection, agent: &AgentInfo, hits: &mut [Hit]) -> Result<()> {
     for hit in hits {
-        let mut all = hops_of(conn, agent, hit.id)?;
+        let personal_ok = chain::class_of(conn, &hit.drawer)? == "personal";
+        let mut all = hops_of(conn, agent, hit.id, personal_ok)?;
         hit.more_hops = all.len().saturating_sub(MAX_HOPS);
         all.truncate(MAX_HOPS);
         hit.hops = all;

@@ -36,7 +36,7 @@ pub(crate) fn resolve(conn: &Connection, token: &str) -> Result<String> {
 /// The refusal for a drawer name that is not known, or that the caller may not know.
 pub(crate) fn unknown(token: &str) -> Error {
     Error::Refused(format!(
-        "there is no drawer named '{}'; drawers are never guessed or created by name, ask the owner to add it",
+        "unknown drawer '{}': there is no drawer with that name or alias; drawers are never guessed or created by name, ask the owner to add it",
         token.escape_debug()
     ))
 }

@@ -1,0 +1,38 @@
+//! What a search that found nothing can say about the personal drawer without showing any of it.
+
+use crate::agent::AgentInfo;
+use crate::error::Result;
+use crate::search::Searched;
+use rusqlite::{Connection, OptionalExtension};
+
+/// How many memories of the personal drawer match `expression`, when the caller may read that drawer and the
+/// search was not about it. Nothing of what matches is read, only counted.
+pub(crate) fn count(
+    conn: &Connection,
+    agent: &AgentInfo,
+    searched: &Searched,
+    expression: &str,
+) -> Result<usize> {
+    let drawer: Option<String> = conn
+        .query_row(
+            "SELECT id FROM drawer WHERE class = 'personal'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(drawer) = drawer else {
+        return Ok(0);
+    };
+    let may_read = agent.drawers.is_empty() || agent.drawers.contains(&drawer);
+    let asked = matches!(searched, Searched::Drawer { id, .. } if *id == drawer);
+    if !may_read || asked {
+        return Ok(0);
+    }
+    let total: i64 = conn.query_row(
+        "SELECT count(*) FROM memory_fts JOIN memory AS m ON m.id = memory_fts.rowid \
+         WHERE memory_fts MATCH ?1 AND m.drawer = ?2",
+        (expression, &drawer),
+        |row| row.get(0),
+    )?;
+    Ok(usize::try_from(total).unwrap_or(0))
+}

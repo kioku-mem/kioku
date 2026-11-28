@@ -37,6 +37,16 @@ pub fn escape_line(text: &str) -> String {
     out
 }
 
+/// One word of a command line, protected so that a terminal neither breaks it nor runs it: a word made only of
+/// ASCII letters and digits is left as it is, any other is put between single quotes.
+#[must_use]
+pub fn shell_word(word: &str) -> String {
+    if !word.is_empty() && word.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return word.to_owned();
+    }
+    format!("'{}'", word.replace('\'', "'\\''"))
+}
+
 /// Quotes a body: every line starts with `> `, and everything but the tab is escaped inside the line.
 #[must_use]
 pub fn quote_body(text: &str) -> String {
@@ -191,6 +201,16 @@ mod tests {
             escape_line("la decisi\u{f3}n \u{51b3}\u{5b9a}"),
             "la decisi\u{f3}n \u{51b3}\u{5b9a}"
         );
+    }
+
+    #[test]
+    fn a_word_is_protected_for_the_terminal_unless_it_is_plain() {
+        assert_eq!(shell_word("kappa14"), "kappa14");
+        assert_eq!(shell_word("o'clock"), "'o'\\''clock'");
+        assert_eq!(shell_word("a b"), "'a b'");
+        assert_eq!(shell_word("$(x)"), "'$(x)'");
+        assert_eq!(shell_word("d\u{e9}j\u{e0}"), "'d\u{e9}j\u{e0}'");
+        assert_eq!(shell_word(""), "''");
     }
 
     #[test]

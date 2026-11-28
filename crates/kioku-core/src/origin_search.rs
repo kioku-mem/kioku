@@ -57,6 +57,7 @@ impl Store {
             searched,
             hits,
             more,
+            personal: 0,
         })
     }
 }

@@ -22,6 +22,7 @@ pub mod relations;
 pub mod render;
 mod render_search;
 pub mod search;
+mod search_personal;
 pub mod supersede;
 pub mod tokenizer;
 

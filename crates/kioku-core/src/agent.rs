@@ -128,6 +128,12 @@ impl Store {
                 "the owner is named when the house is opened".to_owned(),
             ));
         }
+        if kind == AgentKind::Worker && personal {
+            return Err(Error::Refused(
+                "a worker cannot be allowed in the personal drawer; it may read it and nothing more"
+                    .to_owned(),
+            ));
+        }
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;

@@ -1,7 +1,7 @@
 //! Showing the answer to a search: each memory with the start of its body, and how many more there are.
 
 use crate::hops::HopKind;
-use crate::render::{escape_line, quote_body};
+use crate::render::{escape_line, quote_body, shell_word};
 use crate::search::{Found, Hit, MAX_LIMIT, Searched};
 use std::fmt::Write;
 
@@ -136,6 +136,16 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
             out.push_str(", or use --all to search every drawer");
         }
         out.push('\n');
+        if found.personal > 0 {
+            let typed: Vec<String> = words.iter().map(|word| shell_word(word)).collect();
+            writeln!(
+                out,
+                "note: {} in the personal drawer: kioku search --drawer personal -- {}",
+                found.personal,
+                typed.join(" ")
+            )
+            .ok();
+        }
         return out;
     }
     for hit in &found.hits {
