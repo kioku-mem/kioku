@@ -89,6 +89,9 @@ pub(crate) fn history(parsed: &Parsed) -> Result<Command, Failure> {
     let [text] = parsed.exactly(1, "history <number>")? else {
         return Err(Failure::usage("usage: kioku history <number>"));
     };
+    if crate::task_args::is_task_id(text) {
+        return Ok(crate::task_args::history(text));
+    }
     Ok(Command::History {
         number: number(text)?,
     })

@@ -2,13 +2,41 @@
 
 use crate::failure::Failure;
 use kioku_core::render::escape_line;
+use kioku_core::search;
 use lexopt::{Arg, Parser, ValueExt};
 use std::ffi::OsString;
 
-const WITH_VALUE: [&str; 9] = [
-    "owner", "kind", "drawer", "path", "name", "limit", "origin", "merge", "reason",
+const WITH_VALUE: [&str; 15] = [
+    "owner",
+    "kind",
+    "drawer",
+    "path",
+    "name",
+    "limit",
+    "origin",
+    "merge",
+    "reason",
+    "parent",
+    "why",
+    "note",
+    "proof",
+    "children-to",
+    "by",
 ];
-const FLAGS: [&str; 3] = ["personal", "version", "all"];
+const FLAGS: [&str; 12] = [
+    "personal",
+    "version",
+    "all",
+    "debt",
+    "new",
+    "done",
+    "abandoned",
+    "close-children",
+    "open",
+    "active",
+    "parked",
+    "closed",
+];
 
 /// The words and options found on the command line.
 pub(crate) struct Parsed {
@@ -55,6 +83,22 @@ impl Parsed {
 
     pub(crate) fn flag(&self, name: &str) -> bool {
         self.options.iter().any(|(found, _)| found == name)
+    }
+
+    pub(crate) fn limit(&self) -> Result<usize, Failure> {
+        match self.one("limit")? {
+            None => Ok(search::DEFAULT_LIMIT),
+            Some(text) => text
+                .parse::<usize>()
+                .ok()
+                .filter(|n| (1..=search::MAX_LIMIT).contains(n))
+                .ok_or_else(|| {
+                    Failure::usage(format!(
+                        "--limit must be a whole number from 1 to {}",
+                        search::MAX_LIMIT
+                    ))
+                }),
+        }
     }
 
     pub(crate) fn exactly(&self, count: usize, usage: &str) -> Result<&[String], Failure> {

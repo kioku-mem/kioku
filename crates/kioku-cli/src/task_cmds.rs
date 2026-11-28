@@ -1,0 +1,157 @@
+//! The commands that work on tasks.
+
+use crate::failure::Failure;
+use crate::notes::say;
+use crate::session::{current_dir, locate_home, required_agent};
+use crate::task_args::TaskCommand;
+use kioku_core::render_task::{
+    closed_report, list_report, opened_line, taken_report, task_card, task_history_report,
+};
+use kioku_core::search::Scope;
+use kioku_core::{Children, CloseTask, DrawerChoice, ListTasks, NewTask, Store, context};
+use std::io::Write;
+
+fn open_store() -> Result<(String, Store), Failure> {
+    let caller = required_agent()?;
+    let home = locate_home()?;
+    Ok((caller, Store::open(&home)?))
+}
+
+fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
+    let TaskCommand::Open {
+        drawer,
+        parent,
+        debt,
+        new,
+        why,
+        title,
+    } = command
+    else {
+        return Ok(());
+    };
+    let caller = required_agent()?;
+    let home = locate_home()?;
+    let folder = context::folder(&home, &current_dir()?);
+    let mut store = Store::open(&home)?;
+    let choice = drawer
+        .as_deref()
+        .map_or(DrawerChoice::Here(folder.as_deref()), DrawerChoice::Named);
+    let opened = store.open_task(
+        &caller,
+        &NewTask {
+            drawer: choice,
+            parent: parent.as_deref(),
+            debt: *debt,
+            why,
+            title,
+            allow_alike: *new,
+        },
+    )?;
+    say(out, &format!("{}\n", opened_line(&opened)))
+}
+
+fn close_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
+    let TaskCommand::Close {
+        task,
+        done,
+        reason,
+        proof,
+        close_children,
+        children_to,
+    } = command
+    else {
+        return Ok(());
+    };
+    let (caller, mut store) = open_store()?;
+    let dir = current_dir()?;
+    let children = match (close_children, children_to.as_deref()) {
+        (true, _) => Children::CloseAll,
+        (false, Some(place)) => Children::MoveTo(place),
+        (false, None) => Children::Unsaid,
+    };
+    let closed = store.close_task(
+        &caller,
+        task,
+        &CloseTask {
+            result: if *done { "done" } else { "abandoned" },
+            reason,
+            proof: proof.as_deref(),
+            children,
+            dir: &dir,
+        },
+    )?;
+    say(out, &closed_report(&closed))
+}
+
+fn list_tasks(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
+    let TaskCommand::List {
+        drawer,
+        all,
+        state,
+        by,
+        limit,
+    } = command
+    else {
+        return Ok(());
+    };
+    let caller = required_agent()?;
+    let home = locate_home()?;
+    let folder = context::folder(&home, &current_dir()?);
+    let store = Store::open(&home)?;
+    let scope = match (all, drawer.as_deref()) {
+        (true, _) => Scope::All,
+        (false, Some(token)) => Scope::Drawer(token),
+        (false, None) => Scope::Here(folder.as_deref()),
+    };
+    let request = ListTasks {
+        scope,
+        state: *state,
+        by: by.as_deref(),
+        limit: *limit,
+    };
+    let listed = store.list_tasks(&caller, &request)?;
+    say(out, &list_report(&request, &listed))
+}
+
+/// Runs a command about a task.
+///
+/// # Errors
+/// Returns the failure of the command.
+pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
+    match command {
+        TaskCommand::Open { .. } => open_task(command, out),
+        TaskCommand::Close { .. } => close_task(command, out),
+        TaskCommand::List { .. } => list_tasks(command, out),
+        TaskCommand::Take { task } => {
+            let (caller, mut store) = open_store()?;
+            let taken = store.take_task(&caller, task)?;
+            say(out, &taken_report(&taken))
+        }
+        TaskCommand::Park { task, note } => {
+            let (caller, mut store) = open_store()?;
+            let id = store.park_task(&caller, task, note)?;
+            say(out, &format!("parked {id}\n"))
+        }
+        TaskCommand::Note { task, text } => {
+            let (caller, mut store) = open_store()?;
+            let id = store.note_task(&caller, task, text)?;
+            say(out, &format!("noted {id}\n"))
+        }
+        TaskCommand::Reopen { task, reason } => {
+            let (caller, mut store) = open_store()?;
+            let id = store.reopen_task(&caller, task, reason)?;
+            say(out, &format!("reopened {id}\n"))
+        }
+        TaskCommand::Show { task } => {
+            let (caller, store) = open_store()?;
+            say(out, &task_card(&store.view_task(&caller, task)?))
+        }
+        TaskCommand::History { task } => {
+            let (caller, store) = open_store()?;
+            say(
+                out,
+                &task_history_report(&store.task_history(&caller, task)?),
+            )
+        }
+    }
+}

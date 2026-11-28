@@ -4,9 +4,9 @@ use crate::admin_args;
 use crate::failure::Failure;
 use crate::memory_args;
 use crate::parsed::{Parsed, scan};
+use crate::task_args::{self, TaskCommand};
 use kioku_core::AgentKind;
 use kioku_core::render::escape_line;
-use kioku_core::search;
 use std::ffi::OsString;
 
 /// What the person asked for.
@@ -75,6 +75,8 @@ pub enum Command {
         limit: usize,
         words: Vec<String>,
     },
+    /// Something about a task.
+    Task(TaskCommand),
     /// Say or change the splitter of the search index.
     Tokenizer { value: Option<String> },
 }
@@ -100,6 +102,9 @@ fn show_command(parsed: &Parsed) -> Result<Command, Failure> {
     let [text] = parsed.exactly(1, "show <number>")? else {
         return Err(Failure::usage("usage: kioku show <number>"));
     };
+    if task_args::is_task_id(text) {
+        return Ok(task_args::show(text));
+    }
     Ok(Command::Show {
         number: memory_args::number(text)?,
     })
@@ -114,19 +119,7 @@ fn search_command(parsed: &Parsed) -> Result<Command, Failure> {
             "use --drawer to search one drawer or --all to search every drawer, not both",
         ));
     }
-    let limit = match parsed.one("limit")? {
-        None => search::DEFAULT_LIMIT,
-        Some(text) => text
-            .parse::<usize>()
-            .ok()
-            .filter(|n| (1..=search::MAX_LIMIT).contains(n))
-            .ok_or_else(|| {
-                Failure::usage(format!(
-                    "--limit must be a whole number from 1 to {}",
-                    search::MAX_LIMIT
-                ))
-            })?,
-    };
+    let limit = parsed.limit()?;
     Ok(Command::Search {
         drawer,
         all,
@@ -157,6 +150,13 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("jot") => memory_args::jot(&parsed),
         Some("health") => memory_args::health(&parsed),
         Some("search") => search_command(&parsed),
+        Some("open") => task_args::open(&parsed),
+        Some("take") => task_args::take(&parsed),
+        Some("park") => task_args::park(&parsed),
+        Some("note") => task_args::note(&parsed),
+        Some("close") => task_args::close(&parsed),
+        Some("reopen") => task_args::reopen(&parsed),
+        Some("list") => task_args::list(&parsed),
         Some(other) => Err(Failure::usage(format!(
             "unknown command '{}'",
             escape_line(other)

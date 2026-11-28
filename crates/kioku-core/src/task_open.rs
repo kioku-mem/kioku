@@ -1,0 +1,118 @@
+//! Opening a task.
+
+use crate::connection::Store;
+use crate::error::{Error, Result};
+use crate::memory::{self, DrawerChoice};
+use crate::render::escape_line;
+use crate::task::{self, MAX_TITLE_BYTES, MAX_WHY_BYTES};
+use crate::{chain, task_door};
+use rusqlite::Connection;
+
+/// The letters and digits that the last four characters of the id of a task are drawn from.
+const ALPHABET: &str = "abcdefghijklmnopqrstuvwxyz0123456789";
+/// How many times a free id is looked for before giving up.
+const DRAWS: usize = 50;
+
+/// A task to open.
+#[derive(Clone, Copy, Debug)]
+pub struct NewTask<'a> {
+    /// Where it goes, when it has no parent; a child goes to the drawer of its parent.
+    pub drawer: DrawerChoice<'a>,
+    /// The task it hangs from.
+    pub parent: Option<&'a str>,
+    /// Whether it records what its parent left owing.
+    pub debt: bool,
+    /// Why it exists.
+    pub why: &'a str,
+    /// Its title.
+    pub title: &'a str,
+    /// Whether tasks that are alike are no reason to stop; the same task always is.
+    pub allow_alike: bool,
+}
+
+/// Where an opened task fell.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Opened {
+    /// The id of the task.
+    pub id: String,
+    /// The id of its drawer.
+    pub drawer: String,
+    /// The task it hangs from, when it has one.
+    pub parent: Option<String>,
+    /// Whether it is a debt.
+    pub debt: bool,
+}
+
+fn free_id(conn: &Connection, drawer: &str) -> Result<String> {
+    for _ in 0..DRAWS {
+        let bytes: Vec<u8> = conn.query_row("SELECT randomblob(8)", [], |row| row.get(0))?;
+        let tail: String = bytes
+            .iter()
+            .filter(|byte| **byte < 252)
+            .filter_map(|byte| byte.checked_rem(36))
+            .filter_map(|number| ALPHABET.chars().nth(usize::from(number)))
+            .take(4)
+            .collect();
+        let id = format!("{drawer}-{tail}");
+        let taken: bool = conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM task WHERE id = ?1)",
+            [&id],
+            |row| row.get(0),
+        )?;
+        if tail.len() == 4 && !taken {
+            return Ok(id);
+        }
+    }
+    Err(Error::Storage(
+        "no free id for a task was found; try again".to_owned(),
+    ))
+}
+
+impl Store {
+    /// Opens a task for `caller`: open, with nobody holding it, with its reason, in the drawer of its parent or
+    /// the drawer asked for. The id, the date and the global id are set here and by the database.
+    ///
+    /// # Errors
+    /// Returns an error when the caller may not open, the text is not allowed, the drawer or the parent is not
+    /// usable, or the door refuses the task because the same one or alike ones are alive.
+    pub fn open_task(&mut self, caller: &str, new: &NewTask<'_>) -> Result<Opened> {
+        task::check_text("title", new.title, MAX_TITLE_BYTES)?;
+        task::check_text("reason (--why)", new.why, MAX_WHY_BYTES)?;
+        let (tx, info) = task::begin(self, caller, "open")?;
+        let (drawer, parent) = if let Some(token) = new.parent {
+            let mother = task::find(&tx, &info, token).map_err(|_| {
+                Error::Refused(format!(
+                    "there is no task '{}' to hang this one under; check --parent <task> with `kioku list`",
+                    escape_line(token)
+                ))
+            })?;
+            if let DrawerChoice::Named(asked) = new.drawer {
+                let wanted = crate::drawer::resolve(&tx, asked)?;
+                if wanted != mother.drawer {
+                    return Err(Error::Refused(format!(
+                        "a child task lives in the drawer of its parent {}, which is {}; drop --drawer or choose a parent of drawer {wanted}",
+                        mother.id, mother.drawer
+                    )));
+                }
+            }
+            (mother.drawer.clone(), Some(mother.id))
+        } else {
+            (memory::choose_drawer(&tx, new.drawer)?, None)
+        };
+        let class = chain::class_of(&tx, &drawer)?;
+        memory::check_may_write(&info, &drawer, &class)?;
+        task_door::check(&tx, &drawer, parent.as_deref(), new.title, new.allow_alike)?;
+        let id = free_id(&tx, &drawer)?;
+        tx.execute(
+            "INSERT INTO task (id, drawer, parent, title, why, created_by, debt) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            (&id, &drawer, &parent, new.title, new.why, caller, new.debt),
+        )?;
+        tx.commit()?;
+        Ok(Opened {
+            id,
+            drawer,
+            parent,
+            debt: new.debt,
+        })
+    }
+}

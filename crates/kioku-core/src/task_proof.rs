@@ -1,0 +1,74 @@
+//! The proof that a task is done: it is read by its form and kept already classified.
+
+use crate::agent::AgentInfo;
+use crate::error::{Error, Result};
+use crate::render::escape_line;
+use rusqlite::{Connection, OptionalExtension};
+use std::path::Path;
+
+/// The most digits of the number of a memory.
+const MOST_DIGITS: usize = 18;
+/// The fewest and the most letters and digits of a commit hash.
+const HASH_LETTERS: std::ops::RangeInclusive<usize> = 7..=64;
+
+fn not_a_proof(raw: &str) -> Error {
+    Error::Usage(format!(
+        "'{}' is not a proof; give a commit hash (7 to 64 letters and digits), the number of a memory you can see, or the path of a file that exists, with --proof",
+        escape_line(raw)
+    ))
+}
+
+fn memory_proof(conn: &Connection, agent: &AgentInfo, digits: &str) -> Result<String> {
+    if digits.len() > MOST_DIGITS {
+        return Err(Error::Usage(format!(
+            "a memory number in --proof has at most {MOST_DIGITS} digits; a commit hash has letters and digits"
+        )));
+    }
+    let number: i64 = digits
+        .parse()
+        .map_err(|_| Error::Usage("the memory number in --proof is not a number".to_owned()))?;
+    let drawer: Option<String> = conn
+        .query_row("SELECT drawer FROM memory WHERE id = ?1", [number], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    match drawer {
+        Some(drawer) if agent.drawers.is_empty() || agent.drawers.contains(&drawer) => {
+            Ok(format!("memory #{number}"))
+        }
+        _ => Err(Error::Refused(format!(
+            "there is no memory #{number} that you can see to use as a proof; if you meant a short commit hash, give 7 or more letters and digits, as in commit <hash>"
+        ))),
+    }
+}
+
+fn path_proof(raw: &str, dir: &Path) -> Result<String> {
+    let full = std::path::absolute(dir.join(raw)).map_err(|_| not_a_proof(raw))?;
+    let text = full.to_str().ok_or_else(|| not_a_proof(raw))?;
+    if !full.is_file() || text.chars().any(char::is_control) {
+        return Err(not_a_proof(raw));
+    }
+    Ok(format!("path {text}"))
+}
+
+/// Reads a proof by its form: a memory number, a commit hash or a file that exists; `dir` is where a relative
+/// path starts. The result is `memory #<n>`, `commit <hash>` or `path <absolute path>`.
+///
+/// # Errors
+/// Returns a usage error when the text is not a proof, and a refusal for a memory the agent cannot see.
+pub(crate) fn classify(
+    conn: &Connection,
+    agent: &AgentInfo,
+    raw: &str,
+    dir: &Path,
+) -> Result<String> {
+    let raw = raw.trim();
+    let digits = raw.strip_prefix('#').unwrap_or(raw);
+    if !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return memory_proof(conn, agent, digits);
+    }
+    if HASH_LETTERS.contains(&raw.len()) && raw.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+        return Ok(format!("commit {raw}"));
+    }
+    path_proof(raw, dir)
+}

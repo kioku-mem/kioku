@@ -363,6 +363,7 @@ END;
 
 CREATE TRIGGER task_step_one_active BEFORE INSERT ON task_step
 WHEN NEW.action = 'take'
+    AND NOT EXISTS (SELECT 1 FROM task WHERE id = NEW.task AND state IN ('active', 'parked') AND holder <> NEW.agent)
     AND EXISTS (
         SELECT 1 FROM task AS mine JOIN task AS wanted ON wanted.id = NEW.task
         WHERE mine.holder = NEW.agent AND mine.state = 'active' AND mine.drawer = wanted.drawer AND mine.id <> wanted.id

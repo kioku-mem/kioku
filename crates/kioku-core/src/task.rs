@@ -1,0 +1,183 @@
+//! Tasks: the work with its cycle. This module holds what the commands that change a task share: the row of a task
+//! as the commands read it, who may touch it, and the refusals that every command repeats.
+
+use crate::agent::{self, AgentInfo, AgentKind};
+use crate::chain;
+use crate::connection::Store;
+use crate::error::{Error, Result};
+use crate::memory;
+use crate::render::escape_line;
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
+
+/// The most bytes in the title of a task.
+pub const MAX_TITLE_BYTES: usize = 1_000;
+/// The most bytes in the reason a task exists.
+pub const MAX_WHY_BYTES: usize = 10_000;
+/// The most bytes in a note of a task.
+pub const MAX_NOTE_BYTES: usize = 10_000;
+/// The most bytes in the reason of a closing or a reopening.
+pub const MAX_REASON_BYTES: usize = 1_000;
+
+/// A task as the commands read it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct TaskRow {
+    pub(crate) id: String,
+    pub(crate) drawer: String,
+    pub(crate) parent: Option<String>,
+    pub(crate) title: String,
+    pub(crate) why: String,
+    pub(crate) state: String,
+    pub(crate) result: Option<String>,
+    pub(crate) holder: Option<String>,
+    pub(crate) created_by: String,
+    pub(crate) created_at: String,
+    pub(crate) debt: bool,
+    pub(crate) proof: Option<String>,
+    pub(crate) close_reason: Option<String>,
+    pub(crate) note_floor: i64,
+}
+
+const COLUMNS: &str = "id, drawer, parent, title, why, state, result, holder, created_by, created_at, debt, proof, close_reason, note_floor";
+
+fn row_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<TaskRow> {
+    Ok(TaskRow {
+        id: row.get(0)?,
+        drawer: row.get(1)?,
+        parent: row.get(2)?,
+        title: row.get(3)?,
+        why: row.get(4)?,
+        state: row.get(5)?,
+        result: row.get(6)?,
+        holder: row.get(7)?,
+        created_by: row.get(8)?,
+        created_at: row.get(9)?,
+        debt: row.get(10)?,
+        proof: row.get(11)?,
+        close_reason: row.get(12)?,
+        note_floor: row.get(13)?,
+    })
+}
+
+/// The refusal for an id that is not a task the caller can see.
+pub(crate) fn missing(id: &str) -> Error {
+    Error::Refused(format!(
+        "there is no task '{}'; use `kioku list` or `kioku search` to find it",
+        escape_line(id)
+    ))
+}
+
+/// Reads a task the agent may see: an agent tied to some drawers does not see the others.
+pub(crate) fn find(conn: &Connection, agent: &AgentInfo, id: &str) -> Result<TaskRow> {
+    let found = conn
+        .query_row(
+            &format!("SELECT {COLUMNS} FROM task WHERE id = ?1"),
+            [id],
+            row_from,
+        )
+        .optional()?;
+    found
+        .filter(|row| agent.drawers.is_empty() || agent.drawers.contains(&row.drawer))
+        .ok_or_else(|| missing(id))
+}
+
+/// Starts a short transaction that takes the turn to write, and says who writes. A worker reads and leaves jots:
+/// it is refused here, with the way forward.
+pub(crate) fn begin<'a>(
+    store: &'a mut Store,
+    caller: &str,
+    verb: &str,
+) -> Result<(Transaction<'a>, AgentInfo)> {
+    let tx = store
+        .conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let info = agent::load(&tx, caller)?
+        .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
+    if info.kind == AgentKind::Worker {
+        return Err(Error::Refused(format!(
+            "a worker does not {verb} tasks; leave a note with `kioku jot` and put it in your report instead"
+        )));
+    }
+    Ok((tx, info))
+}
+
+/// Refuses an agent that may not write in the drawer of the task: the personal drawer is for the owner and the
+/// agents the owner allowed, and an agent tied to some drawers writes only in those.
+pub(crate) fn check_may_write(conn: &Connection, agent: &AgentInfo, task: &TaskRow) -> Result<()> {
+    let class = chain::class_of(conn, &task.drawer)?;
+    memory::check_may_write(agent, &task.drawer, &class)
+}
+
+/// The refusal for text that is blank, too long or holds a NUL character.
+pub(crate) fn check_text(what: &str, text: &str, most: usize) -> Result<()> {
+    if text.trim().is_empty() {
+        return Err(Error::Usage(format!("the {what} cannot be empty")));
+    }
+    if text.len() > most || text.contains('\0') {
+        return Err(Error::Usage(format!(
+            "the {what} has at most {most} bytes and no NUL character"
+        )));
+    }
+    Ok(())
+}
+
+/// The refusal that says who holds a task, with the two ways forward.
+pub(crate) fn held_by(id: &str, holder: &str) -> Error {
+    Error::Refused(format!(
+        "task {id} is held by {}; leave a note for them with `kioku note {id} \"<note>\"`, or open your own task under it with `kioku open --parent {id} --why <why> <title>`",
+        escape_line(holder)
+    ))
+}
+
+/// The refusal for a task that is closed, with the way to continue it.
+pub(crate) fn closed(row: &TaskRow) -> Error {
+    let result = row.result.as_deref().unwrap_or("closed");
+    Error::Refused(format!(
+        "task {} is closed ({result}); reopen it with `kioku reopen {} --reason <why>` if the work goes on",
+        row.id, row.id
+    ))
+}
+
+/// One step of a task as it is written: the database checks it and applies it to the task.
+pub(crate) struct Step<'a> {
+    pub(crate) task: &'a str,
+    pub(crate) agent: &'a str,
+    pub(crate) action: &'a str,
+    pub(crate) note: Option<&'a str>,
+    pub(crate) result: Option<&'a str>,
+    pub(crate) reason: Option<&'a str>,
+    pub(crate) proof: Option<&'a str>,
+    pub(crate) children_to: Option<&'a str>,
+}
+
+impl<'a> Step<'a> {
+    pub(crate) fn new(task: &'a str, agent: &'a str, action: &'a str) -> Self {
+        Self {
+            task,
+            agent,
+            action,
+            note: None,
+            result: None,
+            reason: None,
+            proof: None,
+            children_to: None,
+        }
+    }
+
+    pub(crate) fn write(&self, conn: &Connection) -> Result<()> {
+        conn.execute(
+            "INSERT INTO task_step (task, agent, action, note, result, reason, proof, children_to) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            (
+                self.task,
+                self.agent,
+                self.action,
+                self.note,
+                self.result,
+                self.reason,
+                self.proof,
+                self.children_to,
+            ),
+        )?;
+        Ok(())
+    }
+}

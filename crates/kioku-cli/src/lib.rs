@@ -12,6 +12,8 @@ mod parsed;
 mod replace;
 mod search;
 mod session;
+mod task_args;
+mod task_cmds;
 
 use args::Command;
 use failure::Failure;
@@ -67,6 +69,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::History { number } => replace::history(number, out),
         Command::Jot { drawer, text } => jot::run(drawer.as_deref(), text, input, out),
         Command::Health => health::run(out),
+        Command::Task(task) => task_cmds::run(&task, out),
         Command::Search {
             drawer,
             all,

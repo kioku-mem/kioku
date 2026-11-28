@@ -24,10 +24,20 @@ pub mod relations;
 pub mod render;
 mod render_jots;
 mod render_search;
+pub mod render_task;
 pub mod search;
 mod search_jots;
 mod search_personal;
 pub mod supersede;
+mod task;
+mod task_close;
+mod task_cycle;
+mod task_door;
+mod task_line;
+mod task_list;
+mod task_open;
+mod task_proof;
+mod task_show;
 pub mod task_words;
 pub mod tokenizer;
 
@@ -43,6 +53,12 @@ pub use relations::{History, Step};
 pub use search::{Found, Hit, Scope, Search, Searched};
 pub use search_jots::JotHit;
 pub use supersede::{Adopted, Replaced, Replacement};
+pub use task_close::{Children, CloseTask, Closed};
+pub use task_cycle::Taken;
+pub use task_line::TaskLine;
+pub use task_list::{ListTasks, Listed};
+pub use task_open::{NewTask, Opened};
+pub use task_show::{NoteView, TaskEvent, TaskHistory, TaskView};
 pub use tokenizer::Tokenizer;
 
 /// Returns the version of the package.

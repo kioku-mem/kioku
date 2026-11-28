@@ -10,6 +10,8 @@ pub struct Likeness {
     pub shared: usize,
     /// How many distinct words the shorter title has.
     pub shortest: usize,
+    /// How many distinct words the longer title has.
+    pub longest: usize,
 }
 
 /// The marks of Latin letters in the order of the code points U+00E0 to U+00FF, as the plain letter each one
@@ -95,6 +97,7 @@ pub fn compare(one: &[String], other: &[String]) -> Option<Likeness> {
     Some(Likeness {
         shared,
         shortest: one.len().min(other.len()),
+        longest: one.len().max(other.len()),
     })
 }
 
@@ -111,10 +114,13 @@ impl Likeness {
         self.shared.saturating_mul(2) > self.shortest
     }
 
-    /// Whether this likeness is closer than `other`: a bigger part of the shorter title is shared.
+    /// Whether this likeness is closer than `other`: a bigger part of the shorter title is shared, and between two
+    /// that share the same part, the one with the shorter longer title.
     #[must_use]
     pub fn closer_than(self, other: Self) -> bool {
-        self.shared.saturating_mul(other.shortest) > other.shared.saturating_mul(self.shortest)
+        let mine = self.shared.saturating_mul(other.shortest);
+        let theirs = other.shared.saturating_mul(self.shortest);
+        mine > theirs || (mine == theirs && self.longest < other.longest)
     }
 }
 
@@ -185,23 +191,23 @@ mod tests {
             likeness("Fix the old printer", "Fix the printer"),
             Some(Likeness {
                 shared: 3,
-                shortest: 3
+                shortest: 3,
+                longest: 4
             })
         );
     }
 
     #[test]
-    fn closer_means_a_bigger_part_of_the_shorter_title() {
-        let all = Likeness {
-            shared: 2,
-            shortest: 2,
+    fn closer_means_a_bigger_part_of_the_shorter_title_and_then_a_shorter_longer_title() {
+        let like = |shared, shortest, longest| Likeness {
+            shared,
+            shortest,
+            longest,
         };
-        let part = Likeness {
-            shared: 2,
-            shortest: 3,
-        };
-        assert!(all.closer_than(part));
-        assert!(!part.closer_than(all));
-        assert!(!all.closer_than(all));
+        assert!(like(2, 2, 2).closer_than(like(2, 3, 3)));
+        assert!(!like(2, 3, 3).closer_than(like(2, 2, 2)));
+        assert!(like(3, 3, 4).closer_than(like(3, 3, 5)));
+        assert!(!like(3, 3, 5).closer_than(like(3, 3, 4)));
+        assert!(!like(3, 3, 4).closer_than(like(3, 3, 4)));
     }
 }
