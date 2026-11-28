@@ -51,6 +51,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
             kind,
             origin,
             task,
+            allow_alike,
             title,
             body,
         } => notes::save(
@@ -59,6 +60,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
                 kind: kind.as_deref(),
                 origin: origin.as_deref(),
                 task: task.as_deref(),
+                allow_alike,
                 title: &title,
             },
             body,

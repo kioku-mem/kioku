@@ -65,7 +65,7 @@ pub fn words(title: &str) -> Vec<String> {
     found.into_iter().collect()
 }
 
-fn text_without_extra_spaces(title: &str) -> String {
+pub(crate) fn text_without_extra_spaces(title: &str) -> String {
     title
         .split_whitespace()
         .collect::<Vec<_>>()

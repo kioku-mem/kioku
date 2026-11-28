@@ -55,6 +55,7 @@ impl Temp {
                 commit: None,
                 origin: None,
                 task: None,
+                allow_alike: false,
             },
         )?;
         Ok(store)

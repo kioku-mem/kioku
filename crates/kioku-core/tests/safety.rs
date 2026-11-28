@@ -27,7 +27,7 @@ fn every_connection_carries_its_settings() -> TestResult {
         ("synchronous", "full"),
         ("busy_timeout", "10000"),
         ("hard_heap_limit", "134217728"),
-        ("schema_version", "13"),
+        ("schema_version", "14"),
         ("integrity_check", "ok"),
         ("foreign_key_check", "ok"),
     ] {
@@ -146,6 +146,7 @@ fn a_writer_waits_for_the_turn_of_another() -> TestResult {
                 commit: None,
                 origin: None,
                 task: None,
+                allow_alike: false,
             },
         )?;
         Ok(())
@@ -221,6 +222,7 @@ fn a_file_with_a_broken_page_fails_its_health_check() -> TestResult {
                 commit: None,
                 origin: None,
                 task: None,
+                allow_alike: false,
             },
         )?;
     }

@@ -64,6 +64,7 @@ pub enum Command {
         kind: Option<String>,
         origin: Option<String>,
         task: Option<String>,
+        allow_alike: bool,
         title: String,
         body: String,
     },
@@ -122,10 +123,17 @@ pub enum Command {
     Session(SessionCommand),
     /// Say or change the splitter of the search index.
     Tokenizer { value: Option<String> },
+    /// Say or change the language of the house.
+    Language { value: Option<String> },
 }
 
 fn save_command(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&["drawer", "kind", "origin", "task"], "save")?;
+    let allowed: &[&str] = if parsed.flag("new") && parsed.one("task")?.is_some() {
+        &["drawer", "kind", "origin", "task", "new"]
+    } else {
+        &["drawer", "kind", "origin", "task"]
+    };
+    parsed.allow(allowed, "save")?;
     let [title, body] = parsed.exactly(2, "save <title> <body>")? else {
         return Err(Failure::usage(
             "usage: kioku save [--drawer <id>] [--task <task>] --kind <kind> <title> <body>",
@@ -136,6 +144,7 @@ fn save_command(parsed: &Parsed) -> Result<Command, Failure> {
         kind: parsed.one("kind")?,
         origin: parsed.one("origin")?,
         task: parsed.one("task")?,
+        allow_alike: parsed.flag("new"),
         title: title.clone(),
         body: body.clone(),
     })

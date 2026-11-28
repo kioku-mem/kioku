@@ -53,7 +53,7 @@ quoted, with control characters escaped.
 | `kioku list --drawers` | Lists the drawers with their alive work of the first level. |
 | `kioku describe [--drawer <id>] [<text>]` | Writes the description of a drawer, or shows it. A text of `-` is read from the input. |
 | `kioku admin doctor` | Prints the settings of the connection and the result of the health checks. |
-| `kioku save [--drawer <id> \| --task <task>] --kind <task\|lesson\|knowledge\|decision> [--origin engram:<number>] <title> <body>` | Saves a memory, loose or in a task. A body of `-` is read from the standard input. |
+| `kioku save [--drawer <id> \| --task <task> [--new]] --kind <task\|lesson\|knowledge\|decision> [--origin engram:<number>] <title> <body>` | Saves a memory, loose or in a task. A body of `-` is read from the standard input. Saving in a task stops when a current memory of the drawer is alike (see Tasks); `--new` saves anyway. |
 | `kioku show <number>` | Shows a memory, what it replaced or what replaced it, where it came from and what it is linked to. |
 | `kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>` | Replaces one or more memories with a new one. |
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
@@ -86,9 +86,10 @@ quoted, with control characters escaped.
 | `kioku session drop <key>` | Takes one line out of the notes. |
 | `kioku session close` | Ends the session: its notes go to the archive and its tasks are free to be taken. |
 | `kioku admin search tokenizer [unicode61\|trigram]` | Says or changes how the search index cuts text into pieces. |
+| `kioku admin language [spanish\|english\|none]` | Says or changes the language of the house, which decides what a word is when two texts are compared (see Tasks). |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
-database does not answer, 4 `kioku close` stopped to ask before it wrote anything (its answer is on the standard output). `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
+database does not answer, 4 a command stopped to ask before it wrote anything: `kioku close` and `kioku save --task` (its answer is on the standard output). `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
 past 30 seconds is stopped and refused with status 1; the message says not to retry and to tell the owner.
 
 In every command `--` ends the options: what comes after it is text, even when it starts with a dash.
@@ -243,12 +244,22 @@ records what its parent left owing.
   `park`, `close`, `reopen`) or a handover: the database checks each one and applies it, so a hand-written
   `UPDATE` of the state, the holder or the drawer is refused, and so is deleting a task, a step or a note. The title,
   the reason, the description and the name change only through an edit, which the database also checks.
-- The door of `open` (words, not a language): two titles are the same when they have the same words, in any order,
-  once lowercased and without accents; they are alike when they share more than half of the words of the shorter
-  one. A live task of the same drawer that is the same, in the same place of the tree (the same parent, or one of the
+- The language of the house is a setting that only the owner reads and changes (`kioku admin language`): `none`,
+  `spanish` or `english`, and a house is born with `none`. Changing it rewrites nothing that is stored and leaves no
+  event: it is read each time two texts are compared. Without a language a word is a run of letters and digits,
+  lowercased and without accents. With one, a word is the run lowercased and with its marks, a word that the
+  language does not count (the empty words, such as `the` or `de`) is dropped, and the rest is reduced to its stem by
+  the Snowball algorithm of the language, so `printers` and `printing` are `printer` and `print`. The likeness of two
+  texts is the words they share over the words of the shorter one; a text with no word is like nothing. The database
+  keeps the setting as a word of 1 to 32 lowercase letters and refuses to lose it; it cannot know which languages the
+  program has, so a word that the program does not know, put there by hand, makes the doors refuse and name
+  `kioku admin language`.
+- The door of `open`: two titles are the same when they have the same words, in any order (by the language of the
+  house); they are alike when they share more than half of the words of the shorter one. A live task of the same drawer that is the same, in the same place of the tree (the same parent, or one of the
   two has none), is never opened twice, not even with `--new`. Alike ones stop the opening with up to five lines
-  and the ways forward (`kioku take`, `--parent`, `--new`). The database compares the title without capitals and
-  extra spaces; the program does the whole comparison in the same write. Two that open the same task at once leave
+  and the ways forward (`kioku take`, `--parent`, `--new`). Reopening a task and editing a title use the same door.
+  The database compares the title without capitals and extra spaces; it has no stems, so the program does the whole
+  comparison in the same write. Two that open the same task at once leave
   one.
 - An agent holds one active task in each drawer: taking another parks the previous one with the note `took <id>`.
   The task another agent holds is not taken, parked or closed by anyone else; leave a note or open a task under it.
@@ -340,6 +351,17 @@ records what its parent left owing.
   `task <id>` where a loose one says `loose`. The database refuses a task that does not exist or lives in another
   drawer, and any change of the task of a memory or a jot. Replacing a memory leaves the new one in the same task.
   Adopting copies the task. A task can be saved to after it is closed.
+- The door of `save --task`: the text of what is saved (the title, a line break and the body) is compared with the
+  same text of each current memory of the drawer, the ones of the task and the rest, loose or in another task;
+  superseded and archived memories, jots and other drawers do not count. It stops when one of the task is alike by
+  0.35 or more of the words of the shorter text, or one of the rest of the drawer by 0.7 or more; the floor itself
+  stops. Nothing is written and the exit status is 4. The answer, on the standard output like every stop that asks, says
+  `stopped before saving in <task>`, shows the three closest (`does it correct #<number>?`, whose it is, `yours` or
+  the name, its day and its title as data, and `in <task>` or `loose in the drawer` for the ones outside the task),
+  counts the others (`and <n> more`), and gives the ways forward: `kioku supersede` for the memories shown (which
+  copies the one of another agent and leaves it as it is), `kioku note` to tell the other agent, or the same command
+  with `--new`. The door runs after every other check, so a refusal never shows a title. Loose memories, `supersede`,
+  `adopt` and `jot` do not go through it.
 - `kioku show <task>` tells the live children (`child <id> | <state> | <title>`, with ` | debt` for a debt), then
   the current memories of the task, newest first. Up to ten come with the start of their body. From eleven an index
   comes in their place: a line each with the title cut to seventy letters and no body, the ones without an origin
@@ -456,8 +478,9 @@ letters, digits, `-` and `_`. The program never guesses it. When it is missing, 
   writing, and restoring from the archive, do.
 - An agreement of an agent is also kept as a memory of the kind `task` of the task the session holds (not a decision), with the
   title `Session agreement: <key> (<first 8 letters of the session>)`. Changing the agreement replaces that memory
-  with the reason `The agreement changed`; saying the same again writes nothing. With no task taken the answer says
-  the agreement dies with the session. A worker keeps the line in the file only.
+  with the reason `The agreement changed`; saying the same again writes nothing. An agreement is a word that was
+  dictated, so it never goes through the door of `save --task`: two agreements with alike texts are both saved. With
+  no task taken the answer says the agreement dies with the session. A worker keeps the line in the file only.
 - The rung is the task the session is on. `kioku take` and `kioku move` fix it: the task taken or moved is the rung
   until another take or move. `park`, `note`, `edit` (but not `edit --for`), `open` and a save with `--task` only touch
   it: they set it when there is none and never move a fixed one. `close`, `reopen`, `stuck`, `pin` and `idle` do not

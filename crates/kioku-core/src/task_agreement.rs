@@ -84,6 +84,8 @@ impl Store {
                         commit: None,
                         origin: None,
                         task: Some(task),
+                        // An agreement is a word that was dictated, so it never stops to ask if it looks alike.
+                        allow_alike: true,
                     },
                 )?;
                 Ok(Agreement::Saved(saved.id))

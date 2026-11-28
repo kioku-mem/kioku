@@ -122,6 +122,7 @@ fn a_task_says_where_the_memories_it_holds_live() -> TestResult {
                 &id,
                 "--kind",
                 "lesson",
+                "--new",
                 "--",
                 &format!("Filler {n}"),
                 "Some filler",

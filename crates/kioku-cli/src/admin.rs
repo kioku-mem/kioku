@@ -4,7 +4,7 @@ use crate::args::Command;
 use crate::failure::Failure;
 use crate::session::{current_dir, declared_agent, open_store};
 use kioku_core::render::escape_line;
-use kioku_core::{AgentInfo, AgentKind, DrawerInfo, Store, Tokenizer, home};
+use kioku_core::{AgentInfo, AgentKind, DrawerInfo, Language, Store, Tokenizer, home};
 use std::io::Write;
 
 fn say(out: &mut dyn Write, text: &str) -> Result<(), Failure> {
@@ -83,6 +83,21 @@ fn tokenizer(value: Option<&str>, store: &mut Store, out: &mut dyn Write) -> Res
             wanted.as_str()
         ),
     )
+}
+
+fn language(value: Option<&str>, store: &mut Store, out: &mut dyn Write) -> Result<(), Failure> {
+    let Some(text) = value else {
+        return say(out, &format!("language {}\n", store.language_setting()?));
+    };
+    let wanted = Language::parse(text).ok_or_else(|| {
+        Failure::usage(format!(
+            "unknown language '{}'; use {}",
+            escape_line(text),
+            Language::list()
+        ))
+    })?;
+    let was = store.set_language(wanted)?;
+    say(out, &format!("language {} | was {was}\n", wanted.as_str()))
 }
 
 fn owned(command: &Command, store: &mut Store, out: &mut dyn Write) -> Result<(), Failure> {
@@ -166,6 +181,7 @@ fn owned(command: &Command, store: &mut Store, out: &mut dyn Write) -> Result<()
             Ok(())
         }
         Command::Tokenizer { value } => tokenizer(value.as_deref(), store, out),
+        Command::Language { value } => language(value.as_deref(), store, out),
         _ => {
             for (name, value) in store.settings()? {
                 say(out, &format!("{name} {value}\n"))?;

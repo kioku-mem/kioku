@@ -56,7 +56,7 @@ fn a_house_made_before_the_index_gets_it_when_it_is_opened() -> TestResult {
     assert_eq!(found.code, 0, "{found:?}");
     assert_eq!(numbers(&found), [1], "{found:?}");
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 13\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 14\n"), "{doctor:?}");
     sandbox.save(
         "ana",
         "lesson",

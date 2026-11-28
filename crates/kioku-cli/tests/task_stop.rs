@@ -35,7 +35,7 @@ fn keep_memory(sandbox: &Sandbox, task: &str, title: &str, body: &str) -> Failin
         "ana",
         0,
         &[
-            "save", "--task", task, "--kind", "lesson", "--", title, body,
+            "save", "--task", task, "--kind", "lesson", "--new", "--", title, body,
         ],
     )?;
     out.stdout

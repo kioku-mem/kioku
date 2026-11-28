@@ -2,9 +2,11 @@
 //! opening so that the agent can take one of them, hang the new one under one, or open it anyway.
 
 use crate::error::{Error, Result};
+use crate::language;
 use crate::render_task::task_line;
+use crate::stems;
 use crate::task_line;
-use crate::task_words::{self, Likeness};
+use crate::task_words::Likeness;
 use rusqlite::Connection;
 use std::cmp::Ordering;
 
@@ -40,7 +42,8 @@ fn candidates(
     idea: i64,
     except: Option<&str>,
 ) -> Result<Vec<Candidate>> {
-    let mine = task_words::words(title);
+    let language = language::current(conn)?;
+    let mine = stems::words(title, language);
     let mut statement = conn.prepare(
         "SELECT id, parent, title FROM task WHERE drawer = ?1 AND state <> 'closed' AND idea = ?2 ORDER BY id",
     )?;
@@ -63,8 +66,9 @@ fn candidates(
         }
         let placed =
             parent.is_none() || other_parent.is_none() || other_parent.as_deref() == parent;
-        let same = placed && task_words::same(title, &other_title);
-        let likeness = task_words::compare(&mine, &task_words::words(&other_title));
+        let theirs = stems::words(&other_title, language);
+        let same = placed && stems::same_words(&mine, &theirs, title, &other_title);
+        let likeness = crate::task_words::compare(&mine, &theirs);
         if same || likeness.is_some_and(Likeness::alike) {
             found.push(Candidate { id, same, likeness });
         }

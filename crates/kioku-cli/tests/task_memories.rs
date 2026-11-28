@@ -355,7 +355,9 @@ fn replacing_keeps_the_task() -> TestResult {
             &sandbox,
             "ana",
             0,
-            &["save", "--task", task, "--kind", "lesson", title, "A body"],
+            &[
+                "save", "--task", task, "--kind", "lesson", "--new", title, "A body",
+            ],
         )?;
     }
     let own = said(

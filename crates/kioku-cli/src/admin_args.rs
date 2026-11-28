@@ -3,8 +3,8 @@
 use crate::args::Command;
 use crate::failure::Failure;
 use crate::parsed::Parsed;
-use kioku_core::AgentKind;
 use kioku_core::render::escape_line;
+use kioku_core::{AgentKind, Language};
 
 pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
     let second = parsed.words.get(1).map(String::as_str);
@@ -49,8 +49,9 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
             })
         }
         (Some("search"), Some("tokenizer")) => tokenizer(parsed),
+        (Some("language"), _) => language(parsed),
         _ => Err(Failure::usage(
-            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | search tokenizer",
+            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | search tokenizer | language",
         )),
     }
 }
@@ -159,5 +160,21 @@ fn tokenizer(parsed: &Parsed) -> Result<Command, Failure> {
         _ => Err(Failure::usage(
             "usage: kioku admin search tokenizer [unicode61|trigram]",
         )),
+    }
+}
+
+fn language(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&[], "admin language")?;
+    let rest = parsed.words.get(2..).unwrap_or_default();
+    match rest {
+        [] => Ok(Command::Language { value: None }),
+        [value] => Ok(Command::Language {
+            value: Some(value.clone()),
+        }),
+        _ => Err(Failure::usage(format!(
+            "usage: kioku admin language [<language>], with one language of: {}; got '{}'",
+            Language::list(),
+            escape_line(&rest.join(" "))
+        ))),
     }
 }

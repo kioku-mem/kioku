@@ -43,6 +43,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
+name = "frostem"
+version = "2.20261016.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b2eb73eb983c1ba06d5da86b2b630ff66bd4f29655c2826e6413b1b025e0d33"
+
+[[package]]
 name = "hashbrown"
 version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -73,6 +79,7 @@ dependencies = [
 name = "kioku-core"
 version = "0.1.0"
 dependencies = [
+ "frostem",
  "rusqlite",
 ]
 
