@@ -50,14 +50,19 @@ fn write_hit(out: &mut String, hit: &Hit, viewer: &str) {
     } else {
         format!("{} | ", hit.state)
     };
+    let task = hit
+        .task
+        .as_ref()
+        .map_or_else(String::new, |id| format!("task {id} | "));
     writeln!(
         out,
-        "#{} | {} | {} | {} | drawer {} | {}{}",
+        "#{} | {} | {} | {} | drawer {} | {}{}{}",
         hit.id,
         hit.kind,
         owner,
         day,
         hit.drawer,
+        task,
         state,
         escape_line(&hit.title)
     )

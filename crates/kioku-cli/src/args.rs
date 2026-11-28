@@ -43,6 +43,7 @@ pub enum Command {
         drawer: Option<String>,
         kind: Option<String>,
         origin: Option<String>,
+        task: Option<String>,
         title: String,
         body: String,
     },
@@ -67,6 +68,7 @@ pub enum Command {
     /// Leave a jot.
     Jot {
         drawer: Option<String>,
+        task: Option<String>,
         text: String,
     },
     /// Search the memories by words.
@@ -83,16 +85,17 @@ pub enum Command {
 }
 
 fn save_command(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&["drawer", "kind", "origin"], "save")?;
+    parsed.allow(&["drawer", "kind", "origin", "task"], "save")?;
     let [title, body] = parsed.exactly(2, "save <title> <body>")? else {
         return Err(Failure::usage(
-            "usage: kioku save [--drawer <id>] --kind <kind> <title> <body>",
+            "usage: kioku save [--drawer <id>] [--task <task>] --kind <kind> <title> <body>",
         ));
     };
     Ok(Command::Save {
         drawer: parsed.one("drawer")?,
         kind: parsed.one("kind")?,
         origin: parsed.one("origin")?,
+        task: parsed.one("task")?,
         title: title.clone(),
         body: body.clone(),
     })

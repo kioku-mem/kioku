@@ -2,8 +2,8 @@
 
 use crate::connection::Store;
 use crate::error::{Error, Result};
-use crate::memory::{self, DrawerChoice};
-use crate::{agent, chain, names};
+use crate::memory::DrawerChoice;
+use crate::{agent, names, task_memory};
 use rusqlite::TransactionBehavior;
 
 /// The most bytes in a jot.
@@ -18,6 +18,8 @@ pub struct NewJot<'a> {
     pub text: &'a str,
     /// The job it belongs to, as the launcher gave it, when there is one.
     pub job: Option<&'a str>,
+    /// The task it belongs to, as typed, or nothing for a loose jot. A jot in a task takes the drawer of the task.
+    pub task: Option<&'a str>,
 }
 
 /// Where a jot fell.
@@ -27,6 +29,8 @@ pub struct Jotted {
     pub id: i64,
     /// The id of the drawer.
     pub drawer: String,
+    /// The id of the task it belongs to, or `None` when it is loose.
+    pub task: Option<String>,
     /// The job it was kept with, if any.
     pub job: Option<String>,
     /// Whether a job was given that is not a job label, so the jot was kept without it.
@@ -69,18 +73,17 @@ impl Store {
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let info = agent::load(&tx, caller)?
             .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
-        let drawer = memory::choose_drawer(&tx, new.drawer)?;
-        let class = chain::class_of(&tx, &drawer)?;
-        memory::check_may_write(&info, &drawer, &class)?;
+        let (drawer, task) = task_memory::place(&tx, &info, new.drawer, new.task)?;
         tx.execute(
-            "INSERT INTO jot (drawer, author, text, job) VALUES (?1, ?2, ?3, ?4)",
-            (&drawer, caller, new.text, job),
+            "INSERT INTO jot (drawer, author, text, job, task) VALUES (?1, ?2, ?3, ?4, ?5)",
+            (&drawer, caller, new.text, job, &task),
         )?;
         let id = tx.last_insert_rowid();
         tx.commit()?;
         Ok(Jotted {
             id,
             drawer,
+            task,
             job: job.map(str::to_owned),
             job_refused: wanted.is_some() && job.is_none(),
         })

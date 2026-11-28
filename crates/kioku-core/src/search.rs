@@ -82,6 +82,8 @@ pub struct Hit {
     pub more_hops: usize,
     /// For a replaced memory, the memory that counts today.
     pub valid_today: Option<i64>,
+    /// The id of the task the memory lives in, if it does.
+    pub task: Option<String>,
 }
 
 /// The answer to a search.
@@ -155,8 +157,8 @@ fn expression(words: &[String]) -> String {
         .join(" OR ")
 }
 
-/// Reads a search hit from a row of nine columns: number, type, drawer, owner, state, date, title, the start of
-/// the body and whether the body goes on.
+/// Reads a search hit from a row of ten columns: number, type, drawer, owner, state, date, title, the start of
+/// the body, whether the body goes on, and the task.
 pub(crate) fn hit_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Hit> {
     Ok(Hit {
         id: row.get(0)?,
@@ -168,6 +170,7 @@ pub(crate) fn hit_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Hit> {
         title: row.get(6)?,
         body: row.get(7)?,
         body_goes_on: row.get(8)?,
+        task: row.get(9)?,
         hops: Vec::new(),
         more_hops: 0,
         valid_today: None,
@@ -246,7 +249,7 @@ impl Store {
         let letters = i64::try_from(BODY_LETTERS).unwrap_or(i64::MAX);
         let mut statement = self.conn.prepare(concat!(
             "SELECT m.id, m.kind, m.drawer, m.owner, m.state, m.created_at, m.title, \
-             substr(m.body, 1, ?6), length(m.body) > ?6 ",
+             substr(m.body, 1, ?6), length(m.body) > ?6, m.task ",
             matching!(),
             " ORDER BY (m.state <> 'current'), bm25(memory_fts, 3.0, 1.0), m.id DESC LIMIT ?5"
         ))?;

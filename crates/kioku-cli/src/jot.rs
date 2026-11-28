@@ -13,6 +13,7 @@ use std::io::{Read, Write};
 /// Returns the failure of the command.
 pub fn run(
     drawer: Option<&str>,
+    task: Option<&str>,
     text: String,
     input: &mut dyn Read,
     out: &mut dyn Write,
@@ -30,6 +31,7 @@ pub fn run(
             drawer: choice,
             text: &text,
             job: job.as_deref(),
+            task,
         },
     )?;
     let mut answer = format!("{}\n", jotted_line(&jotted));

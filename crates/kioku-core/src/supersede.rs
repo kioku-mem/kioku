@@ -33,6 +33,8 @@ pub struct Replaced {
     pub id: i64,
     /// The id of its drawer.
     pub drawer: String,
+    /// The task it lives in: the one of the first memory replaced.
+    pub task: Option<String>,
     /// Its type.
     pub kind: Kind,
     /// The memories of the caller that it replaced, in order of number.
@@ -46,6 +48,8 @@ pub struct Adopted {
     pub id: i64,
     /// The id of its drawer.
     pub drawer: String,
+    /// The task it lives in: the one of the memory copied.
+    pub task: Option<String>,
     /// Its type.
     pub kind: Kind,
     /// The origin of the copy.
@@ -117,6 +121,7 @@ impl Store {
         let class = chain::class_of(&tx, &first.drawer)?;
         memory::check_may_write(&agent, &first.drawer, &class)?;
         let (drawer, inherited) = (first.drawer.clone(), kind_of(&first.kind)?);
+        let task = first.task.clone();
         let kind = request.kind.unwrap_or(inherited);
         let mut olds: Vec<i64> = Vec::new();
         for row in &rows {
@@ -130,8 +135,8 @@ impl Store {
             )));
         }
         tx.execute(
-            "INSERT INTO memory (drawer, kind, title, body, owner, via, commit_hash) \
-             VALUES (?1, ?2, ?3, ?4, ?5, 'cli', ?6)",
+            "INSERT INTO memory (drawer, kind, title, body, owner, via, commit_hash, task) \
+             VALUES (?1, ?2, ?3, ?4, ?5, 'cli', ?6, ?7)",
             (
                 &drawer,
                 kind.as_str(),
@@ -139,6 +144,7 @@ impl Store {
                 request.body,
                 caller,
                 request.commit,
+                &task,
             ),
         )?;
         let id = tx.last_insert_rowid();
@@ -152,6 +158,7 @@ impl Store {
         Ok(Replaced {
             id,
             drawer,
+            task,
             kind,
             supersedes: olds,
         })
@@ -199,6 +206,7 @@ impl Store {
         Ok(Adopted {
             id,
             drawer: row.drawer.clone(),
+            task: row.task.clone(),
             kind: kind_of(&row.kind)?,
             origin: crate::origin::adopted(&row.owner, row.id),
         })

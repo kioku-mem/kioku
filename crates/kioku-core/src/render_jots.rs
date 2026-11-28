@@ -27,6 +27,9 @@ pub(crate) fn write_jots(out: &mut String, found: &Found, words: &[String], view
             jot.drawer
         )
         .ok();
+        if let Some(task) = &jot.task {
+            write!(out, " | task {task}").ok();
+        }
         if let Some(job) = &jot.job {
             write!(out, " | job {}", escape_line(job)).ok();
         }

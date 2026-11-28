@@ -72,14 +72,15 @@ pub(crate) fn health(parsed: &Parsed) -> Result<Command, Failure> {
 }
 
 pub(crate) fn jot(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&["drawer"], "jot")?;
+    parsed.allow(&["drawer", "task"], "jot")?;
     let [text] = parsed.exactly(1, "jot <text>")? else {
         return Err(Failure::usage(
-            "usage: kioku jot [--drawer <id>] [--] <text>",
+            "usage: kioku jot [--drawer <id>] [--task <task>] [--] <text>",
         ));
     };
     Ok(Command::Jot {
         drawer: parsed.one("drawer")?,
+        task: parsed.one("task")?,
         text: text.clone(),
     })
 }

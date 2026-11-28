@@ -6,7 +6,7 @@ use kioku_core::search;
 use lexopt::{Arg, Parser, ValueExt};
 use std::ffi::OsString;
 
-const WITH_VALUE: [&str; 15] = [
+const WITH_VALUE: [&str; 16] = [
     "owner",
     "kind",
     "drawer",
@@ -22,6 +22,7 @@ const WITH_VALUE: [&str; 15] = [
     "proof",
     "children-to",
     "by",
+    "task",
 ];
 const FLAGS: [&str; 12] = [
     "personal",

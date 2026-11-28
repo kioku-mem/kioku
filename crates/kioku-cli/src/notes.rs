@@ -47,6 +47,8 @@ pub struct SaveRequest<'a> {
     pub kind: Option<&'a str>,
     /// The origin given, if any.
     pub origin: Option<&'a str>,
+    /// The task given, if any.
+    pub task: Option<&'a str>,
     /// The title.
     pub title: &'a str,
 }
@@ -80,6 +82,7 @@ pub fn save(
             body: &body,
             commit: place.commit.as_deref(),
             origin: request.origin,
+            task: request.task,
         },
     )?;
     say(out, &format!("{}\n", saved_line(&saved)))

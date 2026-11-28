@@ -54,6 +54,7 @@ impl Temp {
                 body: "First body",
                 commit: None,
                 origin: None,
+                task: None,
             },
         )?;
         Ok(store)

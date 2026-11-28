@@ -63,13 +63,19 @@ pub fn quote_body(text: &str) -> String {
     out
 }
 
+/// What a line says about the task of what it tells: `task <id>`, or `loose` when there is none.
+fn task_part(task: Option<&String>) -> String {
+    task.map_or_else(|| "loose".to_owned(), |id| format!("task {id}"))
+}
+
 /// The one line that says where a saved memory fell.
 #[must_use]
 pub fn saved_line(saved: &Saved) -> String {
     format!(
-        "saved #{} | drawer {} | loose | kind {}",
+        "saved #{} | drawer {} | {} | kind {}",
         saved.id,
         saved.drawer,
+        task_part(saved.task.as_ref()),
         saved.kind.as_str()
     )
 }
@@ -78,8 +84,10 @@ pub fn saved_line(saved: &Saved) -> String {
 #[must_use]
 pub fn jotted_line(jotted: &Jotted) -> String {
     let mut line = format!(
-        "jotted #{} | drawer {} | loose | unverified",
-        jotted.id, jotted.drawer
+        "jotted #{} | drawer {} | {} | unverified",
+        jotted.id,
+        jotted.drawer,
+        task_part(jotted.task.as_ref())
     );
     if let Some(job) = &jotted.job {
         line.push_str(" | job ");
@@ -98,9 +106,10 @@ pub fn replaced_line(replaced: &Replaced) -> String {
         .collect::<Vec<_>>()
         .join(", ");
     format!(
-        "saved #{} | drawer {} | loose | kind {} | supersedes {numbers}",
+        "saved #{} | drawer {} | {} | kind {} | supersedes {numbers}",
         replaced.id,
         replaced.drawer,
+        task_part(replaced.task.as_ref()),
         replaced.kind.as_str()
     )
 }
@@ -109,9 +118,10 @@ pub fn replaced_line(replaced: &Replaced) -> String {
 #[must_use]
 pub fn adopted_line(adopted: &Adopted) -> String {
     format!(
-        "saved #{} | drawer {} | loose | kind {} | origin {}",
+        "saved #{} | drawer {} | {} | kind {} | origin {}",
         adopted.id,
         adopted.drawer,
+        task_part(adopted.task.as_ref()),
         adopted.kind.as_str(),
         adopted.origin
     )
@@ -174,6 +184,9 @@ pub fn memory_card(memory: &MemoryView, viewer: &str) -> String {
         "memory #{}\nstate: {}\nkind: {}\ndrawer: {}\nowner: {}\nsaved: {}\n",
         memory.id, memory.state, memory.kind, memory.drawer, owner, memory.created_at
     );
+    if let Some(task) = &memory.task {
+        writeln!(out, "task: {task}").ok();
+    }
     if let Some(commit) = &memory.commit_hash {
         writeln!(out, "commit: {commit}").ok();
     }

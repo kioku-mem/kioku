@@ -64,6 +64,24 @@ fn a_house_of_the_previous_piece_gets_memories_in_tasks_and_keeps_what_it_held()
         |row| row.get(0),
     )?;
     assert_eq!(kept, "1122");
+    let jotted = sandbox
+        .kioku(&["jot", "--task", "home-aaaa", "A jot in an old house"])
+        .agent("wil")
+        .run()?;
+    assert_eq!(jotted.code, 0, "{jotted:?}");
+    let saved = sandbox
+        .kioku(&[
+            "save",
+            "--task",
+            "home-bbbb",
+            "--kind",
+            "lesson",
+            "Tiles",
+            "Slate tiles",
+        ])
+        .agent("ana")
+        .run()?;
+    assert_eq!(saved.code, 0, "{saved:?}");
     raw.execute_batch("PRAGMA foreign_keys = ON")?;
     let broken: i64 = raw.query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| {
         r.get(0)

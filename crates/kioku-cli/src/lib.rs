@@ -33,6 +33,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
             drawer,
             kind,
             origin,
+            task,
             title,
             body,
         } => notes::save(
@@ -40,6 +41,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
                 drawer: drawer.as_deref(),
                 kind: kind.as_deref(),
                 origin: origin.as_deref(),
+                task: task.as_deref(),
                 title: &title,
             },
             body,
@@ -67,7 +69,9 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Adopt { number } => replace::adopt(number, out),
         Command::Link { first, second } => replace::link(first, second, out),
         Command::History { number } => replace::history(number, out),
-        Command::Jot { drawer, text } => jot::run(drawer.as_deref(), text, input, out),
+        Command::Jot { drawer, task, text } => {
+            jot::run(drawer.as_deref(), task.as_deref(), text, input, out)
+        }
         Command::Health => health::run(out),
         Command::Task(task) => task_cmds::run(&task, out),
         Command::Search {

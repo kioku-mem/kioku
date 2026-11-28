@@ -7,7 +7,12 @@ use house::{Temp, TestResult};
 use kioku_core::{AgentKind, Class, DrawerChoice, NewJot, Store};
 
 fn jot<'a>(drawer: DrawerChoice<'a>, text: &'a str, job: Option<&'a str>) -> NewJot<'a> {
-    NewJot { drawer, text, job }
+    NewJot {
+        drawer,
+        text,
+        job,
+        task: None,
+    }
 }
 
 fn ready() -> Result<(Temp, Store), Box<dyn std::error::Error>> {

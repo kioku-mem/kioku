@@ -27,7 +27,7 @@ impl Store {
         let letters = i64::try_from(BODY_LETTERS).unwrap_or(i64::MAX);
         let mut statement = self.conn.prepare(
             "SELECT m.id, m.kind, m.drawer, m.owner, m.state, m.created_at, m.title, \
-             substr(m.body, 1, ?6), length(m.body) > ?6 \
+             substr(m.body, 1, ?6), length(m.body) > ?6, m.task \
              FROM memory AS m WHERE m.origin = ?1 \
              AND (CASE ?2 WHEN 1 THEN m.drawer = ?3 \
                   ELSE m.drawer IN (SELECT id FROM drawer WHERE class NOT IN ('personal', 'system')) END) \

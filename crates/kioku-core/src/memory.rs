@@ -6,53 +6,15 @@ use crate::drawer;
 use crate::error::{Error, Result};
 use crate::origin;
 use crate::relations::{self, Step};
+use crate::task_memory;
 use rusqlite::{OptionalExtension, TransactionBehavior};
+
+pub use crate::kind::Kind;
 
 /// The most bytes in a title.
 pub const MAX_TITLE_BYTES: usize = 1_000;
 /// The most bytes in a body.
 pub const MAX_BODY_BYTES: usize = 500_000;
-
-/// The type of a memory.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Kind {
-    /// Work to do or work done.
-    Task,
-    /// Something learned.
-    Lesson,
-    /// A fact worth keeping.
-    Knowledge,
-    /// A choice that was made, and why.
-    Decision,
-}
-
-impl Kind {
-    /// Every type, in the order they are listed to people.
-    pub const ALL: [Kind; 4] = [Self::Task, Self::Lesson, Self::Knowledge, Self::Decision];
-
-    /// The word stored in the database and shown to people.
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Task => "task",
-            Self::Lesson => "lesson",
-            Self::Knowledge => "knowledge",
-            Self::Decision => "decision",
-        }
-    }
-
-    /// Reads a type from its word.
-    #[must_use]
-    pub fn parse(text: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|kind| kind.as_str() == text)
-    }
-
-    /// The list of types, ready to show in a message.
-    #[must_use]
-    pub fn list() -> String {
-        Self::ALL.map(Self::as_str).join(", ")
-    }
-}
 
 /// Where a new memory goes.
 #[derive(Clone, Copy, Debug)]
@@ -78,6 +40,9 @@ pub struct NewMemory<'a> {
     pub commit: Option<&'a str>,
     /// Where it came from: an old-store number (`engram:` and the number), or nothing.
     pub origin: Option<&'a str>,
+    /// The task it lives in, as typed, or nothing for a loose memory. A memory in a task takes the drawer of
+    /// the task.
+    pub task: Option<&'a str>,
 }
 
 /// Where a saved memory fell.
@@ -87,6 +52,8 @@ pub struct Saved {
     pub id: i64,
     /// The id of the drawer.
     pub drawer: String,
+    /// The id of the task it lives in, or `None` when it is loose.
+    pub task: Option<String>,
     /// The type.
     pub kind: Kind,
 }
@@ -102,6 +69,8 @@ pub struct MemoryView {
     pub kind: String,
     /// The id of the drawer.
     pub drawer: String,
+    /// The id of the task it lives in, if it does.
+    pub task: Option<String>,
     /// The agent that owns the memory.
     pub owner: String,
     /// When it was saved, in UTC.
@@ -195,12 +164,7 @@ impl Store {
         if info.kind == AgentKind::Worker {
             return Err(Error::WorkerSave);
         }
-        let id = choose_drawer(&tx, new.drawer)?;
-        let class: String =
-            tx.query_row("SELECT class FROM drawer WHERE id = ?1", [&id], |row| {
-                row.get(0)
-            })?;
-        check_may_write(&info, &id, &class)?;
+        let (id, task) = task_memory::place(&tx, &info, new.drawer, new.task)?;
         if let Some(origin) = origin {
             let held: Option<i64> = tx
                 .query_row(
@@ -216,8 +180,8 @@ impl Store {
             }
         }
         tx.execute(
-            "INSERT INTO memory (drawer, kind, title, body, owner, via, commit_hash, origin) \
-             VALUES (?1, ?2, ?3, ?4, ?5, 'cli', ?6, ?7)",
+            "INSERT INTO memory (drawer, kind, title, body, owner, via, commit_hash, origin, task) \
+             VALUES (?1, ?2, ?3, ?4, ?5, 'cli', ?6, ?7, ?8)",
             (
                 &id,
                 new.kind.as_str(),
@@ -226,6 +190,7 @@ impl Store {
                 caller,
                 new.commit,
                 origin,
+                &task,
             ),
         )?;
         let number = tx.last_insert_rowid();
@@ -233,6 +198,7 @@ impl Store {
         Ok(Saved {
             id: number,
             drawer: id,
+            task,
             kind: new.kind,
         })
     }
@@ -247,7 +213,7 @@ impl Store {
         let found: Option<MemoryView> = self
             .conn
             .query_row(
-                "SELECT id, state, kind, drawer, owner, created_at, commit_hash, title, body, origin \
+                "SELECT id, state, kind, drawer, owner, created_at, commit_hash, title, body, origin, task \
                  FROM memory WHERE id = ?1",
                 [number],
                 |row| {
@@ -262,6 +228,7 @@ impl Store {
                         title: row.get(7)?,
                         body: row.get(8)?,
                         origin: row.get(9)?,
+                        task: row.get(10)?,
                         supersedes: Vec::new(),
                         superseded_by: None,
                         valid_today: None,

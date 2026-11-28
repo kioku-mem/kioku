@@ -16,6 +16,8 @@ pub struct JotHit {
     pub created_at: String,
     /// The id of the drawer.
     pub drawer: String,
+    /// The id of the task it belongs to, if it does.
+    pub task: Option<String>,
     /// The job it belongs to, if it has one.
     pub job: Option<String>,
     /// What it says, as written.
@@ -47,7 +49,7 @@ pub(crate) fn find(
         Searched::Everywhere => (0_i64, ""),
     };
     let mut statement = conn.prepare(concat!(
-        "SELECT j.id, j.author, j.created_at, j.drawer, j.job, j.text ",
+        "SELECT j.id, j.author, j.created_at, j.drawer, j.job, j.text, j.task ",
         matching!(),
         " ORDER BY bm25(jot_fts), j.id DESC LIMIT ?5"
     ))?;
@@ -60,6 +62,7 @@ pub(crate) fn find(
                 drawer: row.get(3)?,
                 job: row.get(4)?,
                 text: row.get(5)?,
+                task: row.get(6)?,
             })
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;

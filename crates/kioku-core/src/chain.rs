@@ -18,7 +18,11 @@ pub(crate) struct Row {
     pub(crate) title: String,
     pub(crate) body: String,
     pub(crate) commit: Option<String>,
+    pub(crate) task: Option<String>,
 }
+
+/// The columns of a memory that `row_from` reads.
+const COLUMNS: &str = "id, owner, state, drawer, kind, title, body, commit_hash, task";
 
 /// The refusal for a number that is not a memory the caller can see.
 pub(crate) fn missing(number: i64) -> Error {
@@ -47,6 +51,7 @@ fn row_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<Row> {
         title: row.get(5)?,
         body: row.get(6)?,
         commit: row.get(7)?,
+        task: row.get(8)?,
     })
 }
 
@@ -54,7 +59,7 @@ fn row_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<Row> {
 pub(crate) fn find(conn: &Connection, agent: &AgentInfo, number: i64) -> Result<Row> {
     let found = conn
         .query_row(
-            "SELECT id, owner, state, drawer, kind, title, body, commit_hash FROM memory WHERE id = ?1",
+            &format!("SELECT {COLUMNS} FROM memory WHERE id = ?1"),
             [number],
             row_from,
         )
@@ -67,7 +72,7 @@ pub(crate) fn find(conn: &Connection, agent: &AgentInfo, number: i64) -> Result<
 /// Reads a memory with no regard to who is asking.
 pub(crate) fn find_any(conn: &Connection, number: i64) -> Result<Row> {
     conn.query_row(
-        "SELECT id, owner, state, drawer, kind, title, body, commit_hash FROM memory WHERE id = ?1",
+        &format!("SELECT {COLUMNS} FROM memory WHERE id = ?1"),
         [number],
         row_from,
     )
@@ -122,11 +127,11 @@ pub(crate) fn copy_of(conn: &Connection, caller: &str, source: &Row) -> Result<O
         .optional()?)
 }
 
-/// Copies `source` to `caller`, with the origin that says whose it was.
+/// Copies `source` to `caller`, with the origin that says whose it was. The copy lives in the task of the source.
 pub(crate) fn make_copy(conn: &Connection, caller: &str, source: &Row) -> Result<i64> {
     conn.execute(
-        "INSERT INTO memory (drawer, kind, title, body, owner, via, commit_hash, origin) \
-         VALUES (?1, ?2, ?3, ?4, ?5, 'cli', ?6, ?7)",
+        "INSERT INTO memory (drawer, kind, title, body, owner, via, commit_hash, origin, task) \
+         VALUES (?1, ?2, ?3, ?4, ?5, 'cli', ?6, ?7, ?8)",
         (
             &source.drawer,
             &source.kind,
@@ -135,6 +140,7 @@ pub(crate) fn make_copy(conn: &Connection, caller: &str, source: &Row) -> Result
             caller,
             &source.commit,
             origin::adopted(&source.owner, source.id),
+            &source.task,
         ),
     )?;
     Ok(conn.last_insert_rowid())
