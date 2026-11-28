@@ -84,6 +84,8 @@ pub enum Command {
     Task(TaskCommand),
     /// Say or change the splitter of the search index.
     Tokenizer { value: Option<String> },
+    /// Say or change the language of the house.
+    Language { value: Option<String> },
 }
 
 fn save_command(parsed: &Parsed) -> Result<Command, Failure> {
