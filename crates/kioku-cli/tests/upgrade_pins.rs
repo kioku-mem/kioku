@@ -11,7 +11,8 @@ const EVENTS: &str = "SELECT group_concat(id || '|' || at || '|' || agent || '|'
 
 // task_opened_event is left out: it belongs to the table task, which a later migration rebuilds, and it comes back
 // there in its own place among the triggers of that table (the tests of the rebuild compare them one by one).
-const WRITERS: &str = "SELECT group_concat(name, ',') FROM (SELECT name FROM sqlite_schema WHERE type = 'trigger' AND sql LIKE '%INTO event%' AND name NOT IN ('pin_event', 'task_stuck_applies', 'task_move_applies', 'task_after_applies', 'task_after_drop_applies', 'task_opened_event') ORDER BY rowid)";
+// relocation_event is left out: it is new, from the migration of the relocations.
+const WRITERS: &str = "SELECT group_concat(name, ',') FROM (SELECT name FROM sqlite_schema WHERE type = 'trigger' AND sql LIKE '%INTO event%' AND name NOT IN ('pin_event', 'task_stuck_applies', 'task_move_applies', 'task_after_applies', 'task_after_drop_applies', 'task_opened_event', 'relocation_event') ORDER BY rowid)";
 
 fn house_with_history(sandbox: &Sandbox) -> TestResult {
     std::fs::create_dir_all(sandbox.house().join(".kioku"))?;

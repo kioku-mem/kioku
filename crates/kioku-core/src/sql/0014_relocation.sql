@@ -176,18 +176,28 @@ BEGIN
     UPDATE task_fts SET title = NEW.title, why = NEW.why WHERE task = NEW.id;
 END;
 
+-- The drawer of a task changes only with the row of a relocation that says so: the newest row, for this task, from
+-- the drawer it lives in to the drawer it goes to.
 CREATE TRIGGER task_keep BEFORE UPDATE ON task
 WHEN OLD.uid LIKE '%-%'
     AND (
         NEW.id IS NOT OLD.id
         OR NEW.uid IS NOT OLD.uid
-        OR NEW.drawer IS NOT OLD.drawer
+        OR (
+            NEW.drawer IS NOT OLD.drawer
+            AND NOT EXISTS (
+                SELECT 1 FROM relocation_row AS r
+                WHERE r.id = (SELECT max(id) FROM relocation_row)
+                    AND r.kind = 'task' AND r.item = OLD.id
+                    AND r.from_drawer = OLD.drawer AND r.to_drawer = NEW.drawer
+            )
+        )
         OR NEW.created_by IS NOT OLD.created_by
         OR NEW.created_at IS NOT OLD.created_at
         OR NEW.debt IS NOT OLD.debt
     )
 BEGIN
-    SELECT RAISE(ABORT, 'a task keeps its drawer, author and date');
+    SELECT RAISE(ABORT, 'a task keeps its drawer, author and date; its drawer changes only through kioku admin relocate');
 END;
 
 CREATE TRIGGER task_text_by_edits BEFORE UPDATE ON task
@@ -468,4 +478,235 @@ WHEN NEW.action = 'asked'
     AND EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent AND kind <> 'worker' AND personal = 0)
 BEGIN
     SELECT RAISE(ABORT, 'only the owner and the agents the owner allowed write in the personal drawer');
+END;
+
+-- The relocations. One row for each relocation of a tree of tasks (the task it starts from, the owner that does it and
+-- the drawer it goes to), and the return of a relocation is another row that says which one it undoes. A row for each
+-- task, memory and jot that changed drawer says where it was and where it went; the database applies it.
+CREATE TABLE relocation (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task TEXT NOT NULL REFERENCES task (id),
+    agent TEXT NOT NULL REFERENCES agent (name),
+    to_drawer TEXT NOT NULL REFERENCES drawer (id),
+    undo_of INTEGER REFERENCES relocation (id),
+    at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+        CONSTRAINT relocation_date_has_a_form CHECK (
+            at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'
+        )
+) STRICT;
+
+-- A relocation is undone once.
+CREATE UNIQUE INDEX relocation_undone_once ON relocation (undo_of) WHERE undo_of IS NOT NULL;
+
+CREATE TABLE relocation_row (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    relocation INTEGER NOT NULL REFERENCES relocation (id),
+    kind TEXT NOT NULL CHECK (kind IN ('task', 'memory', 'jot')),
+    item TEXT NOT NULL,
+    from_drawer TEXT NOT NULL REFERENCES drawer (id),
+    to_drawer TEXT NOT NULL REFERENCES drawer (id),
+    CONSTRAINT relocation_row_changes_drawer CHECK (from_drawer <> to_drawer),
+    UNIQUE (relocation, kind, item)
+) STRICT;
+
+CREATE INDEX relocation_row_item ON relocation_row (kind, item);
+
+-- Who may relocate, and what: the owner, a task of work (not an idea and not the parent of the ideas), outside the
+-- personal drawer on both sides, to a drawer other than the one it lives in. The return of a relocation is never
+-- undone. SQLite runs first the trigger that was made last, so the owner is asked first.
+CREATE TRIGGER relocation_undoes_a_relocation BEFORE INSERT ON relocation
+WHEN NEW.undo_of IS NOT NULL AND (SELECT undo_of FROM relocation WHERE id = NEW.undo_of) IS NOT NULL
+BEGIN
+    SELECT RAISE(ABORT, 'a relocation that undoes another is not undone: undo');
+END;
+
+CREATE TRIGGER relocation_not_an_idea BEFORE INSERT ON relocation
+WHEN (SELECT idea FROM task WHERE id = NEW.task) <> 0
+BEGIN
+    SELECT RAISE(ABORT, 'an idea and the parent of the ideas are not relocated');
+END;
+
+CREATE TRIGGER relocation_not_personal BEFORE INSERT ON relocation
+WHEN (SELECT class FROM drawer WHERE id = NEW.to_drawer) = 'personal'
+    OR (SELECT d.class FROM task AS t JOIN drawer AS d ON d.id = t.drawer WHERE t.id = NEW.task) = 'personal'
+BEGIN
+    SELECT RAISE(ABORT, 'the personal drawer is not mixed with the others: a personal task is not relocated and nothing is relocated to it');
+END;
+
+CREATE TRIGGER relocation_to_another_drawer BEFORE INSERT ON relocation
+WHEN NEW.to_drawer IS (SELECT drawer FROM task WHERE id = NEW.task)
+BEGIN
+    SELECT RAISE(ABORT, 'the task already lives in that drawer: relocate it to another one');
+END;
+
+CREATE TRIGGER relocation_by_the_owner BEFORE INSERT ON relocation
+WHEN NOT EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent AND kind = 'owner')
+BEGIN
+    SELECT RAISE(ABORT, 'only the owner relocates a tree of tasks: kioku admin relocate is for the owner');
+END;
+
+-- A relocation says so in the history of the task it starts from, from the drawer the task lives in before its rows
+-- are applied.
+CREATE TRIGGER relocation_event AFTER INSERT ON relocation
+BEGIN
+    INSERT INTO event (agent, action, task, detail)
+    SELECT NEW.agent, 'relocated', NEW.task,
+        'from ' || t.drawer || ' to ' || NEW.to_drawer || ' | '
+        || CASE WHEN NEW.undo_of IS NULL THEN 'relocation #' || NEW.id ELSE 'undo of #' || NEW.undo_of END
+    FROM task AS t WHERE t.id = NEW.task;
+END;
+
+CREATE TRIGGER relocation_keep BEFORE UPDATE ON relocation
+BEGIN
+    SELECT RAISE(ABORT, 'a relocation cannot be changed');
+END;
+
+CREATE TRIGGER relocation_keep_delete BEFORE DELETE ON relocation
+BEGIN
+    SELECT RAISE(ABORT, 'a relocation cannot be deleted');
+END;
+
+-- A row is added to the newest relocation only, says where the thing is and the drawer the relocation goes to, and
+-- is not a task that an agent holds (an agent holds one active task in each drawer; a relocation does not break it).
+CREATE TRIGGER relocation_row_task_is_free BEFORE INSERT ON relocation_row
+WHEN NEW.kind = 'task' AND (SELECT state FROM task WHERE id = NEW.item) IN ('active', 'parked')
+BEGIN
+    SELECT RAISE(ABORT, 'a task that an agent holds is not relocated: held by ' || (SELECT holder FROM task WHERE id = NEW.item));
+END;
+
+CREATE TRIGGER relocation_row_where_it_is BEFORE INSERT ON relocation_row
+WHEN NEW.from_drawer IS NOT CASE NEW.kind
+        WHEN 'task' THEN (SELECT drawer FROM task WHERE id = NEW.item)
+        WHEN 'memory' THEN (SELECT drawer FROM memory WHERE id = CAST(NEW.item AS INTEGER))
+        ELSE (SELECT drawer FROM jot WHERE id = CAST(NEW.item AS INTEGER))
+    END
+    OR NEW.to_drawer IS NOT (SELECT to_drawer FROM relocation WHERE id = NEW.relocation)
+BEGIN
+    SELECT RAISE(ABORT, 'a row of a relocation says where the thing is and goes to the drawer of the relocation');
+END;
+
+CREATE TRIGGER relocation_row_of_the_newest BEFORE INSERT ON relocation_row
+WHEN NEW.relocation IS NOT (SELECT max(id) FROM relocation)
+BEGIN
+    SELECT RAISE(ABORT, 'a row is added only to the newest relocation');
+END;
+
+-- The row is applied: the task, the memory or the jot goes to its new drawer.
+CREATE TRIGGER relocation_row_applies AFTER INSERT ON relocation_row
+BEGIN
+    UPDATE task SET drawer = NEW.to_drawer WHERE NEW.kind = 'task' AND id = NEW.item;
+    UPDATE memory SET drawer = NEW.to_drawer WHERE NEW.kind = 'memory' AND id = CAST(NEW.item AS INTEGER);
+    UPDATE jot SET drawer = NEW.to_drawer WHERE NEW.kind = 'jot' AND id = CAST(NEW.item AS INTEGER);
+END;
+
+CREATE TRIGGER relocation_row_keep BEFORE UPDATE ON relocation_row
+BEGIN
+    SELECT RAISE(ABORT, 'a row of a relocation cannot be changed');
+END;
+
+CREATE TRIGGER relocation_row_keep_delete BEFORE DELETE ON relocation_row
+BEGIN
+    SELECT RAISE(ABORT, 'a row of a relocation cannot be deleted');
+END;
+
+-- A memory and a jot change drawer only with the row of a relocation, like a task. The rule that keeps a memory whole
+-- is made again with the exception, after the one about its task, where it was. The rules about a jot are made again
+-- in the order they had, so that they answer in the same order: the one that keeps a jot whole was the first.
+DROP TRIGGER memory_keep;
+
+CREATE TRIGGER memory_keep BEFORE UPDATE ON memory
+WHEN OLD.uid LIKE '%-%'
+    AND NEW.task IS OLD.task
+    AND NOT (
+        OLD.state = 'current'
+        AND NEW.state = 'superseded'
+        AND EXISTS (SELECT 1 FROM supersession WHERE old = OLD.id)
+        AND NEW.id IS OLD.id
+        AND NEW.uid IS OLD.uid
+        AND NEW.drawer IS OLD.drawer
+        AND NEW.kind IS OLD.kind
+        AND NEW.title IS OLD.title
+        AND NEW.body IS OLD.body
+        AND NEW.owner IS OLD.owner
+        AND NEW.created_at IS OLD.created_at
+        AND NEW.origin IS OLD.origin
+        AND NEW.via IS OLD.via
+        AND NEW.commit_hash IS OLD.commit_hash
+    )
+    AND NOT (
+        NEW.drawer IS NOT OLD.drawer
+        AND EXISTS (
+            SELECT 1 FROM relocation_row AS r
+            WHERE r.id = (SELECT max(id) FROM relocation_row)
+                AND r.kind = 'memory' AND r.item = CAST(OLD.id AS TEXT)
+                AND r.from_drawer = OLD.drawer AND r.to_drawer = NEW.drawer
+        )
+        AND NEW.id IS OLD.id
+        AND NEW.uid IS OLD.uid
+        AND NEW.kind IS OLD.kind
+        AND NEW.title IS OLD.title
+        AND NEW.body IS OLD.body
+        AND NEW.state IS OLD.state
+        AND NEW.owner IS OLD.owner
+        AND NEW.created_at IS OLD.created_at
+        AND NEW.origin IS OLD.origin
+        AND NEW.via IS OLD.via
+        AND NEW.commit_hash IS OLD.commit_hash
+    )
+BEGIN
+    SELECT RAISE(ABORT, 'a memory cannot be changed; its drawer changes only through kioku admin relocate');
+END;
+
+DROP TRIGGER jot_task_keep;
+DROP TRIGGER jot_review_by;
+DROP TRIGGER jot_review_to;
+DROP TRIGGER jot_review_once;
+DROP TRIGGER jot_keep;
+
+CREATE TRIGGER jot_keep BEFORE UPDATE ON jot
+WHEN NEW.id IS NOT OLD.id
+    OR (
+        NEW.drawer IS NOT OLD.drawer
+        AND NOT EXISTS (
+            SELECT 1 FROM relocation_row AS r
+            WHERE r.id = (SELECT max(id) FROM relocation_row)
+                AND r.kind = 'jot' AND r.item = CAST(OLD.id AS TEXT)
+                AND r.from_drawer = OLD.drawer AND r.to_drawer = NEW.drawer
+        )
+    )
+    OR NEW.author IS NOT OLD.author
+    OR NEW.text IS NOT OLD.text
+    OR NEW.job IS NOT OLD.job
+    OR NEW.created_at IS NOT OLD.created_at
+BEGIN
+    SELECT RAISE(ABORT, 'a jot cannot be changed, only reviewed; its drawer changes only through kioku admin relocate');
+END;
+
+CREATE TRIGGER jot_review_once BEFORE UPDATE ON jot
+WHEN OLD.state <> 'unverified'
+    AND (NEW.state IS NOT OLD.state OR NEW.reviewed_by IS NOT OLD.reviewed_by)
+BEGIN
+    SELECT RAISE(ABORT, 'a reviewed jot cannot change again');
+END;
+
+CREATE TRIGGER jot_review_to BEFORE UPDATE ON jot
+WHEN OLD.state = 'unverified'
+    AND NEW.state NOT IN ('accepted', 'discarded')
+    AND (NEW.state IS NOT OLD.state OR NEW.reviewed_by IS NOT OLD.reviewed_by)
+BEGIN
+    SELECT RAISE(ABORT, 'a jot is reviewed from unverified to accepted or discarded, and no other way');
+END;
+
+CREATE TRIGGER jot_review_by BEFORE UPDATE ON jot
+WHEN OLD.state = 'unverified'
+    AND NEW.state IN ('accepted', 'discarded')
+    AND NOT EXISTS (SELECT 1 FROM agent WHERE name = NEW.reviewed_by AND kind <> 'worker')
+BEGIN
+    SELECT RAISE(ABORT, 'a jot is reviewed by an agent that exists and is not a worker');
+END;
+
+CREATE TRIGGER jot_task_keep BEFORE UPDATE ON jot
+WHEN NEW.task IS NOT OLD.task
+BEGIN
+    SELECT RAISE(ABORT, 'the task of a jot cannot change');
 END;

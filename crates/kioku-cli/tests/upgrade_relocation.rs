@@ -15,7 +15,7 @@ const TASKS: &str = "SELECT group_concat(id || '|' || uid || '|' || drawer || '|
 /// The triggers that the migration makes new in a table that it rebuilds, and that are not in the old list.
 const NEW_TRIGGERS: [&str; 1] = ["task_id_has_a_form"];
 /// The triggers whose text the migration changes and whose name and place it keeps.
-const CHANGED_TRIGGERS: [&str; 0] = [];
+const CHANGED_TRIGGERS: [&str; 3] = ["task_keep", "memory_keep", "jot_keep"];
 
 /// The triggers of task as they come after the migration: the new one first, then the 25 old ones in their order.
 const TASK_TRIGGERS: [&str; 26] = [
@@ -115,6 +115,21 @@ fn schema(conn: &Connection) -> Result<Vec<Entry>, Box<dyn std::error::Error>> {
     Ok(rows)
 }
 
+/// What a trigger answers to: its table and its moment, or the table of an index.
+fn group(entry: &Entry) -> String {
+    let (kind, _, table, text) = entry;
+    if kind == "index" {
+        return format!("index on {table}");
+    }
+    let moment: Vec<&str> = text
+        .split_whitespace()
+        .skip(3)
+        .filter(|word| ["BEFORE", "AFTER", "INSERT", "UPDATE", "DELETE"].contains(word))
+        .take(2)
+        .collect();
+    format!("trigger {} on {table}", moment.join(" "))
+}
+
 fn names(rows: &[Entry], kind: &str, table: &str) -> Vec<String> {
     rows.iter()
         .filter(|(k, _, t, _)| k == kind && t == table)
@@ -208,33 +223,32 @@ fn every_trigger_and_index_keeps_its_text_and_its_order() -> TestResult {
         names(&after, "index", "event"),
         ["event_memory", "event_task"]
     );
-    // every old trigger and index is there, in the same order within its table, with the same text unless it is one of
-    // the changed ones; the ones the migration makes new are not in the old list. The order that counts is the one of
-    // the triggers of a table, because they are the ones that answer one after another.
-    let mut tables: Vec<(String, String)> = before
-        .iter()
-        .map(|(kind, _, table, _)| (kind.clone(), table.clone()))
-        .collect();
-    tables.sort();
-    tables.dedup();
-    for (kind, table) in tables {
+    // every old trigger and index is there, with the same text unless it is one of the changed ones, and the triggers
+    // that run at the same moment of the same table (before or after an insert, an update or a delete) keep the order
+    // in which they answer. The ones the migration makes new are not in the old list.
+    let mut groups: Vec<String> = before.iter().map(group).collect();
+    groups.sort();
+    groups.dedup();
+    for wanted in groups {
         let old: Vec<_> = before
             .iter()
-            .filter(|(k, _, t, _)| *k == kind && *t == table)
+            .filter(|entry| group(entry) == wanted)
             .collect();
         let kept: Vec<_> = after
             .iter()
-            .filter(|(k, name, t, _)| {
-                *k == kind && *t == table && !NEW_TRIGGERS.contains(&name.as_str())
-            })
+            .filter(|entry| group(entry) == wanted && !NEW_TRIGGERS.contains(&entry.1.as_str()))
             .collect();
-        assert_eq!(old.len(), kept.len(), "the same {kind}s remain on {table}");
+        let old_names: Vec<_> = old.iter().map(|entry| entry.1.as_str()).collect();
+        let kept_names: Vec<_> = kept.iter().map(|entry| entry.1.as_str()).collect();
+        assert_eq!(old_names, kept_names, "the order of {wanted} changed");
         for (before_row, after_row) in old.iter().zip(&kept) {
-            assert_eq!(
-                before_row.1, after_row.1,
-                "the order of the {kind}s of {table} changed"
-            );
-            if !CHANGED_TRIGGERS.contains(&before_row.1.as_str()) {
+            if CHANGED_TRIGGERS.contains(&before_row.1.as_str()) {
+                assert!(
+                    after_row.3.contains("kioku admin relocate"),
+                    "{} names the way",
+                    before_row.1
+                );
+            } else {
                 assert_eq!(
                     before_row.3, after_row.3,
                     "the text of {} changed",
