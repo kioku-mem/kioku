@@ -1,26 +1,26 @@
 //! Closing a task as done stops once, without writing anything, when what it keeps names a live step of its own work
-//! that is older than it; the answers (`--also`, `--keep`, `--keep-all`) let it close, and `--also` closes the step
-//! together with the task.
+//! that is older than it, or when such a step talks about the same as the task; the answers (`--also`, `--keep`,
+//! `--keep-all`) let it close, and `--also` closes the step together with the task.
 
 use crate::agent::AgentInfo;
 use crate::error::{Error, Result};
 use crate::render::escape_line;
 use crate::task::{self, Step, TaskRow};
 use crate::task_close::CloseTask;
+use crate::task_close_alike::{Closing, Verdict, rank, verdict};
+use crate::task_close_stop::{Ask, stop};
 use rusqlite::Connection;
-use std::fmt::Write as _;
 use std::path::Path;
 
-/// The most steps the stop names; the others are counted.
-const MOST_LINES: usize = 3;
-
 /// A live task of the work that is not the task being closed, nor above it, nor below it.
-struct Candidate {
-    id: String,
-    born: i64,
-    state: String,
-    title: String,
-    holder: Option<String>,
+pub(crate) struct Candidate {
+    pub(crate) id: String,
+    pub(crate) born: i64,
+    pub(crate) state: String,
+    pub(crate) title: String,
+    pub(crate) holder: Option<String>,
+    /// What it says about itself: its title, short name, why and description.
+    pub(crate) text: String,
 }
 
 /// What the closing goes on with once it is answered: the steps that close together with the task.
@@ -59,7 +59,9 @@ fn pool_of(conn: &Connection, row: &TaskRow) -> Result<(i64, Vec<Candidate>)> {
          tree (id) AS ( \
              SELECT t.id FROM task AS t WHERE t.parent IS NULL AND t.id IN (SELECT id FROM above) \
              UNION SELECT t.id FROM task AS t JOIN tree ON t.parent = tree.id) \
-         SELECT t.id, t.rowid, t.state, t.title, t.holder FROM task AS t \
+         SELECT t.id, t.rowid, t.state, t.title, t.holder, \
+                t.title || char(10) || coalesce(t.name, '') || char(10) || t.why || char(10) || coalesce(t.description, '') \
+         FROM task AS t \
          WHERE t.id IN (SELECT id FROM tree) AND t.id NOT IN (SELECT id FROM above) \
            AND t.id NOT IN (SELECT id FROM below) AND t.state <> 'closed' ORDER BY t.rowid",
     )?;
@@ -71,6 +73,7 @@ fn pool_of(conn: &Connection, row: &TaskRow) -> Result<(i64, Vec<Candidate>)> {
                 state: found.get(2)?,
                 title: found.get(3)?,
                 holder: found.get(4)?,
+                text: found.get(5)?,
             })
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -137,52 +140,13 @@ fn answered(
     Ok(rows)
 }
 
-fn describe(candidate: &Candidate) -> String {
-    let mut text = format!(
-        "{} | {} | {}",
-        candidate.id,
-        candidate.state,
-        escape_line(&candidate.title)
-    );
-    if let Some(holder) = &candidate.holder {
-        write!(text, " | held by {}", escape_line(holder)).ok();
-    }
-    text
-}
-
-/// The words of the stop: what was not closed, the steps to answer for, the ones shown beside them, how many more the
-/// work has and how to answer.
-fn stop(row: &TaskRow, asks: &[(&Candidate, String)], sees: &[&Candidate]) -> String {
-    let mut text = format!(
-        "not closed {} | {} | it names live steps of its work; nothing was written\n",
-        row.id,
-        escape_line(&row.title)
-    );
-    let mut shown = 0_usize;
-    for (candidate, source) in asks.iter().take(MOST_LINES) {
-        writeln!(text, "ask {} | named in {source}", describe(candidate)).ok();
-        shown = shown.saturating_add(1);
-    }
-    for candidate in sees.iter().take(MOST_LINES.saturating_sub(shown)) {
-        writeln!(text, "see {}", describe(candidate)).ok();
-        shown = shown.saturating_add(1);
-    }
-    let more = asks.len().saturating_add(sees.len()).saturating_sub(shown);
-    if more > 0 {
-        writeln!(text, "{more} more in the work").ok();
-    }
-    text.push_str(
-        "answer for each ask line in the same command: --also <step> closes it too, with the same proof; --keep <step> leaves it alive; --keep-all leaves every step alive",
-    );
-    text
-}
-
 /// Decides what closing `row` goes on with. It checks the answers, stops when an older step of the work that the closing
-/// names is not answered, and checks the steps that close together with the task.
+/// names or that talks about the same is not answered, and checks the steps that close together with the task.
 ///
 /// # Errors
 /// Returns a usage error for an answer that does not point at a live task of the work or for answers given while
-/// abandoning, the stop itself when an older step is not answered, and a refusal when a step that would close together
+/// abandoning, the stop itself when an older step is not answered, a refusal when the language of the house is not one
+/// the program knows and there is an older step to compare, and a refusal when a step that would close together
 /// with the task is held by another agent, has live children, is in a drawer the caller may not write in, or has a commit
 /// that does not exist.
 pub(crate) fn plan(
@@ -216,15 +180,37 @@ pub(crate) fn plan(
     }
     let is_answered =
         |id: &str| close.keep_all || also.iter().chain(keep.iter()).any(|one| one.id == id);
-    let mut asks: Vec<(&Candidate, String)> = Vec::new();
+    let pending: Vec<&Candidate> = pool.iter().filter(|one| !is_answered(&one.id)).collect();
+    let closing = if pending.iter().any(|one| one.born < born) {
+        Some(Closing::read(conn, row, close)?)
+    } else {
+        None
+    };
+    let mut asks: Vec<Ask<'_>> = Vec::new();
     let mut sees: Vec<&Candidate> = Vec::new();
-    for candidate in pool.iter().filter(|one| !is_answered(&one.id)) {
-        match named_by(conn, row, close, &candidate.id)? {
-            Some(source) if candidate.born < born => asks.push((candidate, source)),
-            _ => sees.push(candidate),
+    for candidate in pending {
+        let older = candidate.born < born;
+        let named = if older {
+            named_by(conn, row, close, &candidate.id)?
+        } else {
+            None
+        };
+        let alike = closing
+            .as_ref()
+            .filter(|_| older)
+            .and_then(|closing| closing.likeness(&candidate.text));
+        match verdict(older, named, alike) {
+            Verdict::Ask(why) => asks.push(Ask { candidate, why }),
+            Verdict::See => sees.push(candidate),
         }
     }
     if !asks.is_empty() {
+        asks.sort_by(|one, other| {
+            rank(
+                (&one.why, one.candidate.born),
+                (&other.why, other.candidate.born),
+            )
+        });
         return Err(Error::Asked(stop(row, &asks, &sees)));
     }
     let (home, proof) = where_to;

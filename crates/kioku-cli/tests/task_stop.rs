@@ -1,5 +1,6 @@
 //! Closing a task as done stops once, without writing anything and with code 4, when what the task keeps names an
-//! older live step of its own work by its id; `--also`, `--keep` and `--keep-all` answer.
+//! older live step of its own work by its id (steps that talk about the same are in `task_alike`);
+//! `--also`, `--keep` and `--keep-all` answer.
 
 #[path = "support/harness.rs"]
 mod harness;
@@ -21,7 +22,9 @@ struct Work {
 }
 
 fn open(sandbox: &Sandbox, parent: Option<&str>, title: &str) -> Failing<String> {
-    let mut args = vec!["open", "--why", "x"];
+    // each task says a word of its own, so that none of them talks about the same as another
+    let why = format!("w{title}");
+    let mut args = vec!["open", "--why", &why];
     if let Some(parent) = parent {
         args.extend(["--parent", parent]);
     }
