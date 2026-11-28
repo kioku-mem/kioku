@@ -94,6 +94,11 @@ pub enum Command {
     },
     /// List the drawers with their alive work.
     ListDrawers,
+    /// Write or show the description of a drawer.
+    Describe {
+        drawer: Option<String>,
+        text: Option<String>,
+    },
     /// Something about a task.
     Task(TaskCommand),
     /// Say or change the splitter of the search index.
@@ -172,6 +177,23 @@ fn drawers_command(parsed: &Parsed) -> Result<Command, Failure> {
     Ok(Command::ListDrawers)
 }
 
+fn describe_command(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&["drawer"], "describe")?;
+    let text = match parsed.words.get(1..).unwrap_or_default() {
+        [] => None,
+        [text] => Some(text.clone()),
+        _ => {
+            return Err(Failure::usage(
+                "usage: kioku describe [--drawer <id>] [<text>]: the text is one argument, between quotes",
+            ));
+        }
+    };
+    Ok(Command::Describe {
+        drawer: parsed.one("drawer")?,
+        text,
+    })
+}
+
 /// Reads the command line (without the program name) into a command.
 ///
 /// # Errors
@@ -201,6 +223,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("close") => task_args::close(&parsed),
         Some("reopen") => task_args::reopen(&parsed),
         Some("edit") => task_edit_args::edit(&parsed),
+        Some("describe") => describe_command(&parsed),
         Some("list") if parsed.flag("drawers") => drawers_command(&parsed),
         Some("list") => task_args::list(&parsed),
         Some(other) => Err(Failure::usage(format!(

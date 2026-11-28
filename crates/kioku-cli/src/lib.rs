@@ -3,6 +3,7 @@
 mod admin;
 mod admin_args;
 mod args;
+mod describe;
 mod failure;
 mod health;
 mod jot;
@@ -77,6 +78,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Health => health::run(out),
         Command::Task(task) => task_cmds::run(&task, out),
         Command::ListDrawers => list_drawers::run(out),
+        Command::Describe { drawer, text } => describe::run(drawer.as_deref(), text, input, out),
         Command::Search {
             drawer,
             all,

@@ -1,8 +1,9 @@
 //! Showing the drawers with their work. What people wrote is data: it comes out with its control characters
 //! escaped.
 
+use crate::drawer_describe::Description;
 use crate::drawer_work::DrawerWork;
-use crate::render::escape_line;
+use crate::render::{escape_line, quote_body};
 use crate::render_task::task_line;
 use std::fmt::Write as _;
 
@@ -37,4 +38,29 @@ pub fn drawers_report(work: &[DrawerWork]) -> String {
         }
     }
     text
+}
+
+/// What a drawer says about itself: who wrote it and when, and each line quoted; or that it has nothing and how
+/// to write it.
+#[must_use]
+pub fn description_report(description: &Description) -> String {
+    let (Some(text), Some(by)) = (&description.text, &description.by) else {
+        return format!(
+            "drawer {} | not described\nto write one: kioku describe --drawer {} '<up to 3 short lines>'\n",
+            description.drawer, description.drawer
+        );
+    };
+    let day: String = description
+        .at
+        .as_deref()
+        .unwrap_or_default()
+        .chars()
+        .take(10)
+        .collect();
+    format!(
+        "drawer {} | described by {} | {day}\n{}",
+        description.drawer,
+        escape_line(by),
+        quote_body(text)
+    )
 }
