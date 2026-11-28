@@ -831,7 +831,10 @@ words and undoes it all in a transaction that is never committed, so no row, eve
 - A worker only reads, and that is not a failure: `kioku ok | read only | memories ... | current ... | jots ...`.
 - `kioku fails | write | <cause>` or `kioku fails | search | <cause>` with status 1; for example when another writer
   holds the turn for longer than the wait. A caller the house does not know gives `kioku fails | agent | <cause>`.
-- `kioku unreachable | <cause>` with status 3 when there is no house or the file is not a database or is damaged.
+- `kioku unreachable | <cause> | <way>` with status 3 when there is no house or the file is not a database or is damaged.
+  The cause is the one of before and may carry ` | ` itself when it names a path, so read the line by its first part and
+  its last. The last part is always the same text: it says to look at `KIOKU_HOME` and, if that does not help, to tell
+  the owner of the house. `kioku brief` says the same line through the same function, and nothing is written.
 
 ### What a refusal says
 
