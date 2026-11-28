@@ -409,3 +409,216 @@ CREATE TRIGGER task_move_keep_delete BEFORE DELETE ON task_move
 BEGIN
     SELECT RAISE(ABORT, 'a task move cannot be deleted');
 END;
+
+-- One order: a task goes after another one, as the agent says. The reason is there when the order is put by an edit
+-- and is empty when the task was opened with it. An order is said once.
+CREATE TABLE task_after (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task TEXT NOT NULL REFERENCES task (id),
+    earlier TEXT NOT NULL REFERENCES task (id),
+    agent TEXT NOT NULL REFERENCES agent (name),
+    reason TEXT
+        CONSTRAINT task_after_reason_is_given CHECK (reason IS NULL OR trim(reason, ' ' || char(9, 10, 11, 12, 13)) <> ''),
+    at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+        CONSTRAINT task_after_date_has_a_form CHECK (
+            at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'
+        ),
+    CONSTRAINT task_after_is_said_once UNIQUE (task, earlier)
+) STRICT;
+
+CREATE INDEX task_after_earlier ON task_after (earlier);
+
+-- One order taken away: the task, the earlier task it stops going after, who does it and why. The row stays; the order
+-- it takes away leaves the table of orders.
+CREATE TABLE task_after_drop (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task TEXT NOT NULL REFERENCES task (id),
+    earlier TEXT NOT NULL REFERENCES task (id),
+    agent TEXT NOT NULL REFERENCES agent (name),
+    reason TEXT NOT NULL,
+    at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+        CONSTRAINT task_after_drop_date_has_a_form CHECK (
+            at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'
+        )
+) STRICT;
+
+CREATE INDEX task_after_drop_task ON task_after_drop (task);
+
+-- An order is put by an agent that exists and is not a worker, between two tasks that exist, on a task that may be put
+-- in order. Each rule holds in a case of its own, so that the message always says the same cause.
+CREATE TRIGGER task_after_known_task BEFORE INSERT ON task_after
+WHEN NOT EXISTS (SELECT 1 FROM task WHERE id = NEW.task)
+BEGIN
+    SELECT RAISE(ABORT, 'unknown task');
+END;
+
+CREATE TRIGGER task_after_known_earlier BEFORE INSERT ON task_after
+WHEN NOT EXISTS (SELECT 1 FROM task WHERE id = NEW.earlier)
+BEGIN
+    SELECT RAISE(ABORT, 'unknown earlier task');
+END;
+
+CREATE TRIGGER task_after_known_agent BEFORE INSERT ON task_after
+WHEN NOT EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent)
+BEGIN
+    SELECT RAISE(ABORT, 'unknown agent');
+END;
+
+CREATE TRIGGER task_after_not_by_a_worker BEFORE INSERT ON task_after
+WHEN EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent AND kind = 'worker')
+BEGIN
+    SELECT RAISE(ABORT, 'a worker cannot put tasks in order; it leaves a jot instead');
+END;
+
+CREATE TRIGGER task_after_not_itself BEFORE INSERT ON task_after
+WHEN NEW.task = NEW.earlier
+BEGIN
+    SELECT RAISE(ABORT, 'a task cannot go after itself');
+END;
+
+CREATE TRIGGER task_after_not_twice BEFORE INSERT ON task_after
+WHEN EXISTS (SELECT 1 FROM task_after WHERE task = NEW.task AND earlier = NEW.earlier)
+BEGIN
+    SELECT RAISE(ABORT, 'the task already goes after that one: an order is said once');
+END;
+
+CREATE TRIGGER task_after_no_cycle BEFORE INSERT ON task_after
+WHEN NEW.task <> NEW.earlier
+    AND EXISTS (
+        WITH RECURSIVE before_it (id) AS (
+            SELECT NEW.earlier
+            UNION
+            SELECT a.earlier FROM task_after AS a JOIN before_it AS b ON a.task = b.id
+        )
+        SELECT 1 FROM before_it WHERE before_it.id = NEW.task
+    )
+BEGIN
+    SELECT RAISE(ABORT, 'the order would make a cycle: the earlier task already goes after the task');
+END;
+
+CREATE TRIGGER task_after_not_closed BEFORE INSERT ON task_after
+WHEN EXISTS (SELECT 1 FROM task WHERE id = NEW.task AND state = 'closed')
+BEGIN
+    SELECT RAISE(ABORT, 'a closed task is not put in order: kioku reopen');
+END;
+
+CREATE TRIGGER task_after_held_by_other BEFORE INSERT ON task_after
+WHEN EXISTS (SELECT 1 FROM task WHERE id = NEW.task AND state IN ('active', 'parked') AND holder <> NEW.agent)
+    AND EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent AND kind <> 'worker')
+BEGIN
+    SELECT RAISE(ABORT, 'the task is held by ' || (SELECT holder FROM task WHERE id = NEW.task) || '; leave a note instead');
+END;
+
+CREATE TRIGGER task_after_personal_not_mixed BEFORE INSERT ON task_after
+WHEN EXISTS (
+    SELECT 1
+    FROM task AS t JOIN drawer AS d ON d.id = t.drawer
+        JOIN task AS e JOIN drawer AS ed ON ed.id = e.drawer
+    WHERE t.id = NEW.task AND e.id = NEW.earlier AND (d.class = 'personal') <> (ed.class = 'personal')
+)
+BEGIN
+    SELECT RAISE(ABORT, 'personal tasks are not put in order with the others: a personal task goes only after a personal task');
+END;
+
+CREATE TRIGGER task_after_personal_needs_permission BEFORE INSERT ON task_after
+WHEN (SELECT d.class FROM task AS t JOIN drawer AS d ON d.id = t.drawer WHERE t.id = NEW.task) = 'personal'
+    AND (SELECT d.class FROM task AS t JOIN drawer AS d ON d.id = t.drawer WHERE t.id = NEW.earlier) = 'personal'
+    AND EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent AND kind <> 'worker' AND personal = 0)
+BEGIN
+    SELECT RAISE(ABORT, 'only the owner and the agents the owner allowed write in the personal drawer');
+END;
+
+CREATE TRIGGER task_after_applies AFTER INSERT ON task_after
+BEGIN
+    INSERT INTO event (agent, action, task, detail)
+    VALUES (NEW.agent, 'after_added', NEW.task, 'after ' || NEW.earlier || coalesce(' | reason: ' || NEW.reason, ''));
+END;
+
+CREATE TRIGGER task_after_keep BEFORE UPDATE ON task_after
+BEGIN
+    SELECT RAISE(ABORT, 'an order cannot be changed');
+END;
+
+-- An order leaves the table only when the row that takes it away has just been applied: the newest event is the one
+-- that says so for this task and this earlier task.
+CREATE TRIGGER task_after_keep_delete BEFORE DELETE ON task_after
+WHEN NOT EXISTS (
+    SELECT 1 FROM event AS e
+    WHERE e.id = (SELECT max(id) FROM event)
+        AND e.action = 'after_dropped'
+        AND e.task = OLD.task
+        AND substr(e.detail, 1, length('after ' || OLD.earlier || ' | ')) = 'after ' || OLD.earlier || ' | '
+)
+BEGIN
+    SELECT RAISE(ABORT, 'an order is taken away only with kioku edit --drop-after, and it says why');
+END;
+
+-- Taking an order away is made by an agent that exists and is not a worker, on a task that exists and may be put in
+-- order, with a reason, and the order has to be there.
+CREATE TRIGGER task_after_drop_known_task BEFORE INSERT ON task_after_drop
+WHEN NOT EXISTS (SELECT 1 FROM task WHERE id = NEW.task)
+BEGIN
+    SELECT RAISE(ABORT, 'unknown task');
+END;
+
+CREATE TRIGGER task_after_drop_known_agent BEFORE INSERT ON task_after_drop
+WHEN NOT EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent)
+BEGIN
+    SELECT RAISE(ABORT, 'unknown agent');
+END;
+
+CREATE TRIGGER task_after_drop_not_by_a_worker BEFORE INSERT ON task_after_drop
+WHEN EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent AND kind = 'worker')
+BEGIN
+    SELECT RAISE(ABORT, 'a worker cannot put tasks in order; it leaves a jot instead');
+END;
+
+CREATE TRIGGER task_after_drop_needs_a_reason BEFORE INSERT ON task_after_drop
+WHEN trim(NEW.reason, ' ' || char(9, 10, 11, 12, 13)) = ''
+BEGIN
+    SELECT RAISE(ABORT, 'a reason is required to take an order away');
+END;
+
+CREATE TRIGGER task_after_drop_is_there BEFORE INSERT ON task_after_drop
+WHEN EXISTS (SELECT 1 FROM task WHERE id = NEW.task)
+    AND NOT EXISTS (SELECT 1 FROM task_after WHERE task = NEW.task AND earlier = NEW.earlier)
+BEGIN
+    SELECT RAISE(ABORT, 'the task does not go after that one');
+END;
+
+CREATE TRIGGER task_after_drop_personal_needs_permission BEFORE INSERT ON task_after_drop
+WHEN (SELECT d.class FROM task AS t JOIN drawer AS d ON d.id = t.drawer WHERE t.id = NEW.task) = 'personal'
+    AND EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent AND kind <> 'worker' AND personal = 0)
+BEGIN
+    SELECT RAISE(ABORT, 'only the owner and the agents the owner allowed write in the personal drawer');
+END;
+
+CREATE TRIGGER task_after_drop_not_closed BEFORE INSERT ON task_after_drop
+WHEN EXISTS (SELECT 1 FROM task WHERE id = NEW.task AND state = 'closed')
+BEGIN
+    SELECT RAISE(ABORT, 'a closed task is not put in order: kioku reopen');
+END;
+
+CREATE TRIGGER task_after_drop_held_by_other BEFORE INSERT ON task_after_drop
+WHEN EXISTS (SELECT 1 FROM task WHERE id = NEW.task AND state IN ('active', 'parked') AND holder <> NEW.agent)
+    AND EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent AND kind <> 'worker')
+BEGIN
+    SELECT RAISE(ABORT, 'the task is held by ' || (SELECT holder FROM task WHERE id = NEW.task) || '; leave a note instead');
+END;
+
+CREATE TRIGGER task_after_drop_applies AFTER INSERT ON task_after_drop
+BEGIN
+    INSERT INTO event (agent, action, task, detail)
+    VALUES (NEW.agent, 'after_dropped', NEW.task, 'after ' || NEW.earlier || ' | reason: ' || NEW.reason);
+    DELETE FROM task_after WHERE task = NEW.task AND earlier = NEW.earlier;
+END;
+
+CREATE TRIGGER task_after_drop_keep BEFORE UPDATE ON task_after_drop
+BEGIN
+    SELECT RAISE(ABORT, 'a dropped order cannot be changed');
+END;
+
+CREATE TRIGGER task_after_drop_keep_delete BEFORE DELETE ON task_after_drop
+BEGIN
+    SELECT RAISE(ABORT, 'a dropped order cannot be deleted');
+END;

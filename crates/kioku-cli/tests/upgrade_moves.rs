@@ -85,7 +85,9 @@ fn a_house_of_the_previous_piece_gets_moves_and_keeps_its_events() -> TestResult
          INSERT INTO task_handoff (task, agent, to_agent, reason) VALUES ('home-dddd', 'ana', 'bo', 'Bo buys tiles');
          INSERT INTO task_step (task, agent, action) VALUES ('home-dddd', 'bo', 'take');
          INSERT INTO task_note (task, author, text) VALUES ('home-dddd', 'bo', 'Buying');
-         INSERT INTO task_move (task, agent, to_parent, reason) VALUES ('home-aaaa', 'ana', 'home-dddd', 'The well needs tiles');",
+         INSERT INTO task_move (task, agent, to_parent, reason) VALUES ('home-aaaa', 'ana', 'home-dddd', 'The well needs tiles');
+         INSERT INTO task_after (task, earlier, agent) VALUES ('home-aaaa', 'home-bbbb', 'ana');
+         INSERT INTO task_after_drop (task, earlier, agent, reason) VALUES ('home-aaaa', 'home-bbbb', 'ana', 'Changed my mind');",
     )?;
     let after: String = raw.query_row(
         "SELECT group_concat(id || action, ',') FROM (SELECT id, action FROM event WHERE id > ?1 ORDER BY id)",
@@ -103,6 +105,8 @@ fn a_house_of_the_previous_piece_gets_moves_and_keeps_its_events() -> TestResult
         "noted",
         "moved",
         "child_in",
+        "after_added",
+        "after_dropped",
     ];
     let wanted: Vec<String> = expected
         .iter()
