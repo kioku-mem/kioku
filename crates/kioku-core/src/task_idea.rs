@@ -68,7 +68,7 @@ impl Store {
         let why = new.why.unwrap_or(new.text);
         task::check_text("reason (--why)", why, MAX_WHY_BYTES)?;
         let (tx, info) = task::begin(self, caller, "open")?;
-        let drawer = memory::choose_drawer(&tx, new.drawer)?;
+        let drawer = memory::choose_drawer(&tx, &info, new.drawer)?;
         let class = chain::class_of(&tx, &drawer)?;
         memory::check_may_write(&info, &drawer, &class)?;
         if let Some(same) = task_door::twin(&tx, &drawer, None, new.text, IDEA, None)? {

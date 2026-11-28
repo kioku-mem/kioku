@@ -2,7 +2,6 @@
 
 use crate::agent::{AgentInfo, AgentKind};
 use crate::connection::Store;
-use crate::drawer;
 use crate::error::{Error, Result};
 use crate::memory::{self, DrawerChoice};
 use rusqlite::{Connection, TransactionBehavior};
@@ -71,15 +70,12 @@ fn check(text: &str) -> Result<(&str, usize)> {
 
 /// The drawer asked for, when the agent may reach it.
 fn reach(conn: &Connection, agent: &AgentInfo, choice: DrawerChoice<'_>) -> Result<String> {
-    let id = memory::choose_drawer(conn, choice)?;
+    let id = memory::choose_drawer(conn, agent, choice)?;
     if !agent.drawers.is_empty() && !agent.drawers.contains(&id) {
-        return Err(match choice {
-            DrawerChoice::Named(token) => drawer::unknown(token),
-            DrawerChoice::Here(_) => Error::Refused(format!(
-                "agent '{}' is tied to other drawers and cannot describe here; pass --drawer <id>",
-                agent.name
-            )),
-        });
+        return Err(Error::Refused(format!(
+            "agent '{}' is tied to other drawers and cannot describe here; pass --drawer <id>",
+            agent.name
+        )));
     }
     Ok(id)
 }

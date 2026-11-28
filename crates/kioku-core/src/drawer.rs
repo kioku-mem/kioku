@@ -1,5 +1,6 @@
 //! Drawers: where each memory falls. The list is closed and only the owner changes it.
 
+use crate::agent::AgentInfo;
 use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::names;
@@ -20,17 +21,29 @@ pub struct DrawerInfo {
     pub aliases: Vec<String>,
 }
 
-/// Finds a drawer by its exact id or alias. The internal drawer is never found.
-pub(crate) fn resolve(conn: &Connection, token: &str) -> Result<String> {
-    let found: Option<String> = conn
+fn lookup(conn: &Connection, token: &str) -> Result<Option<String>> {
+    Ok(conn
         .query_row(
             "SELECT id FROM drawer WHERE class <> 'system' AND (id = ?1 \
              OR id = (SELECT drawer FROM drawer_alias WHERE alias = ?1))",
             [token],
             |row| row.get(0),
         )
-        .optional()?;
-    found.ok_or_else(|| unknown(token))
+        .optional()?)
+}
+
+/// Finds a drawer by its exact id or alias. The internal drawer is never found.
+pub(crate) fn resolve(conn: &Connection, token: &str) -> Result<String> {
+    lookup(conn, token)?.ok_or_else(|| unknown(token))
+}
+
+/// Finds a drawer by its exact id or alias for an agent. A drawer that the agent does not see, because it is tied to
+/// other drawers, is answered exactly like a drawer that does not exist.
+pub(crate) fn resolve_for(conn: &Connection, agent: &AgentInfo, token: &str) -> Result<String> {
+    match lookup(conn, token)? {
+        Some(id) if agent.drawers.is_empty() || agent.drawers.contains(&id) => Ok(id),
+        _ => Err(unknown_for(conn, agent, token)),
+    }
 }
 
 /// The refusal for a drawer name that is not known, or that the caller may not know.
@@ -39,6 +52,35 @@ pub(crate) fn unknown(token: &str) -> Error {
         "unknown drawer '{}': there is no drawer with that name or alias; drawers are never guessed or created by name, ask the owner to add it",
         token.escape_debug()
     ))
+}
+
+/// The refusal for a drawer that does not exist for `agent`, with the ids of the drawers the agent sees, which are
+/// the ones that `kioku list --drawers` shows it.
+pub(crate) fn unknown_for(conn: &Connection, agent: &AgentInfo, token: &str) -> Error {
+    match seen_by(conn, agent) {
+        Ok(ids) => Error::Refused(format!(
+            "{}; the drawers you see: {}",
+            unknown(token),
+            ids.join(", ")
+        )),
+        Err(error) => error,
+    }
+}
+
+/// The ids of the drawers `agent` sees, in the order of `kioku list --drawers`: the house, the drawers of the
+/// repositories by id, and the personal drawer last.
+fn seen_by(conn: &Connection, agent: &AgentInfo) -> Result<Vec<String>> {
+    let mut statement = conn.prepare(
+        "SELECT id FROM drawer WHERE class <> 'system' \
+         ORDER BY CASE class WHEN 'home' THEN 0 WHEN 'personal' THEN 2 ELSE 1 END, id",
+    )?;
+    let ids = statement
+        .query_map([], |row| row.get::<_, String>(0))?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok(ids
+        .into_iter()
+        .filter(|id| agent.drawers.is_empty() || agent.drawers.contains(id))
+        .collect())
 }
 
 /// Finds the drawer whose root or extra folder is exactly `path`.

@@ -23,7 +23,7 @@ pub(crate) fn place(
     task_token: Option<&str>,
 ) -> Result<(String, Option<String>)> {
     let Some(token) = task_token else {
-        let id = memory::choose_drawer(conn, choice)?;
+        let id = memory::choose_drawer(conn, agent, choice)?;
         let class = chain::class_of(conn, &id)?;
         memory::check_may_write(agent, &id, &class)?;
         return Ok((id, None));
@@ -31,7 +31,7 @@ pub(crate) fn place(
     let row = task::find(conn, agent, token)?;
     task::check_may_write(conn, agent, &row)?;
     if let DrawerChoice::Named(named) = choice
-        && drawer::resolve(conn, named)? != row.drawer
+        && drawer::resolve_for(conn, agent, named)? != row.drawer
     {
         return Err(Error::Refused(format!(
             "task {} is in drawer {}, and what goes into a task falls in the drawer of the task; leave out --drawer or pass --drawer {}",
