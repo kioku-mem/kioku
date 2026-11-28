@@ -79,6 +79,7 @@ fn the_plain_list_leaves_the_areas_out_and_ends_with_a_line_that_names_them() ->
         vec!["--today"],
         vec!["--ideas"],
         vec!["--ready"],
+        vec!["--old-decision"],
     ] {
         let mut args = vec!["list"];
         args.extend(flag.iter());
@@ -146,13 +147,13 @@ fn the_list_of_areas_counts_what_lives_under_each_one() -> TestResult {
         0,
         &["open", "--idea", "Maybe sell honey", "--why", "Bees"],
     )?;
-    area_in_app(&sandbox, &billing)?;
+    area_in_app(&sandbox, &billing, &held)?;
     let out = said(&sandbox, "ana", 0, &["list", "--areas"])?;
     assert!(
         out.stdout.starts_with("drawer home: alive areas"),
         "{out:?}"
     );
-    assert!(out.stdout.lines().any(|line| line == format!("{billing} | open | Every invoice gets paid | name Billing | memories 1 | 1 active | 1 ready | 1 waiting")), "{out:?}");
+    assert!(out.stdout.lines().any(|line| line == format!("{billing} | open | Every invoice gets paid | name Billing | memories 1 | 1 active | 1 ready | 2 waiting")), "{out:?}");
     assert!(out.stdout.lines().any(|line| line == format!("{farm} | open | Keep the fields producing | name Farm | memories 0 | 0 active | 0 ready | 0 waiting")), "{out:?}");
     assert!(
         !out.stdout.contains("Shed") && !out.stdout.contains("honey"),
@@ -190,7 +191,7 @@ fn the_list_of_areas_counts_what_lives_under_each_one() -> TestResult {
     Ok(())
 }
 
-fn area_in_app(sandbox: &Sandbox, billing: &str) -> TestResult {
+fn area_in_app(sandbox: &Sandbox, billing: &str, held: &str) -> TestResult {
     said(
         sandbox,
         "ana",
@@ -227,6 +228,35 @@ fn area_in_app(sandbox: &Sandbox, billing: &str) -> TestResult {
         0,
         &["move", &far, "--to", billing, "--reason", "It is billing"],
     )?;
+    // what hangs from that task is in the other drawer too; and a task that waits for a live one is waiting
+    said(
+        sandbox,
+        "ana",
+        0,
+        &[
+            "open",
+            "--why",
+            "Stamps",
+            "--parent",
+            &far,
+            "Count the stamps",
+        ],
+    )?;
+    said(
+        sandbox,
+        "ana",
+        0,
+        &[
+            "open",
+            "--why",
+            "Shutters",
+            "--parent",
+            billing,
+            "--after",
+            held,
+            "Hang the shutters",
+        ],
+    )?;
     Ok(())
 }
 
@@ -247,6 +277,10 @@ fn the_list_of_areas_goes_with_no_other_kind_of_list() -> TestResult {
         args.extend(other.iter());
         let out = refused(&sandbox, "ana", 2, &args)?;
         assert!(out.stderr.contains("--areas"), "{other:?}: {out:?}");
+        assert!(
+            out.stderr.contains("does not go with"),
+            "{other:?}: {out:?}"
+        );
     }
     refused(
         &sandbox,
@@ -255,5 +289,33 @@ fn the_list_of_areas_goes_with_no_other_kind_of_list() -> TestResult {
         &["list", "--areas", "--all", "--drawer", "app"],
     )?;
     refused(&sandbox, "ana", 2, &["list", "--areas", "Loose"])?;
+    Ok(())
+}
+
+// the areas come by short name, whatever the capitals and whatever their ids.
+#[test]
+fn the_areas_come_by_short_name() -> TestResult {
+    let (sandbox, _) = ready()?;
+    let mut made = Vec::new();
+    for (title, name) in [
+        ("Figs", "Fig"),
+        ("Dates", "Date"),
+        ("Cherries", "Cherry"),
+        ("Bananas", "banana"),
+        ("Apples", "Apple"),
+        ("Eggs", "Eel"),
+    ] {
+        made.push((name, area(&sandbox, title, name, &[])?));
+    }
+    made.sort_by_key(|(name, _)| name.to_lowercase());
+    let each: Vec<String> = made
+        .iter()
+        .map(|(name, id)| format!("{name} {id} (0)"))
+        .collect();
+    let out = said(&sandbox, "ana", 0, &["list"])?;
+    assert_eq!(
+        last_line(&out.stdout),
+        format!("areas (6): {}", each.join(", "))
+    );
     Ok(())
 }

@@ -320,15 +320,9 @@ BEGIN
     SELECT RAISE(ABORT, 'a task becomes an area only through kioku edit');
 END;
 
--- An edit that keeps an area carries the mark and its name, and the name is not the name of another live area of the
--- drawer. An edit that makes an area is made on a task that is not an idea, a debt or a step, that is in no order, and
+-- An edit that carries the mark away from an area is refused by the rule of the update that applies it. An edit that
+-- keeps an area carries its name, and the name is not the name of another live area of the drawer. An edit that makes an area is made on a task that is not an idea, a debt or a step, that is in no order, and
 -- has its name; the reason, the holder and the state are judged by the rules of every edit.
-CREATE TRIGGER task_edit_area_stays BEFORE INSERT ON task_edit
-WHEN NEW.area = 0 AND EXISTS (SELECT 1 FROM task WHERE id = NEW.task AND area = 1)
-BEGIN
-    SELECT RAISE(ABORT, 'an area does not stop being an area: the mark is never taken away');
-END;
-
 CREATE TRIGGER task_edit_area_has_a_name BEFORE INSERT ON task_edit
 WHEN NEW.area = 1 AND NEW.name IS NULL
     AND trim(NEW.reason, ' ' || char(9, 10, 11, 12, 13)) <> ''

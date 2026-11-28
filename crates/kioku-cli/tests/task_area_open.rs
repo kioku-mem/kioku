@@ -298,6 +298,7 @@ fn an_area_is_not_opened_with_what_makes_a_task_something_else() -> TestResult {
         )?;
         assert!(out.stderr.contains("area"), "{option}: {out:?}");
         assert!(out.stderr.contains(option), "{option}: {out:?}");
+        assert!(out.stderr.contains("does not go with"), "{option}: {out:?}");
     }
     let debt = refused(
         &sandbox,
