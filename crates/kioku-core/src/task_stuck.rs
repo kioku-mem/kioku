@@ -74,6 +74,7 @@ impl Store {
             "INSERT INTO task_stuck (task, agent, missing) VALUES (?1, ?2, ?3)",
             (&row.id, caller, missing),
         )?;
+        task_owner::seal(&tx, phrase)?;
         tx.commit()?;
         Ok(Marked {
             id: row.id,

@@ -7,12 +7,14 @@
 ALTER TABLE task ADD COLUMN for_owner INTEGER NOT NULL DEFAULT 0 CHECK (for_owner IN (0, 1));
 
 -- The phrase of the owner as the database knows it: the decision of the task that an agent saved to move it, which
--- must be the newest memory of the house. The program writes it in the same transaction as the change it allows.
+-- must be the newest memory of the house. The program writes it in the same transaction as the change it allows and
+-- closes it when the command ends: a closed phrase allows nothing, so one phrase never serves a second command.
 CREATE TABLE owner_phrase (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     task TEXT NOT NULL REFERENCES task (id),
     agent TEXT NOT NULL REFERENCES agent (name),
     memory INTEGER NOT NULL UNIQUE REFERENCES memory (id),
+    closed INTEGER NOT NULL DEFAULT 0 CHECK (closed IN (0, 1)),
     at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
         CONSTRAINT owner_phrase_date_has_a_form CHECK (
             at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'
@@ -670,8 +672,12 @@ BEGIN
 END;
 
 CREATE TRIGGER owner_phrase_keep BEFORE UPDATE ON owner_phrase
+WHEN NOT (
+    OLD.closed = 0 AND NEW.closed = 1 AND NEW.id = OLD.id AND NEW.task = OLD.task AND NEW.agent = OLD.agent
+    AND NEW.memory = OLD.memory AND NEW.at = OLD.at
+)
 BEGIN
-    SELECT RAISE(ABORT, 'a phrase cannot be changed');
+    SELECT RAISE(ABORT, 'a phrase is only closed, once, and nothing else of it changes');
 END;
 
 CREATE TRIGGER owner_phrase_keep_delete BEFORE DELETE ON owner_phrase
@@ -712,7 +718,7 @@ WHEN EXISTS (
     AND NOT EXISTS (
         SELECT 1 FROM owner_phrase AS p
         WHERE p.task = NEW.task AND p.agent = NEW.agent
-            AND p.id = (SELECT max(id) FROM owner_phrase)
+            AND p.closed = 0 AND p.id = (SELECT max(id) FROM owner_phrase)
             AND p.memory = (SELECT max(id) FROM memory)
     )
 BEGIN
@@ -734,7 +740,7 @@ WHEN EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent AND kind = 'agent')
     AND NOT EXISTS (
         SELECT 1 FROM owner_phrase AS p
         WHERE p.task = NEW.task AND p.agent = NEW.agent
-            AND p.id = (SELECT max(id) FROM owner_phrase)
+            AND p.closed = 0 AND p.id = (SELECT max(id) FROM owner_phrase)
             AND p.memory = (SELECT max(id) FROM memory)
     )
 BEGIN
@@ -757,7 +763,7 @@ WHEN EXISTS (SELECT 1 FROM task WHERE id = NEW.task AND for_owner = 1 AND state 
     AND NOT EXISTS (
         SELECT 1 FROM owner_phrase AS p
         WHERE p.task = NEW.task AND p.agent = NEW.agent
-            AND p.id = (SELECT max(id) FROM owner_phrase)
+            AND p.closed = 0 AND p.id = (SELECT max(id) FROM owner_phrase)
             AND p.memory = (SELECT max(id) FROM memory)
     )
 BEGIN
@@ -770,7 +776,7 @@ WHEN EXISTS (SELECT 1 FROM task WHERE id = NEW.task AND for_owner = 1 AND state 
     AND NOT EXISTS (
         SELECT 1 FROM owner_phrase AS p
         WHERE p.task = NEW.task AND p.agent = NEW.agent
-            AND p.id = (SELECT max(id) FROM owner_phrase)
+            AND p.closed = 0 AND p.id = (SELECT max(id) FROM owner_phrase)
             AND p.memory = (SELECT max(id) FROM memory)
     )
 BEGIN
@@ -783,7 +789,7 @@ WHEN EXISTS (SELECT 1 FROM task WHERE id = NEW.task AND for_owner = 1 AND state 
     AND NOT EXISTS (
         SELECT 1 FROM owner_phrase AS p
         WHERE p.task = NEW.task AND p.agent = NEW.agent
-            AND p.id = (SELECT max(id) FROM owner_phrase)
+            AND p.closed = 0 AND p.id = (SELECT max(id) FROM owner_phrase)
             AND p.memory = (SELECT max(id) FROM memory)
     )
 BEGIN
@@ -796,7 +802,7 @@ WHEN EXISTS (SELECT 1 FROM task WHERE id = NEW.task AND for_owner = 1 AND state 
     AND NOT EXISTS (
         SELECT 1 FROM owner_phrase AS p
         WHERE p.task = NEW.task AND p.agent = NEW.agent
-            AND p.id = (SELECT max(id) FROM owner_phrase)
+            AND p.closed = 0 AND p.id = (SELECT max(id) FROM owner_phrase)
             AND p.memory = (SELECT max(id) FROM memory)
     )
 BEGIN

@@ -284,6 +284,7 @@ impl Store {
             )?;
         }
         task_order::apply(&tx, caller, &row.id, &order, edit.reason)?;
+        task_owner::seal(&tx, phrase)?;
         tx.commit()?;
         Ok(Edited {
             id: row.id,

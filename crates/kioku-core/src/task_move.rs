@@ -159,6 +159,7 @@ impl Store {
             "INSERT INTO task_move (task, agent, to_parent, reason) VALUES (?1, ?2, ?3, ?4)",
             (&row.id, caller, &mother.id, reason),
         )?;
+        task_owner::seal(&tx, phrase)?;
         tx.commit()?;
         let across = (row.drawer != mother.drawer).then_some((row.drawer, mother.drawer));
         Ok(Moved {

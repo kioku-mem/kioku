@@ -137,6 +137,18 @@ pub(crate) fn keep_given(
         .transpose()
 }
 
+/// Closes the phrase of the change that was just written: the database accepts no change with a closed phrase, so
+/// the phrase serves this command and no other. Called after the last change row of the command.
+pub(crate) fn seal(conn: &Connection, phrase: Option<i64>) -> Result<()> {
+    if let Some(memory) = phrase {
+        conn.execute(
+            "UPDATE owner_phrase SET closed = 1 WHERE memory = ?1",
+            [memory],
+        )?;
+    }
+    Ok(())
+}
+
 /// The agent that closed a closed task: for a task of the owner, the one of its newest closing step, because the
 /// owner keeps holding it; for any other, the one that holds it.
 pub(crate) fn closer(conn: &Connection, row: &TaskRow) -> Result<Option<String>> {

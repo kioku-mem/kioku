@@ -133,6 +133,7 @@ impl Store {
             "INSERT INTO task_handoff (task, agent, to_agent, reason) VALUES (?1, ?2, ?3, ?4)",
             (&row.id, caller, &to, reason),
         )?;
+        task_owner::seal(&tx, phrase)?;
         tx.commit()?;
         Ok(Handed {
             id: row.id,

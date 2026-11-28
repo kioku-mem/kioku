@@ -95,7 +95,7 @@ fn a_dispute_is_kept_as_it_was_written() -> TestResult {
 }
 
 // the phrase of the owner is a decision of the task written by the one who gives it, it is the newest memory of the
-// house when it is linked, and it is not changed or deleted afterwards.
+// house when it is linked, and it is only closed afterwards, once, and never deleted.
 #[test]
 fn a_phrase_is_a_decision_of_the_task_that_is_the_newest_memory() -> TestResult {
     let (_temp, conn) = ready()?;
@@ -133,7 +133,20 @@ fn a_phrase_is_a_decision_of_the_task_that_is_the_newest_memory() -> TestResult 
     refused(
         &conn,
         &format!("UPDATE owner_phrase SET agent = 'ana' WHERE memory = {newest}"),
-        "a phrase cannot be changed",
+        "a phrase is only closed, once",
+    );
+    refused(
+        &conn,
+        &format!("UPDATE owner_phrase SET closed = 0 WHERE memory = {newest}"),
+        "a phrase is only closed, once",
+    );
+    conn.execute_batch(&format!(
+        "UPDATE owner_phrase SET closed = 1 WHERE memory = {newest}"
+    ))?;
+    refused(
+        &conn,
+        &format!("UPDATE owner_phrase SET closed = 0 WHERE memory = {newest}"),
+        "a phrase is only closed, once",
     );
     refused(
         &conn,

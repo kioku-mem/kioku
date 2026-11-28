@@ -134,6 +134,10 @@ fn check_pair(info: &AgentInfo, first: &Row, second: &Row) -> Result<()> {
             first.id, second.id
         )));
     }
+    Ok(())
+}
+
+fn check_current(first: &Row, second: &Row) -> Result<()> {
     for row in [first, second] {
         if row.state != "current" {
             return Err(not_current(row));
@@ -170,6 +174,7 @@ impl Store {
         let first = chain::find(&tx, &info, pair.0)?;
         let second = chain::find(&tx, &info, pair.1)?;
         let owner = task_owner::owner_name(&tx)?;
+        check_current(&first, &second)?;
         if let Some((task, state, answer)) = existing(&tx, first.id, second.id)? {
             if state != "closed" {
                 return Ok(Disputed {
