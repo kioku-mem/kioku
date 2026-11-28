@@ -44,7 +44,7 @@ const WITH_VALUE: [&str; 35] = [
     "undo",
     "folder",
 ];
-const FLAGS: [&str; 28] = [
+const FLAGS: [&str; 31] = [
     "personal",
     "version",
     "all",
@@ -65,6 +65,9 @@ const FLAGS: [&str; 28] = [
     "clear",
     "no-decision",
     "old-decision",
+    "for-owner",
+    "no-live-children",
+    "stale-decision",
     "keep-all",
     "ready",
     "relay",

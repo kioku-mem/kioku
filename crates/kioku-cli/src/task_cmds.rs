@@ -163,6 +163,7 @@ fn list_tasks(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
         looking,
         limit,
         old_decision,
+        only,
     } = command
     else {
         return Ok(());
@@ -183,6 +184,7 @@ fn list_tasks(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
         by: by.as_deref(),
         limit: *limit,
         old_decision: *old_decision,
+        only: *only,
     };
     let listed = store.list_tasks(&caller, &request)?;
     say(out, &list_report(&request, &listed))

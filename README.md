@@ -65,7 +65,7 @@ quoted, with control characters escaped.
 | `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots and the tasks that match apart from them. |
 | `kioku jot [--drawer <id> \| --task <task>] [--] <text>` | Leaves a jot: a note that is not a memory. A text of `-` is read from the input. |
 | `kioku health` | Says in one line whether the memory works. |
-| `kioku brief [--drawer <id> \| --all]` | Opens a drawer in a few lines: the health, which drawer it is, what is active, parked and open, and the last commits of its repository. |
+| `kioku brief [--drawer <id> \| --all]` | Opens a drawer in a few lines: the health, which drawer it is, what is active, parked and open, the areas, what waits for the owner and the owner's last oks, the quiet tasks, what to decide and what changed, and the last commits of its repository. |
 | `kioku open [--drawer <id>] [--parent <task>] [--for owner] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] [--after <task>]... [--why <why>] [--] <title>` | Opens a task (with `--for owner`, a task that waits for the owner of the house), with a short name of at most 32 letters and a description of at most 600 letters when it has them, and the tasks it goes after. `--why` is required unless `--decision` gives the memory the task comes from: then the reason is its title. |
 | `kioku take <task> [--relay]` | Takes a task: it is active and the caller holds it. Shows its note, its decisions and its newest memories. `--relay` takes over a task that another live session of the caller holds. |
 | `kioku park <task> --note <note>` | Parks the task the caller holds, with the note that says where it stands. |
@@ -82,6 +82,7 @@ quoted, with control characters escaped.
 | `kioku edit <task> --area [--name <name>] --reason <why>` | Makes an area of a task: it rises to the first level with what hangs from it, comes back open with nobody holding it, and the answer says which parent it left. |
 | `kioku list [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>] [--old-decision]` | Lists the live tasks of a drawer; `--old-decision` keeps those that come from a memory that no longer counts. |
 | `kioku list --ready [--drawer <id>\|--all] [--limit <n>] [--old-decision]` | Lists the open tasks of work that wait for nothing. |
+| `kioku list --for-owner\|--no-live-children\|--stale-decision [--drawer <id>\|--all] [--limit <n>]` | Lists what the brief counts in one of its sections: the alive tasks that wait for the owner, the alive tasks whose parts are all closed, or the alive tasks that come from a memory that was replaced, copied by another agent or archived. Each goes alone. |
 | `kioku list --ideas [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>]` | Lists the ideas, and only the ideas, with the same filters. |
 | `kioku list --today [--drawer <id>\|--all] [--limit <n>]` | Lists the tasks touched today, with their state and the closed ones last. |
 | `kioku list --areas [--closed] [--drawer <id>\|--all]` | Lists the alive areas of a drawer, or the closed ones, each with its short name, its memories and the tasks under it that are held, ready or waiting. |
@@ -795,10 +796,11 @@ the file. Any agent and any worker may ask, and the answer is the same for the s
 
 ### Brief
 
-`kioku brief` is what an agent reads when it comes in: at most 27 lines, 160 UTF-16 units a line and 10000 in all, and the
-sections of the next stage already have their place and their limit in `brief_layout.rs`. It reads first, finds out the
-health after that, and always ends with status 0 unless the house cannot be reached (status 3, the message of
-`kioku health`). A worker's brief reads without writing or waiting for the turn.
+`kioku brief` is what an agent reads when it comes in: at most 58 lines with every section full, 160 UTF-16 units a line
+and 10000 in all, and each section has its place and its limit in `brief_layout.rs`. It reads first from one snapshot,
+finds out the health after that, writes the question for the quiet tasks it shows (the only thing it writes) and always
+ends with status 0 unless the house cannot be reached (status 3, the message of `kioku health`). A worker's brief reads
+without writing or waiting for the turn.
 
 - Line 1 is the line of `kioku health`; when it fails the line ends with ` | tell <owner>` and the brief goes on.
 - Line 2 says the drawer, how it was reached, its long name, its aliases and who comes in, or `every drawer of the
@@ -820,6 +822,25 @@ health after that, and always ends with status 0 unless the house cannot be reac
 - The day of an active task is the last of its events that is not a question, its notes and its memories.
 - `last commits:` has the first seven letters of the hash and the subject of the last 3 commits of the repository of the
   drawer; it is left out when there is no repository, no commit or no folder, and with `--all`.
+- `active:`, `parked:` and `open:` never hold an area or a task of the owner, and what hangs from no area comes before
+  what hangs from one.
+- `areas:` (a drawer only, not `--all`) has up to 3 areas by short name with `<n> active | <n> ready | <n> waiting`, the
+  same three counts as `kioku list --areas`, then `and <n> more | kioku list --areas`, `without an area: <n> alive |
+  areas: <names>` and `of another drawer's area: <n> alive | <drawer> <name>`; a drawer with neither has no section.
+- `decide, all their parts are closed:` has up to 3 alive tasks with parts and none alive, newest first, and
+  `and <n> more | kioku list --no-live-children`.
+- `waiting for <owner>:` (`waiting for you:` for the owner) has up to 3 alive tasks of the owner, newest first, and
+  `and <n> more | kioku list --for-owner`. `ok from the owner, last 24 hours:` has up to 3 tasks of the owner closed as
+  done in the last 24 hours with the decision that proves the closing, with who closed and the first line of the
+  phrase, and `and <n> more | kioku list --closed`. The personal drawer is never in them.
+- `quiet: <n> tasks, more than 14 days without moving | <tail>` has the tasks `kioku idle` picks, in its order, up to 3
+  with `quiet <days> days`, and `and <n> more | kioku idle --no-mark`. The tail is `ask <owner> if they still stand`
+  for who writes (the shown questions are written in one turn that looks again at which of them nobody asked, and
+  `already asked by another session` is added when another session asked some), `count only` for a worker, who writes
+  nothing, or `not written down` when the turn could not be taken (the questions are not burnt).
+- `decisions that changed:` has up to 3 alive tasks pinned to a memory that was replaced (`decision #<n> now #<m>`),
+  is current but copied by another agent (`decision #<n> copied by <agent>`) or is archived (`decision #<n> in the
+  archive`), and `and <n> more | kioku list --stale-decision`.
 - A row that does not fit is cut in the title first, and then in the note, with dots; what a person wrote is escaped.
 
 ### Health

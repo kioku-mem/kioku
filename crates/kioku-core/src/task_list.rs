@@ -1,6 +1,8 @@
 //! Listing tasks: what is alive in a drawer, in the order of the work, or the tasks of one state.
 
 use crate::agent::AgentInfo;
+use crate::brief_decide::{NO_LIVE_CHILDREN, STALE_DECISION};
+use crate::brief_owner::FOR_OWNER;
 use crate::connection::Store;
 use crate::drawer;
 use crate::error::{Error, Result};
@@ -23,6 +25,30 @@ pub enum Looking {
     Today,
 }
 
+/// A filter that goes alone: the tasks the brief counts in one of its sections.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Only {
+    /// No such filter.
+    Nothing,
+    /// The alive tasks that wait for the owner of the house.
+    ForOwner,
+    /// The alive tasks that have parts and no part alive.
+    NoLiveChildren,
+    /// The alive tasks that come from a memory that no longer counts, replaced, copied by another agent or archived.
+    StaleDecision,
+}
+
+impl Only {
+    fn condition(self) -> &'static str {
+        match self {
+            Self::Nothing => "",
+            Self::ForOwner => FOR_OWNER,
+            Self::NoLiveChildren => NO_LIVE_CHILDREN,
+            Self::StaleDecision => STALE_DECISION,
+        }
+    }
+}
+
 /// A list to read.
 #[derive(Clone, Copy, Debug)]
 pub struct ListTasks<'a> {
@@ -39,6 +65,8 @@ pub struct ListTasks<'a> {
     pub limit: usize,
     /// Only the tasks that come from a memory that no longer counts.
     pub old_decision: bool,
+    /// A filter that goes alone.
+    pub only: Only,
 }
 
 /// The tasks a list found.
@@ -154,6 +182,10 @@ impl Store {
         if ready {
             filter.push_str(NOTHING_TO_WAIT_FOR);
         }
+        if list.only != Only::Nothing {
+            filter.push_str(" AND ");
+            filter.push_str(list.only.condition());
+        }
         let mut statement = self
             .conn
             .prepare(&select_lines(&format!("{filter} {ORDER}")))?;
@@ -171,7 +203,8 @@ impl Store {
         let plain = list.looking == Looking::Work
             && list.state.is_none()
             && list.by.is_none()
-            && !list.old_decision;
+            && !list.old_decision
+            && list.only == Only::Nothing;
         let areas = match drawer.as_deref().filter(|_| plain) {
             Some(id) => crate::task_area_list::read(&self.conn, &agent.name, Some(id), false)?,
             None => Vec::new(),

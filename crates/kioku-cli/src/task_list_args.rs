@@ -4,7 +4,7 @@ use crate::args::Command;
 use crate::failure::Failure;
 use crate::parsed::Parsed;
 use crate::task_args::{TaskCommand, task};
-use kioku_core::Looking;
+use kioku_core::{Looking, Only};
 
 const STATES: [&str; 5] = ["open", "active", "parked", "closed", "ready"];
 
@@ -26,9 +26,13 @@ pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
             "ideas",
             "today",
             "old-decision",
+            "for-owner",
+            "no-live-children",
+            "stale-decision",
         ],
         "list",
     )?;
+    let only = only(parsed)?;
     parsed.exactly(0, "list")?;
     let states: Vec<&'static str> = STATES
         .into_iter()
@@ -66,7 +70,39 @@ pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
         looking,
         limit: parsed.limit(kioku_core::DEFAULT_LIST_LIMIT)?,
         old_decision: parsed.flag("old-decision"),
+        only,
     }))
+}
+
+/// The filter that goes alone, when one is asked for: it does not go with a state, a holder, ideas, today, the other
+/// filters or the old decisions.
+fn only(parsed: &Parsed) -> Result<Only, Failure> {
+    let asked: Vec<Only> = [
+        ("for-owner", Only::ForOwner),
+        ("no-live-children", Only::NoLiveChildren),
+        ("stale-decision", Only::StaleDecision),
+    ]
+    .into_iter()
+    .filter(|(flag, _)| parsed.flag(flag))
+    .map(|(_, only)| only)
+    .collect();
+    let others = [
+        "open",
+        "active",
+        "parked",
+        "closed",
+        "ready",
+        "by",
+        "ideas",
+        "today",
+        "old-decision",
+    ];
+    if asked.len() > 1 || (!asked.is_empty() && others.iter().any(|flag| parsed.flag(flag))) {
+        return Err(Failure::usage(
+            "--for-owner, --no-live-children and --stale-decision each go alone, or with --drawer, --all and --limit: not with another filter, a state, --by, --ideas or --today",
+        ));
+    }
+    Ok(asked.first().copied().unwrap_or(Only::Nothing))
 }
 
 /// What a list is of: the work, only the ideas, or what was touched today, which goes alone or with the place.
