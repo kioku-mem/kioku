@@ -7,8 +7,9 @@ agents and drawers.
 This stage has the database and the first commands: open a house, register agents and drawers, save a loose
 memory, show it, search the memories by words, replace, merge, adopt and link memories, leave jots, ask whether
 the memory works, and run the cycle of a task: open it, take it, park it, leave notes, close it with its proof, reopen
-it and list them. A memory is never edited or deleted: a new one replaces it and the old one stays, with who, when
-and why. A task is never edited or deleted either: it changes only through its steps.
+it and list them, edit its text and hand it over to another agent. A memory is never edited or deleted: a new one
+replaces it and the old one stays, with who, when and why. A task is never deleted either: it changes only through
+its steps, its edits and its handovers, each with its reason, and the history keeps what it said before.
 
 ## Layout
 
@@ -56,12 +57,14 @@ quoted, with control characters escaped.
 | `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots and the tasks that match apart from them. |
 | `kioku jot [--drawer <id> \| --task <task>] [--] <text>` | Leaves a jot: a note that is not a memory. A text of `-` is read from the input. |
 | `kioku health` | Says in one line whether the memory works. |
-| `kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] --why <why> [--] <title>` | Opens a task. |
+| `kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] --why <why> [--] <title>` | Opens a task, with a short name of at most 32 letters and a description of at most 600 letters when it has them. |
 | `kioku take <task>` | Takes a task: it is active and the caller holds it. Shows its note, its decisions and its newest memories. |
 | `kioku park <task> --note <note>` | Parks the task the caller holds, with the note that says where it stands. |
 | `kioku note <task> <text>` | Leaves a signed note on a task, also on the task of another agent. |
 | `kioku close <task> --done --proof <proof> --reason <why>` | Closes a task as done, or with `--abandoned` and no proof. |
 | `kioku reopen <task> --reason <why>` | Reopens a closed task. |
+| `kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> \| --no-name] --reason <why>` | Changes only the fields given, with the reason; the history keeps the text from before. |
+| `kioku edit <task> --for <agent> --reason <why>` | Hands the task over to another agent without closing it: it comes parked for the receiver, with a note that says whose it was and why. |
 | `kioku list [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>]` | Lists the live tasks of a drawer. |
 | `kioku show <task> [--all]`, `kioku history <task>` | Say what a task is now, with its children, memories and jots, and everything that happened to it. |
 | `kioku admin search tokenizer [unicode61\|trigram]` | Says or changes how the search index cuts text into pieces. |
@@ -181,8 +184,9 @@ dash and four letters or digits (`app-k3f9`). A child task lives in the drawer o
 records what its parent left owing.
 
 - A task is born open, with nobody holding it. The state and who holds it change only through a step (`take`,
-  `park`, `close`, `reopen`): the database checks each step and applies it, so a hand-written `UPDATE` of the
-  state, the holder, the title, the reason or the drawer is refused, and so is deleting a task, a step or a note.
+  `park`, `close`, `reopen`) or a handover: the database checks each one and applies it, so a hand-written
+  `UPDATE` of the state, the holder or the drawer is refused, and so is deleting a task, a step or a note. The title,
+  the reason, the description and the name change only through an edit, which the database also checks.
 - The door of `open` (words, not a language): two titles are the same when they have the same words, in any order,
   once lowercased and without accents; they are alike when they share more than half of the words of the shorter
   one. A live task of the same drawer that is the same, in the same place of the tree (the same parent, or one of the
@@ -201,6 +205,32 @@ records what its parent left owing.
   another live task of the same drawer.
 - Only the agent who closed a task reopens it, with a reason. Reopening leaves it open and without a holder, and its
   closing and its old parking note stop showing; the history keeps them.
+- `kioku edit` changes only the fields it is given and leaves the others. A reason is required, and so is
+  something to change; what the task already says is no change (exit 1, `already`); a blank title or reason is a
+  badly written command (exit 2). A title that another live task has, by the rule of `open`, is refused with the id of
+  the other; the title of a closed task is free, and a task and its children do not count against each other. The
+  answer is `edited <id> | <fields>` with the fields that changed in the order title, why, description, name, then
+  what each said before and says now (cut at 300 letters; the history keeps it whole) and the way to the history.
+  The history gains an `edited` line with who, the whole text from before and from after of each field that
+  changed, and the reason. Searching follows the new title and reason at once and forgets the old ones.
+- A task that nobody holds is edited by any agent that may write in its drawer; one that an agent holds, in progress or
+  parked, only by that agent (another one is told who holds it and that `kioku note` is the way); a closed one never
+  (`kioku reopen` is the way); a worker never (`kioku jot`). In the personal drawer, only the owner and the agents
+  the owner allowed.
+- The short name has at most 32 letters, counted as letters and not as bytes. `kioku show` tells it as `name: <name>`
+  and `kioku list` and `kioku search` after the title as `| name <name>`; a task without one has the lines it had.
+  `--name` sets or changes it, `--no-name` takes it away (a blank name is refused and says so), always with a reason.
+  The description has at most 600 letters, what a body shows of itself, so showing a task stays of fixed size; `show`
+  tells it as `description: <text>` and a longer one is refused (exit 2): keep the long text in a file or a memory and
+  name it. A description cannot be taken away yet.
+- `kioku edit <task> --for <agent> --reason <why>` hands the task over without closing it or opening another: the id,
+  the children, the memories and the jots stay. The task comes parked and held by the receiver, with a parking note
+  `handed from <whose> to <receiver>: <reason>` signed by who hands it over, and the history gains a `handed` line.
+  Any agent that may write in the drawer hands it over, also when another agent holds it; it is the only thing that
+  works on such a task. It is refused for a name that is no agent, a worker, an agent that cannot write in the
+  drawer (tied elsewhere, or no permission in the personal drawer), the agent that holds it already, a closed task
+  and a worker that hands it over, and it cannot go with another change. The receiver never gets two tasks in
+  progress: it takes the new one with `kioku take`, which parks the other.
 - Every thing that happens to a task leaves an event.
 - A memory or a jot belongs to a task when it is saved with `--task`. It takes the drawer of its task, wherever the
   command runs; naming another drawer is refused with the id of the task and its drawer. The answer says

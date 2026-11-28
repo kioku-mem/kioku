@@ -182,14 +182,13 @@ WHEN (NEW.parking = 1 AND NEW.handoff IS NULL AND NOT EXISTS (
         SELECT 1 FROM task_step
         WHERE id = NEW.step AND action = 'park' AND task = NEW.task AND agent = NEW.author AND note = NEW.text
     ))
-    OR (NEW.parking = 1 AND NEW.handoff IS NOT NULL AND (
-        NEW.step IS NOT NULL
-        OR NOT EXISTS (
-            SELECT 1 FROM task_handoff
-            WHERE id = NEW.handoff AND task = NEW.task AND agent = NEW.author
-        )
+    OR (NEW.parking = 1 AND NEW.handoff IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM task_handoff
+        WHERE id = NEW.handoff AND task = NEW.task AND agent = NEW.author
     ))
-    OR (NEW.parking = 0 AND (NEW.step IS NOT NULL OR NEW.handoff IS NOT NULL))
+    OR (NEW.parking = 1 AND NEW.handoff IS NOT NULL AND NEW.step IS NOT NULL)
+    OR (NEW.parking = 0 AND NEW.step IS NOT NULL)
+    OR (NEW.parking = 0 AND NEW.handoff IS NOT NULL)
 BEGIN
     SELECT RAISE(ABORT, 'a parking note comes only from parking the task or handing it over, and a loose note has neither');
 END;
