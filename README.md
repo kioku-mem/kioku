@@ -5,8 +5,9 @@ Kioku is a memory store for AI assistants, written in Rust on top of SQLite. A *
 agents and drawers.
 
 This stage has the database and the first commands: open a house, register agents and drawers, save a loose
-memory, show it, search the memories by words, and replace, merge, adopt and link memories. A memory is never
-edited or deleted: a new one replaces it and the old one stays, with who, when and why. There are no tasks yet.
+memory, show it, search the memories by words, replace, merge, adopt and link memories, leave jots, and ask whether
+the memory works. A memory is never edited or deleted: a new one replaces it and the old one stays, with who, when
+and why. There are no tasks yet.
 
 ## Layout
 
@@ -51,11 +52,14 @@ quoted, with control characters escaped.
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
 | `kioku link <number> <number>` | Joins two current memories with "see also". |
 | `kioku history <number>` | Lists the replacements around a memory, with who, when and why. |
-| `kioku search [--drawer <id> \| --all] [--limit <n>] [--] <words>...` | Searches the memories by words. |
+| `kioku search [--drawer <id> \| --all] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots that match apart from them. |
+| `kioku jot [--drawer <id>] [--] <text>` | Leaves a jot: a note that is not a memory. A text of `-` is read from the input. |
+| `kioku health` | Says in one line whether the memory works. |
 | `kioku admin search tokenizer [unicode61\|trigram]` | Says or changes how the search index cuts text into pieces. |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
-database does not answer. `kioku admin` commands run without `KIOKU_AGENT` or as the owner.
+database does not answer. `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
+past 30 seconds is stopped and refused with status 1; the message says not to retry and to tell the owner.
 
 In every command `--` ends the options: what comes after it is text, even when it starts with a dash.
 
@@ -85,6 +89,41 @@ In every command `--` ends the options: what comes after it is text, even when i
   to `superseded` only when its supersession is born; the origin of a memory is checked when it is written and
   never changes. Each supersession and each link leaves an event.
 
+### The personal drawer
+
+- Everybody reads it: every agent and every worker, with `show`, `history` and `search --drawer personal`.
+- The owner and the agents the owner allowed with `kioku admin agent add <name> --personal` write in it, by saving,
+  replacing, adopting, linking and jotting. Anybody else is refused with status 1; the message says it is the
+  personal drawer and, when saving, that `--drawer` picks another one. Nothing is left saved.
+- A worker is never given that permission: adding one is refused, and the database refuses it too.
+- It never comes out with what is common. A search that does not ask for it with `--drawer personal` shows nothing
+  of it: not a memory, not a jot, and not the title or the number of what a common memory is linked to there.
+- When a search finds nothing and the personal drawer has something for the same words, the answer ends with one
+  line, `note: <n> in the personal drawer: kioku search --drawer personal -- <words>`. It counts memories and
+  unverified jots, shows nothing of them, and protects each word so the command can be typed as it is. When the
+  search found something, or the personal drawer has nothing, it is not mentioned.
+- An agent tied to some drawers with `--drawer` sees and writes only in those: the other drawers answer as if they
+  held nothing, and `--all` searches only the drawers it is tied to. The personal drawer is its own only when it is
+  on its list; without it the agent gets no hint about it either.
+
+### Workers and jots
+
+- A worker reads what an agent reads and writes nothing but jots. `save`, `supersede`, `adopt` and `link` are
+  refused with status 1; the message names `kioku jot` and says to put the note in the report. The database refuses
+  a memory, a replacement or a link in the name of a worker even when it is written to without the program.
+- `kioku jot` is open to every agent. The answer is one line,
+  `jotted #<number> | drawer <id> | loose | unverified`, with ` | job <name>` at the end when there is a job. The
+  program sets who (the caller), when and the state; jots have their own numbers. The drawer is the one of the
+  folder or the one given with `--drawer`, never a guess: outside a drawer the command exits with 1 and names
+  `--drawer`, and an unknown drawer is said to be unknown. An empty text exits with 2. The same text twice is two
+  jots.
+- The job is a label that whoever launches the worker gives in `KIOKU_JOB`: 1 to 64 lowercase letters, digits, `-`
+  and `_`. Any other value does not stop the jot: it is kept without a job and the answer names `KIOKU_JOB`. The
+  program reads no other file to find the job.
+- A jot is born `unverified`. The database never lets one be deleted or changed, except that an agent that is not a
+  worker may review it once, from `unverified` to `accepted` or `discarded`, and says who in the same statement.
+  Each jot and each review leaves an event. The command that reviews jots is not here yet.
+
 ### Searching
 
 - The words are joined with OR, so one more word never empties the answer. Capitals do not matter, and neither do
@@ -98,6 +137,12 @@ In every command `--` ends the options: what comes after it is text, even when i
   start of its body quoted underneath. A long body is cut and `kioku show <number>` reads it whole.
 - Five memories come by default. When there are more, the last line says how many and gives the command with
   `--limit` that shows them.
+- The unverified jots that match come after the memories, in a block headed `unverified jots, not memories`. Each is
+  a line `jot #<number> | <author> | <day> | drawer <id>`, with ` | job <name>` when it has one, and under it its
+  whole text, every line quoted with `> ` and control characters escaped. The jot of whoever searches says `yours`.
+  Accepted and discarded jots never show. They are bounded like the memories (the drawer of the folder, `--drawer`,
+  or `--all` without the personal drawer), count five by default apart from the memories, and say how many more
+  there are. A search that finds only jots does not say `nothing found`.
 - Current memories come first, then the best match with the title weighing three times the body, then the
   newest. A superseded memory comes without its body and with the command to read the memory that counts today.
 - Under each memory come the memories one hop away, at most five: the one that replaced it and the ones it is
@@ -109,6 +154,17 @@ In every command `--` ends the options: what comes after it is text, even when i
   `trigram` cuts text into pieces of three letters, ignores accents too and also finds a language that has no
   spaces; a piece shorter than three letters finds nothing. Only the owner changes it, and the whole index is
   rebuilt in one transaction.
+
+### Health
+
+`kioku health` answers in one line. It counts what the caller sees, then writes a probe memory, looks for it by its
+words and undoes it all in a transaction that is never committed, so no row, event or number is left.
+
+- `kioku ok | memories <all> | current <current> | jots <unverified>` with status 0.
+- A worker only reads, and that is not a failure: `kioku ok | read only | memories ... | current ... | jots ...`.
+- `kioku fails | write | <cause>` or `kioku fails | search | <cause>` with status 1; for example when another writer
+  holds the turn for longer than the wait. A caller the house does not know gives `kioku fails | agent | <cause>`.
+- `kioku unreachable | <cause>` with status 3 when there is no house or the file is not a database or is damaged.
 
 ## Checks
 
