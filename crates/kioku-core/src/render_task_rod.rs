@@ -2,14 +2,46 @@
 //! out with its control characters escaped.
 
 use crate::render::escape_line;
-use crate::task_show::TaskView;
+use crate::task_show::{ChildView, TaskView};
+use crate::task_stuck::Marked;
 use std::fmt::Write as _;
 
-/// The lines of the card that tell the done-when of a task; a task without one has none.
+/// The lines of the card that tell the done-when and the stuck mark of a task; a task without them has none.
 pub(crate) fn rod_lines(view: &TaskView) -> String {
     let mut text = String::new();
     if let Some(rod) = &view.done_when {
         writeln!(text, "done when: {}", escape_line(rod)).ok();
     }
+    if let Some(missing) = &view.stuck {
+        writeln!(text, "stuck: {}", escape_line(missing)).ok();
+    }
     text
+}
+
+/// A child of a task as a line of its card: its state, its title, whether it is a debt and, when it is stuck, what it
+/// lacks.
+pub(crate) fn child_line(child: &ChildView) -> String {
+    let mut line = format!(
+        "child {} | {} | {}",
+        child.id,
+        child.state,
+        escape_line(&child.title)
+    );
+    if child.debt {
+        line.push_str(" | debt");
+    }
+    if let Some(missing) = &child.stuck {
+        write!(line, " | stuck: {}", escape_line(missing)).ok();
+    }
+    line.push('\n');
+    line
+}
+
+/// What marking a task says: one line that names the task and what it lacks, or that the mark is gone.
+#[must_use]
+pub fn marked_line(marked: &Marked) -> String {
+    match &marked.missing {
+        Some(text) => format!("stuck {} | missing: {}\n", marked.id, escape_line(text)),
+        None => format!("unstuck {}\n", marked.id),
+    }
 }

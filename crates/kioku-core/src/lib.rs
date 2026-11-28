@@ -36,6 +36,7 @@ mod search_tasks;
 mod search_terms;
 pub mod supersede;
 mod task;
+mod task_children;
 mod task_close;
 mod task_contents;
 mod task_cycle;
@@ -50,6 +51,7 @@ mod task_open;
 mod task_proof;
 mod task_rod;
 mod task_show;
+mod task_stuck;
 pub mod task_words;
 pub mod tokenizer;
 
@@ -74,6 +76,7 @@ pub use task_line::TaskLine;
 pub use task_list::{DEFAULT_LIST_LIMIT, ListTasks, Listed};
 pub use task_open::{NewTask, Opened};
 pub use task_show::{ChildView, NoteView, TaskEvent, TaskHistory, TaskView};
+pub use task_stuck::Marked;
 pub use tokenizer::Tokenizer;
 
 /// Returns the version of the package.

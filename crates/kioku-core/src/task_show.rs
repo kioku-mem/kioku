@@ -3,14 +3,13 @@
 use crate::connection::Store;
 use crate::error::Result;
 use crate::task::{self, TaskRow};
+use crate::task_children;
 use crate::task_contents::{self, TaskContents};
 use rusqlite::{Connection, OptionalExtension};
 use std::fmt::Write as _;
 
 /// How many of the newest notes of a task are shown.
 const NOTES_SHOWN: i64 = 5;
-/// How many live children of a task are named.
-const CHILDREN_SHOWN: i64 = 10;
 
 /// A note of a task.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -34,6 +33,8 @@ pub struct ChildView {
     pub title: String,
     /// Whether it is a debt.
     pub debt: bool,
+    /// What it lacks to go on, when it is marked stuck.
+    pub stuck: Option<String>,
 }
 
 /// A task as `show` tells it.
@@ -83,6 +84,8 @@ pub struct TaskView {
     pub reopened: Option<(String, String, String)>,
     /// When it is done, when it says so.
     pub done_when: Option<String>,
+    /// What it lacks to go on, when it is marked stuck.
+    pub stuck: Option<String>,
 }
 
 /// One thing that happened to a task.
@@ -92,7 +95,7 @@ pub struct TaskEvent {
     pub at: String,
     /// Who.
     pub agent: String,
-    /// What: `opened`, `taken`, `parked`, `noted`, `closed`, `reopened`, `moved`, `edited` or `handed`.
+    /// What: `opened`, `taken`, `parked`, `noted`, `closed`, `reopened`, `moved`, `edited`, `handed`, `stuck` or `unstuck`.
     pub action: String,
     /// What it carried: a note, a result with its reason and proof, a reason, or where a task went.
     pub detail: String,
@@ -127,32 +130,6 @@ fn notes_of(conn: &Connection, row: &TaskRow) -> Result<Vec<NoteView>> {
     Ok(notes)
 }
 
-fn children_of(conn: &Connection, id: &str) -> Result<(Vec<ChildView>, usize)> {
-    let mut statement = conn.prepare(
-        "SELECT id, state, title, debt FROM task WHERE parent = ?1 AND state <> 'closed' ORDER BY id LIMIT ?2",
-    )?;
-    let children = statement
-        .query_map((id, CHILDREN_SHOWN), |found| {
-            Ok(ChildView {
-                id: found.get(0)?,
-                state: found.get(1)?,
-                title: found.get(2)?,
-                debt: found.get(3)?,
-            })
-        })?
-        .collect::<std::result::Result<Vec<_>, _>>()?;
-    let total: i64 = conn.query_row(
-        "SELECT count(*) FROM task WHERE parent = ?1 AND state <> 'closed'",
-        [id],
-        |found| found.get(0),
-    )?;
-    let shown = i64::try_from(children.len()).unwrap_or(i64::MAX);
-    Ok((
-        children,
-        usize::try_from(total.saturating_sub(shown)).unwrap_or(0),
-    ))
-}
-
 fn reopened(conn: &Connection, row: &TaskRow) -> Result<Option<(String, String, String)>> {
     Ok(conn
         .query_row(
@@ -184,7 +161,7 @@ fn event_detail(
             text
         }
         "reopened" => format!("reason: {}", reason.unwrap_or_default()),
-        "edited" | "handed" => detail.unwrap_or_default(),
+        "edited" | "handed" | "stuck" => detail.unwrap_or_default(),
         "moved" => {
             let mut text = detail.unwrap_or_default();
             if let Some(reason) = reason {
@@ -215,7 +192,7 @@ impl Store {
                 .map(|title| (id.clone(), title)),
             None => None,
         };
-        let (children, more_children) = children_of(&self.conn, &row.id)?;
+        let (children, more_children) = task_children::live(&self.conn, &row.id)?;
         let contents = task_contents::read(&self.conn, &agent, &row.id, all)?;
         let notes = notes_of(&self.conn, &row)?;
         let notes_total = self.conn.query_row(
@@ -251,6 +228,7 @@ impl Store {
             proof: row.proof,
             close_reason: row.close_reason,
             done_when: row.done_when,
+            stuck: row.stuck,
         })
     }
 

@@ -66,6 +66,11 @@ pub enum TaskCommand {
     Show { task: String, all: bool },
     /// Show what happened to a task.
     History { task: String },
+    /// Mark a task stuck with what it lacks, or take the mark away when nothing is lacking.
+    Stuck {
+        task: String,
+        missing: Option<String>,
+    },
 }
 
 fn task(command: TaskCommand) -> Command {
@@ -171,58 +176,6 @@ pub(crate) fn note(parsed: &Parsed) -> Result<Command, Failure> {
     Ok(task(TaskCommand::Note {
         task: id.clone(),
         text: text.clone(),
-    }))
-}
-
-pub(crate) fn close(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(
-        &[
-            "done",
-            "abandoned",
-            "reason",
-            "proof",
-            "close-children",
-            "children-to",
-        ],
-        "close",
-    )?;
-    let [id] = parsed.exactly(1, "close <task>")? else {
-        return Err(Failure::usage(
-            "usage: kioku close <task> --done --proof <proof> --reason <why>, or kioku close <task> --abandoned --reason <why>",
-        ));
-    };
-    let done = match (parsed.flag("done"), parsed.flag("abandoned")) {
-        (true, false) => true,
-        (false, true) => false,
-        _ => {
-            return Err(Failure::usage(
-                "say how the task ends with exactly one of --done and --abandoned",
-            ));
-        }
-    };
-    let reason = blank_reason(parsed, "say why the task is closed")?;
-    let proof = parsed.one("proof")?;
-    if done && proof.as_deref().is_none_or(|text| text.trim().is_empty()) {
-        return Err(Failure::usage(
-            "--proof is required to close a task as done: a commit hash, the number of a memory, or the path of a file that exists",
-        ));
-    }
-    let close_children = parsed.flag("close-children");
-    let children_to = parsed.one("children-to")?;
-    if (close_children || children_to.is_some())
-        && (done || (close_children && children_to.is_some()))
-    {
-        return Err(Failure::usage(
-            "--close-children and --children-to go only with --abandoned, and one at a time",
-        ));
-    }
-    Ok(task(TaskCommand::Close {
-        task: id.clone(),
-        done,
-        reason,
-        proof,
-        close_children,
-        children_to,
     }))
 }
 
