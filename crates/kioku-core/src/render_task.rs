@@ -225,6 +225,15 @@ pub fn task_card(view: &TaskView) -> String {
         )
         .ok();
     }
+    if view.notes_total > i64::try_from(view.notes.len()).unwrap_or(i64::MAX) {
+        writeln!(
+            text,
+            "notes: {} in all, the newest {} follow",
+            view.notes_total,
+            view.notes.len()
+        )
+        .ok();
+    }
     for note in &view.notes {
         writeln!(
             text,

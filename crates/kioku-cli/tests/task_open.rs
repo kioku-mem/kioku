@@ -297,6 +297,19 @@ fn who_may_open() -> TestResult {
         assert_eq!(allowed.code, 0, "{allowed:?}");
         assert!(opened_id(&allowed).starts_with("personal-"), "{allowed:?}");
     }
+    let for_another = run(
+        &sandbox,
+        "ana",
+        &[
+            "open",
+            "--for",
+            "pat",
+            "--why",
+            "x",
+            "In the name of another",
+        ],
+    )?;
+    assert_eq!(for_another.code, 2, "{for_another:?}");
     let nameless = sandbox
         .kioku(&["open", "--why", "x", "Nameless caller"])
         .run()?;

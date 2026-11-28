@@ -156,6 +156,31 @@ fn history_tells_everything_that_happened() -> TestResult {
     Ok(())
 }
 
+// show says how many notes there are and shows the newest five; the loose ones and the parking one count.
+#[test]
+fn show_counts_the_notes() -> TestResult {
+    let (sandbox, _) = ready()?;
+    let id = open(&sandbox, "ana", "Bake bread")?;
+    for n in 1..=7 {
+        said(
+            &sandbox,
+            "bo",
+            0,
+            &["note", &id, &format!("Note number {n}")],
+        )?;
+    }
+    let out = said(&sandbox, "ana", 0, &["show", &id])?;
+    assert!(
+        out.stdout.contains("notes: 7 in all, the newest 5 follow"),
+        "{out:?}"
+    );
+    assert!(
+        out.stdout.contains("Note number 7") && !out.stdout.contains("Note number 2"),
+        "{out:?}"
+    );
+    Ok(())
+}
+
 // show and history keep their place for memories: a number is a memory and an id with letters is a task; text that
 // is neither is a usage error and a task that does not exist says where to look.
 #[test]

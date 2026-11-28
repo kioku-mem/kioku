@@ -55,6 +55,8 @@ pub struct TaskView {
     pub children: Vec<String>,
     /// Its newest notes, the oldest of them first.
     pub notes: Vec<NoteView>,
+    /// How many notes it has that show, those that are not listed too.
+    pub notes_total: i64,
     /// Who reopened it last, when, and why, while it has not changed since.
     pub reopened: Option<(String, String, String)>,
 }
@@ -169,6 +171,11 @@ impl Store {
             .collect::<std::result::Result<Vec<_>, _>>()?;
         drop(statement);
         let notes = notes_of(&self.conn, &row)?;
+        let notes_total = self.conn.query_row(
+            "SELECT count(*) FROM task_note WHERE task = ?1 AND (parking = 0 OR id > ?2)",
+            (&row.id, row.note_floor),
+            |found| found.get(0),
+        )?;
         let reopened = if row.state == "open" {
             reopened(&self.conn, &row)?
         } else {
@@ -178,6 +185,7 @@ impl Store {
             parent,
             children,
             notes,
+            notes_total,
             reopened,
             id: row.id,
             drawer: row.drawer,
