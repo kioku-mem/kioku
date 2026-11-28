@@ -5,7 +5,7 @@ use crate::error::{Error, Result};
 use crate::memory::{self, DrawerChoice};
 use crate::render::escape_line;
 use crate::task::{self, MAX_TITLE_BYTES, MAX_WHY_BYTES};
-use crate::{chain, task_door, task_order};
+use crate::{chain, task_door, task_order, task_owner};
 use rusqlite::Connection;
 
 /// The letters and digits that the last four characters of the id of a task are drawn from.
@@ -38,6 +38,8 @@ pub struct NewTask<'a> {
     pub decision: Option<i64>,
     /// The tasks it goes after, as the person named them.
     pub after: &'a [String],
+    /// Whether the task waits for the owner of the house: it is born parked and held by him.
+    pub for_owner: bool,
 }
 
 /// Where an opened task fell.
@@ -55,6 +57,8 @@ pub struct Opened {
     pub idea: bool,
     /// The ids of the tasks it goes after, by id.
     pub after: Vec<String>,
+    /// Whether it waits for the owner of the house.
+    pub for_owner: bool,
 }
 
 /// A free id for a task of the drawer: the drawer, a dash and four letters or digits.
@@ -129,11 +133,20 @@ impl Store {
             crate::task_decision::pin(&tx, &info, number)?;
         }
         task_door::check(&tx, &drawer, parent.as_deref(), new.title, new.allow_alike)?;
+        if new.for_owner && !new.after.is_empty() {
+            return Err(Error::Usage(
+                "an owner task is put in order only with the phrase of the owner: open it without --after, then `kioku edit <task> --after <task> --reason <why> --ok <phrase>`".to_owned(),
+            ));
+        }
         let earlier = task_order::check_opening(&tx, &info, &drawer, new.after)?;
         let id = free_id(&tx, &drawer)?;
+        let owner = new
+            .for_owner
+            .then(|| task_owner::owner_name(&tx))
+            .transpose()?;
         tx.execute(
-            "INSERT INTO task (id, drawer, parent, title, why, created_by, debt, name, description, done_when, decision) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            "INSERT INTO task (id, drawer, parent, title, why, created_by, debt, name, description, done_when, decision, for_owner, state, holder) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
             (
                 &id,
                 &drawer,
@@ -146,8 +159,14 @@ impl Store {
                 new.description,
                 new.done_when,
                 new.decision,
+                new.for_owner,
+                if new.for_owner { "parked" } else { "open" },
+                &owner,
             ),
         )?;
+        if new.for_owner {
+            task_owner::park_for_owner(&tx, caller, &id)?;
+        }
         task_order::put(&tx, caller, &id, &earlier, None)?;
         tx.commit()?;
         Ok(Opened {
@@ -157,6 +176,7 @@ impl Store {
             debt: new.debt,
             idea: false,
             after: earlier.into_iter().map(|before| before.id).collect(),
+            for_owner: new.for_owner,
         })
     }
 }

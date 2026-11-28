@@ -4,6 +4,7 @@
 use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::task;
+use crate::task_owner;
 
 /// What a marking did.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -12,6 +13,8 @@ pub struct Marked {
     pub id: String,
     /// What the task lacks now; `None` when the mark was taken away.
     pub missing: Option<String>,
+    /// The number of the decision that keeps the phrase of the owner, when one was given.
+    pub phrase: Option<i64>,
 }
 
 impl Store {
@@ -27,6 +30,7 @@ impl Store {
         caller: &str,
         token: &str,
         missing: Option<&str>,
+        ok: Option<&str>,
     ) -> Result<Marked> {
         if let Some(text) = missing {
             crate::task_rod::check_missing(text)?;
@@ -37,7 +41,17 @@ impl Store {
         if row.state == "closed" {
             return Err(task::closed(&row));
         }
-        if let Some(holder) = row.holder.as_deref().filter(|holder| *holder != caller) {
+        let what = if missing.is_some() {
+            "marking it stuck"
+        } else {
+            "clearing its stuck mark"
+        };
+        task_owner::check_phrase_given(&info, &row, ok, what)?;
+        if let Some(holder) = row
+            .holder
+            .as_deref()
+            .filter(|holder| *holder != caller && !row.for_owner)
+        {
             return Err(task::held_by(&row.id, holder));
         }
         match (missing, row.stuck.as_deref()) {
@@ -55,6 +69,7 @@ impl Store {
             }
             _ => {}
         }
+        let phrase = task_owner::keep_given(&tx, caller, &row, ok)?;
         tx.execute(
             "INSERT INTO task_stuck (task, agent, missing) VALUES (?1, ?2, ?3)",
             (&row.id, caller, missing),
@@ -63,6 +78,7 @@ impl Store {
         Ok(Marked {
             id: row.id,
             missing: missing.map(str::to_owned),
+            phrase,
         })
     }
 }

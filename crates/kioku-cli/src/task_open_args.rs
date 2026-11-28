@@ -5,7 +5,7 @@ use crate::failure::Failure;
 use crate::parsed::Parsed;
 use crate::task_args::{TaskCommand, task};
 
-const OPEN_USAGE: &str = "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] [--after <task>] --why <why> [--] <title>, or kioku open [--drawer <id>] [--why <why>] --idea <text>";
+const OPEN_USAGE: &str = "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] [--after <task>] [--for owner] --why <why> [--] <title>, or kioku open [--drawer <id>] [--why <why>] --idea <text>";
 
 fn open_idea(parsed: &Parsed, mut ideas: Vec<String>) -> Result<Command, Failure> {
     let (Some(text), true) = (ideas.pop(), ideas.is_empty()) else {
@@ -32,6 +32,7 @@ fn open_idea(parsed: &Parsed, mut ideas: Vec<String>) -> Result<Command, Failure
         "done-when",
         "decision",
         "after",
+        "for",
     ] {
         if parsed.flag(other) {
             return Err(Failure::usage(format!(
@@ -66,6 +67,7 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
             "done-when",
             "decision",
             "after",
+            "for",
         ],
         "open",
     )?;
@@ -83,6 +85,16 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
             "--why is required: say why the task exists, for example `kioku open --why \"the printer must work on Monday\" \"Fix the printer\"`, give the memory it comes from with --decision <number>, or write an idea down with `kioku open --idea \"<text>\"`",
         ));
     }
+    let for_owner = match parsed.one("for")?.as_deref() {
+        None => false,
+        Some("owner") => true,
+        Some(other) => {
+            return Err(Failure::refused(format!(
+                "--for takes only the word owner when a task is opened: `kioku open --for owner` asks the owner of the house; '{}' is not the way to give a task to somebody, which is `kioku edit <task> --for <agent> --reason <why>`",
+                kioku_core::render::escape_line(other)
+            )));
+        }
+    };
     let parent = parsed.one("parent")?;
     let debt = parsed.flag("debt");
     if debt && parent.is_none() {
@@ -102,5 +114,6 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
         done_when: parsed.one("done-when")?,
         decision,
         after: parsed.values("after"),
+        for_owner,
     }))
 }

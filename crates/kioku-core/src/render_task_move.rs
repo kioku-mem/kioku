@@ -12,9 +12,11 @@ pub fn moved_report(moved: &Moved) -> String {
     if let Some((own, parent)) = &moved.across {
         write!(text, " | across drawers {own} to {parent}").ok();
     }
+    text.push('\n');
+    text.push_str(&crate::render_task_edit::proof_line(moved.phrase));
     writeln!(
         text,
-        "\nsee the whole history with: kioku history {}",
+        "see the whole history with: kioku history {}",
         moved.id
     )
     .ok();

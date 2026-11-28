@@ -29,13 +29,15 @@ pub struct TaskLine {
     pub note: Option<(String, String)>,
     /// Its short name, when it has one.
     pub name: Option<String>,
+    /// Whether it waits for the owner of the house.
+    pub for_owner: bool,
 }
 
 /// The columns that `line_from_row` reads, from a `task` table called `t`.
 pub(crate) const LINE_COLUMNS: &str = "t.id, t.drawer, t.title, t.state, t.result, t.holder, t.debt, t.close_reason, \
      (SELECT n.author FROM task_note AS n WHERE n.task = t.id AND (n.parking = 0 OR n.id > t.note_floor) ORDER BY n.id DESC LIMIT 1), \
      (SELECT substr(n.text, 1, ?NOTE) FROM task_note AS n WHERE n.task = t.id AND (n.parking = 0 OR n.id > t.note_floor) ORDER BY n.id DESC LIMIT 1), \
-     t.name";
+     t.name, t.for_owner";
 
 /// The text of a query that reads lines, with the size of a note in place.
 pub(crate) fn select_lines(rest: &str) -> String {
@@ -60,6 +62,7 @@ pub(crate) fn line_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<TaskLin
         close_reason: row.get(7)?,
         note: author.zip(text),
         name: row.get(10)?,
+        for_owner: row.get(11)?,
     })
 }
 

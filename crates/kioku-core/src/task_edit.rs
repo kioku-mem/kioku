@@ -5,7 +5,7 @@ use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::task::{self, MAX_REASON_BYTES, MAX_TITLE_BYTES, MAX_WHY_BYTES, TaskRow};
 use crate::task_decision::DecisionChange;
-use crate::{task_door, task_order};
+use crate::{task_door, task_order, task_owner};
 
 /// What an edit does to the short name of a task.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -39,6 +39,8 @@ pub struct EditTask<'a> {
     pub after: &'a [String],
     /// The tasks it stops going after, as the person named them.
     pub drop_after: &'a [String],
+    /// The phrase of the owner that lets a task that waits for him change, kept as a decision of the task.
+    pub ok: Option<&'a str>,
 }
 
 /// One field that an edit changed.
@@ -63,6 +65,8 @@ pub struct Edited {
     pub added: Vec<String>,
     /// The ids of the tasks it stopped going after, by id.
     pub dropped: Vec<String>,
+    /// The number of the decision that keeps the phrase of the owner, when one was given.
+    pub phrase: Option<i64>,
 }
 
 /// The text of a task, as an edit leaves it.
@@ -148,6 +152,31 @@ fn check_given(edit: &EditTask<'_>) -> Result<()> {
     Ok(())
 }
 
+/// The options of an edit that need the phrase of the owner when the task waits for him: everything but the name.
+fn asked(edit: &EditTask<'_>) -> Vec<&'static str> {
+    let mut named = Vec::new();
+    let flags = [
+        (edit.title.is_some(), "--title"),
+        (edit.why.is_some(), "--why"),
+        (edit.description.is_some(), "--description"),
+        (edit.done_when.is_some(), "--done-when"),
+        (
+            matches!(edit.decision, DecisionChange::Set(_)),
+            "--decision",
+        ),
+        (edit.decision == DecisionChange::Clear, "--no-decision"),
+        (!edit.after.is_empty(), "--after"),
+        (!edit.drop_after.is_empty(), "--drop-after"),
+    ];
+    named.extend(
+        flags
+            .iter()
+            .filter(|(given, _)| *given)
+            .map(|(_, name)| *name),
+    );
+    named
+}
+
 /// Whether the only thing an edit asks for is the memory.
 fn lone_decision(edit: &EditTask<'_>) -> bool {
     edit.title.is_none()
@@ -200,7 +229,18 @@ impl Store {
         if row.state == "closed" {
             return Err(task::closed(&row));
         }
-        if let Some(holder) = row.holder.as_deref().filter(|holder| *holder != caller) {
+        let asks = asked(edit);
+        if asks.is_empty() {
+            task_owner::check_applies(&row, edit.ok)?;
+        } else {
+            let what = format!("changing it with {}", asks.join(", "));
+            task_owner::check_phrase_given(&info, &row, edit.ok, &what)?;
+        }
+        if let Some(holder) = row
+            .holder
+            .as_deref()
+            .filter(|holder| *holder != caller && !row.for_owner)
+        {
             return Err(task::held_by(&row.id, holder));
         }
         let order = task_order::check_edit(&tx, &info, &row, edit.after, edit.drop_after)?;
@@ -225,6 +265,7 @@ impl Store {
                 )));
             }
         }
+        let phrase = task_owner::keep_given(&tx, caller, &row, edit.ok)?;
         if !changes.is_empty() {
             tx.execute(
                 "INSERT INTO task_edit (task, agent, reason, title, why, description, name, done_when, decision) \
@@ -249,6 +290,7 @@ impl Store {
             changes,
             added: order.add.into_iter().map(|before| before.id).collect(),
             dropped: order.drop,
+            phrase,
         })
     }
 }

@@ -23,6 +23,11 @@ fn shown(text: Option<&str>) -> String {
     format!("{}...", escape_line(&kept))
 }
 
+/// The line that names the decision that keeps the phrase of the owner, or nothing when there is none.
+pub(crate) fn proof_line(phrase: Option<i64>) -> String {
+    phrase.map_or_else(String::new, |number| format!("proof: memory #{number}\n"))
+}
+
 fn fields(edited: &Edited) -> String {
     let mut named: Vec<&str> = edited.changes.iter().map(|change| change.field).collect();
     if !edited.added.is_empty() || !edited.dropped.is_empty() {
@@ -36,6 +41,7 @@ fn fields(edited: &Edited) -> String {
 #[must_use]
 pub fn edited_report(edited: &Edited) -> String {
     let mut text = format!("edited {} | {}\n", edited.id, fields(edited));
+    text.push_str(&proof_line(edited.phrase));
     for change in &edited.changes {
         let label = change.field.replace('-', " ");
         writeln!(
@@ -64,10 +70,12 @@ pub fn handed_report(handed: &Handed) -> String {
         .from
         .as_deref()
         .map_or_else(|| "nobody".to_owned(), escape_line);
+    let mark = if handed.for_owner { " | for owner" } else { "" };
     format!(
-        "handed {} | from {from} to {} | parked\n{} goes on with: kioku take {}\n",
+        "handed {} | from {from} to {} | parked{mark}\n{}{} goes on with: kioku take {}\n",
         handed.id,
         escape_line(&handed.to),
+        proof_line(handed.phrase),
         escape_line(&handed.to),
         handed.id
     )

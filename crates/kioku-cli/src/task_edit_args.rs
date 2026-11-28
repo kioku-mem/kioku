@@ -32,12 +32,13 @@ pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
             "no-decision",
             "after",
             "drop-after",
+            "ok",
         ],
         "edit",
     )?;
     let [id] = parsed.exactly(1, "edit <task>")? else {
         return Err(Failure::usage(
-            "usage: kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> | --no-name] [--done-when <text>] [--decision <memory> | --no-decision] [--after <task>] [--drop-after <task>] --reason <why>, or kioku edit <task> --for <agent> --reason <why>",
+            "usage: kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> | --no-name] [--done-when <text>] [--decision <memory> | --no-decision] [--after <task>] [--drop-after <task>] --reason <why> [--ok <phrase>], or kioku edit <task> --for <agent> | owner --reason <why> [--ok <phrase>]",
         ));
     };
     let reason = crate::task_args::blank_reason(parsed, "say why the task is edited")?;
@@ -59,6 +60,7 @@ pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
     let done_when = parsed.one("done-when")?;
     let decision = crate::task_decision_args::change(parsed)?;
     let (after, drop_after) = (parsed.values("after"), parsed.values("drop-after"));
+    let ok = crate::task_args::phrase(parsed)?;
     let none = title.is_none()
         && why.is_none()
         && description.is_none()
@@ -77,6 +79,7 @@ pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
             task: id.clone(),
             to,
             reason,
+            ok,
         }));
     }
     if none {
@@ -95,5 +98,6 @@ pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
         decision,
         after,
         drop_after,
+        ok,
     }))
 }

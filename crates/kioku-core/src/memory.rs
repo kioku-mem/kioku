@@ -97,6 +97,8 @@ pub struct MemoryView {
     pub tasks: Vec<crate::task_hanging::HangingTask>,
     /// How many more tasks are pinned to it than the ones listed.
     pub more_tasks: usize,
+    /// The disputes that name it: the question for the owner, or his answer.
+    pub disputes: crate::dispute::Disputes,
 }
 
 pub(crate) fn check_text(title: &str, body: &str) -> Result<()> {
@@ -242,6 +244,7 @@ impl Store {
                         pinned: None,
                         tasks: Vec::new(),
                         more_tasks: 0,
+                        disputes: crate::dispute::Disputes::default(),
                     })
                 },
             )
@@ -259,6 +262,7 @@ impl Store {
             crate::task_hanging::find(&self.conn, &info, &[memory.id], &memory.drawer, false)?;
         memory.tasks = tasks;
         memory.more_tasks = more;
+        memory.disputes = crate::dispute::of_memory(&self.conn, &info, memory.id)?;
         Ok(memory)
     }
 }

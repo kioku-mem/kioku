@@ -24,6 +24,7 @@ pub enum TaskCommand {
         done_when: Option<String>,
         decision: Option<i64>,
         after: Vec<String>,
+        for_owner: bool,
     },
     /// Write down an idea.
     OpenIdea {
@@ -48,6 +49,7 @@ pub enum TaskCommand {
         also: Vec<String>,
         keep: Vec<String>,
         keep_all: bool,
+        ok: Option<String>,
     },
     /// Reopen a task.
     Reopen { task: String, reason: String },
@@ -63,12 +65,14 @@ pub enum TaskCommand {
         decision: kioku_core::DecisionChange,
         after: Vec<String>,
         drop_after: Vec<String>,
+        ok: Option<String>,
     },
     /// Hand a task over to another agent.
     Hand {
         task: String,
         to: String,
         reason: String,
+        ok: Option<String>,
     },
     /// List tasks.
     List {
@@ -88,6 +92,7 @@ pub enum TaskCommand {
     Stuck {
         task: String,
         missing: Option<String>,
+        ok: Option<String>,
     },
     /// Move a task under another parent.
     Move(MoveArgs),
@@ -102,6 +107,17 @@ pub(crate) fn blank_reason(parsed: &Parsed, how: &str) -> Result<String, Failure
         .one("reason")?
         .filter(|text| !text.trim().is_empty())
         .ok_or_else(|| Failure::usage(format!("--reason is required: {how}")))
+}
+
+/// The phrase of the owner given with `--ok`, when there is one; blank is refused.
+pub(crate) fn phrase(parsed: &Parsed) -> Result<Option<String>, Failure> {
+    let given = parsed.one("ok")?;
+    if given.as_deref().is_some_and(|text| text.trim().is_empty()) {
+        return Err(Failure::usage(
+            "--ok needs the phrase of the owner in words: it cannot be empty",
+        ));
+    }
+    Ok(given)
 }
 
 pub(crate) fn take(parsed: &Parsed) -> Result<Command, Failure> {
