@@ -58,6 +58,8 @@ impl Store {
             more,
             jots: Vec::new(),
             more_jots: 0,
+            tasks: Vec::new(),
+            more_tasks: 0,
             personal: 0,
         })
     }

@@ -3,6 +3,7 @@
 use crate::hops::HopKind;
 use crate::render::{escape_line, quote_body, shell_word};
 use crate::render_jots::write_jots;
+use crate::render_task::task_line;
 use crate::search::{Found, Hit, MAX_LIMIT, Searched};
 use std::fmt::Write;
 
@@ -128,7 +129,7 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
         }
         Searched::Task { id } => format!("search for {quoted} in task {id}\n"),
     };
-    if found.hits.is_empty() && found.jots.is_empty() {
+    if found.hits.is_empty() && found.jots.is_empty() && found.tasks.is_empty() {
         out.push_str("nothing found: try other words");
         if matches!(
             found.searched,
@@ -157,7 +158,38 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
     }
     write_more(&mut out, found, &words.join(" "));
     write_jots(&mut out, found, words, viewer);
+    write_tasks(&mut out, found, words);
     out
+}
+
+/// The block of the tasks found: a line for each, as `kioku list` tells it, and how many more there are. Nothing is
+/// written without tasks.
+fn write_tasks(out: &mut String, found: &Found, words: &[String]) {
+    if found.tasks.is_empty() {
+        return;
+    }
+    out.push_str("tasks:\n");
+    let with_drawer = matches!(found.searched, Searched::Everywhere);
+    for line in &found.tasks {
+        out.push_str(&task_line(line, None, with_drawer));
+        out.push('\n');
+    }
+    if found.more_tasks > 0 {
+        let total = found
+            .tasks
+            .len()
+            .saturating_add(found.more_tasks)
+            .min(MAX_LIMIT);
+        let typed: Vec<String> = words.iter().map(|word| shell_word(word)).collect();
+        writeln!(
+            out,
+            "{} more tasks; see them with: kioku search {} --limit {total} -- {}",
+            found.more_tasks,
+            scope_option(&found.searched),
+            typed.join(" ")
+        )
+        .ok();
+    }
 }
 
 /// The option that says where a search looked, as it is typed to search there again.

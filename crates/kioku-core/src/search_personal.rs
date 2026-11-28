@@ -1,12 +1,12 @@
 //! What a search that found nothing can say about the personal drawer without showing any of it. It counts the
-//! memories and the unverified jots.
+//! memories, the unverified jots and the tasks.
 
 use crate::agent::AgentInfo;
 use crate::error::Result;
 use crate::search::Searched;
 use rusqlite::{Connection, OptionalExtension};
 
-/// How many memories of the personal drawer match `expression`, when the caller may read that drawer and the
+/// How many memories, jots and tasks of the personal drawer match `expression`, when the caller may read that drawer and the
 /// search was not about it. Nothing of what matches is read, only counted.
 pub(crate) fn count(
     conn: &Connection,
@@ -33,7 +33,9 @@ pub(crate) fn count(
         "SELECT (SELECT count(*) FROM memory_fts JOIN memory AS m ON m.id = memory_fts.rowid \
                  WHERE memory_fts MATCH ?1 AND m.drawer = ?2) \
               + (SELECT count(*) FROM jot_fts JOIN jot AS j ON j.id = jot_fts.rowid \
-                 WHERE jot_fts MATCH ?1 AND j.state = 'unverified' AND j.drawer = ?2)",
+                 WHERE jot_fts MATCH ?1 AND j.state = 'unverified' AND j.drawer = ?2) \
+              + (SELECT count(*) FROM task_fts JOIN task AS t ON t.id = task_fts.task \
+                 WHERE task_fts MATCH ?1 AND t.drawer = ?2)",
         (expression, &drawer),
         |row| row.get(0),
     )?;

@@ -7,9 +7,11 @@ use crate::error::{Error, Result};
 use crate::hops::{self, Hop};
 use crate::search_jots::{self, JotHit};
 use crate::search_personal;
+use crate::search_tasks;
 use crate::search_terms::expression;
 pub use crate::search_terms::{MAX_TERM_LETTERS, MAX_TERMS, Terms, terms};
 use crate::task;
+use crate::task_line::TaskLine;
 
 /// How many memories a search shows when the caller does not say.
 pub const DEFAULT_LIMIT: usize = 5;
@@ -117,6 +119,10 @@ pub struct Found {
     pub jots: Vec<JotHit>,
     /// How many more jots match than are in `jots`.
     pub more_jots: usize,
+    /// The tasks that match, apart from the memories, at most the limit.
+    pub tasks: Vec<TaskLine>,
+    /// How many more tasks match than are in `tasks`.
+    pub more_tasks: usize,
     /// When nothing was found: how many memories and unverified jots of the personal drawer match, if the caller
     /// may read them and did not ask for that drawer; 0 otherwise.
     pub personal: usize,
@@ -240,18 +246,25 @@ impl Store {
         let more = usize::try_from(total.saturating_sub(shown)).unwrap_or(0);
         let (jots, more_jots) =
             search_jots::find(&self.conn, &agent, &searched, &expression, limit)?;
-        let personal =
-            if hits.is_empty() && jots.is_empty() && !matches!(searched, Searched::Task { .. }) {
-                search_personal::count(&self.conn, &agent, &searched, &expression)?
-            } else {
-                0
-            };
+        let (tasks, more_tasks) =
+            search_tasks::find(&self.conn, &agent, &searched, &expression, limit)?;
+        let personal = if hits.is_empty()
+            && jots.is_empty()
+            && tasks.is_empty()
+            && !matches!(searched, Searched::Task { .. })
+        {
+            search_personal::count(&self.conn, &agent, &searched, &expression)?
+        } else {
+            0
+        };
         Ok(Found {
             searched,
             hits,
             more,
             jots,
             more_jots,
+            tasks,
+            more_tasks,
             personal,
         })
     }
