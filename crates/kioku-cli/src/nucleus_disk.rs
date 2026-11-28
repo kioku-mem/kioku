@@ -17,7 +17,7 @@ const LOCK: &str = ".lock";
 
 /// The folder of the notes of a house.
 pub(crate) struct Folder {
-    dir: PathBuf,
+    pub(crate) dir: PathBuf,
 }
 
 /// What stops the notes of a session from being read.
@@ -94,11 +94,11 @@ impl Folder {
         })
     }
 
-    fn live(&self, session: &str) -> PathBuf {
+    pub(crate) fn live(&self, session: &str) -> PathBuf {
         self.dir.join(format!("{session}.json"))
     }
 
-    fn archived(&self, session: &str) -> PathBuf {
+    pub(crate) fn archived(&self, session: &str) -> PathBuf {
         self.dir.join(ARCHIVE).join(format!("{session}.json"))
     }
 

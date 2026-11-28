@@ -249,6 +249,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("list") => task_list_args::list(&parsed),
         Some("stuck") => task_stuck_args::stuck(&parsed),
         Some("move") => task_move_args::mv(&parsed),
+        Some("ladder") => task_args::ladder(&parsed),
         Some("session") => session_args::session(&parsed),
         Some(other) => Err(Failure::usage(format!(
             "unknown command '{}'",

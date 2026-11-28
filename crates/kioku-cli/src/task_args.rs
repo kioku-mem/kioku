@@ -91,6 +91,8 @@ pub enum TaskCommand {
     },
     /// Move a task under another parent.
     Move(MoveArgs),
+    /// Show the ladder of a task, or of the rung of the session.
+    Ladder { task: Option<String> },
 }
 
 pub(crate) fn task(command: TaskCommand) -> Command {
@@ -190,4 +192,14 @@ pub(crate) fn history(id: &str) -> Command {
     Command::Task(TaskCommand::History {
         task: escape_line(id),
     })
+}
+
+pub(crate) fn ladder(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&[], "ladder")?;
+    let task = match parsed.words.get(1..).unwrap_or_default() {
+        [] => None,
+        [id] => Some(escape_line(id)),
+        _ => return Err(Failure::usage("usage: kioku ladder [<task>]")),
+    };
+    Ok(Command::Task(TaskCommand::Ladder { task }))
 }
