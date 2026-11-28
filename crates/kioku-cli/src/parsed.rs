@@ -39,7 +39,7 @@ const WITH_VALUE: [&str; 31] = [
     "drop-after",
     "from",
 ];
-const FLAGS: [&str; 23] = [
+const FLAGS: [&str; 24] = [
     "personal",
     "version",
     "all",
@@ -63,6 +63,7 @@ const FLAGS: [&str; 23] = [
     "keep-all",
     "ready",
     "relay",
+    "tasks",
 ];
 
 /// The words and options found on the command line.

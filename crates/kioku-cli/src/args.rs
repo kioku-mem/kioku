@@ -1,10 +1,12 @@
 //! Reading the command line into a command.
 
 use crate::admin_args;
+use crate::duplicates;
 use crate::failure::Failure;
 use crate::idle;
 use crate::memory_args;
 use crate::parsed::{Parsed, scan};
+use crate::review;
 use crate::session_args::{self, SessionCommand};
 use crate::task_args::{self, TaskCommand};
 use crate::task_close_args;
@@ -92,6 +94,19 @@ pub enum Command {
         all: bool,
         days: i64,
         no_mark: bool,
+        limit: usize,
+    },
+    /// List the alike memories or tasks of a drawer.
+    Duplicates {
+        drawer: Option<String>,
+        all: bool,
+        tasks: bool,
+        limit: usize,
+    },
+    /// List what does not fit in the memory of a drawer, reading only.
+    Review {
+        drawer: Option<String>,
+        all: bool,
         limit: usize,
     },
     /// Say in one line whether the memory works.
@@ -243,6 +258,8 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("history") => memory_args::history(&parsed),
         Some("pin") => memory_args::pin(&parsed),
         Some("idle") => idle::parse(&parsed),
+        Some("duplicates") => duplicates::parse(&parsed),
+        Some("review") => review::parse(&parsed),
         Some("jot") => memory_args::jot(&parsed),
         Some("health") => memory_args::health(&parsed),
         Some("search") => search_command(&parsed),
