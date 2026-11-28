@@ -35,7 +35,7 @@ fn a_house_from_the_previous_program_is_upgraded_and_keeps_its_events() -> TestR
     assert_eq!(shown.code, 0, "{shown:?}");
     assert!(shown.stdout.contains("Old note"), "{shown:?}");
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 8\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 9\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     for table in ["supersession", "link", "jot"] {
         let found: i64 = raw.query_row(
@@ -92,7 +92,7 @@ fn a_house_of_the_previous_piece_gets_jots_and_keeps_its_history() -> TestResult
     let events = "SELECT group_concat(id || action || coalesce(memory, '-') || coalesce(detail, ''), ';') FROM event";
     let before: String = sandbox.raw()?.query_row(events, [], |row| row.get(0))?;
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 8\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 9\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     raw.execute_batch(
         "INSERT INTO jot (drawer, author, text) VALUES ('home', 'wil', 'A jot after the upgrade')",

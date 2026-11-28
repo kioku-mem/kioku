@@ -9,11 +9,24 @@ use crate::task_line::{TaskLine, line_from_row, select_lines};
 /// How many tasks a list shows when the caller does not say.
 pub const DEFAULT_LIST_LIMIT: usize = 30;
 
+/// What a list is of.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Looking {
+    /// The tasks of work; ideas and the parents of the ideas are left out.
+    Work,
+    /// Only the ideas.
+    Ideas,
+    /// The tasks of work touched today, whatever their state; today is the day of the clock in UTC.
+    Today,
+}
+
 /// A list to read.
 #[derive(Clone, Copy, Debug)]
 pub struct ListTasks<'a> {
     /// Where to look.
     pub scope: Scope<'a>,
+    /// What the list is of.
+    pub looking: Looking,
     /// `open`, `active`, `parked` or `closed`; without one, what is not closed.
     pub state: Option<&'a str>,
     /// Only the tasks that this agent holds.
@@ -33,11 +46,27 @@ pub struct Listed {
     pub more: usize,
 }
 
-const FILTER: &str = "WHERE (?3 IS NOT NULL OR t.drawer IN (SELECT id FROM drawer WHERE class NOT IN ('personal', 'system'))) \
+const SCOPE: &str = "WHERE (?3 IS NOT NULL OR t.drawer IN (SELECT id FROM drawer WHERE class NOT IN ('personal', 'system'))) \
      AND (?3 IS NULL OR t.drawer = ?3) \
      AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = ?1) OR t.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?1)) \
-     AND (?2 IS NULL OR t.holder = ?2) \
-     AND (CASE WHEN ?4 IS NULL THEN t.state <> 'closed' ELSE t.state = ?4 END)";
+     AND (?2 IS NULL OR t.holder = ?2)";
+
+/// The part of the filter that is the state: what is not closed, or the state asked for.
+const STATE: &str = "(CASE WHEN ?4 IS NULL THEN t.state <> 'closed' ELSE t.state = ?4 END)";
+
+/// A fact of the task with the date of today, or a memory saved in it today; the date is the UTC day of the clock.
+const TOUCHED: &str = "(EXISTS (SELECT 1 FROM event AS e WHERE e.task = t.id AND substr(e.at, 1, 10) = strftime('%Y-%m-%d', 'now')) \
+     OR EXISTS (SELECT 1 FROM memory AS m WHERE m.task = t.id AND substr(m.created_at, 1, 10) = strftime('%Y-%m-%d', 'now')))";
+
+fn filter(looking: Looking) -> String {
+    match looking {
+        Looking::Work => format!("{SCOPE} AND t.idea = 0 AND {STATE}"),
+        Looking::Ideas => format!("{SCOPE} AND t.idea = 1 AND {STATE}"),
+        Looking::Today => {
+            format!("{SCOPE} AND t.idea = 0 AND (?4 IS NULL OR t.state = ?4) AND {TOUCHED}")
+        }
+    }
+}
 
 const ORDER: &str = "ORDER BY CASE t.state WHEN 'active' THEN 0 WHEN 'parked' THEN 1 WHEN 'open' THEN 2 ELSE 3 END, \
      CASE WHEN t.state = 'closed' THEN -t.step ELSE 0 END, t.created_at, t.id LIMIT ?5";
@@ -92,9 +121,10 @@ impl Store {
             }
         }
         let limit = i64::try_from(list.limit).unwrap_or(i64::MAX);
+        let filter = filter(list.looking);
         let mut statement = self
             .conn
-            .prepare(&select_lines(&format!("{FILTER} {ORDER}")))?;
+            .prepare(&select_lines(&format!("{filter} {ORDER}")))?;
         let lines = statement
             .query_map(
                 (&agent.name, list.by, &drawer, list.state, limit),
@@ -102,7 +132,7 @@ impl Store {
             )?
             .collect::<std::result::Result<Vec<_>, _>>()?;
         let total: i64 = self.conn.query_row(
-            &format!("SELECT count(*) FROM task AS t {FILTER}"),
+            &format!("SELECT count(*) FROM task AS t {filter}"),
             (&agent.name, list.by, &drawer, list.state),
             |row| row.get(0),
         )?;

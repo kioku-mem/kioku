@@ -3,10 +3,10 @@
 
 use crate::render::escape_line;
 pub use crate::render_task_edit::{edited_report, handed_report};
+pub use crate::render_task_list::list_report;
 pub use crate::render_task_show::{show_report, taken_report};
 use crate::task_close::Closed;
 use crate::task_line::TaskLine;
-use crate::task_list::{ListTasks, Listed};
 use crate::task_open::Opened;
 use crate::task_show::{TaskHistory, TaskView};
 use std::fmt::Write as _;
@@ -17,6 +17,12 @@ pub const LINE_LETTERS: usize = 300;
 /// The one line that says where an opened task fell.
 #[must_use]
 pub fn opened_line(opened: &Opened) -> String {
+    if opened.idea {
+        return format!(
+            "opened {} | drawer {} | parked | idea",
+            opened.id, opened.drawer
+        );
+    }
     let mut line = format!("opened {} | drawer {} | open", opened.id, opened.drawer);
     if opened.debt {
         line.push_str(" | debt");
@@ -95,66 +101,6 @@ pub fn closed_report(closed: &Closed) -> String {
         for child in &closed.moved {
             writeln!(text, "child {child}: moved to {place}").ok();
         }
-    }
-    text
-}
-
-fn offered(list: &ListTasks<'_>, scoped: bool) -> String {
-    let mut flags: Vec<&str> = ["open", "active", "parked", "closed"]
-        .into_iter()
-        .filter(|state| Some(*state) != list.state)
-        .collect();
-    if list.by.is_none() {
-        flags.push("by");
-    }
-    let mut text: Vec<String> = flags
-        .iter()
-        .map(|flag| match *flag {
-            "by" => "--by <agent>".to_owned(),
-            other => format!("--{other}"),
-        })
-        .collect();
-    if scoped {
-        text.push("--all".to_owned());
-    }
-    text.join(" ")
-}
-
-/// A list of tasks: a header that says what is shown and how to see the rest, a line for each task, and what
-/// did not fit.
-#[must_use]
-pub fn list_report(list: &ListTasks<'_>, listed: &Listed) -> String {
-    let place = listed.drawer.as_ref().map_or_else(
-        || "every drawer".to_owned(),
-        |drawer| format!("drawer {drawer}"),
-    );
-    let what = list.state.map_or("alive tasks", |state| match state {
-        "open" => "open tasks",
-        "active" => "active tasks",
-        "parked" => "parked tasks",
-        _ => "closed tasks",
-    });
-    let by = list.by.map_or_else(String::new, |agent| {
-        format!(", held by {}", escape_line(agent))
-    });
-    let mut text = format!(
-        "{place}: {what}{by} (see also {})\n",
-        offered(list, listed.drawer.is_some())
-    );
-    if listed.lines.is_empty() {
-        text.push_str(if listed.drawer.is_some() {
-            "none; look in every drawer with --all\n"
-        } else {
-            "none\n"
-        });
-        return text;
-    }
-    for line in &listed.lines {
-        text.push_str(&task_line(line, None, listed.drawer.is_none()));
-        text.push('\n');
-    }
-    if listed.more > 0 {
-        writeln!(text, "{} more; show more with --limit <n>", listed.more).ok();
     }
     text
 }

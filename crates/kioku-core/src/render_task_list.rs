@@ -1,0 +1,93 @@
+//! Showing a list of tasks: the header that says what is shown and how to see the rest, and a line for each task.
+
+use crate::render::escape_line;
+use crate::render_task::task_line;
+use crate::task_list::{ListTasks, Listed, Looking};
+use std::fmt::Write as _;
+
+fn offered(list: &ListTasks<'_>, scoped: bool) -> String {
+    let mut flags: Vec<&str> = ["open", "active", "parked", "closed"]
+        .into_iter()
+        .filter(|state| Some(*state) != list.state)
+        .collect();
+    if list.by.is_none() {
+        flags.push("by");
+    }
+    if list.looking != Looking::Ideas {
+        flags.push("ideas");
+    }
+    flags.push("today");
+    let mut text: Vec<String> = flags
+        .iter()
+        .map(|flag| match *flag {
+            "by" => "--by <agent>".to_owned(),
+            other => format!("--{other}"),
+        })
+        .collect();
+    if scoped {
+        text.push("--all".to_owned());
+    }
+    text.join(" ")
+}
+
+fn what_is_listed(list: &ListTasks<'_>) -> &'static str {
+    let ideas = list.looking == Looking::Ideas;
+    match (list.state, ideas) {
+        (None, false) => "alive tasks",
+        (None, true) => "alive ideas",
+        (Some("open"), false) => "open tasks",
+        (Some("open"), true) => "open ideas",
+        (Some("active"), false) => "active tasks",
+        (Some("active"), true) => "active ideas",
+        (Some("parked"), false) => "parked tasks",
+        (Some("parked"), true) => "parked ideas",
+        (Some(_), false) => "closed tasks",
+        (Some(_), true) => "closed ideas",
+    }
+}
+
+fn nothing_listed(list: &ListTasks<'_>, listed: &Listed) -> &'static str {
+    match (list.looking, listed.drawer.is_some()) {
+        (Looking::Today, _) => "none touched today\n",
+        (Looking::Ideas, true) => {
+            "none; write one with `kioku open --idea \"<text>\"`, or look in every drawer with --all\n"
+        }
+        (Looking::Ideas, false) => "none; write one with `kioku open --idea \"<text>\"`\n",
+        (Looking::Work, true) => "none; look in every drawer with --all\n",
+        (Looking::Work, false) => "none\n",
+    }
+}
+
+/// A list of tasks: a header that says what is shown and how to see the rest, a line for each task, and what
+/// did not fit.
+#[must_use]
+pub fn list_report(list: &ListTasks<'_>, listed: &Listed) -> String {
+    let place = listed.drawer.as_ref().map_or_else(
+        || "every drawer".to_owned(),
+        |drawer| format!("drawer {drawer}"),
+    );
+    let mut text = if list.looking == Looking::Today {
+        format!("{place}: tasks touched today\n")
+    } else {
+        let by = list.by.map_or_else(String::new, |agent| {
+            format!(", held by {}", escape_line(agent))
+        });
+        format!(
+            "{place}: {}{by} (see also {})\n",
+            what_is_listed(list),
+            offered(list, listed.drawer.is_some())
+        )
+    };
+    if listed.lines.is_empty() {
+        text.push_str(nothing_listed(list, listed));
+        return text;
+    }
+    for line in &listed.lines {
+        text.push_str(&task_line(line, None, listed.drawer.is_none()));
+        text.push('\n');
+    }
+    if listed.more > 0 {
+        writeln!(text, "{} more; show more with --limit <n>", listed.more).ok();
+    }
+    text
+}

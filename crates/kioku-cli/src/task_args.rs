@@ -4,6 +4,7 @@ use crate::args::Command;
 use crate::failure::Failure;
 use crate::parsed::Parsed;
 use crate::task_edit_args::NameArg;
+use kioku_core::Looking;
 use kioku_core::render::escape_line;
 
 /// What the person asked for about a task.
@@ -19,6 +20,12 @@ pub enum TaskCommand {
         name: Option<String>,
         description: Option<String>,
         title: String,
+    },
+    /// Write down an idea.
+    OpenIdea {
+        drawer: Option<String>,
+        why: Option<String>,
+        text: String,
     },
     /// Take a task.
     Take { task: String },
@@ -58,6 +65,7 @@ pub enum TaskCommand {
         all: bool,
         state: Option<&'static str>,
         by: Option<String>,
+        looking: Looking,
         limit: usize,
     },
     /// Show a task, with the memories that no longer count when `all`.
@@ -66,7 +74,7 @@ pub enum TaskCommand {
     History { task: String },
 }
 
-fn task(command: TaskCommand) -> Command {
+pub(crate) fn task(command: TaskCommand) -> Command {
     Command::Task(command)
 }
 
@@ -75,51 +83,6 @@ pub(crate) fn blank_reason(parsed: &Parsed, how: &str) -> Result<String, Failure
         .one("reason")?
         .filter(|text| !text.trim().is_empty())
         .ok_or_else(|| Failure::usage(format!("--reason is required: {how}")))
-}
-
-pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(
-        &[
-            "drawer",
-            "parent",
-            "debt",
-            "new",
-            "why",
-            "name",
-            "description",
-        ],
-        "open",
-    )?;
-    let [title] = parsed.exactly(1, "open <title>")? else {
-        return Err(Failure::usage(
-            "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] --why <why> [--] <title>",
-        ));
-    };
-    let why = parsed
-        .one("why")?
-        .filter(|text| !text.trim().is_empty())
-        .ok_or_else(|| {
-            Failure::usage(
-                "--why is required: say why the task exists, for example `kioku open --why \"the printer must work on Monday\" \"Fix the printer\"`",
-            )
-        })?;
-    let parent = parsed.one("parent")?;
-    let debt = parsed.flag("debt");
-    if debt && parent.is_none() {
-        return Err(Failure::usage(
-            "--debt needs --parent: a debt is a child task that records what its parent left owing",
-        ));
-    }
-    Ok(task(TaskCommand::Open {
-        drawer: parsed.one("drawer")?,
-        parent,
-        debt,
-        new: parsed.flag("new"),
-        why,
-        name: parsed.one("name")?,
-        description: parsed.one("description")?,
-        title: title.clone(),
-    }))
 }
 
 pub(crate) fn take(parsed: &Parsed) -> Result<Command, Failure> {
@@ -237,7 +200,7 @@ pub(crate) fn reopen(parsed: &Parsed) -> Result<Command, Failure> {
 pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(
         &[
-            "open", "active", "parked", "closed", "by", "drawer", "all", "limit",
+            "open", "active", "parked", "closed", "by", "drawer", "all", "limit", "ideas", "today",
         ],
         "list",
     )?;
@@ -251,6 +214,7 @@ pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
             "choose one of --open, --active, --parked and --closed, not several",
         ));
     }
+    let looking = looking(parsed, !states.is_empty())?;
     let drawer = parsed.one("drawer")?;
     let all = parsed.flag("all");
     if all && drawer.is_some() {
@@ -263,8 +227,24 @@ pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
         all,
         state: states.first().copied(),
         by: parsed.one("by")?,
+        looking,
         limit: parsed.limit(kioku_core::DEFAULT_LIST_LIMIT)?,
     }))
+}
+
+/// What a list is of: the work, only the ideas, or what was touched today, which goes alone or with the place.
+fn looking(parsed: &Parsed, has_state: bool) -> Result<Looking, Failure> {
+    let (ideas, today) = (parsed.flag("ideas"), parsed.flag("today"));
+    if today && (ideas || has_state || parsed.flag("by")) {
+        return Err(Failure::usage(
+            "--today goes alone, or with --drawer, --all and --limit: it does not go with --open, --active, --parked, --closed, --by or --ideas",
+        ));
+    }
+    Ok(match (ideas, today) {
+        (true, _) => Looking::Ideas,
+        (_, true) => Looking::Today,
+        _ => Looking::Work,
+    })
 }
 
 /// Whether text has the form of the id of a task: a drawer, a dash and four letters or digits.

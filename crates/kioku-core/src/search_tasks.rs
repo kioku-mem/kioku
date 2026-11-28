@@ -1,5 +1,5 @@
-//! The tasks that match a search: by their title, their reason and their notes, alive or closed. They come apart
-//! from the memories and have a limit of their own.
+//! The tasks that match a search: by their title, their reason and their notes, alive or closed; ideas too, and not
+//! the parent of the ideas of a drawer. They come apart from the memories and have a limit of their own.
 
 use crate::agent::AgentInfo;
 use crate::error::Result;
@@ -7,7 +7,7 @@ use crate::search::Searched;
 use crate::task_line::{TaskLine, line_from_row, select_lines};
 use rusqlite::Connection;
 
-const MATCHING: &str = "JOIN task_fts ON task_fts.task = t.id WHERE task_fts MATCH ?1 \
+const MATCHING: &str = "JOIN task_fts ON task_fts.task = t.id WHERE task_fts MATCH ?1 AND t.idea <> 2 \
      AND (CASE ?2 WHEN 1 THEN t.drawer = ?3 \
           ELSE t.drawer IN (SELECT id FROM drawer WHERE class NOT IN ('personal', 'system')) END) \
      AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = ?4) \

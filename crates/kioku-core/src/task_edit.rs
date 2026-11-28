@@ -180,6 +180,7 @@ impl Store {
                 &row.drawer,
                 row.parent.as_deref(),
                 &next.title,
+                row.idea,
                 Some(&row.id),
             )?;
             if let Some(twin) = twin {
