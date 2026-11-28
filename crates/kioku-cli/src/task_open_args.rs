@@ -54,6 +54,9 @@ fn open_idea(parsed: &Parsed, mut ideas: Vec<String>) -> Result<Command, Failure
 }
 
 pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
+    if parsed.flag("area") {
+        return crate::task_area_args::open_area(parsed);
+    }
     parsed.allow(
         &[
             "drawer",

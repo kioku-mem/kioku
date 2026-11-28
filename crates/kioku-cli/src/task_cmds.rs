@@ -7,15 +7,13 @@ use crate::nucleus_disk::Folder;
 use crate::rung::{self, How};
 use crate::session::{current_dir, declared_session, locate_home, required_agent};
 use crate::task_args::TaskCommand;
-use crate::task_edit_args::NameArg;
 use kioku_core::render_task::{
-    closed_report, edited_report, handed_report, list_report, marked_line, moved_report,
-    opened_line, show_report, taken_report, task_history_report,
+    closed_report, handed_report, list_report, marked_line, moved_report, opened_line, show_report,
+    taken_report, task_history_report,
 };
 use kioku_core::search::Scope;
 use kioku_core::{
-    Children, CloseTask, DrawerChoice, EditTask, ListTasks, NameChange, NewIdea, NewTask,
-    SessionTake, Store, context,
+    Children, CloseTask, DrawerChoice, ListTasks, NewIdea, NewTask, SessionTake, Store, context,
 };
 use std::io::Write;
 
@@ -198,6 +196,9 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
     match command {
         TaskCommand::Open { .. } => open_task(command, out),
         TaskCommand::OpenIdea { .. } => open_idea(command, out),
+        TaskCommand::OpenArea { .. } | TaskCommand::ListAreas { .. } => {
+            crate::task_area_cmds::run(command, out)
+        }
         TaskCommand::Close { .. } => close_task(command, out),
         TaskCommand::List { .. } => list_tasks(command, out),
         TaskCommand::Move(moving) => {
@@ -231,40 +232,7 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
             let id = store.reopen_task(&caller, task, reason)?;
             say(out, &format!("reopened {id}\n"))
         }
-        TaskCommand::Edit {
-            task,
-            title,
-            why,
-            description,
-            name,
-            reason,
-            done_when,
-            decision,
-            after,
-            drop_after,
-            ok,
-        } => {
-            let (caller, mut store) = open_store()?;
-            let edit = EditTask {
-                title: title.as_deref(),
-                why: why.as_deref(),
-                description: description.as_deref(),
-                name: match name {
-                    NameArg::Keep => NameChange::Keep,
-                    NameArg::Set(name) => NameChange::Set(name),
-                    NameArg::Clear => NameChange::Clear,
-                },
-                reason,
-                done_when: done_when.as_deref(),
-                decision: *decision,
-                after,
-                drop_after,
-                ok: ok.as_deref(),
-            };
-            let edited = store.edit_task(&caller, task, &edit)?;
-            say(out, &edited_report(&edited))?;
-            rung::finish(out, &store, &edited.id, How::Touch)
-        }
+        TaskCommand::Edit { .. } => crate::task_edit_cmds::run(command, out),
         TaskCommand::Stuck { task, missing, ok } => {
             let (caller, mut store) = open_store()?;
             let marked = store.mark_task(&caller, task, missing.as_deref(), ok.as_deref())?;

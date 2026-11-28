@@ -57,7 +57,8 @@ fn pool_of(conn: &Connection, row: &TaskRow) -> Result<(i64, Vec<Candidate>)> {
          below (id) AS ( \
              SELECT ?1 UNION SELECT t.id FROM task AS t JOIN below ON t.parent = below.id), \
          tree (id) AS ( \
-             SELECT t.id FROM task AS t WHERE t.parent IS NULL AND t.id IN (SELECT id FROM above) \
+             SELECT t.id FROM task AS t WHERE t.area = 0 AND t.id IN (SELECT id FROM above) \
+                 AND (t.parent IS NULL OR t.parent IN (SELECT id FROM task WHERE area = 1)) \
              UNION SELECT t.id FROM task AS t JOIN tree ON t.parent = tree.id) \
          SELECT t.id, t.rowid, t.state, t.title, t.holder FROM task AS t \
          WHERE t.id IN (SELECT id FROM tree) AND t.id NOT IN (SELECT id FROM above) \

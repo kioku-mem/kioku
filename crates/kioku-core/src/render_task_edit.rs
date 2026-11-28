@@ -52,6 +52,9 @@ pub fn edited_report(edited: &Edited) -> String {
         )
         .ok();
     }
+    if let Some(parent) = &edited.was_child_of {
+        writeln!(text, "was a child of {}", escape_line(parent)).ok();
+    }
     edit_lines(&mut text, &edited.added, &edited.dropped);
     writeln!(
         text,

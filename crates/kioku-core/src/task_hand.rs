@@ -6,7 +6,7 @@ use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::render::escape_line;
 use crate::task::{self, MAX_REASON_BYTES, TaskRow};
-use crate::task_owner;
+use crate::{task_area, task_owner};
 use rusqlite::Connection;
 
 /// What handing a task over did.
@@ -108,6 +108,9 @@ impl Store {
         task::check_may_write(&tx, &info, &row)?;
         if row.state == "closed" {
             return Err(task::closed(&row));
+        }
+        if row.area {
+            return Err(task_area::not_handed(&row));
         }
         let word = to == OWNER_WORD;
         let to = if word {

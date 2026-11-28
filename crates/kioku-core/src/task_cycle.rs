@@ -83,6 +83,9 @@ impl Store {
         if row.state == "closed" {
             return Err(task::closed(&row));
         }
+        if row.area {
+            return Err(crate::task_area::not_taken(&row));
+        }
         if let Some(holder) = row.holder.as_deref().filter(|holder| *holder != caller) {
             return Err(task::held_by(&row.id, holder));
         }

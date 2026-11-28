@@ -186,6 +186,21 @@ impl Store {
             .optional()?
             .unwrap_or(false))
     }
+
+    /// Whether `task` is an area, which nobody holds: the rung of a session never points at one. A task that does
+    /// not exist is not one.
+    ///
+    /// # Errors
+    /// Returns an error when the database does not answer.
+    pub fn is_area(&self, task: &str) -> Result<bool> {
+        Ok(self
+            .conn
+            .query_row("SELECT area = 1 FROM task WHERE id = ?1", [task], |row| {
+                row.get(0)
+            })
+            .optional()?
+            .unwrap_or(false))
+    }
 }
 
 #[cfg(test)]

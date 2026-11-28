@@ -32,6 +32,21 @@ pub enum TaskCommand {
         why: Option<String>,
         text: String,
     },
+    /// Open an area.
+    OpenArea {
+        drawer: Option<String>,
+        new: bool,
+        why: String,
+        name: String,
+        description: Option<String>,
+        title: String,
+    },
+    /// List the areas of a drawer.
+    ListAreas {
+        drawer: Option<String>,
+        all: bool,
+        closed: bool,
+    },
     /// Take a task, taking it over from another live session of the caller when `relay`.
     Take { task: String, relay: bool },
     /// Park a task with a note.
@@ -66,6 +81,7 @@ pub enum TaskCommand {
         after: Vec<String>,
         drop_after: Vec<String>,
         ok: Option<String>,
+        area: bool,
     },
     /// Hand a task over to another agent.
     Hand {

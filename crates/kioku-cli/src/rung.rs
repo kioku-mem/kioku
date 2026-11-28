@@ -31,7 +31,8 @@ pub(crate) fn finish(
     let Some(session) = declared_session() else {
         return Ok(());
     };
-    if store.is_idea(task).unwrap_or(false) {
+    // an idea and an area are never where a session goes: nobody holds them
+    if store.is_idea(task).unwrap_or(false) || store.is_area(task).unwrap_or(false) {
         return Ok(());
     }
     // a task that the owner holds is not where a session goes: the session never took it
@@ -70,6 +71,19 @@ pub(crate) fn release(
     task: &str,
     to: &str,
 ) -> Result<(), Failure> {
+    drop_rung(out, store, task, &format!("{task} went to {to}"))
+}
+
+/// A task that an edit made an area is no longer where the session goes, because nobody holds an area: like `release`,
+/// when the rung of the session of the caller is that task, it is taken away and the answer says so.
+///
+/// # Errors
+/// Returns the failure of writing the output.
+pub(crate) fn release_area(out: &mut dyn Write, store: &Store, task: &str) -> Result<(), Failure> {
+    drop_rung(out, store, task, &format!("{task} is an area now"))
+}
+
+fn drop_rung(out: &mut dyn Write, store: &Store, task: &str, why: &str) -> Result<(), Failure> {
     let Some(session) = declared_session() else {
         return Ok(());
     };
@@ -88,7 +102,7 @@ pub(crate) fn release(
         }
     });
     let line = told.map_or_else(
-        || format!("rung none | {task} went to {to}\n"),
+        || format!("rung none | {why}\n"),
         |why| format!("note: the rung of this session was not kept: {why}\n"),
     );
     say(out, &line)

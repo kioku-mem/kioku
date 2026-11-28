@@ -76,10 +76,13 @@ quoted, with control characters escaped.
 | `kioku move <task> --to <parent> --reason <why> [--ok <phrase>]` | Hangs the task, with its children, memories and notes, under another parent, also of another drawer. |
 | `kioku dispute <number> --against <number> [--why <text>]` | Puts two current memories that say different things to the owner of the house, as one task that waits for him. |
 | `kioku open [--drawer <id>] [--why <why>] --idea <text>` | Writes down an idea in passing: it is born parked with the note `idea`, held by who wrote it. |
+| `kioku open --area "<title>" --name <name> --why <why> [--drawer <id>] [--description <text>] [--new]` | Opens an area: a topic of a drawer, at the first level, with its short name, held by nobody. It goes with no other option that makes a task something else. |
+| `kioku edit <task> --area [--name <name>] --reason <why>` | Makes an area of a task: it rises to the first level with what hangs from it, comes back open with nobody holding it, and the answer says which parent it left. |
 | `kioku list [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>] [--old-decision]` | Lists the live tasks of a drawer; `--old-decision` keeps those that come from a memory that no longer counts. |
 | `kioku list --ready [--drawer <id>\|--all] [--limit <n>] [--old-decision]` | Lists the open tasks of work that wait for nothing. |
 | `kioku list --ideas [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>]` | Lists the ideas, and only the ideas, with the same filters. |
 | `kioku list --today [--drawer <id>\|--all] [--limit <n>]` | Lists the tasks touched today, with their state and the closed ones last. |
+| `kioku list --areas [--closed] [--drawer <id>\|--all]` | Lists the alive areas of a drawer, or the closed ones, each with its short name, its memories and the tasks under it that are held, ready or waiting. |
 | `kioku idle [--days <n>] [--no-mark] [--drawer <id>\|--all] [--limit <n>]` | Lists the live tasks that did not move for more than `n` days (14 by default) and asks once about each one that it shows. |
 | `kioku show <task> [--all]`, `kioku history <task>` | Say what a task is now, with its children, memories and jots, and everything that happened to it. |
 | `kioku ladder [<task>]` | Shows where the session goes: the work of the task with its why, the steps next to it with their state, the mark of where you are and the decisions of that line. It only reads. |
@@ -438,6 +441,40 @@ opened. The mark is `task.for_owner`, 0 or 1.
   memories, one for each task and one for each pair, and does not let it change or go.
 - `kioku show <memory>` and `kioku show <task>` say `in dispute: <task> | <title> | the owner decides` while the owner has not
   answered, and `resolved in <task>: <why it was closed>` after.
+
+### Areas
+
+An area is a topic of a drawer: a task at the first level with a short name, that nobody holds or takes, and from which
+the tasks and the memories of the topic hang. It is opened with `kioku open --area "<title>" --name <name> --why <why>`;
+the answer is `opened <id> | drawer <drawer> | open | area` and a second line that says how to put tasks into it,
+`kioku move <task> --to <id>`. A task becomes an area by `kioku edit <task> --area --reason <why>`, with its short name.
+
+- The database marks a task with `area`: 0 or 1. The mark is written when the task is born, or by an edit with its
+  reason, and never goes back, not even by writing in the database by hand; there is no option to take it away.
+- An area has a short name, and no other alive area of its drawer has it, whatever the capitals; a closed area leaves
+  its name free, and reopening it is refused while another area has the name.
+- An area is not an idea, a debt or a step with a done-when, and it goes in no order: it goes after no task and no task
+  goes after it. It is not taken, not parked and not handed over; a note can be left on it.
+- An area stays at the first level: it is not moved under a task or under another area. Tasks are moved into it.
+- The edit that makes an area of a task that hangs from another one takes it to the first level with what hangs from
+  it, and the history of the old parent says `child_out`. A task that another agent holds is not made an area; one that
+  the caller holds, or that is parked, comes back open with nobody holding it.
+- An area is not closed while a task hangs from it that is not closed, at any level, whatever is said with
+  `--close-children` or `--children-to`; the refusal names the tasks and nothing is closed. A closed area is reopened
+  open and held by nobody.
+- `kioku list` leaves the areas out and, with no state, no `--by`, no `--all` and no other kind of list, ends with the
+  line `areas (<n>): <name> <id> (<memories>), ...`. `kioku list --areas` lists them. `kioku show` starts the card of
+  an area with `<id> | area | <title>`, and `kioku idle` does not ask about an area.
+- The work of a task, which a close with a proof looks at, is its highest ancestor that is not an area.
+- An area is never a task of the owner, and a task of the owner is never made an area: `kioku open --area ... --for
+  owner` is a usage error that names `area`; `kioku edit <owner task> --area` is refused with `owner task`, with the
+  phrase of the owner or without it, for an agent and for the owner; `kioku edit <area> --for owner` and `--for <agent>`
+  are refused with `an area is not taken`, and so is `kioku take <area>`. An area with a live task of the owner under
+  it, at any level, is not closed by anybody and closes nothing: the refusal names the task, says `area` and shows how
+  the owner task is closed (`--ok <phrase>`). The database refuses the same when it is written by hand.
+- Every refusal of an area says what to do instead: take, give, move, order, close, make by hand.
+- Nobody holds an area, so the rung of a session is never one: an edit that makes an area of the task that is the rung
+  of the session takes the rung away and says `rung none | <id> is an area now`.
 
 ### Ideas and what was touched today
 

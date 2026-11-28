@@ -44,6 +44,10 @@ pub struct NewTask<'a> {
 
 /// Where an opened task fell.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one fact the answer to `kioku open` prints, and the code that opens refuses the combinations that cannot be"
+)]
 pub struct Opened {
     /// The id of the task.
     pub id: String,
@@ -55,6 +59,8 @@ pub struct Opened {
     pub debt: bool,
     /// Whether it is an idea.
     pub idea: bool,
+    /// Whether it is an area.
+    pub area: bool,
     /// The ids of the tasks it goes after, by id.
     pub after: Vec<String>,
     /// Whether it waits for the owner of the house.
@@ -175,6 +181,7 @@ impl Store {
             parent,
             debt: new.debt,
             idea: false,
+            area: false,
             after: earlier.into_iter().map(|before| before.id).collect(),
             for_owner: new.for_owner,
         })

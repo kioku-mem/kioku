@@ -96,7 +96,6 @@ pub fn list_report(list: &ListTasks<'_>, listed: &Listed) -> String {
     };
     if listed.lines.is_empty() {
         text.push_str(nothing_listed(list, listed));
-        return text;
     }
     for line in &listed.lines {
         text.push_str(&task_line(line, None, listed.drawer.is_none()));
@@ -105,5 +104,6 @@ pub fn list_report(list: &ListTasks<'_>, listed: &Listed) -> String {
     if listed.more > 0 {
         writeln!(text, "{} more; show more with --limit <n>", listed.more).ok();
     }
+    text.push_str(&crate::render_task_areas::areas_line(&listed.areas));
     text
 }

@@ -147,6 +147,31 @@ fn held_children(caller: &str, children: &[Live]) -> Option<Error> {
     })
 }
 
+/// What stops a task from being closed by `caller` before anything is read about its children: it is closed already,
+/// it waits for the owner and the phrase does not apply, another agent holds it, or it is an area with live tasks.
+fn check_closable(
+    conn: &Connection,
+    caller: &str,
+    row: &TaskRow,
+    close: &CloseTask<'_>,
+) -> Result<()> {
+    if row.state == "closed" {
+        return Err(task::closed(row));
+    }
+    task_owner::check_applies(row, close.ok)?;
+    if let Some(holder) = row
+        .holder
+        .as_deref()
+        .filter(|holder| *holder != caller && !row.for_owner)
+    {
+        return Err(task::held_by(&row.id, holder));
+    }
+    if row.area {
+        crate::task_area::check_close(conn, row)?;
+    }
+    Ok(())
+}
+
 impl Store {
     /// Closes a task for `caller`. The one who holds it closes it; one nobody holds is closed by anyone who may
     /// write in its drawer, in their name.
@@ -165,17 +190,7 @@ impl Store {
         let (tx, info) = task::begin(self, caller, "close")?;
         let row = task::find(&tx, &info, token)?;
         task::check_may_write(&tx, &info, &row)?;
-        if row.state == "closed" {
-            return Err(task::closed(&row));
-        }
-        task_owner::check_applies(&row, close.ok)?;
-        if let Some(holder) = row
-            .holder
-            .as_deref()
-            .filter(|holder| *holder != caller && !row.for_owner)
-        {
-            return Err(task::held_by(&row.id, holder));
-        }
+        check_closable(&tx, caller, &row, close)?;
         let proof = close
             .proof
             .map(|raw| task_proof::classify(&tx, &info, raw, close.dir))

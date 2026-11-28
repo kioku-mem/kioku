@@ -5,7 +5,8 @@ use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::task::{self, MAX_REASON_BYTES, MAX_TITLE_BYTES, MAX_WHY_BYTES, TaskRow};
 use crate::task_decision::DecisionChange;
-use crate::{task_door, task_order, task_owner};
+use crate::task_edit_none::nothing_to_change;
+use crate::{task_area, task_door, task_order, task_owner};
 
 /// What an edit does to the short name of a task.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -41,12 +42,14 @@ pub struct EditTask<'a> {
     pub drop_after: &'a [String],
     /// The phrase of the owner that lets a task that waits for him change, kept as a decision of the task.
     pub ok: Option<&'a str>,
+    /// Whether the task becomes an area.
+    pub area: bool,
 }
 
 /// One field that an edit changed.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Changed {
-    /// `title`, `why`, `description`, `name`, `done-when` or `decision`.
+    /// `title`, `why`, `description`, `name`, `done-when`, `decision` or `area`.
     pub field: &'static str,
     /// What the field said before; `None` for a field that had nothing.
     pub before: Option<String>,
@@ -59,7 +62,7 @@ pub struct Changed {
 pub struct Edited {
     /// The id of the task.
     pub id: String,
-    /// The fields that changed, in the order title, why, description, name, done-when and decision.
+    /// The fields that changed, in the order title, why, description, name, done-when, decision and area.
     pub changes: Vec<Changed>,
     /// The ids of the tasks it goes after now and did not before, by id.
     pub added: Vec<String>,
@@ -67,6 +70,8 @@ pub struct Edited {
     pub dropped: Vec<String>,
     /// The number of the decision that keeps the phrase of the owner, when one was given.
     pub phrase: Option<i64>,
+    /// The task it hung from, when the edit made it an area and so took it out of that task.
+    pub was_child_of: Option<String>,
 }
 
 /// The text of a task, as an edit leaves it.
@@ -177,41 +182,6 @@ fn asked(edit: &EditTask<'_>) -> Vec<&'static str> {
     named
 }
 
-/// Whether the only thing an edit asks for is the memory.
-fn lone_decision(edit: &EditTask<'_>) -> bool {
-    edit.title.is_none()
-        && edit.why.is_none()
-        && edit.description.is_none()
-        && edit.name == NameChange::Keep
-        && edit.done_when.is_none()
-}
-
-fn nothing_to_change(row: &TaskRow, edit: &EditTask<'_>) -> Error {
-    let lone_removal = edit.name == NameChange::Clear
-        && row.name.is_none()
-        && edit.title.is_none()
-        && edit.why.is_none()
-        && edit.description.is_none()
-        && edit.done_when.is_none()
-        && edit.decision == DecisionChange::Keep;
-    if lone_removal {
-        return Error::Refused(format!(
-            "task {} already has no name, so there is no name to take away",
-            row.id
-        ));
-    }
-    if edit.decision == DecisionChange::Clear && row.decision.is_none() && lone_decision(edit) {
-        return Error::Refused(format!(
-            "task {} has no decision, so there is none to take away",
-            row.id
-        ));
-    }
-    Error::Refused(format!(
-        "task {} already says that: nothing was changed; see it with `kioku show {}`",
-        row.id, row.id
-    ))
-}
-
 impl Store {
     /// Edits a task for `caller`: the fields that are given change, with the reason, and the history keeps the text
     /// from before. A task that nobody holds is edited by any agent that may write in its drawer; one that an agent
@@ -228,6 +198,9 @@ impl Store {
         task::check_may_write(&tx, &info, &row)?;
         if row.state == "closed" {
             return Err(task::closed(&row));
+        }
+        if edit.area && row.for_owner {
+            return Err(task_area::owner_task_not_made(&row));
         }
         let asks = asked(edit);
         if asks.is_empty() {
@@ -247,6 +220,9 @@ impl Store {
         let (next, mut changes) = plan(&row, edit);
         let (more, decision) = crate::task_edit_rod::changes(&tx, &info, &row, edit)?;
         changes.extend(more);
+        let made_area =
+            task_area::check_edit(&tx, &row, edit, (&next.title, next.name.as_deref()))?;
+        changes.extend(made_area);
         if changes.is_empty() && order.is_empty() {
             return Err(nothing_to_change(&row, edit));
         }
@@ -268,8 +244,8 @@ impl Store {
         let phrase = task_owner::keep_given(&tx, caller, &row, edit.ok)?;
         if !changes.is_empty() {
             tx.execute(
-                "INSERT INTO task_edit (task, agent, reason, title, why, description, name, done_when, decision) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                "INSERT INTO task_edit (task, agent, reason, title, why, description, name, done_when, decision, area) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                 (
                     &row.id,
                     caller,
@@ -280,18 +256,21 @@ impl Store {
                     &next.name,
                     edit.done_when.or(row.done_when.as_deref()),
                     decision,
+                    row.area || edit.area,
                 ),
             )?;
         }
         task_order::apply(&tx, caller, &row.id, &order, edit.reason)?;
         task_owner::seal(&tx, phrase)?;
         tx.commit()?;
+        let was_child_of = row.parent.filter(|_| edit.area);
         Ok(Edited {
             id: row.id,
             changes,
             added: order.add.into_iter().map(|before| before.id).collect(),
             dropped: order.drop,
             phrase,
+            was_child_of,
         })
     }
 }

@@ -33,12 +33,13 @@ pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
             "after",
             "drop-after",
             "ok",
+            "area",
         ],
         "edit",
     )?;
     let [id] = parsed.exactly(1, "edit <task>")? else {
         return Err(Failure::usage(
-            "usage: kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> | --no-name] [--done-when <text>] [--decision <memory> | --no-decision] [--after <task>] [--drop-after <task>] --reason <why> [--ok <phrase>], or kioku edit <task> --for <agent> | owner --reason <why> [--ok <phrase>]",
+            "usage: kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> | --no-name] [--done-when <text>] [--decision <memory> | --no-decision] [--after <task>] [--drop-after <task>] --reason <why> [--ok <phrase>], or kioku edit <task> --area [--name <name>] --reason <why>, or kioku edit <task> --for <agent> | owner --reason <why> [--ok <phrase>]",
         ));
     };
     let reason = crate::task_args::blank_reason(parsed, "say why the task is edited")?;
@@ -61,7 +62,18 @@ pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
     let decision = crate::task_decision_args::change(parsed)?;
     let (after, drop_after) = (parsed.values("after"), parsed.values("drop-after"));
     let ok = crate::task_args::phrase(parsed)?;
-    let none = title.is_none()
+    let area = parsed.flag("area");
+    if area {
+        for other in ["no-name", "for", "after", "drop-after", "done-when"] {
+            if parsed.flag(other) {
+                return Err(Failure::usage(format!(
+                    "--area does not go with --{other}: an area has its short name, nobody holds it, it is not put in order and it says no done-when; leave out --{other}, or edit the task without --area"
+                )));
+            }
+        }
+    }
+    let none = !area
+        && title.is_none()
         && why.is_none()
         && description.is_none()
         && name == NameArg::Keep
@@ -84,7 +96,7 @@ pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
     }
     if none {
         return Err(Failure::usage(
-            "there is nothing to change: give at least one of --title, --why, --description, --name (or --no-name to take the name away), --done-when, --decision (or --no-decision to take the memory away), --after or --drop-after, or hand the task over with --for <agent>",
+            "there is nothing to change: give at least one of --title, --why, --description, --name (or --no-name to take the name away), --done-when, --decision (or --no-decision to take the memory away), --after, --drop-after or --area, or hand the task over with --for <agent>",
         ));
     }
     Ok(Command::Task(TaskCommand::Edit {
@@ -99,5 +111,6 @@ pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
         after,
         drop_after,
         ok,
+        area,
     }))
 }
