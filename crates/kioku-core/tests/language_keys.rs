@@ -114,6 +114,9 @@ fn the_row_cannot_be_deleted_or_renamed() -> TestResult {
         KEPT,
     );
     assert_eq!(scalar(&conn, LANGUAGE)?, "none");
+    // writing its own key again is no loss
+    conn.execute_batch("UPDATE meta SET key = 'language' WHERE key = 'language'")?;
+    assert_eq!(scalar(&conn, LANGUAGE)?, "none");
     Ok(())
 }
 
