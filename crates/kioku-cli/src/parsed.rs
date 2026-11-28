@@ -25,7 +25,7 @@ const WITH_VALUE: [&str; 17] = [
     "task",
     "idea",
 ];
-const FLAGS: [&str; 12] = [
+const FLAGS: [&str; 14] = [
     "personal",
     "version",
     "all",
@@ -38,6 +38,8 @@ const FLAGS: [&str; 12] = [
     "active",
     "parked",
     "closed",
+    "ideas",
+    "today",
 ];
 
 /// The words and options found on the command line.

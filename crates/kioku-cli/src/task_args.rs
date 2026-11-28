@@ -3,6 +3,7 @@
 use crate::args::Command;
 use crate::failure::Failure;
 use crate::parsed::Parsed;
+use kioku_core::Looking;
 use kioku_core::render::escape_line;
 
 /// What the person asked for about a task.
@@ -46,6 +47,7 @@ pub enum TaskCommand {
         all: bool,
         state: Option<&'static str>,
         by: Option<String>,
+        looking: Looking,
         limit: usize,
     },
     /// Show a task, with the memories that no longer count when `all`.
@@ -180,7 +182,7 @@ pub(crate) fn reopen(parsed: &Parsed) -> Result<Command, Failure> {
 pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(
         &[
-            "open", "active", "parked", "closed", "by", "drawer", "all", "limit",
+            "open", "active", "parked", "closed", "by", "drawer", "all", "limit", "ideas", "today",
         ],
         "list",
     )?;
@@ -194,6 +196,7 @@ pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
             "choose one of --open, --active, --parked and --closed, not several",
         ));
     }
+    let looking = looking(parsed, !states.is_empty())?;
     let drawer = parsed.one("drawer")?;
     let all = parsed.flag("all");
     if all && drawer.is_some() {
@@ -206,8 +209,24 @@ pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
         all,
         state: states.first().copied(),
         by: parsed.one("by")?,
+        looking,
         limit: parsed.limit(kioku_core::DEFAULT_LIST_LIMIT)?,
     }))
+}
+
+/// What a list is of: the work, only the ideas, or what was touched today, which goes alone or with the place.
+fn looking(parsed: &Parsed, has_state: bool) -> Result<Looking, Failure> {
+    let (ideas, today) = (parsed.flag("ideas"), parsed.flag("today"));
+    if today && (ideas || has_state || parsed.flag("by")) {
+        return Err(Failure::usage(
+            "--today goes alone, or with --drawer, --all and --limit: it does not go with --open, --active, --parked, --closed, --by or --ideas",
+        ));
+    }
+    Ok(match (ideas, today) {
+        (true, _) => Looking::Ideas,
+        (_, true) => Looking::Today,
+        _ => Looking::Work,
+    })
 }
 
 /// Whether text has the form of the id of a task: a drawer, a dash and four letters or digits.

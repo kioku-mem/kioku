@@ -65,7 +65,7 @@ pub use task_contents::{TakeContents, TaskContents};
 pub use task_cycle::Taken;
 pub use task_idea::NewIdea;
 pub use task_line::TaskLine;
-pub use task_list::{DEFAULT_LIST_LIMIT, ListTasks, Listed};
+pub use task_list::{DEFAULT_LIST_LIMIT, ListTasks, Listed, Looking};
 pub use task_open::{NewTask, Opened};
 pub use task_show::{ChildView, NoteView, TaskEvent, TaskHistory, TaskView};
 pub use tokenizer::Tokenizer;

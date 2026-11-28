@@ -5,7 +5,7 @@ use crate::render::escape_line;
 pub use crate::render_task_show::{show_report, taken_report};
 use crate::task_close::Closed;
 use crate::task_line::TaskLine;
-use crate::task_list::{ListTasks, Listed};
+use crate::task_list::{ListTasks, Listed, Looking};
 use crate::task_open::Opened;
 use crate::task_show::{TaskHistory, TaskView};
 use std::fmt::Write as _;
@@ -107,6 +107,10 @@ fn offered(list: &ListTasks<'_>, scoped: bool) -> String {
     if list.by.is_none() {
         flags.push("by");
     }
+    if list.looking != Looking::Ideas {
+        flags.push("ideas");
+    }
+    flags.push("today");
     let mut text: Vec<String> = flags
         .iter()
         .map(|flag| match *flag {
@@ -120,6 +124,34 @@ fn offered(list: &ListTasks<'_>, scoped: bool) -> String {
     text.join(" ")
 }
 
+fn what_is_listed(list: &ListTasks<'_>) -> &'static str {
+    let ideas = list.looking == Looking::Ideas;
+    match (list.state, ideas) {
+        (None, false) => "alive tasks",
+        (None, true) => "alive ideas",
+        (Some("open"), false) => "open tasks",
+        (Some("open"), true) => "open ideas",
+        (Some("active"), false) => "active tasks",
+        (Some("active"), true) => "active ideas",
+        (Some("parked"), false) => "parked tasks",
+        (Some("parked"), true) => "parked ideas",
+        (Some(_), false) => "closed tasks",
+        (Some(_), true) => "closed ideas",
+    }
+}
+
+fn nothing_listed(list: &ListTasks<'_>, listed: &Listed) -> &'static str {
+    match (list.looking, listed.drawer.is_some()) {
+        (Looking::Today, _) => "none touched today\n",
+        (Looking::Ideas, true) => {
+            "none; write one with `kioku open --idea \"<text>\"`, or look in every drawer with --all\n"
+        }
+        (Looking::Ideas, false) => "none; write one with `kioku open --idea \"<text>\"`\n",
+        (Looking::Work, true) => "none; look in every drawer with --all\n",
+        (Looking::Work, false) => "none\n",
+    }
+}
+
 /// A list of tasks: a header that says what is shown and how to see the rest, a line for each task, and what
 /// did not fit.
 #[must_use]
@@ -128,25 +160,20 @@ pub fn list_report(list: &ListTasks<'_>, listed: &Listed) -> String {
         || "every drawer".to_owned(),
         |drawer| format!("drawer {drawer}"),
     );
-    let what = list.state.map_or("alive tasks", |state| match state {
-        "open" => "open tasks",
-        "active" => "active tasks",
-        "parked" => "parked tasks",
-        _ => "closed tasks",
-    });
-    let by = list.by.map_or_else(String::new, |agent| {
-        format!(", held by {}", escape_line(agent))
-    });
-    let mut text = format!(
-        "{place}: {what}{by} (see also {})\n",
-        offered(list, listed.drawer.is_some())
-    );
-    if listed.lines.is_empty() {
-        text.push_str(if listed.drawer.is_some() {
-            "none; look in every drawer with --all\n"
-        } else {
-            "none\n"
+    let mut text = if list.looking == Looking::Today {
+        format!("{place}: tasks touched today\n")
+    } else {
+        let by = list.by.map_or_else(String::new, |agent| {
+            format!(", held by {}", escape_line(agent))
         });
+        format!(
+            "{place}: {}{by} (see also {})\n",
+            what_is_listed(list),
+            offered(list, listed.drawer.is_some())
+        )
+    };
+    if listed.lines.is_empty() {
+        text.push_str(nothing_listed(list, listed));
         return text;
     }
     for line in &listed.lines {

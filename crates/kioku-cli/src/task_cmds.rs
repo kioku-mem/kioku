@@ -111,6 +111,7 @@ fn list_tasks(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
         all,
         state,
         by,
+        looking,
         limit,
     } = command
     else {
@@ -127,6 +128,7 @@ fn list_tasks(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
     };
     let request = ListTasks {
         scope,
+        looking: *looking,
         state: *state,
         by: by.as_deref(),
         limit: *limit,
