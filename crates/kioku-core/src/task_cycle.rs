@@ -5,6 +5,7 @@ use crate::error::{Error, Result};
 use crate::render::{escape_line, shell_word};
 use crate::task::{self, MAX_NOTE_BYTES, Step};
 use crate::task_contents::{self, TakeContents};
+use crate::task_session::{self, SessionTake};
 use rusqlite::{Connection, OptionalExtension};
 
 /// What taking a task did.
@@ -16,6 +17,8 @@ pub struct Taken {
     pub title: String,
     /// Whether the caller already held it in progress, so that nothing changed.
     pub already: bool,
+    /// Whether it was held by another live session of the caller and the caller took it over.
+    pub relayed: bool,
     /// The note that parked it, as `(author, text)`, when it was parked.
     pub parking_note: Option<(String, String)>,
     /// The note somebody left after the one that parked it, as `(author, text)`.
@@ -58,6 +61,21 @@ impl Store {
     /// Returns an error when the caller may not write in the drawer, the task does not exist, is closed or is
     /// held by another agent.
     pub fn take_task(&mut self, caller: &str, token: &str) -> Result<Taken> {
+        self.take_task_in(caller, token, &SessionTake::none())
+    }
+
+    /// Takes a task for `caller` from a session: the tasks that another live session of the caller holds stay in
+    /// progress, and a task that another live session holds is taken only when `take` says to take it over.
+    ///
+    /// # Errors
+    /// Returns the errors of `take_task`, and a refusal that names the way forward when another live session
+    /// holds the task.
+    pub fn take_task_in(
+        &mut self,
+        caller: &str,
+        token: &str,
+        take: &SessionTake<'_>,
+    ) -> Result<Taken> {
         let (tx, info) = task::begin(self, caller, "take")?;
         let row = task::find(&tx, &info, token)?;
         task::check_may_write(&tx, &info, &row)?;
@@ -71,11 +89,21 @@ impl Store {
             id: row.id.clone(),
             title: row.title.clone(),
             already: row.state == "active",
+            relayed: false,
             parking_note: None,
             later_note: None,
             parked: Vec::new(),
             contents: TakeContents::default(),
         };
+        let judged = if out.already {
+            Some(task_session::judge(&tx, &row, take)?)
+        } else {
+            None
+        };
+        if let Some(judged) = &judged {
+            out.already = judged.stays;
+            out.relayed = judged.relayed;
+        }
         if out.already {
             out.contents = task_contents::read_for_take(&tx, &row.id, true)?;
             return Ok(out);
@@ -84,15 +112,7 @@ impl Store {
             (out.parking_note, out.later_note) = parking_notes(&tx, &row.id, row.note_floor)?;
         }
         out.contents = task_contents::read_for_take(&tx, &row.id, false)?;
-        let mut statement = tx.prepare(
-            "SELECT id FROM task WHERE holder = ?1 AND state = 'active' AND drawer = ?2 AND id <> ?3 ORDER BY id",
-        )?;
-        let others = statement
-            .query_map((caller, &row.drawer, &row.id), |found| {
-                found.get::<_, String>(0)
-            })?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        drop(statement);
+        let others = task_session::to_park(&tx, caller, &row, take)?;
         let why = format!("took {}", row.id);
         for other in others {
             Step {
@@ -102,7 +122,7 @@ impl Store {
             .write(&tx)?;
             out.parked.push(other);
         }
-        Step::new(&row.id, caller, "take").write(&tx)?;
+        task_session::write_take(&tx, &row.id, caller, take.session, judged.as_ref())?;
         tx.commit()?;
         Ok(out)
     }

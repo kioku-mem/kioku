@@ -181,6 +181,7 @@ fn event_detail(
             }
             text
         }
+        "taken" => reason.unwrap_or_default(),
         "reopened" => format!("reason: {}", reason.unwrap_or_default()),
         "edited" | "handed" => detail.unwrap_or_default(),
         "moved" => {
