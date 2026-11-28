@@ -57,20 +57,21 @@ quoted, with control characters escaped.
 | `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots and the tasks that match apart from them. |
 | `kioku jot [--drawer <id> \| --task <task>] [--] <text>` | Leaves a jot: a note that is not a memory. A text of `-` is read from the input. |
 | `kioku health` | Says in one line whether the memory works. |
-| `kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] --why <why> [--] <title>` | Opens a task, with a short name of at most 32 letters and a description of at most 600 letters when it has them. |
+| `kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] [--why <why>] [--] <title>` | Opens a task, with a short name of at most 32 letters and a description of at most 600 letters when it has them. `--why` is required unless `--decision` gives the memory the task comes from: then the reason is its title. |
 | `kioku take <task>` | Takes a task: it is active and the caller holds it. Shows its note, its decisions and its newest memories. |
 | `kioku park <task> --note <note>` | Parks the task the caller holds, with the note that says where it stands. |
 | `kioku note <task> <text>` | Leaves a signed note on a task, also on the task of another agent. |
-| `kioku close <task> --done --proof <proof> --reason <why>` | Closes a task as done, or with `--abandoned` and no proof. |
+| `kioku close <task> --done --proof <proof> --reason <why> [--also <step>]... [--keep <step>]... [--keep-all]` | Closes a task as done, or with `--abandoned` and no proof. When it names an older live step of its work, it stops once (exit 4) and asks. |
 | `kioku reopen <task> --reason <why>` | Reopens a closed task. |
-| `kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> \| --no-name] --reason <why>` | Changes only the fields given, with the reason; the history keeps the text from before. |
+| `kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> \| --no-name] [--done-when <text>] [--decision <memory> \| --no-decision] --reason <why>` | Changes only the fields given, with the reason; the history keeps the text from before. |
+| `kioku stuck <task> --missing <text>`, `kioku stuck <task> --clear` | Marks a task with what it lacks to go on, or takes the mark away. |
 | `kioku edit <task> --for <agent> --reason <why>` | Hands the task over to another agent without closing it: it comes parked for the receiver, with a note that says whose it was and why. |
-| `kioku list [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>]` | Lists the live tasks of a drawer. |
+| `kioku list [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>] [--old-decision]` | Lists the live tasks of a drawer; `--old-decision` keeps those that come from a memory that no longer counts. |
 | `kioku show <task> [--all]`, `kioku history <task>` | Say what a task is now, with its children, memories and jots, and everything that happened to it. |
 | `kioku admin search tokenizer [unicode61\|trigram]` | Says or changes how the search index cuts text into pieces. |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
-database does not answer. `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
+database does not answer, 4 `kioku close` stopped to ask before it wrote anything (its answer is on the standard output). `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
 past 30 seconds is stopped and refused with status 1; the message says not to retry and to tell the owner.
 
 In every command `--` ends the options: what comes after it is text, even when it starts with a dash.
@@ -232,6 +233,33 @@ records what its parent left owing.
   and a worker that hands it over, and it cannot go with another change. The receiver never gets two tasks in
   progress: it takes the new one with `kioku take`, which parks the other.
 - Every thing that happens to a task leaves an event.
+- A task says when it is done with `--done-when <text>` (one sentence of at most 300 letters, given when it opens or in
+  an edit with its reason, changed and never taken away). A task with a done-when is called a step. `show` tells it as
+  `done when: <text>`. The database refuses to change it any other way.
+- `kioku stuck <task> --missing <text>` marks a task with what it lacks (300 letters at most) and `--clear` takes
+  the mark away. The mark is not a state: taking, parking and handing over leave it alone and it holds nothing back.
+  Whoever may edit a task marks it; a closed task is reopened first. `show` tells it as `stuck: <text>`, a parent
+  adds `| stuck: <text>` to the line of the child, and the history keeps each marking (`stuck`, `unstuck`).
+- A task comes from a memory with `--decision <number>` (when it opens or in an edit with its reason; `--no-decision`
+  takes it away). The memory must exist, be seen by the agent and count today: a replaced one is refused with the
+  one that counts today and the option to use. `show` tells `decision: #<n> | <title> | current`, or `superseded by
+  #<m>` with the command that pins the task to the one that counts. The database refuses any other way to change it.
+- Replacing a memory lists the alive tasks that come from it (ten at most, and how many more), with the two ways to go
+  on, and closes and changes nothing; the memory of another agent stays current and the answer says whose it is.
+  `kioku show <memory>` ends with a `from this:` line for each task that comes from it. `kioku list --old-decision`
+  finds the alive tasks that come from a memory that no longer counts.
+- A task that says when it is done and is closed as done with a commit as its proof needs that commit to exist in the
+  repository of its drawer: the nearest one above the folder of the drawer, without leaving the house, wherever the
+  command runs. A drawer with no repository, or git that fails or takes more than five seconds, refuses the closing.
+  Closing as abandoned, a task with no done-when and a proof that is not a commit are read as before.
+- A closed step is not found by `kioku search`. `kioku show` of a live work lists its closed steps (ten, then `N
+  more closed steps`); a closed work folds them into `N closed steps` and `--all` lists them.
+- `kioku close --done` stops once, with exit 4 and nothing written, when its reason, a current memory of the task or a
+  current memory of a step that names the task, names by id (a whole word) a live step of the same work that is older
+  than the task. The answer lists `ask` lines, `see` lines (three lines at most and `<n> more in the work`) and how to
+  answer: `--also <step>` closes that step too, in the same write, with the same proof; `--keep <step>` and
+  `--keep-all` leave steps alive. An answer for a task that is not a live task of the work is exit 2; a step that
+  another agent holds is not closed together (exit 1).
 - A memory or a jot belongs to a task when it is saved with `--task`. It takes the drawer of its task, wherever the
   command runs; naming another drawer is refused with the id of the task and its drawer. The answer says
   `task <id>` where a loose one says `loose`. The database refuses a task that does not exist or lives in another
