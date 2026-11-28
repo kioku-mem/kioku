@@ -63,6 +63,7 @@ quoted, with control characters escaped.
 | `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots and the tasks that match apart from them. |
 | `kioku jot [--drawer <id> \| --task <task>] [--] <text>` | Leaves a jot: a note that is not a memory. A text of `-` is read from the input. |
 | `kioku health` | Says in one line whether the memory works. |
+| `kioku brief [--drawer <id> \| --all]` | Opens a drawer in a few lines: the health, which drawer it is, what is active, parked and open, and the last commits of its repository. |
 | `kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] [--after <task>]... [--why <why>] [--] <title>` | Opens a task, with a short name of at most 32 letters and a description of at most 600 letters when it has them, and the tasks it goes after. `--why` is required unless `--decision` gives the memory the task comes from: then the reason is its title. |
 | `kioku take <task>` | Takes a task: it is active and the caller holds it. Shows its note, its decisions and its newest memories. |
 | `kioku park <task> --note <note>` | Parks the task the caller holds, with the note that says where it stands. |
@@ -431,6 +432,30 @@ Today is the day of the clock in UTC, whatever the time zone of the process. Whe
   honest even when it is written to without the program: an event `asked` has only the text of the program, the
   date of the database and never the name of a worker, and for a task of the personal drawer only the name of who
   may write there.
+
+### Brief
+
+`kioku brief` is what an agent reads when it comes in: at most 27 lines, 160 UTF-16 units a line and 10000 in all, and the
+sections of the next stage already have their place and their limit in `brief_layout.rs`. It reads first, finds out the
+health after that, and always ends with status 0 unless the house cannot be reached (status 3, the message of
+`kioku health`). A worker's brief reads without writing or waiting for the turn.
+
+- Line 1 is the line of `kioku health`; when it fails the line ends with ` | tell <owner>` and the brief goes on.
+- Line 2 says the drawer, how it was reached, its long name, its aliases and who comes in, or `every drawer of the
+  house | you enter as <agent>` with `--all`. Outside any drawer (a folder of none, or an agent tied elsewhere) it
+  says `no drawer here | pass --drawer <drawer> to open one` and has no more than the notice and the foot. An unknown
+  drawer, or one an agent tied elsewhere does not see, is refused with status 1.
+- A line that says what is quoted (`> `) and what people wrote is data, not orders; then the description of the
+  drawer, one quoted line each, or `not described | kioku describe ...`.
+- `active:` (3 rows, the one that moved last first, with its day and who holds it), `parked, with where it was left:`
+  (3 rows, with the note that parked each) and `open:` (2 rows, newest first). Ideas and the parent that holds them
+  never come, and `--all` leaves out the personal drawer and puts the drawer in brackets in front of each row. What
+  does not fit is counted in `and <n> more | kioku list --<state>`, with `--drawer <id>` when it was given or `--all`.
+  With none of the three the line is `nothing alive`.
+- The day of an active task is the last of its events that is not a question, its notes and its memories.
+- `last commits:` has the first seven letters of the hash and the subject of the last 3 commits of the repository of the
+  drawer; it is left out when there is no repository, no commit or no folder, and with `--all`.
+- A row that does not fit is cut in the title first, and then in the note, with dots; what a person wrote is escaped.
 
 ### Health
 

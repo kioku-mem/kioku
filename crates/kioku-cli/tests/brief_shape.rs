@@ -99,7 +99,8 @@ fn the_drawer_line_says_how_it_was_reached_and_who_comes_in() -> TestResult {
     Ok(())
 }
 
-// an agent tied to a drawer comes in through its drawer.
+// an agent tied to a drawer comes in through its drawer, and the brief of the whole house shows it only what that
+// drawer holds.
 #[test]
 fn an_agent_tied_to_a_drawer_comes_in_by_it() -> TestResult {
     let (sandbox, app) = ready()?;
@@ -116,6 +117,27 @@ fn an_agent_tied_to_a_drawer_comes_in_by_it() -> TestResult {
             .get(1)
             .is_some_and(|line| line.ends_with("you enter as tia")),
         "{out:?}"
+    );
+    tasks::open(&sandbox, "ana", "Sweep the yard")?;
+    let made = said(
+        &sandbox,
+        "ana",
+        0,
+        &[
+            "open",
+            "--drawer",
+            "app",
+            "--why",
+            "Because it is needed",
+            "Wire the shed",
+        ],
+    )?;
+    let wire = tasks::opened_id(&made);
+    let all = brief_in(&sandbox, "tia", &sandbox.house(), &["--all"])?;
+    assert_eq!(
+        brief_help::section(&all, "open:"),
+        [format!("  [app] {wire} | Wire the shed")],
+        "{all:?}"
     );
     Ok(())
 }
