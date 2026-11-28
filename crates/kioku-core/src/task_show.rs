@@ -47,6 +47,10 @@ pub struct TaskView {
     pub title: String,
     /// Why it exists.
     pub why: String,
+    /// Its short name, when it has one.
+    pub name: Option<String>,
+    /// Its description, when it has one.
+    pub description: Option<String>,
     /// `open`, `active`, `parked` or `closed`.
     pub state: String,
     /// `done` or `abandoned` when closed.
@@ -233,6 +237,8 @@ impl Store {
             drawer: row.drawer,
             title: row.title,
             why: row.why,
+            name: row.name,
+            description: row.description,
             state: row.state,
             result: row.result,
             holder: row.holder,

@@ -15,6 +15,8 @@ pub enum TaskCommand {
         debt: bool,
         new: bool,
         why: String,
+        name: Option<String>,
+        description: Option<String>,
         title: String,
     },
     /// Take a task.
@@ -60,10 +62,21 @@ fn blank_reason(parsed: &Parsed, how: &str) -> Result<String, Failure> {
 }
 
 pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&["drawer", "parent", "debt", "new", "why"], "open")?;
+    parsed.allow(
+        &[
+            "drawer",
+            "parent",
+            "debt",
+            "new",
+            "why",
+            "name",
+            "description",
+        ],
+        "open",
+    )?;
     let [title] = parsed.exactly(1, "open <title>")? else {
         return Err(Failure::usage(
-            "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] --why <why> [--] <title>",
+            "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] --why <why> [--] <title>",
         ));
     };
     let why = parsed
@@ -87,6 +100,8 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
         debt,
         new: parsed.flag("new"),
         why,
+        name: parsed.one("name")?,
+        description: parsed.one("description")?,
         title: title.clone(),
     }))
 }

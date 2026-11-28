@@ -67,6 +67,11 @@ pub fn task_line(line: &TaskLine, mark: Option<&str>, with_drawer: bool) -> Stri
     let mut parts = vec![line.id.clone(), line.state.clone()];
     parts.extend(mark.map(str::to_owned));
     parts.push(escape_line(&line.title));
+    parts.extend(
+        line.name
+            .as_deref()
+            .map(|name| format!("name {}", escape_line(name))),
+    );
     if with_drawer {
         parts.push(format!("drawer {}", line.drawer));
     }
@@ -160,6 +165,12 @@ pub fn task_card(view: &TaskView) -> String {
     writeln!(text, "state: {}", view.state).ok();
     writeln!(text, "drawer: {}", view.drawer).ok();
     writeln!(text, "why: {}", escape_line(&view.why)).ok();
+    if let Some(name) = &view.name {
+        writeln!(text, "name: {}", escape_line(name)).ok();
+    }
+    if let Some(description) = &view.description {
+        writeln!(text, "description: {}", escape_line(description)).ok();
+    }
     if let Some((id, title)) = &view.parent {
         writeln!(text, "parent: {id} | {}", escape_line(title)).ok();
     }

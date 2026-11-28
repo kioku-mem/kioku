@@ -24,6 +24,8 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
         debt,
         new,
         why,
+        name,
+        description,
         title,
     } = command
     else {
@@ -44,6 +46,8 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
             debt: *debt,
             why,
             title,
+            name: name.as_deref(),
+            description: description.as_deref(),
             allow_alike: *new,
         },
     )?;

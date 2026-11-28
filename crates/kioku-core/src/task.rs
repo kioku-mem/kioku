@@ -14,8 +14,12 @@ pub const MAX_TITLE_BYTES: usize = 1_000;
 pub const MAX_WHY_BYTES: usize = 10_000;
 /// The most bytes in a note of a task.
 pub const MAX_NOTE_BYTES: usize = 10_000;
-/// The most bytes in the reason of a closing or a reopening.
+/// The most bytes in the reason of a closing, a reopening, an edit or a handing over.
 pub const MAX_REASON_BYTES: usize = 1_000;
+/// The most letters in the short name of a task.
+pub const MAX_NAME_LETTERS: usize = 32;
+/// The most letters in the description of a task: what a body shows of itself.
+pub const MAX_DESCRIPTION_LETTERS: usize = crate::search::BODY_LETTERS;
 
 /// A task as the commands read it.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -34,9 +38,11 @@ pub(crate) struct TaskRow {
     pub(crate) proof: Option<String>,
     pub(crate) close_reason: Option<String>,
     pub(crate) note_floor: i64,
+    pub(crate) name: Option<String>,
+    pub(crate) description: Option<String>,
 }
 
-const COLUMNS: &str = "id, drawer, parent, title, why, state, result, holder, created_by, created_at, debt, proof, close_reason, note_floor";
+const COLUMNS: &str = "id, drawer, parent, title, why, state, result, holder, created_by, created_at, debt, proof, close_reason, note_floor, name, description";
 
 fn row_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<TaskRow> {
     Ok(TaskRow {
@@ -54,6 +60,8 @@ fn row_from(row: &rusqlite::Row<'_>) -> rusqlite::Result<TaskRow> {
         proof: row.get(11)?,
         close_reason: row.get(12)?,
         note_floor: row.get(13)?,
+        name: row.get(14)?,
+        description: row.get(15)?,
     })
 }
 
@@ -126,6 +134,35 @@ pub(crate) fn check_text(what: &str, text: &str, most: usize) -> Result<()> {
     if text.len() > most || text.contains('\0') {
         return Err(Error::Usage(format!(
             "the {what} has at most {most} bytes and no NUL character"
+        )));
+    }
+    Ok(())
+}
+
+/// The refusal for a short name that is blank, has more than 32 letters or holds a NUL character.
+pub(crate) fn check_name(name: &str) -> Result<()> {
+    if name.trim().is_empty() {
+        return Err(Error::Usage(
+            "the name cannot be blank; leave it out, or remove the name of a task with `kioku edit <task> --no-name --reason <why>`"
+                .to_owned(),
+        ));
+    }
+    if name.chars().count() > MAX_NAME_LETTERS || name.contains('\0') {
+        return Err(Error::Usage(format!(
+            "the name has at most {MAX_NAME_LETTERS} letters and no NUL character"
+        )));
+    }
+    Ok(())
+}
+
+/// The refusal for a description that is blank, longer than a body shows or holds a NUL character.
+pub(crate) fn check_description(description: &str) -> Result<()> {
+    if description.trim().is_empty() {
+        return Err(Error::Usage("the description cannot be blank".to_owned()));
+    }
+    if description.chars().count() > MAX_DESCRIPTION_LETTERS || description.contains('\0') {
+        return Err(Error::Usage(format!(
+            "the description has at most {MAX_DESCRIPTION_LETTERS} letters and no NUL character; keep the long text in a file or a memory and name it here"
         )));
     }
     Ok(())

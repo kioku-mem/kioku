@@ -26,6 +26,10 @@ pub struct NewTask<'a> {
     pub why: &'a str,
     /// Its title.
     pub title: &'a str,
+    /// Its short name, when it has one.
+    pub name: Option<&'a str>,
+    /// Its description, when it has one.
+    pub description: Option<&'a str>,
     /// Whether tasks that are alike are no reason to stop; the same task always is.
     pub allow_alike: bool,
 }
@@ -78,6 +82,12 @@ impl Store {
     pub fn open_task(&mut self, caller: &str, new: &NewTask<'_>) -> Result<Opened> {
         task::check_text("title", new.title, MAX_TITLE_BYTES)?;
         task::check_text("reason (--why)", new.why, MAX_WHY_BYTES)?;
+        if let Some(name) = new.name {
+            task::check_name(name)?;
+        }
+        if let Some(description) = new.description {
+            task::check_description(description)?;
+        }
         let (tx, info) = task::begin(self, caller, "open")?;
         let (drawer, parent) = if let Some(token) = new.parent {
             let mother = task::find(&tx, &info, token).map_err(|_| {
@@ -104,8 +114,19 @@ impl Store {
         task_door::check(&tx, &drawer, parent.as_deref(), new.title, new.allow_alike)?;
         let id = free_id(&tx, &drawer)?;
         tx.execute(
-            "INSERT INTO task (id, drawer, parent, title, why, created_by, debt) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            (&id, &drawer, &parent, new.title, new.why, caller, new.debt),
+            "INSERT INTO task (id, drawer, parent, title, why, created_by, debt, name, description) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            (
+                &id,
+                &drawer,
+                &parent,
+                new.title,
+                new.why,
+                caller,
+                new.debt,
+                new.name,
+                new.description,
+            ),
         )?;
         tx.commit()?;
         Ok(Opened {
