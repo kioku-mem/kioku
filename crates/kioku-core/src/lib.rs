@@ -1,6 +1,9 @@
 //! Core library of Kioku: a memory for assistants, kept in one SQLite file per house.
 
 pub mod agent;
+mod brief;
+pub mod brief_layout;
+mod brief_read;
 mod chain;
 pub mod connection;
 pub mod context;
@@ -29,7 +32,9 @@ mod origin_search;
 pub mod pin;
 pub mod relations;
 pub mod render;
+pub mod render_brief;
 pub mod render_drawers;
+mod render_fit;
 mod render_hanging;
 mod render_idle;
 mod render_jots;
@@ -42,6 +47,7 @@ mod render_task_order;
 mod render_task_rod;
 mod render_task_show;
 mod repo_commit;
+mod repo_log;
 pub mod search;
 mod search_jots;
 mod search_personal;
@@ -78,6 +84,7 @@ pub mod task_words;
 pub mod tokenizer;
 
 pub use agent::{AgentInfo, AgentKind};
+pub use brief::{Brief, BriefRow, Commit, DrawerCard, Place, Rows};
 pub use connection::{Options, Store};
 pub use drawer::DrawerInfo;
 pub use drawer_describe::{Described, Description, MAX_LINE_LETTERS, MAX_LINES};

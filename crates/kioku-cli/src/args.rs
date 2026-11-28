@@ -1,6 +1,7 @@
 //! Reading the command line into a command.
 
 use crate::admin_args;
+use crate::brief;
 use crate::failure::Failure;
 use crate::idle;
 use crate::memory_args;
@@ -94,6 +95,8 @@ pub enum Command {
     },
     /// Say in one line whether the memory works.
     Health,
+    /// Open a drawer: health, the drawer and what is alive in it.
+    Brief { drawer: Option<String>, all: bool },
     /// Leave a jot.
     Jot {
         drawer: Option<String>,
@@ -233,6 +236,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("idle") => idle::parse(&parsed),
         Some("jot") => memory_args::jot(&parsed),
         Some("health") => memory_args::health(&parsed),
+        Some("brief") => brief::parse(&parsed),
         Some("search") => search_command(&parsed),
         Some("open") => task_open_args::open(&parsed),
         Some("take") => task_args::take(&parsed),

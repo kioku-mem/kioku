@@ -1,0 +1,97 @@
+//! Reading what the brief shows: the tasks that are alive in a drawer or in the house, in the order each section
+//! tells them, and how many more there are than the section has room for.
+
+use crate::brief::{BriefRow, Rows};
+use crate::error::Result;
+use rusqlite::Connection;
+
+/// The three kinds of work the brief shows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Kind {
+    Active,
+    Parked,
+    Open,
+}
+
+impl Kind {
+    fn state(self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Parked => "parked",
+            Self::Open => "open",
+        }
+    }
+}
+
+/// What a read looks at: the caller, and the drawer or, with `None`, the house without its personal drawer.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Look<'a> {
+    pub(crate) caller: &'a str,
+    pub(crate) drawer: Option<&'a str>,
+}
+
+/// The tasks of work that are in `state` (`?3`) in the place that `?1` (the caller) and `?2` (the drawer) say.
+const WORK: &str = "FROM task AS t WHERE t.idea = 0 AND t.state = ?3 \
+     AND (?2 IS NOT NULL OR t.drawer IN (SELECT id FROM drawer WHERE class NOT IN ('personal', 'system'))) \
+     AND (?2 IS NULL OR t.drawer = ?2) \
+     AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = ?1) OR t.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?1))";
+
+/// When the task moved last: its newest event that is not a question, its newest note or its newest memory.
+const MOVED: &str = "max(t.created_at, \
+     coalesce((SELECT max(e.at) FROM event AS e WHERE e.task = t.id AND e.action <> 'asked'), t.created_at), \
+     coalesce((SELECT max(m.created_at) FROM memory AS m WHERE m.task = t.id), t.created_at), \
+     coalesce((SELECT max(n.created_at) FROM task_note AS n WHERE n.task = t.id), t.created_at))";
+
+/// The note a parked task was left with: the newest one that parked it.
+const LEFT: &str = "(SELECT substr(n.text, 1, 800) FROM task_note AS n WHERE n.task = t.id AND n.parking = 1 \
+     ORDER BY n.id DESC LIMIT 1)";
+
+fn query(kind: Kind) -> String {
+    let (since, left, order) = match kind {
+        Kind::Active => (
+            format!("substr({MOVED}, 1, 10)"),
+            "NULL".to_owned(),
+            format!("{MOVED} DESC, t.rowid DESC"),
+        ),
+        Kind::Parked => (
+            format!("substr({MOVED}, 1, 10)"),
+            LEFT.to_owned(),
+            format!("{MOVED} DESC, t.rowid DESC"),
+        ),
+        Kind::Open => (
+            "''".to_owned(),
+            "NULL".to_owned(),
+            "t.created_at DESC, t.rowid DESC".to_owned(),
+        ),
+    };
+    format!(
+        "SELECT t.id, t.drawer, t.title, t.holder, {since}, {left} {WORK} ORDER BY {order} LIMIT ?4"
+    )
+}
+
+/// Reads up to `limit` tasks of the kind, and how many more there are.
+pub(crate) fn rows(conn: &Connection, look: Look<'_>, kind: Kind, limit: usize) -> Result<Rows> {
+    let room = i64::try_from(limit).unwrap_or(i64::MAX);
+    let mut statement = conn.prepare(&query(kind))?;
+    let rows = statement
+        .query_map((look.caller, look.drawer, kind.state(), room), |row| {
+            Ok(BriefRow {
+                id: row.get(0)?,
+                drawer: row.get(1)?,
+                title: row.get(2)?,
+                holder: row.get(3)?,
+                since: row.get(4)?,
+                left: row.get(5)?,
+            })
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let total: i64 = conn.query_row(
+        &format!("SELECT count(*) {WORK}"),
+        (look.caller, look.drawer, kind.state()),
+        |row| row.get(0),
+    )?;
+    let more = usize::try_from(total)
+        .unwrap_or(0)
+        .saturating_sub(rows.len());
+    Ok(Rows { rows, more })
+}

@@ -1,0 +1,55 @@
+//! The `kioku brief` command: the first thing an agent reads when it comes in.
+
+use crate::args::Command;
+use crate::failure::Failure;
+use crate::health::{ok_line, unreachable};
+use crate::notes::say;
+use crate::parsed::Parsed;
+use crate::session::{current_dir, locate_home, required_agent};
+use kioku_core::render_brief::{brief_report, failing_line};
+use kioku_core::search::Scope;
+use kioku_core::{Store, Verdict, context};
+use std::io::Write;
+
+/// Reads `kioku brief` and its options.
+///
+/// # Errors
+/// Returns a usage failure when the command line is not understood.
+pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&["drawer", "all"], "brief")?;
+    parsed.exactly(0, "brief")?;
+    let drawer = parsed.one("drawer")?;
+    let all = parsed.flag("all");
+    if all && drawer.is_some() {
+        return Err(Failure::usage(
+            "use --drawer to open one drawer or --all to open every drawer, not both",
+        ));
+    }
+    Ok(Command::Brief { drawer, all })
+}
+
+/// Says in a few lines how the house is and what is alive in a drawer. It reads first, then finds out the health, and
+/// it comes out whatever the health says; only a house that cannot be reached at all gives a status.
+///
+/// # Errors
+/// Returns the failure of the command.
+pub fn run(drawer: Option<&str>, all: bool, out: &mut dyn Write) -> Result<(), Failure> {
+    let home = locate_home().map_err(|failure| unreachable(&failure.message))?;
+    let mut store = Store::open(&home).map_err(|error| unreachable(&error.to_string()))?;
+    let caller = required_agent()?;
+    let folder = context::folder(&home, &current_dir()?);
+    let scope = match (all, drawer) {
+        (true, _) => Scope::All,
+        (false, Some(token)) => Scope::Drawer(token),
+        (false, None) => Scope::Here(folder.as_deref()),
+    };
+    let brief = store.brief(&caller, scope)?;
+    let health = match store
+        .health(&caller)
+        .map_err(|error| unreachable(&error.to_string()))?
+    {
+        Verdict::Ok(health) => ok_line(&health),
+        Verdict::Fails(fault) => failing_line(&fault, &brief.owner),
+    };
+    say(out, &brief_report(scope, &caller, &health, &brief))
+}

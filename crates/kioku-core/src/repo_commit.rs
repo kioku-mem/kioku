@@ -15,7 +15,11 @@ const MOST_CANDIDATES: usize = 8;
 
 /// The repository nearest to the folder of a drawer, looking up from it and no higher than the house. `None` when the
 /// drawer has no folder or no repository.
-fn repository_of(conn: &Connection, home: &Path, drawer: &str) -> Result<Option<PathBuf>> {
+pub(crate) fn repository_of(
+    conn: &Connection,
+    home: &Path,
+    drawer: &str,
+) -> Result<Option<PathBuf>> {
     let path: Option<String> = conn
         .query_row("SELECT path FROM drawer WHERE id = ?1", [drawer], |row| {
             row.get::<_, Option<String>>(0)
@@ -39,7 +43,7 @@ fn repository_of(conn: &Connection, home: &Path, drawer: &str) -> Result<Option<
 
 /// Runs git in `dir` with a clean environment and the usual time limit; `None` when git is missing, fails or is
 /// too slow.
-fn git(dir: &Path, args: &[&str]) -> Option<String> {
+pub(crate) fn git(dir: &Path, args: &[&str]) -> Option<String> {
     let mut child = Command::new("git")
         .args(args)
         .current_dir(dir)
