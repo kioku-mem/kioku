@@ -114,6 +114,38 @@ fn the_command_of_the_hint_can_be_typed_as_it_is() -> TestResult {
     Ok(())
 }
 
+// the hint counts the jots of the personal drawer that are still unverified, and not the reviewed ones.
+#[test]
+fn the_hint_counts_the_unverified_jots_of_the_personal_drawer() -> TestResult {
+    let sandbox = ready()?;
+    for text in ["kappa jot kept private", "kappa second jot"] {
+        let jotted = sandbox
+            .kioku(&["jot", "--drawer", "personal", "--", text])
+            .agent("pat")
+            .run()?;
+        assert_eq!(jotted.code, 0, "{jotted:?}");
+    }
+    let found = sandbox.kioku(&["search", "kappa"]).agent("bo").run()?;
+    assert!(
+        hint_of(&found)
+            .unwrap_or_default()
+            .ends_with("4 in the personal drawer: kioku search --drawer personal -- kappa"),
+        "{found:?}"
+    );
+    assert!(!found.all().contains("kept private"), "{found:?}");
+    sandbox
+        .raw()?
+        .execute_batch("UPDATE jot SET state = 'discarded', reviewed_by = 'pat' WHERE id = 1")?;
+    let after = sandbox.kioku(&["search", "kappa"]).agent("bo").run()?;
+    assert!(
+        hint_of(&after)
+            .unwrap_or_default()
+            .contains(" 3 in the personal drawer"),
+        "{after:?}"
+    );
+    Ok(())
+}
+
 // the hint is not there when the search found something, when the personal drawer has nothing either, when the
 // personal drawer was the place asked for, or for an agent tied away from the personal drawer.
 #[test]

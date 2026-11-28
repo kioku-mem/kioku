@@ -5,6 +5,7 @@ use crate::connection::Store;
 use crate::drawer;
 use crate::error::{Error, Result};
 use crate::hops::{self, Hop};
+use crate::search_jots::{self, JotHit};
 use crate::search_personal;
 
 /// How many memories a search shows when the caller does not say.
@@ -92,8 +93,12 @@ pub struct Found {
     pub hits: Vec<Hit>,
     /// How many more memories match than are in `hits`.
     pub more: usize,
-    /// When nothing was found: how many memories of the personal drawer match, if the caller may read them and
-    /// did not ask for that drawer; 0 otherwise.
+    /// The unverified jots that match, apart from the memories, at most the limit.
+    pub jots: Vec<JotHit>,
+    /// How many more jots match than are in `jots`.
+    pub more_jots: usize,
+    /// When nothing was found: how many memories and unverified jots of the personal drawer match, if the caller
+    /// may read them and did not ask for that drawer; 0 otherwise.
     pub personal: usize,
 }
 
@@ -259,7 +264,9 @@ impl Store {
         hops::attach(&self.conn, &agent, &mut hits)?;
         let shown = i64::try_from(hits.len()).unwrap_or(i64::MAX);
         let more = usize::try_from(total.saturating_sub(shown)).unwrap_or(0);
-        let personal = if hits.is_empty() {
+        let (jots, more_jots) =
+            search_jots::find(&self.conn, &agent, &searched, &expression, limit)?;
+        let personal = if hits.is_empty() && jots.is_empty() {
             search_personal::count(&self.conn, &agent, &searched, &expression)?
         } else {
             0
@@ -268,6 +275,8 @@ impl Store {
             searched,
             hits,
             more,
+            jots,
+            more_jots,
             personal,
         })
     }

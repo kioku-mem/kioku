@@ -57,6 +57,8 @@ impl Store {
             searched,
             hits,
             more,
+            jots: Vec::new(),
+            more_jots: 0,
             personal: 0,
         })
     }

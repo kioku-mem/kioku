@@ -2,6 +2,7 @@
 
 use crate::hops::HopKind;
 use crate::render::{escape_line, quote_body, shell_word};
+use crate::render_jots::write_jots;
 use crate::search::{Found, Hit, MAX_LIMIT, Searched};
 use std::fmt::Write;
 
@@ -124,7 +125,7 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
             format!("search for {quoted} in every drawer except personal and system\n")
         }
     };
-    if found.hits.is_empty() {
+    if found.hits.is_empty() && found.jots.is_empty() {
         out.push_str("nothing found: try other words");
         if matches!(
             found.searched,
@@ -152,7 +153,16 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
         write_hit(&mut out, hit, viewer);
     }
     write_more(&mut out, found, &words.join(" "));
+    write_jots(&mut out, found, words, viewer);
     out
+}
+
+/// The option that says where a search looked, as it is typed to search there again.
+pub(crate) fn scope_option(searched: &Searched) -> String {
+    match searched {
+        Searched::Drawer { id, .. } => format!("--drawer {id}"),
+        Searched::Everywhere => "--all".to_owned(),
+    }
 }
 
 /// The line that says how many more memories there are and how to see them, when there are some.
@@ -160,10 +170,7 @@ fn write_more(out: &mut String, found: &Found, typed: &str) {
     if found.more == 0 {
         return;
     }
-    let scope = match &found.searched {
-        Searched::Drawer { id, .. } => format!("--drawer {id}"),
-        Searched::Everywhere => "--all".to_owned(),
-    };
+    let scope = scope_option(&found.searched);
     let total = found.hits.len().saturating_add(found.more).min(MAX_LIMIT);
     writeln!(
         out,

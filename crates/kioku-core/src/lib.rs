@@ -21,8 +21,10 @@ pub mod origin;
 mod origin_search;
 pub mod relations;
 pub mod render;
+mod render_jots;
 mod render_search;
 pub mod search;
+mod search_jots;
 mod search_personal;
 pub mod supersede;
 pub mod tokenizer;
@@ -36,6 +38,7 @@ pub use link::Linked;
 pub use memory::{DrawerChoice, Kind, MemoryView, NewMemory, Saved};
 pub use relations::{History, Step};
 pub use search::{Found, Hit, Scope, Search, Searched};
+pub use search_jots::JotHit;
 pub use supersede::{Adopted, Replaced, Replacement};
 pub use tokenizer::Tokenizer;
 

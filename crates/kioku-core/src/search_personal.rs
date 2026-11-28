@@ -1,4 +1,5 @@
-//! What a search that found nothing can say about the personal drawer without showing any of it.
+//! What a search that found nothing can say about the personal drawer without showing any of it. It counts the
+//! memories and the unverified jots.
 
 use crate::agent::AgentInfo;
 use crate::error::Result;
@@ -29,8 +30,10 @@ pub(crate) fn count(
         return Ok(0);
     }
     let total: i64 = conn.query_row(
-        "SELECT count(*) FROM memory_fts JOIN memory AS m ON m.id = memory_fts.rowid \
-         WHERE memory_fts MATCH ?1 AND m.drawer = ?2",
+        "SELECT (SELECT count(*) FROM memory_fts JOIN memory AS m ON m.id = memory_fts.rowid \
+                 WHERE memory_fts MATCH ?1 AND m.drawer = ?2) \
+              + (SELECT count(*) FROM jot_fts JOIN jot AS j ON j.id = jot_fts.rowid \
+                 WHERE jot_fts MATCH ?1 AND j.state = 'unverified' AND j.drawer = ?2)",
         (expression, &drawer),
         |row| row.get(0),
     )?;
