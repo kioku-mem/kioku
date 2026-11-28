@@ -20,6 +20,7 @@ pub enum TaskCommand {
         name: Option<String>,
         description: Option<String>,
         title: String,
+        after: Vec<String>,
     },
     /// Take a task.
     Take { task: String },
@@ -46,6 +47,8 @@ pub enum TaskCommand {
         description: Option<String>,
         name: NameArg,
         reason: String,
+        after: Vec<String>,
+        drop_after: Vec<String>,
     },
     /// Hand a task over to another agent.
     Hand {
@@ -90,6 +93,7 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
             "why",
             "name",
             "description",
+            "after",
         ],
         "open",
     )?;
@@ -122,6 +126,7 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
         name: parsed.one("name")?,
         description: parsed.one("description")?,
         title: title.clone(),
+        after: parsed.values("after"),
     }))
 }
 
@@ -234,39 +239,6 @@ pub(crate) fn reopen(parsed: &Parsed) -> Result<Command, Failure> {
     Ok(task(TaskCommand::Reopen {
         task: id.clone(),
         reason,
-    }))
-}
-
-pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(
-        &[
-            "open", "active", "parked", "closed", "by", "drawer", "all", "limit",
-        ],
-        "list",
-    )?;
-    parsed.exactly(0, "list")?;
-    let states: Vec<&'static str> = ["open", "active", "parked", "closed"]
-        .into_iter()
-        .filter(|state| parsed.flag(state))
-        .collect();
-    if states.len() > 1 {
-        return Err(Failure::usage(
-            "choose one of --open, --active, --parked and --closed, not several",
-        ));
-    }
-    let drawer = parsed.one("drawer")?;
-    let all = parsed.flag("all");
-    if all && drawer.is_some() {
-        return Err(Failure::usage(
-            "use --drawer to list one drawer or --all to list every drawer, not both",
-        ));
-    }
-    Ok(task(TaskCommand::List {
-        drawer,
-        all,
-        state: states.first().copied(),
-        by: parsed.one("by")?,
-        limit: parsed.limit(kioku_core::DEFAULT_LIST_LIMIT)?,
     }))
 }
 

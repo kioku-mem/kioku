@@ -14,7 +14,8 @@ pub const DEFAULT_LIST_LIMIT: usize = 30;
 pub struct ListTasks<'a> {
     /// Where to look.
     pub scope: Scope<'a>,
-    /// `open`, `active`, `parked` or `closed`; without one, what is not closed.
+    /// `open`, `active`, `parked` or `closed`; without one, what is not closed; `ready` for the open tasks that wait
+    /// for nothing.
     pub state: Option<&'a str>,
     /// Only the tasks that this agent holds.
     pub by: Option<&'a str>,
@@ -38,6 +39,10 @@ const FILTER: &str = "WHERE (?3 IS NOT NULL OR t.drawer IN (SELECT id FROM drawe
      AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = ?1) OR t.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?1)) \
      AND (?2 IS NULL OR t.holder = ?2) \
      AND (CASE WHEN ?4 IS NULL THEN t.state <> 'closed' ELSE t.state = ?4 END)";
+
+/// What `--ready` adds: nothing it goes after is alive, whether the caller sees it or not.
+const NOTHING_TO_WAIT_FOR: &str = " AND NOT EXISTS (SELECT 1 FROM task_after AS a JOIN task AS e ON e.id = a.earlier \
+     WHERE a.task = t.id AND e.state <> 'closed')";
 
 const ORDER: &str = "ORDER BY CASE t.state WHEN 'active' THEN 0 WHEN 'parked' THEN 1 WHEN 'open' THEN 2 ELSE 3 END, \
      CASE WHEN t.state = 'closed' THEN -t.step ELSE 0 END, t.created_at, t.id LIMIT ?5";
@@ -92,18 +97,18 @@ impl Store {
             }
         }
         let limit = i64::try_from(list.limit).unwrap_or(i64::MAX);
+        let ready = list.state == Some("ready");
+        let state = if ready { Some("open") } else { list.state };
+        let waiting = if ready { NOTHING_TO_WAIT_FOR } else { "" };
         let mut statement = self
             .conn
-            .prepare(&select_lines(&format!("{FILTER} {ORDER}")))?;
+            .prepare(&select_lines(&format!("{FILTER}{waiting} {ORDER}")))?;
         let lines = statement
-            .query_map(
-                (&agent.name, list.by, &drawer, list.state, limit),
-                line_from_row,
-            )?
+            .query_map((&agent.name, list.by, &drawer, state, limit), line_from_row)?
             .collect::<std::result::Result<Vec<_>, _>>()?;
         let total: i64 = self.conn.query_row(
-            &format!("SELECT count(*) FROM task AS t {FILTER}"),
-            (&agent.name, list.by, &drawer, list.state),
+            &format!("SELECT count(*) FROM task AS t {FILTER}{waiting}"),
+            (&agent.name, list.by, &drawer, state),
             |row| row.get(0),
         )?;
         let more = usize::try_from(total)

@@ -4,6 +4,8 @@
 use crate::render::escape_line;
 pub use crate::render_task_edit::{edited_report, handed_report};
 pub use crate::render_task_move::moved_report;
+pub use crate::render_task_order::ready_report;
+use crate::render_task_order::{order_lines, waits_suffix};
 pub use crate::render_task_show::{show_report, taken_report};
 use crate::task_close::Closed;
 use crate::task_line::TaskLine;
@@ -25,6 +27,10 @@ pub fn opened_line(opened: &Opened) -> String {
     if let Some(parent) = &opened.parent {
         line.push_str(" | child of ");
         line.push_str(parent);
+    }
+    if !opened.after.is_empty() {
+        line.push_str(" | after ");
+        line.push_str(&opened.after.join(", "));
     }
     line
 }
@@ -125,6 +131,9 @@ fn offered(list: &ListTasks<'_>, scoped: bool) -> String {
 /// did not fit.
 #[must_use]
 pub fn list_report(list: &ListTasks<'_>, listed: &Listed) -> String {
+    if list.state == Some("ready") {
+        return ready_report(listed);
+    }
     let place = listed.drawer.as_ref().map_or_else(
         || "every drawer".to_owned(),
         |drawer| format!("drawer {drawer}"),
@@ -179,6 +188,7 @@ pub fn task_card(view: &TaskView) -> String {
     if view.debt {
         text.push_str("debt: yes\n");
     }
+    order_lines(&mut text, &view.order);
     for child in &view.children {
         write!(
             text,
@@ -188,7 +198,9 @@ pub fn task_card(view: &TaskView) -> String {
             escape_line(&child.title)
         )
         .ok();
-        text.push_str(if child.debt { " | debt\n" } else { "\n" });
+        text.push_str(if child.debt { " | debt" } else { "" });
+        text.push_str(&waits_suffix(&child.waits));
+        text.push('\n');
     }
     if view.more_children > 0 {
         writeln!(text, "{} more live children", view.more_children).ok();

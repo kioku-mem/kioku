@@ -30,7 +30,7 @@ const WITH_VALUE: [&str; 22] = [
     "after",
     "drop-after",
 ];
-const FLAGS: [&str; 13] = [
+const FLAGS: [&str; 14] = [
     "personal",
     "version",
     "all",
@@ -44,6 +44,7 @@ const FLAGS: [&str; 13] = [
     "parked",
     "closed",
     "no-name",
+    "ready",
 ];
 
 /// The words and options found on the command line.

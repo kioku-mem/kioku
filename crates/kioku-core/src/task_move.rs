@@ -25,7 +25,7 @@ pub struct Moved {
     pub across: Option<(String, String)>,
 }
 
-fn is_personal(conn: &Connection, drawer: &str) -> Result<bool> {
+pub(crate) fn is_personal(conn: &Connection, drawer: &str) -> Result<bool> {
     Ok(chain::class_of(conn, drawer)? == "personal")
 }
 

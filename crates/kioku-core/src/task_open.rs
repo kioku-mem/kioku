@@ -5,7 +5,7 @@ use crate::error::{Error, Result};
 use crate::memory::{self, DrawerChoice};
 use crate::render::escape_line;
 use crate::task::{self, MAX_TITLE_BYTES, MAX_WHY_BYTES};
-use crate::{chain, task_door};
+use crate::{chain, task_door, task_order};
 use rusqlite::Connection;
 
 /// The letters and digits that the last four characters of the id of a task are drawn from.
@@ -32,6 +32,8 @@ pub struct NewTask<'a> {
     pub description: Option<&'a str>,
     /// Whether tasks that are alike are no reason to stop; the same task always is.
     pub allow_alike: bool,
+    /// The tasks it goes after, as the person named them.
+    pub after: &'a [String],
 }
 
 /// Where an opened task fell.
@@ -45,6 +47,8 @@ pub struct Opened {
     pub parent: Option<String>,
     /// Whether it is a debt.
     pub debt: bool,
+    /// The ids of the tasks it goes after, by id.
+    pub after: Vec<String>,
 }
 
 fn free_id(conn: &Connection, drawer: &str) -> Result<String> {
@@ -112,6 +116,7 @@ impl Store {
         let class = chain::class_of(&tx, &drawer)?;
         memory::check_may_write(&info, &drawer, &class)?;
         task_door::check(&tx, &drawer, parent.as_deref(), new.title, new.allow_alike)?;
+        let earlier = task_order::check_opening(&tx, &info, &drawer, new.after)?;
         let id = free_id(&tx, &drawer)?;
         tx.execute(
             "INSERT INTO task (id, drawer, parent, title, why, created_by, debt, name, description) \
@@ -128,12 +133,14 @@ impl Store {
                 new.description,
             ),
         )?;
+        task_order::put(&tx, caller, &id, &earlier, None)?;
         tx.commit()?;
         Ok(Opened {
             id,
             drawer,
             parent,
             debt: new.debt,
+            after: earlier.into_iter().map(|before| before.id).collect(),
         })
     }
 }

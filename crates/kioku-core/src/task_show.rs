@@ -5,6 +5,7 @@ use crate::error::Result;
 use crate::task::{self, TaskRow};
 use crate::task_children::children_of;
 use crate::task_contents::{self, TaskContents};
+use crate::task_order::{self, OrderView, Waits};
 use rusqlite::{Connection, OptionalExtension};
 use std::fmt::Write as _;
 
@@ -33,6 +34,8 @@ pub struct ChildView {
     pub title: String,
     /// Whether it is a debt.
     pub debt: bool,
+    /// What it waits for while it is open.
+    pub waits: Waits,
 }
 
 /// A task as `show` tells it.
@@ -80,6 +83,8 @@ pub struct TaskView {
     pub notes_total: i64,
     /// Who reopened it last, when, and why, while it has not changed since.
     pub reopened: Option<(String, String, String)>,
+    /// The tasks it goes after and what it waits for.
+    pub order: OrderView,
 }
 
 /// One thing that happened to a task.
@@ -202,7 +207,9 @@ impl Store {
         } else {
             None
         };
+        let order = task_order::view(&self.conn, &agent, &row)?;
         Ok(TaskView {
+            order,
             parent,
             children,
             more_children,

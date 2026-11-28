@@ -15,6 +15,7 @@ mod session;
 mod task_args;
 mod task_cmds;
 mod task_edit_args;
+mod task_list_args;
 mod task_move_args;
 
 use args::Command;

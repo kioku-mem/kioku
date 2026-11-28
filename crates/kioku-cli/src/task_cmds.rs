@@ -31,6 +31,7 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
         name,
         description,
         title,
+        after,
     } = command
     else {
         return Ok(());
@@ -53,6 +54,7 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
             name: name.as_deref(),
             description: description.as_deref(),
             allow_alike: *new,
+            after,
         },
     )?;
     say(out, &format!("{}\n", opened_line(&opened)))
@@ -162,6 +164,8 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
             description,
             name,
             reason,
+            after,
+            drop_after,
         } => {
             let (caller, mut store) = open_store()?;
             let edit = EditTask {
@@ -174,6 +178,8 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
                     NameArg::Clear => NameChange::Clear,
                 },
                 reason,
+                after,
+                drop_after,
             };
             say(out, &edited_report(&store.edit_task(&caller, task, &edit)?))
         }

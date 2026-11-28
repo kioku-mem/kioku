@@ -2,6 +2,7 @@
 
 use crate::agent::AgentInfo;
 use crate::error::Result;
+use crate::task_order::{self, Waits};
 use crate::task_show::ChildView;
 use rusqlite::Connection;
 
@@ -26,16 +27,20 @@ pub(crate) fn children_of(
     let mut statement = conn.prepare(&format!(
         "SELECT id, state, title, debt FROM task WHERE parent = ?1 AND state <> 'closed'{seen} ORDER BY id LIMIT {CHILDREN_SHOWN}"
     ))?;
-    let children = statement
+    let mut children = statement
         .query_map(rusqlite::params_from_iter(&args), |found| {
             Ok(ChildView {
                 id: found.get(0)?,
                 state: found.get(1)?,
                 title: found.get(2)?,
                 debt: found.get(3)?,
+                waits: Waits::default(),
             })
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
+    for child in children.iter_mut().filter(|child| child.state == "open") {
+        child.waits = task_order::waits(conn, agent, &child.id)?;
+    }
     let total: i64 = conn.query_row(
         &format!("SELECT count(*) FROM task WHERE parent = ?1 AND state <> 'closed'{seen}"),
         rusqlite::params_from_iter(&args),
