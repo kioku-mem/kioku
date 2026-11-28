@@ -80,6 +80,7 @@ quoted, with control characters escaped.
 | `kioku list --today [--drawer <id>\|--all] [--limit <n>]` | Lists the tasks touched today, with their state and the closed ones last. |
 | `kioku idle [--days <n>] [--no-mark] [--drawer <id>\|--all] [--limit <n>]` | Lists the live tasks that did not move for more than `n` days (14 by default) and asks once about each one that it shows. |
 | `kioku show <task> [--all]`, `kioku history <task>` | Say what a task is now, with its children, memories and jots, and everything that happened to it. |
+| `kioku ladder [<task>]` | Shows where the session goes: the work of the task with its why, the steps next to it with their state, the mark of where you are and the decisions of that line. It only reads. |
 | `kioku session show` | Shows the notes of the session: its agreements, its pending items and its rung. |
 | `kioku session agree <key> <text>` | Notes an agreement of the session; the same key replaces the line. |
 | `kioku session pending <key> <text> [--from <who>]` | Notes something that is left to review; `--from` says who it comes from. |
@@ -471,6 +472,40 @@ letters, digits, `-` and `_`. The program never guesses it. When it is missing, 
   in the drawer, except the ones held by another live session and the ideas (taking an idea parks nothing). A task taken with `--relay` leaves one event, shown in
   the history as `taken | relayed from another session`. The database keeps one active task for each agent, drawer and
   session, and a take with no session counts as one more session; an idea does not count for that rule.
+
+### The ladder
+
+`kioku ladder [<task>]` answers "where am I?" after a pause: the task is the one given or, with none, the rung of the
+session (see Sessions). It reads and writes nothing: not the database, not the notes of the session, not the time of
+the file. Any agent and any worker may ask, and the answer is the same for the same task and session.
+
+- The answer, line by line: `ladder <rung> | work <work> | session` (`given` when the task was named), the line of the
+  work with its title and state (and who holds it when it is active or parked), `  why:` and, when it has one,
+  `  description:`, then `rungs of <mother> | <title>:` with one line for each child of the mother of the rung (all the
+  states, the oldest opened first, the rung among them and marked ` <- here`), then the decisions of the line, the
+  count of the other current memories of the line and one last line that says how to change the ladder.
+- The work is the highest task above the rung that the caller sees. When the rung is the work, its own children are
+  the steps. A work with no children and no mother has no steps.
+- The line of the rung is the rung, every task above it up to the work and every task that hangs from it. A decision
+  is a current memory of the kind `decision` of a task of the line (a rejection is saved as one); the field `decision`
+  that `kioku show` prints for a task is another thing and counts here only when that memory is already a decision of
+  the line. Ten at most are shown, the newest first, each as `#<number> | <task> | <title>` and the first line of the
+  body that is not blank, cut to 160 letters; `<n> more decisions` counts the rest. The age of a decision is the oldest
+  creation date among the memory, the ones it replaced (through the whole chain) and the ones merged into it.
+- Sixty steps at most are listed; `<n> more rungs` counts the rest and the rung is shown on its own line after it when
+  it does not fit. A full answer has at most 100 lines.
+- Everything a person wrote comes out quoted: a line break and every control character are escaped, and the text of the
+  mark is written with its space escaped (`<-\u{20}here`), so the mark of the rung comes once.
+- Without a rung (no session, a session no command has touched, or a name that is not a session) the answer is
+  `ladder | no rung` and two lines with the ways forward: it never falls to what is in progress. A closed session shows
+  the rung it archived and stays closed: the file is read where it is, with no lock, and neither moved nor touched. A
+  file of notes that is damaged or empty is told with status 1, the word `damaged` and its path, and left where it is.
+- An agent tied to some drawers sees only the tasks of those drawers: a task of another is refused (status 1) without
+  its title, the climb to the work stops below a mother it does not see, and children, decisions and counts of other
+  drawers are neither shown nor counted. Hanging a task from another mother (`kioku move`) changes the ladder with
+  nothing to store: the mother is read when asked.
+- The query is one read transaction, so a ladder never mixes two moments, and the climb and the descent have no depth at
+  which they fail.
 
 ### Health
 
