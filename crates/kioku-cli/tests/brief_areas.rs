@@ -8,7 +8,7 @@ mod harness;
 #[path = "support/tasks.rs"]
 mod tasks;
 
-use brief_help::{area, brief, brief_in, hung, ids, section};
+use brief_help::{area, brief, brief_in, for_owner, hung, ids, section};
 use harness::TestResult;
 use tasks::{open, opened_id, ready, said, take};
 
@@ -190,5 +190,26 @@ fn what_lives_in_another_drawer_is_not_counted_in_the_area() -> TestResult {
         "{there:?}"
     );
     assert!(!there.stdout.contains("Billing work"), "{there:?}");
+    Ok(())
+}
+
+// a task of the owner that hangs from no area is not a loose task of the drawer: the line of what has no area counts
+// only the work of the agents, and the task of the owner stays in its own section.
+#[test]
+fn a_task_of_the_owner_is_not_counted_as_loose() -> TestResult {
+    let (sandbox, app) = ready()?;
+    area(&sandbox, "app", "Billing work", "Billing")?;
+    loose(&sandbox, "app", "Paint the gate")?;
+    let owned = for_owner(&sandbox, "ana", "app", "Approve the roof budget")?;
+    let out = brief_in(&sandbox, "ana", &app, &[])?;
+    assert_eq!(
+        section(&out, "areas:")
+            .into_iter()
+            .filter(|line| line.contains("without an area"))
+            .collect::<Vec<_>>(),
+        ["  without an area: 1 alive | areas: Billing"],
+        "{out:?}"
+    );
+    assert_eq!(ids(&out, "waiting for pat:"), [owned], "{out:?}");
     Ok(())
 }
