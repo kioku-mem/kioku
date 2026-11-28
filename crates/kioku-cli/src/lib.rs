@@ -4,6 +4,7 @@ mod admin;
 mod admin_args;
 mod args;
 mod failure;
+mod jot;
 mod memory_args;
 mod notes;
 mod replace;
@@ -62,6 +63,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Adopt { number } => replace::adopt(number, out),
         Command::Link { first, second } => replace::link(first, second, out),
         Command::History { number } => replace::history(number, out),
+        Command::Jot { drawer, text } => jot::run(drawer.as_deref(), text, input, out),
         Command::Search {
             drawer,
             all,

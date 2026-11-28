@@ -64,6 +64,19 @@ pub(crate) fn link(parsed: &Parsed) -> Result<Command, Failure> {
     })
 }
 
+pub(crate) fn jot(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&["drawer"], "jot")?;
+    let [text] = parsed.exactly(1, "jot <text>")? else {
+        return Err(Failure::usage(
+            "usage: kioku jot [--drawer <id>] [--] <text>",
+        ));
+    };
+    Ok(Command::Jot {
+        drawer: parsed.one("drawer")?,
+        text: text.clone(),
+    })
+}
+
 pub(crate) fn history(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&[], "history")?;
     let [text] = parsed.exactly(1, "history <number>")? else {

@@ -9,6 +9,21 @@ use std::path::PathBuf;
 pub const HOME_VAR: &str = "KIOKU_HOME";
 /// The environment variable that says who calls.
 pub const AGENT_VAR: &str = "KIOKU_AGENT";
+/// The environment variable with the job a jot belongs to.
+pub const JOB_VAR: &str = "KIOKU_JOB";
+
+/// The job the launcher gave, as text; `None` when the variable is not set or is empty. Whether it is a job label
+/// is for the library to say.
+#[must_use]
+pub fn declared_job() -> Option<String> {
+    job_from(std::env::var_os(JOB_VAR))
+}
+
+fn job_from(value: Option<OsString>) -> Option<String> {
+    value
+        .map(|text| text.to_string_lossy().into_owned())
+        .filter(|text| !text.is_empty())
+}
 
 /// The caller as the launcher declared it.
 ///
@@ -72,4 +87,23 @@ pub fn open_store() -> Result<(PathBuf, Store), Failure> {
     let home = locate_home()?;
     let store = Store::open(&home)?;
     Ok((home, store))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_job_is_what_the_launcher_gave_unless_it_is_not_set_or_empty() {
+        assert_eq!(job_from(None), None);
+        assert_eq!(job_from(Some(OsString::new())), None);
+        assert_eq!(
+            job_from(Some(OsString::from("night-run"))),
+            Some("night-run".to_owned())
+        );
+        assert_eq!(
+            job_from(Some(OsString::from("Bad Job!"))),
+            Some("Bad Job!".to_owned())
+        );
+    }
 }

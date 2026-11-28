@@ -21,6 +21,16 @@ fn simple_name(text: &str, what: &str) -> Result<()> {
     }
 }
 
+/// Whether `text` is a job label: 1 to 64 lowercase letters, digits, `-` and `_`.
+#[must_use]
+pub fn is_job(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= NAME_MAX
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+}
+
 /// Checks the name of an agent.
 ///
 /// # Errors
@@ -77,6 +87,16 @@ mod tests {
             assert!(check_drawer(name).is_err(), "{name:?}");
         }
         assert!(check_drawer(&"a".repeat(65)).is_err());
+    }
+
+    #[test]
+    fn a_job_label_is_one_to_sixty_four_plain_characters() {
+        for label in ["a", "night-run_2", "-x", "9", &"j".repeat(64)] {
+            assert!(is_job(label), "{label}");
+        }
+        for label in ["", "Night", "a b", "a/b", "caf\u{e9}", &"j".repeat(65)] {
+            assert!(!is_job(label), "{label}");
+        }
     }
 
     #[test]

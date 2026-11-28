@@ -61,6 +61,11 @@ pub enum Command {
     Link { first: i64, second: i64 },
     /// Show the replacements around a memory.
     History { number: i64 },
+    /// Leave a jot.
+    Jot {
+        drawer: Option<String>,
+        text: String,
+    },
     /// Search the memories by words.
     Search {
         drawer: Option<String>,
@@ -255,7 +260,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
     match first {
         None if parsed.flag("version") && parsed.options.len() == 1 => Ok(Command::Version),
         None => Err(Failure::usage(
-            "missing command; try `kioku --version`, `kioku save`, `kioku show`, `kioku search` or `kioku admin`",
+            "missing command; try `kioku --version`, `kioku save`, `kioku show`, `kioku search`, `kioku jot` or `kioku admin`",
         )),
         Some("admin") => admin_args::admin(&parsed),
         Some("save") => save_command(&parsed),
@@ -264,6 +269,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("adopt") => memory_args::adopt(&parsed),
         Some("link") => memory_args::link(&parsed),
         Some("history") => memory_args::history(&parsed),
+        Some("jot") => memory_args::jot(&parsed),
         Some("search") => search_command(&parsed),
         Some(other) => Err(Failure::usage(format!(
             "unknown command '{}'",

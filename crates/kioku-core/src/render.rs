@@ -2,6 +2,7 @@
 
 pub use crate::render_search::{excerpt, origin_report, search_report};
 
+use crate::jot::Jotted;
 use crate::link::Linked;
 use crate::memory::{MemoryView, Saved};
 use crate::relations::History;
@@ -71,6 +72,20 @@ pub fn saved_line(saved: &Saved) -> String {
         saved.drawer,
         saved.kind.as_str()
     )
+}
+
+/// The one line that says where a jot fell.
+#[must_use]
+pub fn jotted_line(jotted: &Jotted) -> String {
+    let mut line = format!(
+        "jotted #{} | drawer {} | loose | unverified",
+        jotted.id, jotted.drawer
+    );
+    if let Some(job) = &jotted.job {
+        line.push_str(" | job ");
+        line.push_str(job);
+    }
+    line
 }
 
 /// The one line that says where a replacement fell and which memories it replaced.
