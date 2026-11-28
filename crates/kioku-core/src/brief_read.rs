@@ -2,8 +2,10 @@
 //! tells them, and how many more there are than the section has room for.
 
 use crate::brief::{BriefRow, Rows};
+use crate::brief_areas::{HUNG, UP};
+use crate::brief_extra::{Pick, Picks};
 use crate::error::Result;
-use rusqlite::Connection;
+use rusqlite::{Connection, Row};
 
 /// The three kinds of work the brief shows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -30,11 +32,19 @@ pub(crate) struct Look<'a> {
     pub(crate) drawer: Option<&'a str>,
 }
 
-/// The tasks of work that are in `state` (`?3`) in the place that `?1` (the caller) and `?2` (the drawer) say.
-const WORK: &str = "FROM task AS t WHERE t.idea = 0 AND t.state = ?3 \
-     AND (?2 IS NOT NULL OR t.drawer IN (SELECT id FROM drawer WHERE class NOT IN ('personal', 'system'))) \
+/// The place that `?1` (the caller) and `?2` (the drawer) say: the drawer, or the house without its personal drawer, and
+/// only the drawers the caller is tied to.
+pub(crate) const PLACE: &str = "(?2 IS NOT NULL OR t.drawer IN (SELECT id FROM drawer WHERE class NOT IN ('personal', 'system'))) \
      AND (?2 IS NULL OR t.drawer = ?2) \
      AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = ?1) OR t.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?1))";
+
+/// The tasks of work that are in `state` (`?3`) in the place that `?1` and `?2` say. An area and a task of the owner
+/// are not work of the agent: they have their own sections.
+fn work() -> String {
+    format!(
+        "FROM task AS t WHERE t.idea = 0 AND t.area = 0 AND t.for_owner = 0 AND t.state = ?3 AND {PLACE}"
+    )
+}
 
 /// When the task moved last: its newest event that is not a question (a note leaves an event) or its newest memory.
 const MOVED: &str = "max(t.created_at, \
@@ -64,7 +74,8 @@ fn query(kind: Kind) -> String {
         ),
     };
     format!(
-        "SELECT t.id, t.drawer, t.title, t.holder, {since}, {left} {WORK} ORDER BY {order} LIMIT ?4"
+        "{UP} SELECT t.id, t.drawer, t.title, t.holder, {since}, {left} {} ORDER BY {HUNG}, {order} LIMIT ?4",
+        work()
     )
 }
 
@@ -85,7 +96,7 @@ pub(crate) fn rows(conn: &Connection, look: Look<'_>, kind: Kind, limit: usize) 
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let total: i64 = conn.query_row(
-        &format!("SELECT count(*) {WORK}"),
+        &format!("SELECT count(*) {}", work()),
         (look.caller, look.drawer, kind.state()),
         |row| row.get(0),
     )?;
@@ -93,4 +104,31 @@ pub(crate) fn rows(conn: &Connection, look: Look<'_>, kind: Kind, limit: usize) 
         .unwrap_or(0)
         .saturating_sub(rows.len());
     Ok(Rows { rows, more })
+}
+
+/// Reads up to `limit` lines of a section that says more than a row of work does. `from` holds the tables and the
+/// condition, in the place that `?1` and `?2` say; the lines are `columns` in `order`, and `make` turns each into a pick.
+pub(crate) fn picks(
+    conn: &Connection,
+    look: Look<'_>,
+    (from, columns, order): (&str, &str, &str),
+    limit: usize,
+    make: fn(&Row<'_>) -> rusqlite::Result<Pick>,
+) -> Result<Picks> {
+    let room = i64::try_from(limit).unwrap_or(i64::MAX);
+    let mut statement = conn.prepare(&format!(
+        "SELECT {columns} {from} ORDER BY {order} LIMIT ?3"
+    ))?;
+    let rows = statement
+        .query_map((look.caller, look.drawer, room), make)?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let total: i64 = conn.query_row(
+        &format!("SELECT count(*) {from}"),
+        (look.caller, look.drawer),
+        |row| row.get(0),
+    )?;
+    let more = usize::try_from(total)
+        .unwrap_or(0)
+        .saturating_sub(rows.len());
+    Ok(Picks { rows, more })
 }

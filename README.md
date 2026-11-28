@@ -50,12 +50,10 @@ quoted, with control characters escaped.
 | `kioku admin drawer list` | Lists the drawers. |
 | `kioku admin drawer name <drawer> <long name> [--alias <alias>]` | Gives a drawer its long name and, with `--alias`, one more alias. |
 | `kioku admin drawer folder add\|remove <drawer> <path>`, `kioku admin drawer folder list [<drawer>]` | Gives a drawer folders besides its root, takes them away and lists them. |
-| `kioku admin relocate <task> --to <drawer> [--yes]` | Moves a task, the tasks below it, and their memories and jots to another drawer; without `--yes` it only says what it would do. |
-| `kioku admin relocate --undo <number> [--yes]`, `kioku admin relocate` | Undoes a relocation (a dry run without `--yes`), or lists the relocations. |
 | `kioku list --drawers` | Lists the drawers with their alive work of the first level. |
 | `kioku describe [--drawer <id>] [<text>]` | Writes the description of a drawer, or shows it. A text of `-` is read from the input. |
 | `kioku admin doctor` | Prints the settings of the connection and the result of the health checks. |
-| `kioku save [--drawer <id> \| --task <task> [--new]] --kind <task\|lesson\|knowledge\|decision> [--origin engram:<number>] <title> <body>` | Saves a memory, loose or in a task. A body of `-` is read from the standard input. Saving in a task stops when a current memory of the drawer is alike (see Tasks); `--new` saves anyway. |
+| `kioku save [--drawer <id> \| --task <task>] --kind <task\|lesson\|knowledge\|decision> [--origin engram:<number>] <title> <body>` | Saves a memory, loose or in a task. A body of `-` is read from the standard input. |
 | `kioku show <number>` | Shows a memory, what it replaced or what replaced it, where it came from and what it is linked to. |
 | `kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>` | Replaces one or more memories with a new one. |
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
@@ -65,41 +63,29 @@ quoted, with control characters escaped.
 | `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots and the tasks that match apart from them. |
 | `kioku jot [--drawer <id> \| --task <task>] [--] <text>` | Leaves a jot: a note that is not a memory. A text of `-` is read from the input. |
 | `kioku health` | Says in one line whether the memory works. |
-| `kioku brief [--drawer <id> \| --all]` | Opens a drawer in a few lines: the health, which drawer it is, what is active, parked and open, and the last commits of its repository. |
-| `kioku open [--drawer <id>] [--parent <task>] [--for owner] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] [--after <task>]... [--why <why>] [--] <title>` | Opens a task (with `--for owner`, a task that waits for the owner of the house), with a short name of at most 32 letters and a description of at most 600 letters when it has them, and the tasks it goes after. `--why` is required unless `--decision` gives the memory the task comes from: then the reason is its title. |
-| `kioku take <task> [--relay]` | Takes a task: it is active and the caller holds it. Shows its note, its decisions and its newest memories. `--relay` takes over a task that another live session of the caller holds. |
+| `kioku brief [--drawer <id> \| --all]` | Opens a drawer in a few lines: the health, which drawer it is, what is active, parked and open, the areas, what waits for the owner and the owner's last oks, the quiet tasks, what to decide and what changed, and the last commits of its repository. |
+| `kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] [--after <task>]... [--why <why>] [--] <title>` | Opens a task, with a short name of at most 32 letters and a description of at most 600 letters when it has them, and the tasks it goes after. `--why` is required unless `--decision` gives the memory the task comes from: then the reason is its title. |
+| `kioku take <task>` | Takes a task: it is active and the caller holds it. Shows its note, its decisions and its newest memories. |
 | `kioku park <task> --note <note>` | Parks the task the caller holds, with the note that says where it stands. |
 | `kioku note <task> <text>` | Leaves a signed note on a task, also on the task of another agent. |
-| `kioku close <task> --done --proof <proof> --reason <why> [--ok <phrase>] [--also <step>]... [--keep <step>]... [--keep-all]` | Closes a task as done, or with `--abandoned` and no proof. A task that waits for the owner is closed with `--ok <phrase>` instead of a proof. When an older live step of its work is named by what the task keeps, or talks about the same as the task, it stops once (exit 4) and asks. |
+| `kioku close <task> --done --proof <proof> --reason <why> [--also <step>]... [--keep <step>]... [--keep-all]` | Closes a task as done, or with `--abandoned` and no proof. When it names an older live step of its work, it stops once (exit 4) and asks. |
 | `kioku reopen <task> --reason <why>` | Reopens a closed task. |
-| `kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> \| --no-name] [--done-when <text>] [--decision <memory> \| --no-decision] [--after <task>]... [--drop-after <task>]... [--ok <phrase>] --reason <why>` | Changes only the fields given, with the reason; the history keeps the text from before. `--after` puts an order and `--drop-after` takes one away. |
-| `kioku stuck <task> --missing <text> [--ok <phrase>]`, `kioku stuck <task> --clear [--ok <phrase>]` | Marks a task with what it lacks to go on, or takes the mark away. |
-| `kioku edit <task> --for <agent>\|owner --reason <why> [--ok <phrase>]` | Hands the task over to another agent without closing it: it comes parked for the receiver, with a note that says whose it was and why. `--for owner` gives it to the owner of the house and `--ok` is the phrase that gives it or takes it. |
-| `kioku move <task> --to <parent> --reason <why> [--ok <phrase>]` | Hangs the task, with its children, memories and notes, under another parent, also of another drawer. |
-| `kioku dispute <number> --against <number> [--why <text>]` | Puts two current memories that say different things to the owner of the house, as one task that waits for him. |
+| `kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> \| --no-name] [--done-when <text>] [--decision <memory> \| --no-decision] [--after <task>]... [--drop-after <task>]... --reason <why>` | Changes only the fields given, with the reason; the history keeps the text from before. `--after` puts an order and `--drop-after` takes one away. |
+| `kioku stuck <task> --missing <text>`, `kioku stuck <task> --clear` | Marks a task with what it lacks to go on, or takes the mark away. |
+| `kioku edit <task> --for <agent> --reason <why>` | Hands the task over to another agent without closing it: it comes parked for the receiver, with a note that says whose it was and why. |
+| `kioku move <task> --to <parent> --reason <why>` | Hangs the task, with its children, memories and notes, under another parent, also of another drawer. |
 | `kioku open [--drawer <id>] [--why <why>] --idea <text>` | Writes down an idea in passing: it is born parked with the note `idea`, held by who wrote it. |
-| `kioku open --area "<title>" --name <name> --why <why> [--drawer <id>] [--description <text>] [--new]` | Opens an area: a topic of a drawer, at the first level, with its short name, held by nobody. It goes with no other option that makes a task something else. |
-| `kioku edit <task> --area [--name <name>] --reason <why>` | Makes an area of a task: it rises to the first level with what hangs from it, comes back open with nobody holding it, and the answer says which parent it left. |
 | `kioku list [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>] [--old-decision]` | Lists the live tasks of a drawer; `--old-decision` keeps those that come from a memory that no longer counts. |
 | `kioku list --ready [--drawer <id>\|--all] [--limit <n>] [--old-decision]` | Lists the open tasks of work that wait for nothing. |
+| `kioku list --for-owner\|--no-live-children\|--stale-decision [--drawer <id>\|--all] [--limit <n>]` | Lists what the brief counts in one of its sections: the alive tasks that wait for the owner, the alive tasks whose parts are all closed, or the alive tasks that come from a memory that was replaced, copied by another agent or archived. Each goes alone. |
 | `kioku list --ideas [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>]` | Lists the ideas, and only the ideas, with the same filters. |
 | `kioku list --today [--drawer <id>\|--all] [--limit <n>]` | Lists the tasks touched today, with their state and the closed ones last. |
-| `kioku list --areas [--closed] [--drawer <id>\|--all]` | Lists the alive areas of a drawer, or the closed ones, each with its short name, its memories and the tasks under it that are held, ready or waiting. |
 | `kioku idle [--days <n>] [--no-mark] [--drawer <id>\|--all] [--limit <n>]` | Lists the live tasks that did not move for more than `n` days (14 by default) and asks once about each one that it shows. |
-| `kioku duplicates [--tasks] [--by words] [--drawer <id>\|--all] [--limit <n>]` | Lists the pairs of current memories of a drawer that say the same, or with `--tasks` the pairs of live tasks whose titles are alike, and says how to put them right. It only reads. |
-| `kioku review [--drawer <id>\|--all] [--limit <n>]` | Lists what does not fit in the memory of a drawer: memories that say the same, typos, ids and numbers that are cited and do not exist, and pinned memories whose paper does not cite them. It only reads. |
 | `kioku show <task> [--all]`, `kioku history <task>` | Say what a task is now, with its children, memories and jots, and everything that happened to it. |
-| `kioku ladder [<task>]` | Shows where the session goes: the work of the task with its why, the steps next to it with their state, the mark of where you are and the decisions of that line. It only reads. |
-| `kioku session show` | Shows the notes of the session: its agreements, its pending items and its rung. |
-| `kioku session agree <key> <text>` | Notes an agreement of the session; the same key replaces the line. |
-| `kioku session pending <key> <text> [--from <who>]` | Notes something that is left to review; `--from` says who it comes from. |
-| `kioku session drop <key>` | Takes one line out of the notes. |
-| `kioku session close` | Ends the session: its notes go to the archive and its tasks are free to be taken. |
 | `kioku admin search tokenizer [unicode61\|trigram]` | Says or changes how the search index cuts text into pieces. |
-| `kioku admin language [spanish\|english\|none]` | Says or changes the language of the house, which decides what a word is when two texts are compared (see Tasks). |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
-database does not answer, 4 a command stopped to ask before it wrote anything: `kioku close` and `kioku save --task` (its answer is on the standard output). `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
+database does not answer, 4 `kioku close` stopped to ask before it wrote anything (its answer is on the standard output). `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
 past 30 seconds is stopped and refused with status 1; the message says not to retry and to tell the owner.
 
 In every command `--` ends the options: what comes after it is text, even when it starts with a dash.
@@ -168,59 +154,6 @@ In every command `--` ends the options: what comes after it is text, even when i
   and the agents allowed in it and read by everybody; an agent tied to some drawers describes and reads only those.
   The database refuses a description of more than three lines or with a longer line.
 
-### Relocating a tree of tasks
-
-- `kioku admin relocate <task> --to <drawer>` moves the tree of a task to another drawer: the task and every task below
-  it that lives in the same drawer, open or closed, with the memories (of any state) and the jots of those tasks. No
-  id changes: a task keeps the id it was born with, so the id of a task may start with another drawer than the one it
-  lives in. A task that hangs from the tree but lives in another drawer (because it was moved there alone, or hung
-  there with `kioku move`) stays, with everything that hangs from it. Memories and jots that belong to no task of the
-  tree, and the other tasks of the drawer, stay too. Only the owner relocates; to anyone else the message says `owner`.
-- Without `--yes` it is a dry run and writes nothing: `would relocate <task> | from <a> to <b> | tasks <t> | memories
-  <m> | jots <j>`, a line `stays <task> | drawer <c>` for each task of another drawer that hangs straight from the tree
-  (what hangs from that one is not named), and the way to do it. With `--yes` it answers `relocated <task> | from <a>
-  to <b> | tasks <t> | memories <m> | jots <j> | relocation #<n>`, where `<b>` is the id of the drawer even when it was
-  asked for with an alias. The history of the task says `relocated | from <a> to <b> | relocation #<n>`.
-- It is refused (status 1, nothing written, in the dry run too) for a task or a drawer that is the personal one, for the
-  drawer the task already lives in, for a drawer or a task that does not exist, for an idea or the parent of the ideas
-  (alone or inside the tree), for a live task of the tree that has a live twin in the new drawer (the same title, the
-  same mark and the same place: what `kioku open` refuses; the message names the other task), and for a task of the
-  tree that an agent holds, active or parked (`held by <agent>`). A missing `--to` is badly written (status 2).
-- Areas and the tasks of the owner. An area is never relocated, alone or with the tasks that hang from it: the message
-  says `area` and gives the way (leave it, or take its tasks out of the area with `kioku move` and relocate them one by
-  one). A task that hangs from an area of its own drawer is refused with the order that takes it out, written with the
-  ids (`kioku move <task> --to <other task> --reason <why>`, with `--ok <phrase>` for a task of the owner); when the
-  drawer has no other task of work to move it to, the task goes, still hanging from the area, which stays in its
-  drawer: the dry run and the answer have a line `hangs from area <area> | drawer <a> | the area stays there`, and the
-  history says `... | hangs from area <area>`. A task that waits for the owner and that the owner holds parked is not
-  `held by`: the owner is who relocates, so it goes with its tree, without a phrase, and stays the owner's (mark,
-  state and holder as they were). An undo leaves every mark as it was.
-- It is one transaction: if anything fails halfway the message says that nothing was relocated and nothing is. The
-  checks of the database stay on: a relocation never leaves a row that breaks a rule.
-- What is saved in the tree afterwards falls in the new drawer. A search from the new drawer finds the memories that
-  moved and one from the old drawer does not; a memory that moved is still found by its number. In a search, a "see
-  also" that leads to a memory of another drawer says which: `see also #<n> (drawer <id>): <title>`.
-- `kioku admin relocate` alone lists the relocations, one line each: `relocation #<n> | <task> | from <a> to <b> | tasks
-  <t>`, or `no relocations`.
-- `kioku admin relocate --undo <n>` is a dry run that says `would undo relocation #<n> | from <b> back to <a> | tasks
-  <t> | memories <m> | jots <j>`; with `--yes` it brings back every task, memory and jot that the relocation moved and
-  the memories and jots saved after it in those tasks, and answers `undid relocation #<n> | ... | relocation #<k>`.
-  What already lived in the other drawer and the tasks born in it afterwards stay. The return is another relocation
-  (`relocation #<k>`, in the list as `... | undo of #<n>`, and in the history as `relocated | from <b> to <a> | undo of
-  #<n>`). It is refused for a relocation that is already undone (`already`), for one that does not exist (the message
-  names the number), for the return of another (`undo`), for one whose things a later relocation moved again (the
-  message names `relocation #<k>`: undo that one first), for a task that an agent holds and for a task that has a live
-  twin in the drawer it would go back to. `--undo` goes alone: with a task or `--to` it is badly written.
-- The database keeps these rules too, for a writer that skips the program: the drawer of a task, a memory or a jot
-  changes only with the row of a relocation that says so (the newest row, from where it is to where it goes); the
-  tables `relocation` and `relocation_row` are never changed or deleted; only the owner writes a relocation; and the
-  rows refuse the personal drawer, an idea, an area (`an area is not relocated`), the drawer a thing already lives in
-  and a task that an agent holds (not the task of the owner that the owner holds parked).
-- The migration that makes this possible rebuilds the tables `task` and `event`, so it runs with foreign keys off and
-  `legacy_alter_table` on (see `migrate.rs`: a migration that rebuilds a table is marked, and no foreign key may be
-  broken when it ends). The rule about the form of the id of a task is the trigger `task_id_has_a_form`, which looks
-  at the birth of the task only.
-
 ### The personal drawer
 
 - Everybody reads it: every agent and every worker, with `show`, `history` and `search --drawer personal`.
@@ -237,11 +170,6 @@ In every command `--` ends the options: what comes after it is text, even when i
 - An agent tied to some drawers with `--drawer` sees and writes only in those: the other drawers answer as if they
   held nothing, and `--all` searches only the drawers it is tied to. The personal drawer is its own only when it is
   on its list; without it the agent gets no hint about it either.
-- Naming with `--drawer` a drawer that is not on its list (by id, by alias, `home`, `personal`, or a name that is not
-  there) is answered, in every command that reads and in every command that writes, as a drawer that does not exist:
-  status 1 and `unknown drawer '<name as typed>'`, with the ids of the drawers it sees. It is never told that the
-  drawer exists, who it belongs to, or what alias is behind the id. From the folder of another drawer, with no
-  `--drawer`, a write says that the agent is tied and to pass `--drawer <id>`, and names no drawer.
 
 ### Workers and jots
 
@@ -312,22 +240,12 @@ records what its parent left owing.
   `park`, `close`, `reopen`) or a handover: the database checks each one and applies it, so a hand-written
   `UPDATE` of the state, the holder or the drawer is refused, and so is deleting a task, a step or a note. The title,
   the reason, the description and the name change only through an edit, which the database also checks.
-- The language of the house is a setting that only the owner reads and changes (`kioku admin language`): `none`,
-  `spanish` or `english`, and a house is born with `none`. Changing it rewrites nothing that is stored and leaves no
-  event: it is read each time two texts are compared. Without a language a word is a run of letters and digits,
-  lowercased and without accents. With one, a word is the run lowercased and with its marks, a word that the
-  language does not count (the empty words, such as `the` or `de`) is dropped, and the rest is reduced to its stem by
-  the Snowball algorithm of the language, so `printers` and `printing` are `printer` and `print`. The likeness of two
-  texts is the words they share over the words of the shorter one; a text with no word is like nothing. The database
-  keeps the setting as a word of 1 to 32 lowercase letters and refuses to lose it; it cannot know which languages the
-  program has, so a word that the program does not know, put there by hand, makes the doors refuse and name
-  `kioku admin language`.
-- The door of `open`: two titles are the same when they have the same words, in any order (by the language of the
-  house); they are alike when they share more than half of the words of the shorter one. A live task of the same drawer that is the same, in the same place of the tree (the same parent, or one of the
+- The door of `open` (words, not a language): two titles are the same when they have the same words, in any order,
+  once lowercased and without accents; they are alike when they share more than half of the words of the shorter
+  one. A live task of the same drawer that is the same, in the same place of the tree (the same parent, or one of the
   two has none), is never opened twice, not even with `--new`. Alike ones stop the opening with up to five lines
-  and the ways forward (`kioku take`, `--parent`, `--new`). Reopening a task and editing a title use the same door.
-  The database compares the title without capitals and extra spaces; it has no stems, so the program does the whole
-  comparison in the same write. Two that open the same task at once leave
+  and the ways forward (`kioku take`, `--parent`, `--new`). The database compares the title without capitals and
+  extra spaces; the program does the whole comparison in the same write. Two that open the same task at once leave
   one.
 - An agent holds one active task in each drawer: taking another parks the previous one with the note `took <id>`.
   The task another agent holds is not taken, parked or closed by anyone else; leave a note or open a task under it.
@@ -408,43 +326,17 @@ records what its parent left owing.
   Closing as abandoned, a task with no done-when and a proof that is not a commit are read as before.
 - A closed step is not found by `kioku search`. `kioku show` of a live work lists its closed steps (ten, then `N
   more closed steps`); a closed work folds them into `N closed steps` and `--all` lists them.
-- `kioku close --done` stops once, with exit 4 and nothing written, when a live step of the same work that is older than
-  the task asks for an answer. A step asks when what the task keeps (its reason, a current memory of the task or a
-  current memory of a step that names the task) names it by id (a whole word), or when it talks about the same as the
-  task: they share 0.35 or more of the words of the shorter text, counted as the door of `save --task` counts, with the
-  language of the house (`kioku admin language`). The text of the task is its title, why, description, the reason of
-  the closing and the titles of its current memories; the text of the step is its title, short name, why and
-  description. The done-when, the bodies of the memories, their notes and the history do not count, and a text with no
-  word is like nothing. A step born after the task, a step of another work, the mother and the children of the task are
-  only shown or left out. The work of a task is what hangs from its highest ancestor that is not an area: an area is
-  never a step, and two works under the same area do not look at each other. An older task that waits for the owner and
-  talks about the same never asks and never stops the closing: it comes out as `see <task> | <state> | <title> | for
-  owner`, among the `see` lines of the stop or, when the closing is not stopped, after `closed <task> (done)`. One that
-  what the task keeps names still asks, and neither is closed together with the task: `--also` with a task of the owner
-  is exit 2 and says `owner` and the task; `--keep` answers it. The answer lists `ask` lines (`named in <where>`, `alike (<shared> of <shortest> words)`, or
-  both in one line; `held by <agent>` when another agent holds the step), `see` lines (three lines at most, the `ask`
-  lines first: the named ones, then the most alike ones, and with the same likeness the oldest) and `<n> more in the
-  work`, and how to answer: `--also <step>` closes that step too, in the same write, with the same proof; `--keep
-  <step>` and `--keep-all` leave steps alive. What did not fit stops again once the ones shown are answered. An answer
-  for a task that is not a live task of the work is exit 2; a step that another agent holds is not closed together
-  (exit 1). When there is an older live step to compare and the language of the house is a word the program does not
-  know, the closing is refused (exit 1) and says to set it with `kioku admin language`.
+- `kioku close --done` stops once, with exit 4 and nothing written, when its reason, a current memory of the task or a
+  current memory of a step that names the task, names by id (a whole word) a live step of the same work that is older
+  than the task. The answer lists `ask` lines, `see` lines (three lines at most and `<n> more in the work`) and how to
+  answer: `--also <step>` closes that step too, in the same write, with the same proof; `--keep <step>` and
+  `--keep-all` leave steps alive. An answer for a task that is not a live task of the work is exit 2; a step that
+  another agent holds is not closed together (exit 1).
 - A memory or a jot belongs to a task when it is saved with `--task`. It takes the drawer of its task, wherever the
   command runs; naming another drawer is refused with the id of the task and its drawer. The answer says
   `task <id>` where a loose one says `loose`. The database refuses a task that does not exist or lives in another
   drawer, and any change of the task of a memory or a jot. Replacing a memory leaves the new one in the same task.
   Adopting copies the task. A task can be saved to after it is closed.
-- The door of `save --task`: the text of what is saved (the title, a line break and the body) is compared with the
-  same text of each current memory of the drawer, the ones of the task and the rest, loose or in another task;
-  superseded and archived memories, jots and other drawers do not count. It stops when one of the task is alike by
-  0.35 or more of the words of the shorter text, or one of the rest of the drawer by 0.7 or more; the floor itself
-  stops. Nothing is written and the exit status is 4. The answer, on the standard output like every stop that asks, says
-  `stopped before saving in <task>`, shows the three closest (`does it correct #<number>?`, whose it is, `yours` or
-  the name, its day and its title as data, and `in <task>` or `loose in the drawer` for the ones outside the task),
-  counts the others (`and <n> more`), and gives the ways forward: `kioku supersede` for the memories shown (which
-  copies the one of another agent and leaves it as it is), `kioku note` to tell the other agent, or the same command
-  with `--new`. The door runs after every other check, so a refusal never shows a title. Loose memories, `supersede`,
-  `adopt` and `jot` do not go through it.
 - `kioku show <task>` tells the live children (`child <id> | <state> | <title>`, with ` | debt` for a debt), then
   the current memories of the task, newest first. Up to ten come with the start of their body. From eleven an index
   comes in their place: a line each with the title cut to seventy letters and no body, the ones without an origin
@@ -457,96 +349,6 @@ records what its parent left owing.
   after it, then its current decisions (eight at most) and its five newest other current memories, each with the
   start of its body, and how many more there are. Taking the task that is already held shows its decisions. A take
   that is refused shows nothing of the inside.
-
-### Tasks that wait for the owner, and disputes
-
-An owner task is a task that waits for the answer of the owner of the house. The owner is the agent of the kind
-`owner`; `--for owner` always means him, whatever his name, and no other value of `--for` is understood when a task is
-opened. The mark is `task.for_owner`, 0 or 1.
-
-- `kioku open --for owner --why <why> [--parent <task>] [...] [--] <title>` opens one. It is born `parked`, held by the
-  owner of the house and marked, with the note `waiting for the owner` written by whoever opened it. The answer is
-  `opened <id> | drawer <drawer> | parked | for owner`. `--after` and `--idea` with `--for owner` are refused
-  (exit 2, the order is put later with `kioku edit <task> --after <task> --ok <phrase>`); a worker leaves a jot; with no
-  agent the exit is 2. The usual door against alike tasks applies. `kioku show` has a line `for owner: <name>` and
-  `kioku list` ends the line of the task with ` | for owner`.
-- **The phrase** is what the owner said, in words. An agent that is not the owner passes `--ok "<phrase>"` to each
-  command below that changes the task. The phrase is kept as a memory of the kind `decision` of that task, written by
-  who passes it, and the answer says `proof: memory #<number>`. It cannot be empty, has at most 10000 bytes and no NUL
-  character. **A phrase serves one command**: the database closes it when the command ends, so it opens no second
-  change. The owner changes his own tasks with no phrase and none is kept. `--ok` on a task that is not an owner task is
-  exit 2 and says so.
-- **Closing**: `kioku close <task> --done --reason <why> --ok <phrase>` closes it with the phrase as its proof (any
-  other proof is refused); `--abandoned` needs the phrase too, except for the owner. The task stays held by the owner and
-  marked. The agent that closed it reopens it with `kioku reopen`; it comes back `parked`, held by the owner and marked.
-  The owner reopens what he closed.
-- **Changing**: the title, the reason, the description, the done-when and the memory it comes from (`kioku edit`), its
-  mother (`kioku move`), its order (`--after`, `--drop-after`) and its stuck mark (`kioku stuck`) need the phrase. The short
-  name does not. Nobody but the owner takes the task.
-- **Giving and taking**: `kioku edit <task> --for owner --reason <why> --ok <phrase>` gives the task to the owner, and
-  only a task that nobody holds goes (for a held one the answer says to open a child task with `--parent` and `--for
-  owner`). `kioku edit <task> --for <agent> --reason <why> --ok <phrase>` takes it from the owner. The owner passes
-  his own with no phrase. The owner is not given a task by his name: `--for <his name>` is exit 1 and points to `--for
-  owner`. Without `--ok` the answer is exit 2 and names the flag.
-- **Passing children on**: `kioku close <mother> --abandoned --children-to <task>` moves every live child, and that is
-  a move of an owner child, which needs the phrase. An agent is refused when a live child waits for the owner: nothing
-  is closed or moved, and the answer names the child and the way (`kioku move <child> --to <task> --reason <why> --ok
-  <phrase>` first, or the owner closes the mother). The owner passes them on himself. `--close-children` does not
-  reach an owner child either: the owner holds it, so the order is refused as for any child that another agent holds.
-- **The database refuses it too**, for anybody that writes to it without the program: the owner mark changes only with
-  a handing over; a task of the owner is born parked, held by the owner and marked; only the first parking note of such
-  a task is loose; closing it as done needs a decision of the task written by the agent that closes it; changing,
-  handing over, moving, putting in order and marking stuck need an open phrase (a decision of the task by that agent,
-  the newest memory of the house, linked in `owner_phrase`); a task is not passed on with `children_to` by an agent
-  while it has a live child that waits for the owner. A phrase that was written by hand can serve more than one row until
-  another memory is saved: the database has no way to tell commands apart.
-- `kioku dispute <n> --against <m> [--why <text>]` takes the numbers of two memories, with or without `#`. It opens
-  one task for the owner, titled `resolve #<n> against #<m>`, in the drawer of the first memory, created by who
-  disputes, parked, held by the owner and marked, with the note `waiting for the owner`; `--why` is its reason, and
-  with none it says that the two memories say different things and the owner decides. The answer is `disputed #<n>
-  against #<m> | task <id> | for owner`. The memories stay current. The same pair, in any order, by anybody and also
-  at the same time, opens no second task: the answer is exit 0 with `already with the owner: <id>` and the way to leave
-  a note. Once the owner closed it, the pair is refused with his answer. Refused with exit 1: the two memories are the
-  caller's (the answer points to `kioku supersede`), one is not current, one does not exist or the caller does not see
-  it, a worker (the answer points to `kioku jot`). Exit 2: a number that is not a number, a missing `--against`, the
-  same memory twice, no agent. Nothing is written in any refusal. The database keeps a dispute of two different current
-  memories, one for each task and one for each pair, and does not let it change or go.
-- `kioku show <memory>` and `kioku show <task>` say `in dispute: <task> | <title> | the owner decides` while the owner has not
-  answered, and `resolved in <task>: <why it was closed>` after.
-
-### Areas
-
-An area is a topic of a drawer: a task at the first level with a short name, that nobody holds or takes, and from which
-the tasks and the memories of the topic hang. It is opened with `kioku open --area "<title>" --name <name> --why <why>`;
-the answer is `opened <id> | drawer <drawer> | open | area` and a second line that says how to put tasks into it,
-`kioku move <task> --to <id>`. A task becomes an area by `kioku edit <task> --area --reason <why>`, with its short name.
-
-- The database marks a task with `area`: 0 or 1. The mark is written when the task is born, or by an edit with its
-  reason, and never goes back, not even by writing in the database by hand; there is no option to take it away.
-- An area has a short name, and no other alive area of its drawer has it, whatever the capitals; a closed area leaves
-  its name free, and reopening it is refused while another area has the name.
-- An area is not an idea, a debt or a step with a done-when, and it goes in no order: it goes after no task and no task
-  goes after it. It is not taken, not parked and not handed over; a note can be left on it.
-- An area stays at the first level: it is not moved under a task or under another area. Tasks are moved into it.
-- The edit that makes an area of a task that hangs from another one takes it to the first level with what hangs from
-  it, and the history of the old parent says `child_out`. A task that another agent holds is not made an area; one that
-  the caller holds, or that is parked, comes back open with nobody holding it.
-- An area is not closed while a task hangs from it that is not closed, at any level, whatever is said with
-  `--close-children` or `--children-to`; the refusal names the tasks and nothing is closed. A closed area is reopened
-  open and held by nobody.
-- `kioku list` leaves the areas out and, with no state, no `--by`, no `--all` and no other kind of list, ends with the
-  line `areas (<n>): <name> <id> (<memories>), ...`. `kioku list --areas` lists them. `kioku show` starts the card of
-  an area with `<id> | area | <title>`, and `kioku idle` does not ask about an area.
-- The work of a task, which a close with a proof looks at, is its highest ancestor that is not an area.
-- An area is never a task of the owner, and a task of the owner is never made an area: `kioku open --area ... --for
-  owner` is a usage error that names `area`; `kioku edit <owner task> --area` is refused with `owner task`, with the
-  phrase of the owner or without it, for an agent and for the owner; `kioku edit <area> --for owner` and `--for <agent>`
-  are refused with `an area is not taken`, and so is `kioku take <area>`. An area with a live task of the owner under
-  it, at any level, is not closed by anybody and closes nothing: the refusal names the task, says `area` and shows how
-  the owner task is closed (`--ok <phrase>`). The database refuses the same when it is written by hand.
-- Every refusal of an area says what to do instead: take, give, move, order, close, make by hand.
-- Nobody holds an area, so the rung of a session is never one: an edit that makes an area of the task that is the rung
-  of the session takes the rung away and says `rung none | <id> is an area now`.
 
 ### Ideas and what was touched today
 
@@ -632,145 +434,19 @@ Today is the day of the clock in UTC, whatever the time zone of the process. Whe
   date of the database and never the name of a worker, and for a task of the personal drawer only the name of who
   may write there.
 
-### Alike memories and the review
-
-`kioku duplicates` and `kioku review` only read: the connection they use cannot write while they run, and a test
-compares the whole database before and after. Both measure how alike two texts are with the measure and the language
-of the house (see Tasks): the language is read when the command runs, with stems and without the
-empty words of the language, or whole words when the house has none, and a language that the program does not know
-stops them with `kioku admin language`. The program holds no list of words of any language.
-
-- Where they look: the drawer of the folder, the drawer of `--drawer`, or with `--all` every drawer but the personal
-  one and the internal one, each memory and each case within its own drawer: what is the same in two drawers is not
-  alike. The personal drawer is looked at only with `--drawer personal`, by any agent that may read it. A folder of no
-  drawer is told to give `--drawer` or `--all`; `--all` with `--drawer` is a wrong command line; an agent tied to
-  other drawers sees only its own. A worker may use both; with no agent named they exit with 2. `--limit <n>` is a
-  whole number from 1 to 1000, 20 by default.
-- `kioku duplicates` compares the current memories: the text of a memory is its title, a line break and its body, and
-  two memories are alike when the words they share are 0.7 or more of the words of the shorter one (7 of 10 counts).
-  Two memories whose titles have words and the same words are alike with 100 whatever their bodies say. With
-  `--tasks` it compares only the titles of the live tasks (`open`, `active` and `parked`), wherever they hang from,
-  and two are alike when they share more than half of the words of the shorter title; closed tasks do not count.
-  `--by words` is the only way today; `--by vector` is refused with 2 and says so.
-- The first line is `pairs of alike memories: <k> in drawer <id>, by words` (`tasks` with `--tasks`, `in every drawer`
-  with `--all`, `none` instead of the number when there is no pair and nothing else follows). Then one line for each
-  pair, the most alike first: `#<a> ~ #<b> | <percent> % | <title> | <title>`, the lower number first, or the ids of
-  the tasks, the one opened first; with `--all` each line ends with ` | drawer <id>`. A title is shown as data, with
-  the line breaks written out, and cut to 60 letters. `<percent>` is the words they share times 100 over the words of
-  the shorter one, rounded down. After the lines that fit in `--limit`, `and <m> more: kioku duplicates ... --limit
-  <n>` with the same options, and last the way to put them right: merge two memories with `kioku supersede <one>
-  --merge <other>`, adopting first (`kioku adopt <n>`) a memory of another agent; or close one of two tasks with
-  `kioku close <one> --abandoned --reason <why>`.
-- A task that waits for the owner (`kioku open --for owner`) is compared like any other, and a pair that has one ends
-  its line with ` | for owner: <id>` (both ids, the one opened first first, when both are of the owner), before the
-  drawer. Then one more last line says how the owner's task is closed: `a task for the owner is closed only with the
-  owner's word: kioku close <task for the owner> --abandoned --reason <why> --ok <phrase>`; it is there only when a
-  line that is shown has the mark. An area is a place where work hangs, not a live task: it is not compared with the
-  tasks or with the other areas, as `kioku list` and `kioku idle` leave it out; the tasks that hang from it are.
-- `kioku review` says in one sentence that nothing smells wrong, or `review of drawer <id> (reads only, changes
-  nothing):` and the sections that have something, in this order, each as `<name> (<k>):` with its cases indented by
-  two spaces and at most `--limit` of them (then `  and <m> more: kioku review ... --limit <n>`):
-  - `duplicates`: the alike memories together in groups (if A is alike to B and B to C, the three are one case), the
-    biggest group first, as `#<n>, #<n>, ... | <title of the lowest> | <k> memories` with the first six numbers.
-  - `typos` (only when the house has a language): a word of four letters or more is counted in how many current
-    memories of the drawer it is. A word of five letters or more in one or two memories that is one key away from a
-    word in three or more (two keys when it has more than six letters), that does not differ from it by more than two
-    letters of length and that does not have its stem, is a typo. The fix is for the lowest memory it is in: replace
-    it when it is yours, adopt it first when it is of another agent.
-  - `ids and numbers that do not exist`: in the current memories and in the why, the description and the notes of the
-    tasks that are not closed, an id of a task (`<drawer>-<4 lowercase letters or digits>`, standing alone) or a
-    number of a memory (`#` and 1 to 18 digits) that no task or memory has, once for each text, with where it is cited
-    and, for a task id, `maybe <id>?` when a task of the same drawer, one or two keys away, is among those looked at.
-  - `pinned`: each memory with a paper (the paper of its newest pin) whose paper does not cite it. A replaced memory
-    is not listed. The paper is read from the folder of the house exactly as it is written, never from outside it:
-    an absolute path or a `..` that leaves the house is only reported; a symbolic link inside the house is inside.
-- With no language the typos are not looked for and the last line of the answer says so. Replaced memories and closed
-  tasks are not looked at.
-
-### Sessions
-
-A session is one run of an agent. Whoever launches the program gives the session in `KIOKU_SESSION`: 1 to 128
-letters, digits, `-` and `_`. The program never guesses it. When it is missing, empty or not of that form, the
-`session` commands exit with 2 and say so, and every other command works as always and writes nothing about a session.
-
-- The notes of a session are one private file, `<house>/.kioku/session/<session>.json` (the folder is mode 700 and the
-  file 600), outside the database. They hold 8 lines at most: an agreement or a pending item, each with a key of 24
-  letters at most (kept in lowercase) and a text of 200 letters at most on one line. The rung takes no line.
-- The same key replaces the line and the answer says `was:` with the old one. A ninth line is refused and says how to
-  make room with `kioku session drop`.
-- The notes are written whole to a temporary file and renamed, under a lock, so two runs at once do not mix. A file
-  that cannot be read is moved aside as `<session>.damaged-<stamp>-<n>`, the answer says where, and the notes start
-  again; when it cannot be moved aside, the command stops and says so. `kioku session close` moves the file to
-  `archive/`; any `session` command in the same session restores it.
-- A session is alive when its file exists and was written less than 24 hours ago. Reading does not renew that time;
-  writing, and restoring from the archive, do.
-- An agreement of an agent is also kept as a memory of the kind `task` of the task the session holds (not a decision), with the
-  title `Session agreement: <key> (<first 8 letters of the session>)`. Changing the agreement replaces that memory
-  with the reason `The agreement changed`; saying the same again writes nothing. An agreement is a word that was
-  dictated, so it never goes through the door of `save --task`: two agreements with alike texts are both saved. With
-  no task taken the answer says the agreement dies with the session. A worker keeps the line in the file only.
-- The rung is the task the session is on. `kioku take` and `kioku move` fix it: the task taken or moved is the rung
-  until another take or move. `park`, `note`, `edit` (but not `edit --for`), `open` and a save with `--task` only touch
-  it: they set it when there is none and never move a fixed one. `close`, `reopen`, `stuck`, `pin` and `idle` do not
-  note it. An idea and the parent of the ideas are never a rung. `edit <task> --for <agent>` lets go of the rung of the
-  session that handed the task over when the rung was that task, and says `rung none | <task> went to <agent>`; the
-  rung of another session stays as it was. The rung cannot fail a command: when it cannot be kept, the command goes on
-  and prints a `note:` line.
-- Taking is tied to the session. A task taken in session A is refused to session B of the same agent with the way
-  forward (`kioku take <task> --relay`), unless A is dead (closed, or not written for 24 hours), and a take from the
-  session that holds it says `you already hold` and writes nothing. A take parks the other active tasks of the agent
-  in the drawer, except the ones held by another live session and the ideas (taking an idea parks nothing). A task taken with `--relay` leaves one event, shown in
-  the history as `taken | relayed from another session`. The database keeps one active task for each agent, drawer and
-  session, and a take with no session counts as one more session; an idea does not count for that rule.
-
-### The ladder
-
-`kioku ladder [<task>]` answers "where am I?" after a pause: the task is the one given or, with none, the rung of the
-session (see Sessions). It reads and writes nothing: not the database, not the notes of the session, not the time of
-the file. Any agent and any worker may ask, and the answer is the same for the same task and session.
-
-- The answer, line by line: `ladder <rung> | work <work> | session` (`given` when the task was named), the line of the
-  work with its title and state (and who holds it when it is active or parked), `  why:` and, when it has one,
-  `  description:`, then `rungs of <mother> | <title>:` with one line for each child of the mother of the rung (all the
-  states, the oldest opened first, the rung among them and marked ` <- here`), then the decisions of the line, the
-  count of the other current memories of the line and one last line that says how to change the ladder.
-- The work is the highest task above the rung that the caller sees. When the rung is the work, its own children are
-  the steps. A work with no children and no mother has no steps.
-- The line of the rung is the rung, every task above it up to the work and every task that hangs from it. A decision
-  is a current memory of the kind `decision` of a task of the line (a rejection is saved as one); the field `decision`
-  that `kioku show` prints for a task is another thing and counts here only when that memory is already a decision of
-  the line. Ten at most are shown, the newest first, each as `#<number> | <task> | <title>` and the first line of the
-  body that is not blank, cut to 160 letters; `<n> more decisions` counts the rest. The age of a decision is the oldest
-  creation date among the memory, the ones it replaced (through the whole chain) and the ones merged into it.
-- Sixty steps at most are listed; `<n> more rungs` counts the rest and the rung is shown on its own line after it when
-  it does not fit. A full answer has at most 100 lines.
-- Everything a person wrote comes out quoted: a line break and every control character are escaped, and the text of the
-  mark is written with its space escaped (`<-\u{20}here`), so the mark of the rung comes once.
-- Without a rung (no session, a session no command has touched, or a name that is not a session) the answer is
-  `ladder | no rung` and two lines with the ways forward: it never falls to what is in progress. A closed session shows
-  the rung it archived and stays closed: the file is read where it is, with no lock, and neither moved nor touched. A
-  file of notes that is damaged or empty is told with status 1, the word `damaged` and its path, and left where it is.
-- An agent tied to some drawers sees only the tasks of those drawers: a task of another is refused (status 1) without
-  its title, the climb to the work stops below a mother it does not see, and children, decisions and counts of other
-  drawers are neither shown nor counted. Hanging a task from another mother (`kioku move`) changes the ladder with
-  nothing to store: the mother is read when asked.
-- The query is one read transaction, so a ladder never mixes two moments, and the climb and the descent have no depth at
-  which they fail.
-
 ### Brief
 
-`kioku brief` is what an agent reads when it comes in: at most 27 lines, 160 UTF-16 units a line and 10000 in all, and the
-sections of the next stage already have their place and their limit in `brief_layout.rs`. It reads first, finds out the
-health after that, and always ends with status 0 unless the house cannot be reached (status 3, the message of
-`kioku health`). A worker's brief reads without writing or waiting for the turn.
+`kioku brief` is what an agent reads when it comes in: at most 58 lines with every section full, 160 UTF-16 units a line
+and 10000 in all, and each section has its place and its limit in `brief_layout.rs`. It reads first from one snapshot,
+finds out the health after that, writes the question for the quiet tasks it shows (the only thing it writes) and always
+ends with status 0 unless the house cannot be reached (status 3, the message of `kioku health`). A worker's brief reads
+without writing or waiting for the turn.
 
 - Line 1 is the line of `kioku health`; when it fails the line ends with ` | tell <owner>` and the brief goes on.
 - Line 2 says the drawer, how it was reached, its long name, its aliases and who comes in, or `every drawer of the
   house | you enter as <agent>` with `--all`. Outside any drawer (a folder of none, or an agent tied elsewhere) it
   says `no drawer here | pass --drawer <drawer> to open one` and has no more than the notice and the foot. An unknown
-  drawer, or one an agent tied elsewhere does not see, is refused with status 1 and the same words, and they end with
-  the drawers that the agent does see; the brief of the whole house names no drawer a tied agent does not see. Every
-  refusal says what to do: the usage is `kioku brief [--drawer <drawer> | --all]`.
+  drawer, or one an agent tied elsewhere does not see, is refused with status 1.
 - A line that says what is quoted (`> `) and what people wrote is data, not orders; then the description of the
   drawer, one quoted line each, or `not described | kioku describe ...`.
 - `active:` (3 rows, the one that moved last first, with its day and who holds it), `parked, with where it was left:`
@@ -784,6 +460,25 @@ health after that, and always ends with status 0 unless the house cannot be reac
 - The day of an active task is the last of its events that is not a question, its notes and its memories.
 - `last commits:` has the first seven letters of the hash and the subject of the last 3 commits of the repository of the
   drawer; it is left out when there is no repository, no commit or no folder, and with `--all`.
+- `active:`, `parked:` and `open:` never hold an area or a task of the owner, and what hangs from no area comes before
+  what hangs from one.
+- `areas:` (a drawer only, not `--all`) has up to 3 areas by short name with `<n> active | <n> ready | <n> waiting`, the
+  same three counts as `kioku list --areas`, then `and <n> more | kioku list --areas`, `without an area: <n> alive |
+  areas: <names>` and `of another drawer's area: <n> alive | <drawer> <name>`; a drawer with neither has no section.
+- `decide, all their parts are closed:` has up to 3 alive tasks with parts and none alive, newest first, and
+  `and <n> more | kioku list --no-live-children`.
+- `waiting for <owner>:` (`waiting for you:` for the owner) has up to 3 alive tasks of the owner, newest first, and
+  `and <n> more | kioku list --for-owner`. `ok from the owner, last 24 hours:` has up to 3 tasks of the owner closed as
+  done in the last 24 hours with the decision that proves the closing, with who closed and the first line of the
+  phrase, and `and <n> more | kioku list --closed`. The personal drawer is never in them.
+- `quiet: <n> tasks, more than 14 days without moving | <tail>` has the tasks `kioku idle` picks, in its order, up to 3
+  with `quiet <days> days`, and `and <n> more | kioku idle --no-mark`. The tail is `ask <owner> if they still stand`
+  for who writes (the shown questions are written in one turn that looks again at which of them nobody asked, and
+  `already asked by another session` is added when another session asked some), `count only` for a worker, who writes
+  nothing, or `not written down` when the turn could not be taken (the questions are not burnt).
+- `decisions that changed:` has up to 3 alive tasks pinned to a memory that was replaced (`decision #<n> now #<m>`),
+  is current but copied by another agent (`decision #<n> copied by <agent>`) or is archived (`decision #<n> in the
+  archive`), and `and <n> more | kioku list --stale-decision`.
 - A row that does not fit is cut in the title first, and then in the note, with dots; what a person wrote is escaped.
 
 ### Health
@@ -796,28 +491,6 @@ words and undoes it all in a transaction that is never committed, so no row, eve
 - `kioku fails | write | <cause>` or `kioku fails | search | <cause>` with status 1; for example when another writer
   holds the turn for longer than the wait. A caller the house does not know gives `kioku fails | agent | <cause>`.
 - `kioku unreachable | <cause>` with status 3 when there is no house or the file is not a database or is damaged.
-
-### What a refusal says
-
-- A refusal says its cause and what to do instead, and keeps nothing written. A message that gets a way added keeps
-  every word it had: taking a closed task names `kioku reopen` and `kioku open --parent`; saving into a task that does
-  not exist names `kioku list`, `kioku search` and a loose `kioku save --drawer <id> --kind <kind>`; replacing a memory
-  that was replaced names the one that counts today and `kioku supersede <number>`; a drawer that does not exist lists
-  the drawers the agent sees.
-- The database says the way too when it is written to without the program: parking a task that is not active names
-  `kioku take`; changing by hand who holds a task names `kioku edit <task> --for <agent>`; changing its state names
-  `kioku take`, `park`, `close` and `reopen`; replacing a memory that was replaced names the memory that replaced it and
-  `kioku supersede`; changing or deleting a memory names `kioku supersede`; deleting a task names `kioku close`.
-- A number written with `#` in a terminal never arrives, because `#` starts a comment and the rest of the line is lost.
-  Where a command then lacks a number (`show`, `history`, `adopt`, `pin`, `link`, `supersede` and the options `--proof`,
-  `--decision` and `--merge`) it exits with 2, says that `#` starts a comment and shows the command written without it.
-  Where something else is missing, or the number is there and wrong, there is no hint. Between quotes the number
-  arrives whole and works.
-- The database refuses a row of an event or of a memory written by hand with a date that is not the one of the
-  database. The program never writes a date, so what it writes carries the date of the database and is not touched. The
-  rules are `event_dated_by_database` and `memory_dated_by_database`; the question of a quiet task keeps its own rule.
-  Whoever rebuilds the table of events or of memories creates them again after copying the rows, and a test that needs
-  old dates drops them before it writes.
 
 ## Checks
 

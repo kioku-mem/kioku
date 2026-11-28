@@ -113,7 +113,7 @@ fn quiet_tasks_sql() -> String {
     )
 }
 
-fn read(
+pub(crate) fn read(
     conn: &Connection,
     agent: &str,
     drawer: Option<&str>,

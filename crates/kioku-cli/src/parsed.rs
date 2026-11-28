@@ -43,7 +43,7 @@ const WITH_VALUE: [&str; 34] = [
     "against",
     "undo",
 ];
-const FLAGS: [&str; 27] = [
+const FLAGS: [&str; 30] = [
     "personal",
     "version",
     "all",
@@ -64,6 +64,9 @@ const FLAGS: [&str; 27] = [
     "clear",
     "no-decision",
     "old-decision",
+    "for-owner",
+    "no-live-children",
+    "stale-decision",
     "keep-all",
     "ready",
     "relay",

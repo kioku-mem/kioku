@@ -4,6 +4,7 @@
 use crate::brief::{Brief, BriefRow, Commit, DrawerCard, Place, Rows};
 use crate::health::Fault;
 use crate::render::{escape_line, shell_word};
+use crate::render_brief_more as more;
 use crate::render_fit::{Piece, fit};
 use crate::search::Scope;
 use std::fmt::Write as _;
@@ -24,7 +25,7 @@ pub fn failing_line(fault: &Fault, owner: &str) -> String {
 }
 
 /// Where a brief was opened, as the options that open it again.
-fn place_options(scope: Scope<'_>) -> String {
+pub(crate) fn place_options(scope: Scope<'_>) -> String {
     match scope {
         Scope::All => " --all".to_owned(),
         Scope::Drawer(token) => format!(" --drawer {}", shell_word(token)),
@@ -187,12 +188,21 @@ pub fn brief_report(scope: Scope<'_>, caller: &str, health: &str, brief: &Brief)
             &brief.open,
             (scope, &|row| open_row(row, every)),
         );
-        if lines.len() == before {
+        if lines.len() == before && brief.extra.waiting.rows.is_empty() {
             lines.push(NOTHING.to_owned());
         }
+        more::areas(&mut lines, &brief.extra.areas, scope);
+        more::mothers(&mut lines, &brief.extra.mothers, (scope, every));
     }
     if let Place::Drawer(card) = &brief.place {
         commits(&card.commits, &mut lines);
+    }
+    if !matches!(brief.place, Place::Outside | Place::Personal) {
+        let (owner, extra) = (brief.owner.as_str(), &brief.extra);
+        more::waiting(&mut lines, &extra.waiting, (owner, caller), (scope, every));
+        more::oks(&mut lines, &extra.oks, caller, (scope, every));
+        more::quiet(&mut lines, &extra.quiet, owner, (scope, every));
+        more::stale(&mut lines, &extra.stale, (scope, every));
     }
     lines.push(FOOT.to_owned());
     let mut text = String::new();
@@ -205,6 +215,7 @@ pub fn brief_report(scope: Scope<'_>, caller: &str, health: &str, brief: &Brief)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::brief_extra::Extra;
     use crate::brief_layout::{LINE_UNITS, built_lines, lines_of};
     use crate::render_fit::units;
 
@@ -240,6 +251,7 @@ mod tests {
             active: rows(3, 4),
             parked: rows(3, 4),
             open: rows(2, 4),
+            extra: Extra::default(),
         }
     }
 
@@ -288,6 +300,7 @@ mod tests {
             active: Rows::default(),
             parked: Rows::default(),
             open: Rows::default(),
+            extra: Extra::default(),
         };
         let text = brief_report(Scope::All, "ana", "kioku ok | memories 0", &brief);
         let lines: Vec<&str> = text.lines().collect();

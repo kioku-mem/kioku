@@ -38,8 +38,9 @@ pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
     Ok(Command::Brief { drawer, all })
 }
 
-/// Says in a few lines how the house is and what is alive in a drawer. It reads first, then finds out the health, and
-/// it comes out whatever the health says; only a house that cannot be reached at all gives a status.
+/// Says in a few lines how the house is and what is alive in a drawer. It reads first, then finds out the health, then
+/// writes the question for the quiet tasks it shows, and it comes out whatever the health or the writing say; only a
+/// house that cannot be reached at all gives a status.
 ///
 /// # Errors
 /// Returns the failure of the command.
@@ -53,7 +54,7 @@ pub fn run(drawer: Option<&str>, all: bool, out: &mut dyn Write) -> Result<(), F
         (false, Some(token)) => Scope::Drawer(token),
         (false, None) => Scope::Here(folder.as_deref()),
     };
-    let brief = store.brief(&caller, scope)?;
+    let mut brief = store.brief(&caller, scope)?;
     let health = match store
         .health(&caller)
         .map_err(|error| unreachable(&error.to_string()))?
@@ -61,5 +62,6 @@ pub fn run(drawer: Option<&str>, all: bool, out: &mut dyn Write) -> Result<(), F
         Verdict::Ok(health) => ok_line(&health),
         Verdict::Fails(fault) => failing_line(&fault, &brief.owner),
     };
+    store.ask_quiet(&caller, &mut brief);
     say(out, &brief_report(scope, &caller, &health, &brief))
 }

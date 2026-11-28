@@ -3,6 +3,7 @@
 //! the caller.
 
 use crate::agent::{self, AgentInfo};
+use crate::brief_extra::Extra;
 use crate::brief_layout::{ACTIVE_ROWS, COMMIT_ROWS, OPEN_ROWS, PARKED_ROWS};
 use crate::brief_read::{Kind, Look, rows};
 use crate::connection::Store;
@@ -10,6 +11,7 @@ use crate::drawer;
 use crate::error::{Error, Result};
 use crate::repo_log;
 use crate::search::Scope;
+use crate::{brief_areas, brief_decide, brief_owner, brief_quiet};
 use rusqlite::Connection;
 
 /// A task as a row of the brief.
@@ -88,6 +90,8 @@ pub struct Brief {
     pub parked: Rows,
     /// The open tasks.
     pub open: Rows,
+    /// The sections of the second delivery.
+    pub extra: Extra,
 }
 
 impl Brief {
@@ -98,6 +102,7 @@ impl Brief {
             active: Rows::default(),
             parked: Rows::default(),
             open: Rows::default(),
+            extra: Extra::default(),
         }
     }
 }
@@ -185,12 +190,21 @@ impl Store {
             caller: &agent.name,
             drawer: drawer.as_deref(),
         };
+        let extra = Extra {
+            waiting: brief_owner::waiting(&tx, look)?,
+            oks: brief_owner::oks(&tx, look)?,
+            areas: brief_areas::read(&tx, look)?,
+            mothers: brief_decide::mothers(&tx, look)?,
+            stale: brief_decide::stale(&tx, look)?,
+            quiet: brief_quiet::read(&tx, &agent, look)?,
+        };
         Ok(Brief {
             owner,
             place,
             active: rows(&tx, look, Kind::Active, ACTIVE_ROWS)?,
             parked: rows(&tx, look, Kind::Parked, PARKED_ROWS)?,
             open: rows(&tx, look, Kind::Open, OPEN_ROWS)?,
+            extra,
         })
     }
 }

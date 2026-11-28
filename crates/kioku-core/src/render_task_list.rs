@@ -3,7 +3,7 @@
 use crate::render::escape_line;
 use crate::render_task::task_line;
 use crate::render_task_order::ready_report;
-use crate::task_list::{ListTasks, Listed, Looking};
+use crate::task_list::{ListTasks, Listed, Looking, Only};
 use std::fmt::Write as _;
 
 fn offered(list: &ListTasks<'_>, scoped: bool) -> String {
@@ -54,6 +54,15 @@ fn what_is_listed(list: &ListTasks<'_>) -> &'static str {
     }
 }
 
+fn only_listed(only: Only) -> &'static str {
+    match only {
+        Only::Nothing => "alive tasks",
+        Only::ForOwner => "alive tasks that wait for the owner",
+        Only::NoLiveChildren => "alive tasks whose parts are all closed",
+        Only::StaleDecision => "alive tasks from a memory that no longer counts",
+    }
+}
+
 fn nothing_listed(list: &ListTasks<'_>, listed: &Listed) -> &'static str {
     match (list.looking, listed.drawer.is_some()) {
         (Looking::Today, _) => "none touched today\n",
@@ -77,7 +86,9 @@ pub fn list_report(list: &ListTasks<'_>, listed: &Listed) -> String {
     if list.state == Some("ready") {
         return ready_report(list, listed);
     }
-    let mut text = if list.looking == Looking::Today {
+    let mut text = if list.only != Only::Nothing {
+        format!("{place}: {}\n", only_listed(list.only))
+    } else if list.looking == Looking::Today {
         let old = if list.old_decision {
             " from a memory that no longer counts"
         } else {

@@ -18,6 +18,18 @@ pub const PARKED_ROWS: usize = 3;
 pub const OPEN_ROWS: usize = 2;
 /// How many commits the brief shows.
 pub const COMMIT_ROWS: usize = 3;
+/// How many areas the brief shows.
+pub const AREA_ROWS: usize = 3;
+/// How many tasks that wait for the owner the brief shows.
+pub const OWNER_ROWS: usize = 3;
+/// How many oks of the owner the brief shows.
+pub const OK_ROWS: usize = 3;
+/// How many tasks with every part closed the brief shows.
+pub const MOTHER_ROWS: usize = 3;
+/// How many quiet tasks the brief shows.
+pub const QUIET_ROWS: usize = 3;
+/// How many tasks from a memory that no longer counts the brief shows.
+pub const STALE_ROWS: usize = 3;
 
 /// A section of the brief: its name and the most lines it may take, header and rest line included.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -41,13 +53,13 @@ pub const LAYOUT: [Slot; 12] = [
     slot("active", 5, true),
     slot("parked", 5, true),
     slot("open", 4, true),
-    slot("areas", 7, false),
-    slot("parents", 5, false),
+    slot("areas", 7, true),
+    slot("parents", 5, true),
     slot("commits", 4, true),
-    slot("owner", 5, false),
-    slot("owner ok", 5, false),
-    slot("quiet", 5, false),
-    slot("decisions", 5, false),
+    slot("owner", 5, true),
+    slot("owner ok", 5, true),
+    slot("quiet", 5, true),
+    slot("decisions", 5, true),
     slot("foot", 2, true),
 ];
 
@@ -84,8 +96,7 @@ mod tests {
     #[test]
     fn the_limits_of_the_sections_add_up_to_the_limits_of_the_brief() {
         assert_eq!(all_lines(), MOST_LINES);
-        assert_eq!(built_lines(), 26);
-        assert!(built_lines() <= FIRST_LINES);
+        assert_eq!(built_lines(), MOST_LINES);
         assert!(MOST_LINES.saturating_mul(LINE_UNITS) <= TOTAL_UNITS);
     }
 
@@ -96,8 +107,14 @@ mod tests {
             ("parked", PARKED_ROWS),
             ("open", OPEN_ROWS),
             ("commits", COMMIT_ROWS),
+            ("parents", MOTHER_ROWS),
+            ("owner", OWNER_ROWS),
+            ("owner ok", OK_ROWS),
+            ("quiet", QUIET_ROWS),
+            ("decisions", STALE_ROWS),
         ] {
             assert!(lines_of(name) >= rows.saturating_add(1), "{name}");
         }
+        assert!(lines_of("areas") >= AREA_ROWS.saturating_add(4));
     }
 }
