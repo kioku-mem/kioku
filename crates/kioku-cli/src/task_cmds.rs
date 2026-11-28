@@ -2,7 +2,9 @@
 
 use crate::failure::Failure;
 use crate::notes::say;
-use crate::session::{current_dir, locate_home, required_agent};
+use crate::nucleus_disk::Folder;
+use crate::rung::{self, How};
+use crate::session::{current_dir, declared_session, locate_home, required_agent};
 use crate::task_args::TaskCommand;
 use crate::task_edit_args::NameArg;
 use kioku_core::render_task::{
@@ -11,7 +13,8 @@ use kioku_core::render_task::{
 };
 use kioku_core::search::Scope;
 use kioku_core::{
-    Children, CloseTask, DrawerChoice, EditTask, ListTasks, NameChange, NewTask, Store, context,
+    Children, CloseTask, DrawerChoice, EditTask, ListTasks, NameChange, NewTask, SessionTake,
+    Store, context,
 };
 use std::io::Write;
 
@@ -55,7 +58,23 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
             allow_alike: *new,
         },
     )?;
-    say(out, &format!("{}\n", opened_line(&opened)))
+    say(out, &format!("{}\n", opened_line(&opened)))?;
+    rung::finish(out, &home, &opened.id, How::Touch)
+}
+
+fn take_task(task: &str, relay: bool, out: &mut dyn Write) -> Result<(), Failure> {
+    let (caller, mut store) = open_store()?;
+    let session = declared_session();
+    let folder = Folder::of(store.home());
+    let alive = |name: &str| folder.as_ref().is_ok_and(|folder| folder.is_alive(name));
+    let take = SessionTake {
+        session: session.as_deref(),
+        relay,
+        live: &alive,
+    };
+    let taken = store.take_task_in(&caller, task, &take)?;
+    say(out, &taken_report(&taken, &caller))?;
+    rung::finish(out, store.home(), &taken.id, How::Fix)
 }
 
 fn close_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
@@ -130,20 +149,18 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
         TaskCommand::Open { .. } => open_task(command, out),
         TaskCommand::Close { .. } => close_task(command, out),
         TaskCommand::List { .. } => list_tasks(command, out),
-        TaskCommand::Take { task } => {
-            let (caller, mut store) = open_store()?;
-            let taken = store.take_task(&caller, task)?;
-            say(out, &taken_report(&taken, &caller))
-        }
+        TaskCommand::Take { task, relay } => take_task(task, *relay, out),
         TaskCommand::Park { task, note } => {
             let (caller, mut store) = open_store()?;
             let id = store.park_task(&caller, task, note)?;
-            say(out, &format!("parked {id}\n"))
+            say(out, &format!("parked {id}\n"))?;
+            rung::finish(out, store.home(), &id, How::Touch)
         }
         TaskCommand::Note { task, text } => {
             let (caller, mut store) = open_store()?;
             let id = store.note_task(&caller, task, text)?;
-            say(out, &format!("noted {id}\n"))
+            say(out, &format!("noted {id}\n"))?;
+            rung::finish(out, store.home(), &id, How::Touch)
         }
         TaskCommand::Reopen { task, reason } => {
             let (caller, mut store) = open_store()?;
@@ -170,7 +187,9 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
                 },
                 reason,
             };
-            say(out, &edited_report(&store.edit_task(&caller, task, &edit)?))
+            let edited = store.edit_task(&caller, task, &edit)?;
+            say(out, &edited_report(&edited))?;
+            rung::finish(out, store.home(), &edited.id, How::Touch)
         }
         TaskCommand::Hand { task, to, reason } => {
             let (caller, mut store) = open_store()?;

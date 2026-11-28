@@ -4,6 +4,7 @@ use crate::admin_args;
 use crate::failure::Failure;
 use crate::memory_args;
 use crate::parsed::{Parsed, scan};
+use crate::session_args::{self, SessionCommand};
 use crate::task_args::{self, TaskCommand};
 use crate::task_edit_args;
 use kioku_core::AgentKind;
@@ -82,6 +83,8 @@ pub enum Command {
     },
     /// Something about a task.
     Task(TaskCommand),
+    /// Something about the notes of the session.
+    Session(SessionCommand),
     /// Say or change the splitter of the search index.
     Tokenizer { value: Option<String> },
 }
@@ -178,6 +181,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("reopen") => task_args::reopen(&parsed),
         Some("edit") => task_edit_args::edit(&parsed),
         Some("list") => task_args::list(&parsed),
+        Some("session") => session_args::session(&parsed),
         Some(other) => Err(Failure::usage(format!(
             "unknown command '{}'",
             escape_line(other)

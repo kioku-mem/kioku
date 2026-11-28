@@ -8,10 +8,16 @@ mod health;
 mod jot;
 mod memory_args;
 mod notes;
+mod nucleus;
+mod nucleus_cmds;
+mod nucleus_disk;
+mod nucleus_memory;
 mod parsed;
 mod replace;
+mod rung;
 mod search;
 mod session;
+mod session_args;
 mod task_args;
 mod task_cmds;
 mod task_edit_args;
@@ -75,6 +81,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         }
         Command::Health => health::run(out),
         Command::Task(task) => task_cmds::run(&task, out),
+        Command::Session(session) => nucleus_cmds::run(&session, out),
         Command::Search {
             drawer,
             all,

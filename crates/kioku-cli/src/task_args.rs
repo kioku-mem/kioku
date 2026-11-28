@@ -20,8 +20,8 @@ pub enum TaskCommand {
         description: Option<String>,
         title: String,
     },
-    /// Take a task.
-    Take { task: String },
+    /// Take a task, taking it over from another live session of the caller when `relay`.
+    Take { task: String, relay: bool },
     /// Park a task with a note.
     Park { task: String, note: String },
     /// Leave a note on a task.
@@ -123,11 +123,14 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
 }
 
 pub(crate) fn take(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&[], "take")?;
+    parsed.allow(&["relay"], "take")?;
     let [id] = parsed.exactly(1, "take <task>")? else {
-        return Err(Failure::usage("usage: kioku take <task>"));
+        return Err(Failure::usage("usage: kioku take <task> [--relay]"));
     };
-    Ok(task(TaskCommand::Take { task: id.clone() }))
+    Ok(task(TaskCommand::Take {
+        task: id.clone(),
+        relay: parsed.flag("relay"),
+    }))
 }
 
 pub(crate) fn park(parsed: &Parsed) -> Result<Command, Failure> {
