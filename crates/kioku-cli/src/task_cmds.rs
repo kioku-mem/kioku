@@ -1,6 +1,7 @@
 //! The commands that work on tasks.
 
 use crate::failure::Failure;
+use crate::ladder_cmd;
 use crate::notes::say;
 use crate::nucleus_disk::Folder;
 use crate::rung::{self, How};
@@ -201,6 +202,7 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
             say(out, &moved_report(&moved))?;
             rung::finish(out, &store, &moved.id, How::Fix)
         }
+        TaskCommand::Ladder { task } => ladder_cmd::run(task.as_deref(), out),
         TaskCommand::Take { task, relay } => take_task(task, *relay, out),
         TaskCommand::Park { task, note } => {
             let (caller, mut store) = open_store()?;
