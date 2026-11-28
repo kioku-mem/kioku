@@ -10,12 +10,15 @@ mod ideas;
 mod ordering;
 #[path = "support/placing.rs"]
 mod placing;
+#[path = "support/quiet.rs"]
+mod quiet;
 #[path = "support/tasks.rs"]
 mod tasks;
 
 use harness::TestResult;
 use ideas::{idea, listed};
 use placing::rejected;
+use quiet::old_task;
 use tasks::{open, ready, run, said, text};
 
 // the parent of the ideas is an open task that waits for nothing, and an idea is a task that waits for nothing: neither
@@ -201,5 +204,59 @@ fn the_card_tells_the_order_next_to_the_done_when_and_the_stuck_mark() -> TestRe
         card.stdout.contains(&format!("waits for: {first}")),
         "{card:?}"
     );
+    Ok(())
+}
+
+// a task that is moved or put in order is a task that moved, for the list of quiet tasks: it leaves the list, and so does
+// the parent that received it, and a task that only another task goes after stays where it was.
+#[test]
+fn a_move_and_an_order_move_the_tasks_they_touch_for_the_quiet_list() -> TestResult {
+    let (sandbox, _) = ready()?;
+    for (id, title) in [
+        ("home-aaaa", "Dig the well"),
+        ("home-bbbb", "Fell the oak"),
+        ("home-cccc", "Mend the roof"),
+        ("home-dddd", "Paint the barn"),
+    ] {
+        old_task(&sandbox, id, title, "ana", 30)?;
+    }
+    let quiet = |sandbox: &harness::Sandbox| -> Result<Vec<String>, Box<dyn std::error::Error>> {
+        let out = said(sandbox, "ana", 0, &["idle", "--no-mark"])?;
+        let mut ids = listed(&out);
+        ids.sort();
+        Ok(ids)
+    };
+    assert_eq!(
+        quiet(&sandbox)?,
+        ["home-aaaa", "home-bbbb", "home-cccc", "home-dddd"]
+    );
+    said(
+        &sandbox,
+        "ana",
+        0,
+        &[
+            "move",
+            "home-aaaa",
+            "--to",
+            "home-bbbb",
+            "--reason",
+            "Part of the oak work",
+        ],
+    )?;
+    assert_eq!(quiet(&sandbox)?, ["home-cccc", "home-dddd"]);
+    said(
+        &sandbox,
+        "ana",
+        0,
+        &[
+            "edit",
+            "home-cccc",
+            "--after",
+            "home-dddd",
+            "--reason",
+            "The barn first",
+        ],
+    )?;
+    assert_eq!(quiet(&sandbox)?, ["home-dddd"]);
     Ok(())
 }

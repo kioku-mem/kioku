@@ -166,10 +166,10 @@ impl Store {
         let (closed_steps, more_closed_steps) = if folded {
             (Vec::new(), 0)
         } else {
-            task_children::closed_steps(&self.conn, &row.id, all)?
+            task_children::closed_steps(&self.conn, &agent, &row.id, all)?
         };
         let folded_steps = if folded {
-            task_children::count_closed_steps(&self.conn, &row.id)?
+            task_children::count_closed_steps(&self.conn, &agent, &row.id)?
         } else {
             0
         };

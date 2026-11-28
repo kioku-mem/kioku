@@ -10,7 +10,7 @@ mod tasks;
 
 use harness::TestResult;
 use placing::{open_in, rejected, save_in};
-use tasks::{open, open_child, ready, run, said, text};
+use tasks::{open, open_child, opened_id, ready, run, said, text};
 
 fn place(sandbox: &harness::Sandbox, id: &str) -> Result<String, Box<dyn std::error::Error>> {
     text(
@@ -233,5 +233,98 @@ fn the_personal_drawer_is_not_mixed_with_the_others() -> TestResult {
     )?;
     assert_eq!(out.code, 0, "{out:?}");
     assert!(!out.stdout.contains("across"), "{out:?}");
+    Ok(())
+}
+
+/// Opens a step of a work as `ana`: a task with a done-when, in `drawer`, under `parent` when it has one.
+fn step(
+    sandbox: &harness::Sandbox,
+    drawer: &str,
+    parent: Option<&str>,
+    title: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let mut args = vec![
+        "open",
+        "--drawer",
+        drawer,
+        "--why",
+        "A step",
+        "--done-when",
+        "It is done",
+    ];
+    if let Some(parent) = parent {
+        args.extend(["--parent", parent]);
+    }
+    args.extend(["--", title]);
+    let out = said(sandbox, "ana", 0, &args)?;
+    Ok(opened_id(&out))
+}
+
+// the closed steps of a work follow the rule of its live children: an agent tied to some drawers sees only the steps of
+// its drawers, and the steps of other drawers are neither named nor counted, in a live work and in a closed one.
+#[test]
+fn the_closed_steps_an_agent_tied_to_a_drawer_does_not_see_are_neither_named_nor_counted()
+-> TestResult {
+    let (sandbox, _) = ready()?;
+    let added = sandbox
+        .kioku(&["admin", "agent", "add", "tia", "--drawer", "app"])
+        .run()?;
+    assert_eq!(added.code, 0, "{added:?}");
+    let mother = open_in(&sandbox, "ana", "app", "App work")?;
+    let seen = step(&sandbox, "app", Some(&mother), "Seen step")?;
+    let hidden = step(&sandbox, "home", None, "Secret step")?;
+    said(
+        &sandbox,
+        "ana",
+        0,
+        &[
+            "move",
+            &hidden,
+            "--to",
+            &mother,
+            "--reason",
+            "A step of the app work",
+        ],
+    )?;
+    for id in [&seen, &hidden] {
+        said(
+            &sandbox,
+            "ana",
+            0,
+            &["close", id, "--abandoned", "--reason", "Not needed"],
+        )?;
+    }
+    let all = said(&sandbox, "ana", 0, &["show", &mother])?;
+    assert!(
+        all.stdout.contains("Seen step") && all.stdout.contains("Secret step"),
+        "{all:?}"
+    );
+    let tied = said(&sandbox, "tia", 0, &["show", &mother])?;
+    assert!(tied.stdout.contains("Seen step"), "{tied:?}");
+    assert!(!tied.stdout.contains("Secret"), "{tied:?}");
+    assert!(!tied.stdout.contains("more closed steps"), "{tied:?}");
+    said(
+        &sandbox,
+        "ana",
+        0,
+        &["close", &mother, "--abandoned", "--reason", "Not needed"],
+    )?;
+    let folded = said(&sandbox, "ana", 0, &["show", &mother])?;
+    assert!(
+        folded.stdout.contains(&format!(
+            "2 closed steps (see them with: kioku show {mother} --all)"
+        )),
+        "{folded:?}"
+    );
+    let tied = said(&sandbox, "tia", 0, &["show", &mother])?;
+    assert!(
+        tied.stdout.contains(&format!(
+            "1 closed step (see it with: kioku show {mother} --all)"
+        )),
+        "{tied:?}"
+    );
+    let tied = said(&sandbox, "tia", 0, &["show", &mother, "--all"])?;
+    assert!(tied.stdout.contains("Seen step"), "{tied:?}");
+    assert!(!tied.stdout.contains("Secret"), "{tied:?}");
     Ok(())
 }
