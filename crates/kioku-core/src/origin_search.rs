@@ -50,6 +50,7 @@ impl Store {
             |row| row.get(0),
         )?;
         crate::hops::attach(&self.conn, &agent, &mut hits)?;
+        crate::pin::attach(&self.conn, &mut hits)?;
         let shown = i64::try_from(hits.len()).unwrap_or(i64::MAX);
         let more = usize::try_from(total.saturating_sub(shown)).unwrap_or(0);
         Ok(Found {

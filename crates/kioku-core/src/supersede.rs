@@ -127,8 +127,9 @@ impl Store {
         for row in &rows {
             olds.push(mine(&tx, caller, row)?);
         }
-        olds.sort_unstable();
-        if let Some(pair) = olds.windows(2).find(|pair| pair.first() == pair.get(1)) {
+        let mut sorted = olds.clone();
+        sorted.sort_unstable();
+        if let Some(pair) = sorted.windows(2).find(|pair| pair.first() == pair.get(1)) {
             let shared = pair.first().copied().unwrap_or_default();
             return Err(Error::Usage(format!(
                 "two memories of the list lead to the same memory of yours, #{shared}; list it once"
@@ -148,6 +149,8 @@ impl Store {
             ),
         )?;
         let id = tx.last_insert_rowid();
+        // the replacements are written in the order the memories were given: the pin of the first one that has one
+        // passes to the new memory
         for old in &olds {
             tx.execute(
                 "INSERT INTO supersession (old, new, agent, reason) VALUES (?1, ?2, ?3, ?4)",
@@ -160,7 +163,7 @@ impl Store {
             drawer,
             task,
             kind,
-            supersedes: olds,
+            supersedes: sorted,
         })
     }
 

@@ -59,6 +59,7 @@ quoted, with control characters escaped.
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
 | `kioku link <number> <number>` | Joins two current memories with "see also". |
 | `kioku history <number>` | Lists the replacements around a memory, with who, when and why. |
+| `kioku pin <number> <paper>` | Says in which paper the rule of a memory lives. Pinning it again changes the paper. |
 | `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots and the tasks that match apart from them. |
 | `kioku jot [--drawer <id> \| --task <task>] [--] <text>` | Leaves a jot: a note that is not a memory. A text of `-` is read from the input. |
 | `kioku health` | Says in one line whether the memory works. |
@@ -74,6 +75,7 @@ quoted, with control characters escaped.
 | `kioku list [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>]` | Lists the live tasks of a drawer. |
 | `kioku list --ideas [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>]` | Lists the ideas, and only the ideas, with the same filters. |
 | `kioku list --today [--drawer <id>\|--all] [--limit <n>]` | Lists the tasks touched today, with their state and the closed ones last. |
+| `kioku idle [--days <n>] [--no-mark] [--drawer <id>\|--all] [--limit <n>]` | Lists the live tasks that did not move for more than `n` days (14 by default) and asks once about each one that it shows. |
 | `kioku show <task> [--all]`, `kioku history <task>` | Say what a task is now, with its children, memories and jots, and everything that happened to it. |
 | `kioku admin search tokenizer [unicode61\|trigram]` | Says or changes how the search index cuts text into pieces. |
 
@@ -331,6 +333,54 @@ has a fact of today (opened, taken, parked, noted, closed, reopened or moved) or
 the ideas are left out. It goes alone or with `--drawer`, `--all` and `--limit`; any other filter exits with 2.
 Today is the day of the clock in UTC, whatever the time zone of the process. When nothing was touched it says
 `none touched today`.
+
+### Pinning a memory to its paper
+
+- `kioku pin <number> <paper>` says in which paper the rule that a memory holds lives. The paper is one argument of
+  one line and at most 200 letters, counted as letters; it does not have to be a path that exists. The answer is
+  `pinned #<number> | lives in <paper>`, with ` | was <old paper>` when the memory lived in another paper.
+- Only the owner of a current memory pins it. The memory of another agent is refused with whose it is and
+  `kioku adopt <number>`; a memory that was replaced is refused with `kioku pin <number that counts today>`; an
+  archived memory, the same paper again, a worker and a call with no agent are refused too. A memory that does not
+  exist, or that an agent tied to other drawers does not see, is `no memory`. A refusal writes nothing.
+- `kioku show <number>` has the line `lives in: <paper>` before the title. A line of a memory in a search, in a task
+  that holds it or when a task is taken ends with ` | lives in <paper>`. `kioku history <number>` has a line
+  `#<number> pinned | <agent> | <date> | <paper>` for each time a memory of its chain was pinned, the oldest first.
+- When a memory is replaced or merged the new memory lives in the paper of the memory that is replaced; when that
+  one was not pinned, in the paper of the first merged memory that was, in the order the numbers were given. The old
+  memory keeps its pin as history. A memory that nobody pinned stays unpinned. The replacement of the memory of
+  another agent replaces a copy that nobody pinned, so the new memory is not pinned.
+- The database keeps these rules even when it is written to without the program: a pin is a row of `pin` (memory,
+  paper, agent) that only the owner of a current memory makes, with a paper of one line and at most 200 letters, not
+  twice in a row for the same paper; a pin cannot be changed or deleted; it leaves its event; and a replacement
+  that is written by hand passes the pin in the same transaction.
+
+### Quiet tasks
+
+- `kioku idle` looks at the live tasks of work (`open`, `active` and `parked`; an idea and the parent of the ideas are
+  never listed or asked about) of the drawer of the folder, of `--drawer`, or
+  of every drawer but the personal one with `--all`, and lists those that did not move for more than `--days` days
+  (a whole number from 1 to 3650, 14 by default; a day is 86400 seconds). A task moves with anything that happens to
+  it (it is opened, taken, parked, noted, reopened, edited, handed over or moved) and with a memory saved in it. A
+  question about it and a jot do not move it.
+- A task is shown when it has no live question: there is none after its last move, or the last one is more than
+  `--days` days old. The first line is `idle tasks: <count> in drawer <id>, quiet for more than <n> days` (`in every
+  drawer` with `--all`), then a line `<id> | <state> | <title> | quiet <d> days` for each task, the quietest first,
+  with ` | name <name>` after the title when the task has a short name, ` | drawer <id>` for `--all`, ` | held by <agent>` and ` | asked <m> days ago, no answer` when it comes back
+  because nobody answered. After the tasks, once, comes the question: `Did this die? Close it: kioku close <id>
+  --abandoned --reason <why>; or leave a note: kioku note <id> <text>`.
+- Each task that is shown gets an event `asked` in its history, in the name of who ran the command, with a fixed
+  text; `--no-mark` looks and writes nothing. `--limit <n>` (10 by default) shows that many; the tasks that did not
+  fit are counted in the first line and the last line says `and <m> more: kioku idle ... --limit <n>` with the same
+  options. A task that did not fit is not asked about.
+- A worker only looks: with `--no-mark`. The personal drawer is looked at by any agent with `--drawer personal
+  --no-mark`; asking about its tasks is for the owner and the agents the owner allowed. An agent tied to other
+  drawers sees only its own. A folder that is no drawer, or an agent tied elsewhere, is told to give `--drawer`.
+- The library takes the hour as an argument, so a test can ask for a day that has not come; the command gives it the
+  hour of the database and has no option, variable or file to give it another one. The database keeps the question
+  honest even when it is written to without the program: an event `asked` has only the text of the program, the
+  date of the database and never the name of a worker, and for a task of the personal drawer only the name of who
+  may write there.
 
 ### Health
 

@@ -1,10 +1,12 @@
 //! Showing what people wrote as data: quoted, with every control character escaped.
 
+pub use crate::render_idle::idle_report;
 pub use crate::render_search::{excerpt, origin_report, search_report};
 
 use crate::jot::Jotted;
 use crate::link::Linked;
 use crate::memory::{MemoryView, Saved};
+use crate::pin::Pinned;
 use crate::relations::History;
 use crate::supersede::{Adopted, Replaced};
 use std::fmt::Write;
@@ -143,7 +145,23 @@ pub fn linked_line(linked: Linked) -> String {
     }
 }
 
-/// The history of a memory: each replacement with who, when and why, and the memory that counts today.
+/// The one line that says where a pinned memory lives, and where it lived before when that changed.
+#[must_use]
+pub fn pinned_line(pinned: &Pinned) -> String {
+    let mut line = format!(
+        "pinned #{} | lives in {}",
+        pinned.id,
+        escape_line(&pinned.paper)
+    );
+    if let Some(was) = &pinned.was {
+        line.push_str(" | was ");
+        line.push_str(&escape_line(was));
+    }
+    line
+}
+
+/// The history of a memory: each replacement with who, when and why, each time a memory of the chain was pinned
+/// and the memory that counts today.
 #[must_use]
 pub fn history_report(history: &History) -> String {
     let mut out = format!("history of memory #{}\n", history.number);
@@ -154,7 +172,6 @@ pub fn history_report(history: &History) -> String {
             history.number, history.state
         )
         .ok();
-        return out;
     }
     for step in &history.steps {
         writeln!(
@@ -168,7 +185,20 @@ pub fn history_report(history: &History) -> String {
         )
         .ok();
     }
-    writeln!(out, "valid today: #{}", history.today).ok();
+    for pin in &history.pins {
+        writeln!(
+            out,
+            "#{} pinned | {} | {} | {}",
+            pin.memory,
+            escape_line(&pin.agent),
+            pin.at,
+            escape_line(&pin.paper)
+        )
+        .ok();
+    }
+    if !history.steps.is_empty() {
+        writeln!(out, "valid today: #{}", history.today).ok();
+    }
     out
 }
 
@@ -205,6 +235,9 @@ pub fn memory_card(memory: &MemoryView, viewer: &str) -> String {
     }
     if !memory.see_also.is_empty() {
         writeln!(out, "see also: {}", numbers(&memory.see_also)).ok();
+    }
+    if let Some(paper) = &memory.pinned {
+        writeln!(out, "lives in: {}", escape_line(paper)).ok();
     }
     writeln!(out, "title: {}", escape_line(&memory.title)).ok();
     out.push_str("body:\n");

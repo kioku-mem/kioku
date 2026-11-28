@@ -6,7 +6,7 @@ use kioku_core::search;
 use lexopt::{Arg, Parser, ValueExt};
 use std::ffi::OsString;
 
-const WITH_VALUE: [&str; 21] = [
+const WITH_VALUE: [&str; 22] = [
     "owner",
     "kind",
     "drawer",
@@ -28,8 +28,9 @@ const WITH_VALUE: [&str; 21] = [
     "for",
     "alias",
     "idea",
+    "days",
 ];
-const FLAGS: [&str; 16] = [
+const FLAGS: [&str; 17] = [
     "personal",
     "version",
     "all",
@@ -46,6 +47,7 @@ const FLAGS: [&str; 16] = [
     "drawers",
     "ideas",
     "today",
+    "no-mark",
 ];
 
 /// The words and options found on the command line.
