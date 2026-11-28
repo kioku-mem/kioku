@@ -99,7 +99,7 @@ fn quiet_tasks_sql() -> String {
                  coalesce((SELECT max(e.at) FROM event AS e WHERE e.task = t.id AND e.action <> 'asked'), t.created_at), \
                  coalesce((SELECT max(m.created_at) FROM memory AS m WHERE m.task = t.id), t.created_at)) AS moved, \
              (SELECT max(e.at) FROM event AS e WHERE e.task = t.id AND e.action = 'asked') AS asked \
-             FROM task AS t WHERE t.state <> 'closed' AND t.idea = 0 \
+             FROM task AS t WHERE t.state <> 'closed' AND t.idea = 0 AND t.area = 0 \
              AND (?2 IS NOT NULL OR t.drawer IN (SELECT id FROM drawer WHERE class NOT IN ('personal', 'system'))) \
              AND (?2 IS NULL OR t.drawer = ?2) \
              AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = ?1) \

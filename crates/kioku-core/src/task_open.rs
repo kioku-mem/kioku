@@ -53,6 +53,8 @@ pub struct Opened {
     pub debt: bool,
     /// Whether it is an idea.
     pub idea: bool,
+    /// Whether it is an area.
+    pub area: bool,
     /// The ids of the tasks it goes after, by id.
     pub after: Vec<String>,
 }
@@ -156,6 +158,7 @@ impl Store {
             parent,
             debt: new.debt,
             idea: false,
+            area: false,
             after: earlier.into_iter().map(|before| before.id).collect(),
         })
     }

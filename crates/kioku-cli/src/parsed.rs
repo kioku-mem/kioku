@@ -38,7 +38,7 @@ const WITH_VALUE: [&str; 30] = [
     "after",
     "drop-after",
 ];
-const FLAGS: [&str; 22] = [
+const FLAGS: [&str; 24] = [
     "personal",
     "version",
     "all",
@@ -61,6 +61,8 @@ const FLAGS: [&str; 22] = [
     "old-decision",
     "keep-all",
     "ready",
+    "area",
+    "areas",
 ];
 
 /// The words and options found on the command line.
@@ -160,7 +162,11 @@ pub(crate) fn scan(args: &[OsString]) -> Result<Parsed, Failure> {
     };
     while let Some(arg) = parser.next().map_err(|e| lexopt_failure(&e))? {
         match arg {
-            Arg::Long(name) if WITH_VALUE.contains(&name) => {
+            Arg::Long(name)
+                if WITH_VALUE.contains(&name)
+                    || (name == "area"
+                        && parsed.words.first().map(String::as_str) == Some("open")) =>
+            {
                 let name = name.to_owned();
                 let value = parser
                     .value()

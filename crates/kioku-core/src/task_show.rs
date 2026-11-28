@@ -66,6 +66,8 @@ pub struct TaskView {
     pub created_at: String,
     /// Whether it is a debt.
     pub debt: bool,
+    /// Whether it is an area.
+    pub area: bool,
     /// The proof it was closed with.
     pub proof: Option<String>,
     /// Why it was closed.
@@ -199,6 +201,7 @@ impl Store {
             created_by: row.created_by,
             created_at: row.created_at,
             debt: row.debt,
+            area: row.area,
             proof: row.proof,
             close_reason: row.close_reason,
             done_when: row.done_when,

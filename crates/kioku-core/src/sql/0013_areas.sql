@@ -8,6 +8,15 @@ ALTER TABLE task ADD COLUMN area INTEGER NOT NULL DEFAULT 0 CHECK (area IN (0, 1
 -- An edit carries the mark the task has afterwards, like it carries the name.
 ALTER TABLE task_edit ADD COLUMN area INTEGER NOT NULL DEFAULT 0 CHECK (area IN (0, 1));
 
+-- The event of the birth of a task says when the task is an area.
+DROP TRIGGER task_opened_event;
+
+CREATE TRIGGER task_opened_event AFTER INSERT ON task
+BEGIN
+    INSERT INTO event (agent, action, task, detail)
+    VALUES (NEW.created_by, 'opened', NEW.id, CASE WHEN NEW.area = 1 THEN 'area' END);
+END;
+
 -- The edit that makes an area writes the area and the parent it leaves, and writes the event of the parent that loses
 -- a child. The task goes up to the first level, open, with nobody holding it, and with the floor of its notes at the
 -- newest note, as when a task is reopened.

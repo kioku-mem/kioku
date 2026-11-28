@@ -50,7 +50,7 @@ fn event_detail(
             text
         }
         "reopened" => format!("reason: {}", reason.unwrap_or_default()),
-        "edited" | "handed" | "stuck" | "child_out" | "child_in" | "after_added"
+        "opened" | "edited" | "handed" | "stuck" | "child_out" | "child_in" | "after_added"
         | "after_dropped" => detail.unwrap_or_default(),
         "moved" => {
             let mut text = detail.unwrap_or_default();

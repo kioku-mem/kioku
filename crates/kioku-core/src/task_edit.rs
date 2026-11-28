@@ -5,7 +5,7 @@ use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::task::{self, MAX_REASON_BYTES, MAX_TITLE_BYTES, MAX_WHY_BYTES, TaskRow};
 use crate::task_decision::DecisionChange;
-use crate::{task_door, task_order};
+use crate::{task_area, task_door, task_order};
 
 /// What an edit does to the short name of a task.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -39,12 +39,14 @@ pub struct EditTask<'a> {
     pub after: &'a [String],
     /// The tasks it stops going after, as the person named them.
     pub drop_after: &'a [String],
+    /// Whether the task becomes an area.
+    pub area: bool,
 }
 
 /// One field that an edit changed.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Changed {
-    /// `title`, `why`, `description`, `name`, `done-when` or `decision`.
+    /// `title`, `why`, `description`, `name`, `done-when`, `decision` or `area`.
     pub field: &'static str,
     /// What the field said before; `None` for a field that had nothing.
     pub before: Option<String>,
@@ -57,12 +59,14 @@ pub struct Changed {
 pub struct Edited {
     /// The id of the task.
     pub id: String,
-    /// The fields that changed, in the order title, why, description, name, done-when and decision.
+    /// The fields that changed, in the order title, why, description, name, done-when, decision and area.
     pub changes: Vec<Changed>,
     /// The ids of the tasks it goes after now and did not before, by id.
     pub added: Vec<String>,
     /// The ids of the tasks it stopped going after, by id.
     pub dropped: Vec<String>,
+    /// The task it hung from, when the edit made it an area and so took it out of that task.
+    pub was_child_of: Option<String>,
 }
 
 /// The text of a task, as an edit leaves it.
@@ -207,6 +211,9 @@ impl Store {
         let (next, mut changes) = plan(&row, edit);
         let (more, decision) = crate::task_edit_rod::changes(&tx, &info, &row, edit)?;
         changes.extend(more);
+        let made_area =
+            task_area::check_edit(&tx, &row, edit, (&next.title, next.name.as_deref()))?;
+        changes.extend(made_area);
         if changes.is_empty() && order.is_empty() {
             return Err(nothing_to_change(&row, edit));
         }
@@ -227,8 +234,8 @@ impl Store {
         }
         if !changes.is_empty() {
             tx.execute(
-                "INSERT INTO task_edit (task, agent, reason, title, why, description, name, done_when, decision) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                "INSERT INTO task_edit (task, agent, reason, title, why, description, name, done_when, decision, area) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                 (
                     &row.id,
                     caller,
@@ -239,16 +246,19 @@ impl Store {
                     &next.name,
                     edit.done_when.or(row.done_when.as_deref()),
                     decision,
+                    row.area || edit.area,
                 ),
             )?;
         }
         task_order::apply(&tx, caller, &row.id, &order, edit.reason)?;
         tx.commit()?;
+        let was_child_of = row.parent.filter(|_| edit.area);
         Ok(Edited {
             id: row.id,
             changes,
             added: order.add.into_iter().map(|before| before.id).collect(),
             dropped: order.drop,
+            was_child_of,
         })
     }
 }

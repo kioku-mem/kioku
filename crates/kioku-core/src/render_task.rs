@@ -2,6 +2,7 @@
 //! escaped.
 
 use crate::render::escape_line;
+pub use crate::render_task_areas::areas_report;
 pub use crate::render_task_edit::{edited_report, handed_report};
 pub use crate::render_task_list::list_report;
 pub use crate::render_task_move::moved_report;
@@ -25,6 +26,13 @@ pub fn opened_line(opened: &Opened) -> String {
         return format!(
             "opened {} | drawer {} | parked | idea",
             opened.id, opened.drawer
+        );
+    }
+    if opened.area {
+        return format!(
+            "opened {id} | drawer {drawer} | open | area\nmove tasks into it: kioku move <task> --to {id}",
+            id = opened.id,
+            drawer = opened.drawer
         );
     }
     let mut line = format!("opened {} | drawer {} | open", opened.id, opened.drawer);
@@ -119,7 +127,11 @@ pub fn closed_report(closed: &Closed) -> String {
 /// A task as `show` tells it.
 #[must_use]
 pub fn task_card(view: &TaskView) -> String {
-    let mut text = format!("{} | {}\n", view.id, escape_line(&view.title));
+    let mut text = if view.area {
+        format!("{} | area | {}\n", view.id, escape_line(&view.title))
+    } else {
+        format!("{} | {}\n", view.id, escape_line(&view.title))
+    };
     writeln!(text, "state: {}", view.state).ok();
     writeln!(text, "drawer: {}", view.drawer).ok();
     writeln!(text, "why: {}", escape_line(&view.why)).ok();

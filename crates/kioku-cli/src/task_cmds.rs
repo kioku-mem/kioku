@@ -175,6 +175,9 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
     match command {
         TaskCommand::Open { .. } => open_task(command, out),
         TaskCommand::OpenIdea { .. } => open_idea(command, out),
+        TaskCommand::OpenArea { .. } | TaskCommand::ListAreas { .. } => {
+            crate::task_area_cmds::run(command, out)
+        }
         TaskCommand::Close { .. } => close_task(command, out),
         TaskCommand::List { .. } => list_tasks(command, out),
         TaskCommand::Move(moving) => {
@@ -213,6 +216,7 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
             decision,
             after,
             drop_after,
+            area,
         } => {
             let (caller, mut store) = open_store()?;
             let edit = EditTask {
@@ -229,6 +233,7 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
                 decision: *decision,
                 after,
                 drop_after,
+                area: *area,
             };
             say(out, &edited_report(&store.edit_task(&caller, task, &edit)?))
         }

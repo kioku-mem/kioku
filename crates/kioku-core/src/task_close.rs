@@ -149,6 +149,9 @@ impl Store {
         if let Some(holder) = row.holder.as_deref().filter(|holder| *holder != caller) {
             return Err(task::held_by(&row.id, holder));
         }
+        if row.area {
+            crate::task_area::check_close(&tx, &row)?;
+        }
         let proof = close
             .proof
             .map(|raw| task_proof::classify(&tx, &info, raw, close.dir))

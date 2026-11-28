@@ -31,6 +31,21 @@ pub enum TaskCommand {
         why: Option<String>,
         text: String,
     },
+    /// Open an area.
+    OpenArea {
+        drawer: Option<String>,
+        new: bool,
+        why: String,
+        name: String,
+        description: Option<String>,
+        title: String,
+    },
+    /// List the areas of a drawer.
+    ListAreas {
+        drawer: Option<String>,
+        all: bool,
+        closed: bool,
+    },
     /// Take a task.
     Take { task: String },
     /// Park a task with a note.
@@ -63,6 +78,7 @@ pub enum TaskCommand {
         decision: kioku_core::DecisionChange,
         after: Vec<String>,
         drop_after: Vec<String>,
+        area: bool,
     },
     /// Hand a task over to another agent.
     Hand {

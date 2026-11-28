@@ -60,6 +60,21 @@ fn an_area_is_born_at_the_first_level_with_its_own_name() -> TestResult {
     );
     assert_eq!(scalar(&conn, "SELECT count(*) FROM task")?, "1");
     conn.execute_batch(&area("home-bbbb", "Billing", "Bill", "ana"))?;
+    // the event of its birth says that it is an area, and the event of a task does not
+    assert_eq!(
+        scalar(
+            &conn,
+            "SELECT detail FROM event WHERE task = 'home-bbbb' AND action = 'opened'"
+        )?,
+        "area"
+    );
+    assert_eq!(
+        scalar(
+            &conn,
+            "SELECT coalesce(detail, '-') FROM event WHERE task = 'home-aaaa' AND action = 'opened'"
+        )?,
+        "-"
+    );
     refused(
         &conn,
         &area("home-cccc", "Invoices", "BILL", "ana"),

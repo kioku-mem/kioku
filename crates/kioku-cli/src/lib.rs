@@ -16,6 +16,8 @@ mod pin;
 mod replace;
 mod search;
 mod session;
+mod task_area_args;
+mod task_area_cmds;
 mod task_args;
 mod task_close_args;
 mod task_cmds;

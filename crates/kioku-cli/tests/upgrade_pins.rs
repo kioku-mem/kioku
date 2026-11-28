@@ -9,7 +9,7 @@ use harness::{Sandbox, TestResult};
 
 const EVENTS: &str = "SELECT group_concat(id || '|' || at || '|' || agent || '|' || action || '|' || coalesce(memory, '-') || '|' || coalesce(detail, '-') || '|' || coalesce(task, '-') || '|' || coalesce(step, '-') || '|' || coalesce(note, '-'), ';') FROM (SELECT * FROM event ORDER BY id)";
 
-const WRITERS: &str = "SELECT group_concat(name, ',') FROM (SELECT name FROM sqlite_schema WHERE type = 'trigger' AND sql LIKE '%INTO event%' AND name NOT IN ('pin_event', 'task_stuck_applies', 'task_move_applies', 'task_after_applies', 'task_after_drop_applies', 'task_edit_applies') ORDER BY rowid)";
+const WRITERS: &str = "SELECT group_concat(name, ',') FROM (SELECT name FROM sqlite_schema WHERE type = 'trigger' AND sql LIKE '%INTO event%' AND name NOT IN ('pin_event', 'task_stuck_applies', 'task_move_applies', 'task_after_applies', 'task_after_drop_applies', 'task_edit_applies', 'task_opened_event') ORDER BY rowid)";
 
 fn house_with_history(sandbox: &Sandbox) -> TestResult {
     std::fs::create_dir_all(sandbox.house().join(".kioku"))?;

@@ -95,6 +95,7 @@ impl Store {
             parent: Some(mother),
             debt: false,
             idea: true,
+            area: false,
             after: Vec::new(),
         })
     }

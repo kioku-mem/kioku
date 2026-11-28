@@ -9,6 +9,9 @@ use kioku_core::Looking;
 const STATES: [&str; 5] = ["open", "active", "parked", "closed", "ready"];
 
 pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
+    if parsed.flag("areas") {
+        return crate::task_area_args::list_areas(parsed);
+    }
     parsed.allow(
         &[
             "open",
