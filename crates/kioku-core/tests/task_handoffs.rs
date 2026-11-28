@@ -198,8 +198,14 @@ fn a_handing_over_cannot_leave_the_task_in_progress() -> TestResult {
         ),
         ONLY_STEPS,
     );
+    refused(
+        &conn,
+        &format!(
+            "UPDATE task SET state = 'parked', holder = 'bo', parent = 'home-bbbb', {mark} WHERE id = 'home-aaaa'"
+        ),
+        "a task changes its parent only through kioku move",
+    );
     for change in [
-        "parent = 'home-bbbb'",
         "result = 'done'",
         "close_reason = 'x'",
         "proof = 'commit abc1234'",

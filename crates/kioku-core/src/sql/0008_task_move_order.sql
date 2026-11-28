@@ -1,0 +1,411 @@
+-- Schema version 8: moving a task under another parent and putting tasks in order. The parent of a task changes only
+-- by inserting a row of task_move, which says why; the database writes the three events and applies the row. A writer
+-- that skips the program is refused like any other.
+
+-- One move: the task, the agent that moves it, the parent it hangs from afterwards and why. The parent from before is
+-- read from the task when the row is applied, and kept in the events.
+CREATE TABLE task_move (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task TEXT NOT NULL REFERENCES task (id),
+    agent TEXT NOT NULL REFERENCES agent (name),
+    to_parent TEXT NOT NULL REFERENCES task (id),
+    reason TEXT NOT NULL,
+    at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+        CONSTRAINT task_move_date_has_a_form CHECK (
+            at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'
+        )
+) STRICT;
+
+CREATE INDEX task_move_task ON task_move (task);
+
+-- The newest move that was applied to a task, the key that lets its parent change.
+ALTER TABLE task ADD COLUMN move INTEGER REFERENCES task_move (id);
+
+-- The event table is rebuilt once more to admit the events of a move and of an order. Every trigger that writes to it
+-- goes first and comes back after the rebuild, in the order that keeps the order in which they run.
+DROP TRIGGER memory_saved_event;
+DROP TRIGGER supersession_event;
+DROP TRIGGER link_event;
+DROP TRIGGER jot_event;
+DROP TRIGGER jot_review_event;
+DROP TRIGGER task_opened_event;
+DROP TRIGGER task_step_moves_the_children;
+DROP TRIGGER task_step_event;
+DROP TRIGGER task_note_event;
+DROP TRIGGER task_edit_applies;
+DROP TRIGGER task_handoff_applies;
+
+CREATE TABLE event_next (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    agent TEXT NOT NULL REFERENCES agent (name),
+    action TEXT NOT NULL CHECK (
+        action IN (
+            'saved', 'superseded', 'linked', 'jotted', 'reviewed',
+            'opened', 'taken', 'parked', 'noted', 'closed', 'reopened', 'moved', 'edited', 'handed',
+            'child_out', 'child_in', 'after_added', 'after_dropped'
+        )
+    ),
+    memory INTEGER REFERENCES memory (id),
+    detail TEXT,
+    task TEXT REFERENCES task (id),
+    step INTEGER REFERENCES task_step (id),
+    note INTEGER REFERENCES task_note (id),
+    CONSTRAINT event_task_is_named CHECK (
+        (action IN (
+            'opened', 'taken', 'parked', 'noted', 'closed', 'reopened', 'moved', 'edited', 'handed',
+            'child_out', 'child_in', 'after_added', 'after_dropped'
+        )) = (task IS NOT NULL)
+    )
+) STRICT;
+
+INSERT INTO event_next (id, at, agent, action, memory, detail, task, step, note)
+SELECT id, at, agent, action, memory, detail, task, step, note FROM event;
+
+DROP TABLE event;
+ALTER TABLE event_next RENAME TO event;
+
+CREATE INDEX event_memory ON event (memory);
+CREATE INDEX event_task ON event (task) WHERE task IS NOT NULL;
+
+CREATE TRIGGER event_keep BEFORE UPDATE ON event
+BEGIN
+    SELECT RAISE(ABORT, 'an event cannot be changed');
+END;
+
+CREATE TRIGGER event_keep_delete BEFORE DELETE ON event
+BEGIN
+    SELECT RAISE(ABORT, 'an event cannot be deleted');
+END;
+
+CREATE TRIGGER memory_saved_event AFTER INSERT ON memory
+BEGIN
+    INSERT INTO event (agent, action, memory) VALUES (NEW.owner, 'saved', NEW.id);
+END;
+
+CREATE TRIGGER supersession_event AFTER INSERT ON supersession
+BEGIN
+    INSERT INTO event (agent, action, memory, detail)
+    VALUES (NEW.agent, 'superseded', NEW.old, 'by #' || NEW.new);
+END;
+
+CREATE TRIGGER link_event AFTER INSERT ON link
+BEGIN
+    INSERT INTO event (agent, action, memory, detail)
+    VALUES (NEW.agent, 'linked', NEW.a, 'with #' || NEW.b);
+END;
+
+CREATE TRIGGER jot_event AFTER INSERT ON jot
+BEGIN
+    INSERT INTO event (agent, action, detail) VALUES (NEW.author, 'jotted', 'jot #' || NEW.id);
+END;
+
+CREATE TRIGGER jot_review_event AFTER UPDATE ON jot
+WHEN OLD.state = 'unverified' AND NEW.state <> OLD.state
+BEGIN
+    INSERT INTO event (agent, action, detail)
+    VALUES (NEW.reviewed_by, 'reviewed', 'jot #' || NEW.id || ' ' || NEW.state);
+END;
+
+CREATE TRIGGER task_opened_event AFTER INSERT ON task
+BEGIN
+    INSERT INTO event (agent, action, task) VALUES (NEW.created_by, 'opened', NEW.id);
+END;
+
+CREATE TRIGGER task_step_moves_the_children AFTER INSERT ON task_step
+WHEN NEW.action = 'close' AND NEW.children_to IS NOT NULL
+BEGIN
+    INSERT INTO event (agent, action, task, step, detail)
+    SELECT NEW.agent, 'moved', id, NEW.id, 'from ' || NEW.task || ' to ' || NEW.children_to
+    FROM task WHERE parent = NEW.task AND state <> 'closed';
+    UPDATE task SET parent = NEW.children_to, step = NEW.id
+    WHERE parent = NEW.task AND state <> 'closed';
+END;
+
+CREATE TRIGGER task_step_event AFTER INSERT ON task_step
+WHEN NEW.action <> 'park'
+BEGIN
+    INSERT INTO event (agent, action, task, step)
+    VALUES (
+        NEW.agent,
+        CASE NEW.action WHEN 'take' THEN 'taken' WHEN 'close' THEN 'closed' ELSE 'reopened' END,
+        NEW.task,
+        NEW.id
+    );
+END;
+
+CREATE TRIGGER task_note_event AFTER INSERT ON task_note
+WHEN NEW.handoff IS NULL
+BEGIN
+    INSERT INTO event (agent, action, task, step, note)
+    VALUES (NEW.author, CASE NEW.parking WHEN 1 THEN 'parked' ELSE 'noted' END, NEW.task, NEW.step, NEW.id);
+END;
+
+CREATE TRIGGER task_edit_applies AFTER INSERT ON task_edit
+BEGIN
+    INSERT INTO event (agent, action, task, detail)
+    SELECT NEW.agent, 'edited', NEW.task,
+        substr(
+            CASE WHEN t.title IS NOT NEW.title THEN ' | title: "' || t.title || '" -> "' || NEW.title || '"' ELSE '' END
+            || CASE WHEN t.why IS NOT NEW.why THEN ' | why: "' || t.why || '" -> "' || NEW.why || '"' ELSE '' END
+            || CASE WHEN t.description IS NOT NEW.description THEN ' | description: '
+                || coalesce('"' || t.description || '"', 'none') || ' -> ' || coalesce('"' || NEW.description || '"', 'none')
+                ELSE '' END
+            || CASE WHEN t.name IS NOT NEW.name THEN ' | name: '
+                || coalesce('"' || t.name || '"', 'none') || ' -> ' || coalesce('"' || NEW.name || '"', 'none')
+                ELSE '' END,
+            4
+        ) || ' | reason: ' || NEW.reason
+    FROM task AS t WHERE t.id = NEW.task;
+    UPDATE task
+    SET title = NEW.title, why = NEW.why, description = NEW.description, name = NEW.name, edit = NEW.id
+    WHERE id = NEW.task;
+END;
+
+CREATE TRIGGER task_handoff_applies AFTER INSERT ON task_handoff
+BEGIN
+    INSERT INTO event (agent, action, task, detail)
+    SELECT NEW.agent, 'handed', NEW.task,
+        'from ' || coalesce(t.holder, 'nobody') || ' to ' || NEW.to_agent || ' | reason: ' || NEW.reason
+    FROM task AS t WHERE t.id = NEW.task;
+    INSERT INTO task_note (task, author, text, parking, handoff)
+    SELECT NEW.task, NEW.agent,
+        'handed from ' || coalesce(t.holder, 'nobody') || ' to ' || NEW.to_agent || ': ' || NEW.reason,
+        1, NEW.id
+    FROM task AS t WHERE t.id = NEW.task;
+    UPDATE task SET state = 'parked', holder = NEW.to_agent, handoff = NEW.id WHERE id = NEW.task;
+END;
+
+-- The state of a task moves only with a step or a handing over, and its parent also with a move: the update that
+-- carries the number of the newest move, which is the task's own and leads to the parent it asks for, passes, and
+-- changes nothing else.
+DROP TRIGGER task_state_by_steps;
+
+CREATE TRIGGER task_state_by_steps BEFORE UPDATE ON task
+WHEN OLD.uid LIKE '%-%'
+    AND (
+        NEW.state IS NOT OLD.state
+        OR NEW.holder IS NOT OLD.holder
+        OR NEW.result IS NOT OLD.result
+        OR NEW.close_reason IS NOT OLD.close_reason
+        OR NEW.proof IS NOT OLD.proof
+        OR NEW.parent IS NOT OLD.parent
+        OR NEW.note_floor IS NOT OLD.note_floor
+        OR NEW.step IS NOT OLD.step
+        OR NEW.handoff IS NOT OLD.handoff
+        OR NEW.move IS NOT OLD.move
+    )
+    AND NOT (
+        NEW.step IS NOT OLD.step
+        AND NEW.step = (SELECT max(id) FROM task_step)
+        AND (
+            (SELECT task FROM task_step WHERE id = NEW.step) = OLD.id
+            OR EXISTS (
+                SELECT 1 FROM task_step AS s
+                WHERE s.id = NEW.step
+                    AND s.action = 'close'
+                    AND s.task = OLD.parent
+                    AND s.children_to = NEW.parent
+                    AND OLD.state <> 'closed'
+            )
+        )
+    )
+    AND NOT (
+        NEW.handoff IS NOT OLD.handoff
+        AND NEW.handoff = (SELECT max(id) FROM task_handoff)
+        AND NEW.state = 'parked'
+        AND EXISTS (
+            SELECT 1 FROM task_handoff AS h
+            WHERE h.id = NEW.handoff AND h.task = OLD.id AND h.to_agent = NEW.holder
+        )
+        AND NEW.result IS OLD.result
+        AND NEW.close_reason IS OLD.close_reason
+        AND NEW.proof IS OLD.proof
+        AND NEW.parent IS OLD.parent
+        AND NEW.note_floor IS OLD.note_floor
+        AND NEW.step IS OLD.step
+    )
+    AND NOT (
+        NEW.move IS NOT OLD.move
+        AND NEW.move IS (SELECT max(id) FROM task_move)
+        AND NEW.parent IS NOT OLD.parent
+        AND EXISTS (
+            SELECT 1 FROM task_move AS m
+            WHERE m.id = NEW.move AND m.task = OLD.id AND m.to_parent = NEW.parent
+        )
+        AND NEW.state IS OLD.state
+        AND NEW.holder IS OLD.holder
+        AND NEW.result IS OLD.result
+        AND NEW.close_reason IS OLD.close_reason
+        AND NEW.proof IS OLD.proof
+        AND NEW.note_floor IS OLD.note_floor
+        AND NEW.step IS OLD.step
+        AND NEW.handoff IS OLD.handoff
+    )
+BEGIN
+    SELECT RAISE(ABORT, 'a task changes state only through its steps or a handing over');
+END;
+
+-- The parent of a task is written by a move and by closing its parent with the children going elsewhere, and by
+-- nothing else. This rule is created after the one above so that it answers first, and says the way.
+CREATE TRIGGER task_parent_by_moves BEFORE UPDATE ON task
+WHEN OLD.uid LIKE '%-%'
+    AND NEW.parent IS NOT OLD.parent
+    AND NEW.step IS OLD.step
+    AND NOT (
+        NEW.move IS NOT OLD.move
+        AND NEW.move IS (SELECT max(id) FROM task_move)
+        AND EXISTS (
+            SELECT 1 FROM task_move AS m
+            WHERE m.id = NEW.move AND m.task = OLD.id AND m.to_parent = NEW.parent
+        )
+    )
+BEGIN
+    SELECT RAISE(ABORT, 'a task changes its parent only through kioku move');
+END;
+
+-- A move is made by an agent that exists and is not a worker, of a task that exists, to a parent that exists, with a
+-- reason. Each rule below holds in a case of its own, so that the message always says the same cause.
+CREATE TRIGGER task_move_known_task BEFORE INSERT ON task_move
+WHEN NOT EXISTS (SELECT 1 FROM task WHERE id = NEW.task)
+BEGIN
+    SELECT RAISE(ABORT, 'unknown task');
+END;
+
+CREATE TRIGGER task_move_known_parent BEFORE INSERT ON task_move
+WHEN NOT EXISTS (SELECT 1 FROM task WHERE id = NEW.to_parent)
+BEGIN
+    SELECT RAISE(ABORT, 'unknown parent task');
+END;
+
+CREATE TRIGGER task_move_known_agent BEFORE INSERT ON task_move
+WHEN NOT EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent)
+BEGIN
+    SELECT RAISE(ABORT, 'unknown agent');
+END;
+
+CREATE TRIGGER task_move_not_by_a_worker BEFORE INSERT ON task_move
+WHEN EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent AND kind = 'worker')
+BEGIN
+    SELECT RAISE(ABORT, 'a worker cannot move a task; it leaves a jot instead');
+END;
+
+CREATE TRIGGER task_move_needs_a_reason BEFORE INSERT ON task_move
+WHEN trim(NEW.reason, ' ' || char(9, 10, 11, 12, 13)) = ''
+BEGIN
+    SELECT RAISE(ABORT, 'a reason is required to move a task');
+END;
+
+CREATE TRIGGER task_move_not_itself BEFORE INSERT ON task_move
+WHEN NEW.task = NEW.to_parent
+BEGIN
+    SELECT RAISE(ABORT, 'a task cannot hang from itself');
+END;
+
+CREATE TRIGGER task_move_changes_the_parent BEFORE INSERT ON task_move
+WHEN EXISTS (SELECT 1 FROM task WHERE id = NEW.task AND parent IS NEW.to_parent)
+BEGIN
+    SELECT RAISE(ABORT, 'the task already hangs from that parent');
+END;
+
+CREATE TRIGGER task_move_no_cycle BEFORE INSERT ON task_move
+WHEN NEW.task <> NEW.to_parent
+    AND EXISTS (
+        WITH RECURSIVE inside (id) AS (
+            SELECT t.id FROM task AS t WHERE t.parent = NEW.task
+            UNION
+            SELECT t.id FROM task AS t JOIN inside AS i ON t.parent = i.id
+        )
+        SELECT 1 FROM inside WHERE inside.id = NEW.to_parent
+    )
+BEGIN
+    SELECT RAISE(ABORT, 'the parent hangs from the task, so the move would make a cycle');
+END;
+
+CREATE TRIGGER task_move_not_closed BEFORE INSERT ON task_move
+WHEN EXISTS (SELECT 1 FROM task WHERE id = NEW.task AND state = 'closed')
+BEGIN
+    SELECT RAISE(ABORT, 'a closed task is not moved: kioku reopen');
+END;
+
+CREATE TRIGGER task_move_parent_not_closed BEFORE INSERT ON task_move
+WHEN EXISTS (SELECT 1 FROM task WHERE id = NEW.to_parent AND state = 'closed')
+BEGIN
+    SELECT RAISE(ABORT, 'the parent is closed, and nothing hangs from a closed task');
+END;
+
+CREATE TRIGGER task_move_held_by_other BEFORE INSERT ON task_move
+WHEN EXISTS (SELECT 1 FROM task WHERE id = NEW.task AND state IN ('active', 'parked') AND holder <> NEW.agent)
+    AND EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent AND kind <> 'worker')
+BEGIN
+    SELECT RAISE(ABORT, 'the task is held by ' || (SELECT holder FROM task WHERE id = NEW.task) || '; leave a note instead');
+END;
+
+CREATE TRIGGER task_move_personal_not_mixed BEFORE INSERT ON task_move
+WHEN EXISTS (
+    SELECT 1
+    FROM task AS t JOIN drawer AS d ON d.id = t.drawer
+        JOIN task AS p JOIN drawer AS pd ON pd.id = p.drawer
+    WHERE t.id = NEW.task AND p.id = NEW.to_parent AND (d.class = 'personal') <> (pd.class = 'personal')
+)
+BEGIN
+    SELECT RAISE(ABORT, 'personal tasks are not mixed with the others: a personal task hangs only from a personal task');
+END;
+
+CREATE TRIGGER task_move_personal_needs_permission BEFORE INSERT ON task_move
+WHEN (SELECT d.class FROM task AS t JOIN drawer AS d ON d.id = t.drawer WHERE t.id = NEW.task) = 'personal'
+    AND (SELECT d.class FROM task AS t JOIN drawer AS d ON d.id = t.drawer WHERE t.id = NEW.to_parent) = 'personal'
+    AND EXISTS (SELECT 1 FROM agent WHERE name = NEW.agent AND kind <> 'worker' AND personal = 0)
+BEGIN
+    SELECT RAISE(ABORT, 'only the owner and the agents the owner allowed write in the personal drawer');
+END;
+
+-- The same task is not alive twice under a parent: the same title without capitals or extra spaces.
+CREATE TRIGGER task_move_no_twin BEFORE INSERT ON task_move
+WHEN EXISTS (
+    SELECT 1 FROM task AS me JOIN task AS other ON other.title_key = me.title_key
+    WHERE me.id = NEW.task
+        AND me.state <> 'closed'
+        AND other.id <> me.id
+        AND other.id <> NEW.to_parent
+        AND other.state <> 'closed'
+        AND other.parent = NEW.to_parent
+)
+BEGIN
+    SELECT RAISE(ABORT, 'the same task is already alive: ' || (
+        SELECT other.id FROM task AS me JOIN task AS other ON other.title_key = me.title_key
+        WHERE me.id = NEW.task
+            AND other.id <> me.id
+            AND other.id <> NEW.to_parent
+            AND other.state <> 'closed'
+            AND other.parent = NEW.to_parent
+        ORDER BY other.id LIMIT 1
+    ));
+END;
+
+-- A move that passes writes its three events, one in the task and one in each parent, and is applied to the task.
+CREATE TRIGGER task_move_applies AFTER INSERT ON task_move
+BEGIN
+    INSERT INTO event (agent, action, task, detail)
+    SELECT NEW.agent, 'moved', NEW.task,
+        'from ' || coalesce(t.parent, 'none') || ' to ' || NEW.to_parent || ' | reason: ' || NEW.reason
+    FROM task AS t WHERE t.id = NEW.task;
+    INSERT INTO event (agent, action, task, detail)
+    SELECT NEW.agent, 'child_out', t.parent, NEW.task || ' to ' || NEW.to_parent || ' | reason: ' || NEW.reason
+    FROM task AS t WHERE t.id = NEW.task AND t.parent IS NOT NULL;
+    INSERT INTO event (agent, action, task, detail)
+    SELECT NEW.agent, 'child_in', NEW.to_parent,
+        NEW.task || ' from ' || coalesce(t.parent, 'none') || ' | reason: ' || NEW.reason
+    FROM task AS t WHERE t.id = NEW.task;
+    UPDATE task SET parent = NEW.to_parent, move = NEW.id WHERE id = NEW.task;
+END;
+
+CREATE TRIGGER task_move_keep BEFORE UPDATE ON task_move
+BEGIN
+    SELECT RAISE(ABORT, 'a task move cannot be changed');
+END;
+
+CREATE TRIGGER task_move_keep_delete BEFORE DELETE ON task_move
+BEGIN
+    SELECT RAISE(ABORT, 'a task move cannot be deleted');
+END;
