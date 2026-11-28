@@ -53,7 +53,7 @@ fn a_house_of_the_previous_piece_gets_memories_in_tasks_and_keeps_what_it_held()
     let sandbox = Sandbox::new()?;
     house_with_tasks(&sandbox, "unicode61")?;
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 6\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 7\n"), "{doctor:?}");
     assert_eq!(found(&sandbox, "quartz")?, "home-aaaa");
     assert_eq!(found(&sandbox, "ladder")?, "home-bbbb");
     assert_eq!(found(&sandbox, "roof")?, "home-bbbb");
@@ -98,7 +98,7 @@ fn the_index_of_tasks_follows_the_splitter_of_the_house_it_upgrades() -> TestRes
     let sandbox = Sandbox::new()?;
     house_with_tasks(&sandbox, "trigram")?;
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 6\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 7\n"), "{doctor:?}");
     let sql: String = sandbox.raw()?.query_row(
         "SELECT sql FROM sqlite_schema WHERE name = 'task_fts'",
         [],
