@@ -38,6 +38,8 @@ pub enum Error {
     Storage(String),
     /// Another writer held the database for too long.
     Busy,
+    /// A query ran longer than the ceiling and was stopped.
+    TooSlow,
     /// An unexpected database error.
     Database(rusqlite::Error),
     /// An unexpected file system error.
@@ -67,6 +69,7 @@ impl Error {
             | Self::Database(_)
             | Self::Io(_) => Class::Home,
             Self::HomeExists(_)
+            | Self::TooSlow
             | Self::UnknownAgent(_)
             | Self::NotOwner
             | Self::WorkerSave
@@ -91,6 +94,10 @@ impl fmt::Display for Error {
             Self::Busy => write!(
                 f,
                 "the database is busy; another writer held it for too long, try again"
+            ),
+            Self::TooSlow => write!(
+                f,
+                "a query ran longer than the time allowed and was stopped; do not retry, tell the owner"
             ),
             Self::Database(error) => write!(f, "database error: {error}"),
             Self::Io(error) => write!(f, "file error: {error}"),
@@ -126,9 +133,7 @@ impl From<rusqlite::Error> for Error {
                 Self::Refused(format!("the database refused the change: {error}"))
             }
             Some(ErrorCode::TooBig) => Self::Usage("the text is too long".to_owned()),
-            Some(ErrorCode::OperationInterrupted) => {
-                Self::Storage("a query ran longer than allowed and was stopped".to_owned())
-            }
+            Some(ErrorCode::OperationInterrupted) => Self::TooSlow,
             Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt) => {
                 Self::Storage("the database file is damaged or is not a database".to_owned())
             }
