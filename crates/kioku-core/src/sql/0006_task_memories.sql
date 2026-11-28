@@ -16,7 +16,14 @@ BEGIN
 END;
 
 -- The task of a memory is never changed. The rule that keeps a memory whole leaves this one to its own trigger, so
--- that the message of the refusal does not depend on which trigger runs first.
+-- that the message of the refusal does not depend on which trigger runs first. The rule is made again after this
+-- trigger, so it runs first and its clause about the task is what keeps it quiet.
+CREATE TRIGGER memory_task_keep BEFORE UPDATE ON memory
+WHEN OLD.uid LIKE '%-%' AND NEW.task IS NOT OLD.task
+BEGIN
+    SELECT RAISE(ABORT, 'the task of a memory cannot change');
+END;
+
 DROP TRIGGER memory_keep;
 
 CREATE TRIGGER memory_keep BEFORE UPDATE ON memory
@@ -40,12 +47,6 @@ WHEN OLD.uid LIKE '%-%'
     )
 BEGIN
     SELECT RAISE(ABORT, 'a memory cannot be changed');
-END;
-
-CREATE TRIGGER memory_task_keep BEFORE UPDATE ON memory
-WHEN OLD.uid LIKE '%-%' AND NEW.task IS NOT OLD.task
-BEGIN
-    SELECT RAISE(ABORT, 'the task of a memory cannot change');
 END;
 
 CREATE INDEX memory_task ON memory (task, state) WHERE task IS NOT NULL;
