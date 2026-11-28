@@ -8,6 +8,7 @@ mod health;
 mod jot;
 mod memory_args;
 mod notes;
+mod parsed;
 mod replace;
 mod search;
 mod session;

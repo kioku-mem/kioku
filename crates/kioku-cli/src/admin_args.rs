@@ -1,7 +1,8 @@
 //! Reading the `kioku admin` commands of the command line.
 
-use crate::args::{Command, Parsed};
+use crate::args::Command;
 use crate::failure::Failure;
+use crate::parsed::Parsed;
 use kioku_core::AgentKind;
 use kioku_core::render::escape_line;
 
