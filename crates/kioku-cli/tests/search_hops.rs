@@ -201,7 +201,9 @@ fn a_hop_out_of_sight_is_not_shown() -> TestResult {
     assert!(!seen.stdout.contains("see also"), "{seen:?}");
     let owner = run(&sandbox, "ana", &["search", "--drawer", "docs", "docword"])?;
     assert!(
-        owner.stdout.contains("  see also #1: Home note\n"),
+        owner
+            .stdout
+            .contains("  see also #1 (drawer home): Home note\n"),
         "{owner:?}"
     );
     Ok(())

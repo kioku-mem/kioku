@@ -151,7 +151,7 @@ fn who_has_the_permission_writes_in_the_personal_drawer_by_every_way() -> TestRe
 }
 
 // a common memory joined to a personal one shows nothing of the personal one in a search that does not ask for it,
-// and the personal search shows the common one.
+// and the personal search shows the common one, saying in which drawer it is.
 #[test]
 fn what_is_one_hop_from_a_common_memory_never_brings_the_personal_drawer() -> TestResult {
     let sandbox = ready()?;
@@ -179,7 +179,9 @@ fn what_is_one_hop_from_a_common_memory_never_brings_the_personal_drawer() -> Te
         .run()?;
     assert_eq!(numbers(&personal), [1], "{personal:?}");
     assert!(
-        personal.stdout.contains("see also #2: Common pi note"),
+        personal
+            .stdout
+            .contains("see also #2 (drawer home): Common pi note"),
         "{personal:?}"
     );
     Ok(())

@@ -1,5 +1,6 @@
 //! The `kioku admin` commands: opening a house, the list of agents and the list of drawers.
 
+use crate::admin_relocate;
 use crate::args::Command;
 use crate::failure::Failure;
 use crate::session::{current_dir, declared_agent, open_store};
@@ -7,7 +8,7 @@ use kioku_core::render::escape_line;
 use kioku_core::{AgentInfo, AgentKind, DrawerInfo, Language, Store, Tokenizer, home};
 use std::io::Write;
 
-fn say(out: &mut dyn Write, text: &str) -> Result<(), Failure> {
+pub(crate) fn say(out: &mut dyn Write, text: &str) -> Result<(), Failure> {
     out.write_all(text.as_bytes())
         .and_then(|()| out.flush())
         .map_err(|error| Failure::refused(format!("cannot write the output: {error}")))
@@ -202,5 +203,10 @@ pub fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure> {
     let caller = declared_agent()?;
     let (_, mut store) = open_store()?;
     store.require_owner(caller.as_deref())?;
-    owned(command, &mut store, out)
+    match command {
+        Command::Relocate(relocation) => {
+            admin_relocate::run(relocation, caller.as_deref(), &mut store, out)
+        }
+        _ => owned(command, &mut store, out),
+    }
 }

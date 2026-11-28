@@ -2,6 +2,7 @@
 
 mod admin;
 mod admin_args;
+mod admin_relocate;
 mod args;
 mod brief;
 mod describe;

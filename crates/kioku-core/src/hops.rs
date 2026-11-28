@@ -27,15 +27,23 @@ pub struct Hop {
     pub id: i64,
     /// Its title, as written.
     pub title: String,
+    /// Its drawer, when a "see also" leads to a memory of another drawer than the one found.
+    pub drawer: Option<String>,
 }
 
 fn visible(agent: &AgentInfo, drawer: &str) -> bool {
     agent.drawers.is_empty() || agent.drawers.iter().any(|tied| tied == drawer)
 }
 
-/// The memories a hop away from `id` that `agent` may be shown. The personal drawer is shown only when the memory
-/// itself is in it, so a common memory never leads to a personal one.
-fn hops_of(conn: &Connection, agent: &AgentInfo, id: i64, personal_ok: bool) -> Result<Vec<Hop>> {
+/// The memories a hop away from `id`, which lives in `home`, that `agent` may be shown. The personal drawer is shown
+/// only when the memory itself is in it, so a common memory never leads to a personal one.
+fn hops_of(
+    conn: &Connection,
+    agent: &AgentInfo,
+    id: i64,
+    home: &str,
+    personal_ok: bool,
+) -> Result<Vec<Hop>> {
     let mut found = Vec::new();
     for (kind, sql) in [
         (
@@ -63,10 +71,12 @@ fn hops_of(conn: &Connection, agent: &AgentInfo, id: i64, personal_ok: bool) -> 
             .collect::<std::result::Result<Vec<(i64, String, String, String)>, _>>()?;
         for (other, title, drawer, class) in rows {
             if visible(agent, &drawer) && (personal_ok || class != "personal") {
+                let elsewhere = kind == HopKind::SeeAlso && drawer != home;
                 found.push(Hop {
                     kind,
                     id: other,
                     title,
+                    drawer: elsewhere.then_some(drawer),
                 });
             }
         }
@@ -78,7 +88,7 @@ fn hops_of(conn: &Connection, agent: &AgentInfo, id: i64, personal_ok: bool) -> 
 pub(crate) fn attach(conn: &Connection, agent: &AgentInfo, hits: &mut [Hit]) -> Result<()> {
     for hit in hits {
         let personal_ok = chain::class_of(conn, &hit.drawer)? == "personal";
-        let mut all = hops_of(conn, agent, hit.id, personal_ok)?;
+        let mut all = hops_of(conn, agent, hit.id, &hit.drawer, personal_ok)?;
         hit.more_hops = all.len().saturating_sub(MAX_HOPS);
         all.truncate(MAX_HOPS);
         hit.hops = all;

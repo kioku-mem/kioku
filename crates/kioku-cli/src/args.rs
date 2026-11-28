@@ -1,6 +1,7 @@
 //! Reading the command line into a command.
 
 use crate::admin_args;
+use crate::admin_relocate::Relocation;
 use crate::brief;
 use crate::duplicates;
 use crate::failure::Failure;
@@ -60,6 +61,8 @@ pub enum Command {
     FolderRemove { drawer: String, path: String },
     /// List the extra folders of the drawers or of one.
     FolderList { drawer: Option<String> },
+    /// Relocate trees of tasks to other drawers, undo a relocation, or list them.
+    Relocate(Relocation),
     /// Report the settings of the connection.
     Doctor,
     /// Save a loose memory.

@@ -13,7 +13,7 @@ pub struct TaskEvent {
     /// Who.
     pub agent: String,
     /// What: `opened`, `taken`, `parked`, `noted`, `closed`, `reopened`, `moved`, `edited`, `handed`, `stuck`,
-    /// `unstuck`, `child_out`, `child_in`, `after_added` or `after_dropped`.
+    /// `unstuck`, `child_out`, `child_in`, `after_added`, `after_dropped` or `relocated`.
     pub action: String,
     /// What it carried: a note, a result with its reason and proof, a reason, or where a task went.
     pub detail: String,
@@ -52,7 +52,7 @@ fn event_detail(
         "taken" => reason.unwrap_or_default(),
         "reopened" => format!("reason: {}", reason.unwrap_or_default()),
         "opened" | "edited" | "handed" | "stuck" | "child_out" | "child_in" | "after_added"
-        | "after_dropped" => detail.unwrap_or_default(),
+        | "after_dropped" | "relocated" => detail.unwrap_or_default(),
         "moved" => {
             let mut text = detail.unwrap_or_default();
             if let Some(reason) = reason {

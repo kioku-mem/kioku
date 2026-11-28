@@ -1,5 +1,6 @@
 //! Reading the `kioku admin` commands of the command line.
 
+use crate::admin_relocate::Relocation;
 use crate::args::Command;
 use crate::failure::Failure;
 use crate::parsed::Parsed;
@@ -48,11 +49,42 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
                 alias: alias.clone(),
             })
         }
+        (Some("relocate"), _) => relocate(parsed),
         (Some("search"), Some("tokenizer")) => tokenizer(parsed),
         (Some("language"), _) => language(parsed),
         _ => Err(Failure::usage(
-            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | search tokenizer | language",
+            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | search tokenizer | language",
         )),
+    }
+}
+
+fn relocate(parsed: &Parsed) -> Result<Command, Failure> {
+    const USAGE: &str =
+        "usage: kioku admin relocate [<task> --to <drawer> [--yes] | --undo <number> [--yes]]";
+    parsed.allow(&["to", "undo", "yes"], "admin relocate")?;
+    let words = parsed.words.get(2..).unwrap_or_default();
+    let yes = parsed.flag("yes");
+    if let Some(text) = parsed.one("undo")? {
+        if !words.is_empty() || parsed.one("to")?.is_some() {
+            return Err(Failure::usage(format!(
+                "--undo goes alone: leave out the task and --to; {USAGE}"
+            )));
+        }
+        let number = text.parse::<i64>().ok().filter(|n| *n >= 1).ok_or_else(|| {
+            Failure::usage(
+                "--undo takes the number of a relocation, like 3; list them with `kioku admin relocate`",
+            )
+        })?;
+        return Ok(Command::Relocate(Relocation::Undo { number, yes }));
+    }
+    match words {
+        [] if !yes && parsed.one("to")?.is_none() => Ok(Command::Relocate(Relocation::List)),
+        [task] => Ok(Command::Relocate(Relocation::Tree {
+            task: task.clone(),
+            to: parsed.required("to")?,
+            yes,
+        })),
+        _ => Err(Failure::usage(USAGE)),
     }
 }
 
