@@ -47,23 +47,23 @@ quoted, with control characters escaped.
 | `kioku admin drawer alias <drawer> <alias>` | Gives a drawer another name. |
 | `kioku admin drawer list` | Lists the drawers. |
 | `kioku admin doctor` | Prints the settings of the connection and the result of the health checks. |
-| `kioku save [--drawer <id>] --kind <task\|lesson\|knowledge\|decision> [--origin engram:<number>] <title> <body>` | Saves a loose memory. A body of `-` is read from the standard input. |
+| `kioku save [--drawer <id> \| --task <task>] --kind <task\|lesson\|knowledge\|decision> [--origin engram:<number>] <title> <body>` | Saves a memory, loose or in a task. A body of `-` is read from the standard input. |
 | `kioku show <number>` | Shows a memory, what it replaced or what replaced it, where it came from and what it is linked to. |
 | `kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>` | Replaces one or more memories with a new one. |
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
 | `kioku link <number> <number>` | Joins two current memories with "see also". |
 | `kioku history <number>` | Lists the replacements around a memory, with who, when and why. |
-| `kioku search [--drawer <id> \| --all] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots that match apart from them. |
-| `kioku jot [--drawer <id>] [--] <text>` | Leaves a jot: a note that is not a memory. A text of `-` is read from the input. |
+| `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots and the tasks that match apart from them. |
+| `kioku jot [--drawer <id> \| --task <task>] [--] <text>` | Leaves a jot: a note that is not a memory. A text of `-` is read from the input. |
 | `kioku health` | Says in one line whether the memory works. |
 | `kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] --why <why> [--] <title>` | Opens a task. |
-| `kioku take <task>` | Takes a task: it is active and the caller holds it. |
+| `kioku take <task>` | Takes a task: it is active and the caller holds it. Shows its note, its decisions and its newest memories. |
 | `kioku park <task> --note <note>` | Parks the task the caller holds, with the note that says where it stands. |
 | `kioku note <task> <text>` | Leaves a signed note on a task, also on the task of another agent. |
 | `kioku close <task> --done --proof <proof> --reason <why>` | Closes a task as done, or with `--abandoned` and no proof. |
 | `kioku reopen <task> --reason <why>` | Reopens a closed task. |
 | `kioku list [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>]` | Lists the live tasks of a drawer. |
-| `kioku show <task>`, `kioku history <task>` | Say what a task is now and everything that happened to it. |
+| `kioku show <task> [--all]`, `kioku history <task>` | Say what a task is now, with its children, memories and jots, and everything that happened to it. |
 | `kioku admin search tokenizer [unicode61\|trigram]` | Says or changes how the search index cuts text into pieces. |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
@@ -157,6 +157,15 @@ In every command `--` ends the options: what comes after it is text, even when i
 - Under each memory come the memories one hop away, at most five: the one that replaced it and the ones it is
   linked to. A line counts the rest and says how to see them. A hop the agent cannot see is neither shown nor
   counted.
+- `--task <task>` looks only in the memories and the unverified jots of that task, from any folder, and finds no
+  tasks. A search by origin (`engram:<number>`) with `--task` brings only the memory of that task with that origin.
+  A task that does not exist exits with 1 and names its id. `--drawer` and `--all` with `--task` exit with 2: the
+  task already narrows the search. A search inside a task never hints at the personal drawer.
+- Tasks match too, by their title, their reason and their notes, alive or closed. They come after the memories and
+  the jots, in a block headed `tasks:`, one line each in the form of `kioku list` (a closed one says how it ended,
+  and with `--all` each says its drawer). They are bounded like the memories, count five by default apart from the
+  memories and say how many more there are. A search that finds only tasks does not say `nothing found`. A task just
+  opened and a note just written are found at once, with either splitter.
 - The index follows the memories: saving a memory indexes it in the same transaction. A house made before the
   index existed gets it, built from its memories, the first time the program opens it.
 - The splitter is a setting of the house. `unicode61` is the default: words, with capitals and accents ignored.
@@ -193,6 +202,23 @@ records what its parent left owing.
 - Only the agent who closed a task reopens it, with a reason. Reopening leaves it open and without a holder, and its
   closing and its old parking note stop showing; the history keeps them.
 - Every thing that happens to a task leaves an event.
+- A memory or a jot belongs to a task when it is saved with `--task`. It takes the drawer of its task, wherever the
+  command runs; naming another drawer is refused with the id of the task and its drawer. The answer says
+  `task <id>` where a loose one says `loose`. The database refuses a task that does not exist or lives in another
+  drawer, and any change of the task of a memory or a jot. Replacing a memory leaves the new one in the same task.
+  Adopting copies the task. A task can be saved to after it is closed.
+- `kioku show <task>` tells the live children (`child <id> | <state> | <title>`, with ` | debt` for a debt), then
+  the current memories of the task, newest first. Up to ten come with the start of their body. From eleven an index
+  comes in their place: a line each with the title cut to seventy letters and no body, the ones without an origin
+  first and then the ones with `engram:` by the number of their origin, the highest first, twenty at most and how
+  many more there are. A line says how many memories no longer count and how to see them; with `--all` they come
+  apart, after the current ones, each saying `superseded by #<number>`, twenty at most. A task with nothing current
+  says `none current`. The unverified jots of the task come last, under the heading `unverified jots, not memories`,
+  the newest ten and how many more there are. `--all` with the number of a memory exits with 2.
+- `kioku take <task>` shows, after the line that names the task, the note that parked it or the loose note left
+  after it, then its current decisions (eight at most) and its five newest other current memories, each with the
+  start of its body, and how many more there are. Taking the task that is already held shows its decisions. A take
+  that is refused shows nothing of the inside.
 
 ### Health
 
