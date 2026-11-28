@@ -153,7 +153,7 @@ fn a_memory_is_born_current_with_its_own_date_and_global_id() -> TestResult {
             &format!("{columns}, created_at"),
             "'home', 'lesson', 't', 'b', 'ana', 'yesterday'",
         ),
-        "CHECK constraint failed: created_at",
+        "the date of a memory is set by the database",
     );
     conn.execute_batch(&insert(columns, "'home', 'lesson', 't', 'b', 'ana'"))?;
     let (state, uid, date): (String, String, String) = conn.query_row(
@@ -368,6 +368,6 @@ fn the_house_has_one_owner_and_three_drawers_and_every_table_is_strict() -> Test
         [],
         |r| r.get(0),
     )?;
-    assert_eq!(version, "12");
+    assert_eq!(version, "13");
     Ok(())
 }
