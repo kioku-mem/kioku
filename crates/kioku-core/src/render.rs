@@ -6,6 +6,7 @@ use crate::jot::Jotted;
 use crate::link::Linked;
 use crate::memory::{MemoryView, Saved};
 use crate::relations::History;
+pub use crate::render_hanging::replaced_report;
 use crate::supersede::{Adopted, Replaced};
 use std::fmt::Write;
 
@@ -209,6 +210,7 @@ pub fn memory_card(memory: &MemoryView, viewer: &str) -> String {
     writeln!(out, "title: {}", escape_line(&memory.title)).ok();
     out.push_str("body:\n");
     out.push_str(&quote_body(&memory.body));
+    out.push_str(&crate::render_hanging::from_this(memory));
     out
 }
 

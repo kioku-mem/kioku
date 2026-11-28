@@ -91,6 +91,10 @@ pub struct MemoryView {
     pub valid_today: Option<i64>,
     /// The memories linked to this one with "see also", in order of number.
     pub see_also: Vec<i64>,
+    /// The first tasks pinned to this memory, alive or closed.
+    pub tasks: Vec<crate::task_hanging::HangingTask>,
+    /// How many more tasks are pinned to it than the ones listed.
+    pub more_tasks: usize,
 }
 
 pub(crate) fn check_text(title: &str, body: &str) -> Result<()> {
@@ -233,6 +237,8 @@ impl Store {
                         superseded_by: None,
                         valid_today: None,
                         see_also: Vec::new(),
+                        tasks: Vec::new(),
+                        more_tasks: 0,
                     })
                 },
             )
@@ -245,6 +251,10 @@ impl Store {
                 ))
             })?;
         relations::fill(&self.conn, &info, &mut memory)?;
+        let (tasks, more) =
+            crate::task_hanging::find(&self.conn, &info, &[memory.id], &memory.drawer, false)?;
+        memory.tasks = tasks;
+        memory.more_tasks = more;
         Ok(memory)
     }
 }

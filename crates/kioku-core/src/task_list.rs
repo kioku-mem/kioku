@@ -20,6 +20,8 @@ pub struct ListTasks<'a> {
     pub by: Option<&'a str>,
     /// How many tasks to return at most.
     pub limit: usize,
+    /// Only the tasks that come from a memory that no longer counts.
+    pub old_decision: bool,
 }
 
 /// The tasks a list found.
@@ -38,6 +40,9 @@ const FILTER: &str = "WHERE (?3 IS NOT NULL OR t.drawer IN (SELECT id FROM drawe
      AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = ?1) OR t.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?1)) \
      AND (?2 IS NULL OR t.holder = ?2) \
      AND (CASE WHEN ?4 IS NULL THEN t.state <> 'closed' ELSE t.state = ?4 END)";
+
+/// What `--old-decision` adds to the filter: the task is pinned to a memory that no longer counts.
+const OLD_DECISION: &str = " AND t.decision IN (SELECT id FROM memory WHERE state <> 'current')";
 
 const ORDER: &str = "ORDER BY CASE t.state WHEN 'active' THEN 0 WHEN 'parked' THEN 1 WHEN 'open' THEN 2 ELSE 3 END, \
      CASE WHEN t.state = 'closed' THEN -t.step ELSE 0 END, t.created_at, t.id LIMIT ?5";
@@ -92,9 +97,14 @@ impl Store {
             }
         }
         let limit = i64::try_from(list.limit).unwrap_or(i64::MAX);
+        let filter = if list.old_decision {
+            format!("{FILTER}{OLD_DECISION}")
+        } else {
+            FILTER.to_owned()
+        };
         let mut statement = self
             .conn
-            .prepare(&select_lines(&format!("{FILTER} {ORDER}")))?;
+            .prepare(&select_lines(&format!("{filter} {ORDER}")))?;
         let lines = statement
             .query_map(
                 (&agent.name, list.by, &drawer, list.state, limit),
@@ -102,7 +112,7 @@ impl Store {
             )?
             .collect::<std::result::Result<Vec<_>, _>>()?;
         let total: i64 = self.conn.query_row(
-            &format!("SELECT count(*) FROM task AS t {FILTER}"),
+            &format!("SELECT count(*) FROM task AS t {filter}"),
             (&agent.name, list.by, &drawer, list.state),
             |row| row.get(0),
         )?;

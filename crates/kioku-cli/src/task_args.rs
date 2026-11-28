@@ -63,6 +63,7 @@ pub enum TaskCommand {
         state: Option<&'static str>,
         by: Option<String>,
         limit: usize,
+        old_decision: bool,
     },
     /// Show a task, with the memories that no longer count when `all`.
     Show { task: String, all: bool },
@@ -200,7 +201,15 @@ pub(crate) fn reopen(parsed: &Parsed) -> Result<Command, Failure> {
 pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(
         &[
-            "open", "active", "parked", "closed", "by", "drawer", "all", "limit",
+            "open",
+            "active",
+            "parked",
+            "closed",
+            "by",
+            "drawer",
+            "all",
+            "limit",
+            "old-decision",
         ],
         "list",
     )?;
@@ -227,6 +236,7 @@ pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
         state: states.first().copied(),
         by: parsed.one("by")?,
         limit: parsed.limit(kioku_core::DEFAULT_LIST_LIMIT)?,
+        old_decision: parsed.flag("old-decision"),
     }))
 }
 

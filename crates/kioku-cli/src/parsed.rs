@@ -30,7 +30,7 @@ const WITH_VALUE: [&str; 22] = [
     "missing",
     "decision",
 ];
-const FLAGS: [&str; 15] = [
+const FLAGS: [&str; 16] = [
     "personal",
     "version",
     "all",
@@ -46,6 +46,7 @@ const FLAGS: [&str; 15] = [
     "no-name",
     "clear",
     "no-decision",
+    "old-decision",
 ];
 
 /// The words and options found on the command line.

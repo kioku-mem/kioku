@@ -129,7 +129,12 @@ pub fn list_report(list: &ListTasks<'_>, listed: &Listed) -> String {
         || "every drawer".to_owned(),
         |drawer| format!("drawer {drawer}"),
     );
-    let what = list.state.map_or("alive tasks", |state| match state {
+    let alive = if list.old_decision {
+        "alive tasks from a memory that no longer counts"
+    } else {
+        "alive tasks"
+    };
+    let what = list.state.map_or(alive, |state| match state {
         "open" => "open tasks",
         "active" => "active tasks",
         "parked" => "parked tasks",
