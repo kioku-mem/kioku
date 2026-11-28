@@ -585,7 +585,8 @@ letters, digits, `-` and `_`. The program never guesses it. When it is missing, 
 - The rung is the task the session is on. `kioku take` and `kioku move` fix it: the task taken or moved is the rung
   until another take or move. `park`, `note`, `edit` (but not `edit --for`), `open` and a save with `--task` only touch
   it: they set it when there is none and never move a fixed one. `close`, `reopen`, `stuck`, `pin` and `idle` do not
-  note it. An idea and the parent of the ideas are never a rung. `edit <task> --for <agent>` lets go of the rung of the
+  note it. An idea, the parent of the ideas and an area are never a rung: saving a memory in an area or leaving it a note
+  does not note it, and a session that only touches an area has no rung. `edit <task> --for <agent>` lets go of the rung of the
   session that handed the task over when the rung was that task, and says `rung none | <task> went to <agent>`; the
   rung of another session stays as it was. The rung cannot fail a command: when it cannot be kept, the command goes on
   and prints a `note:` line.
@@ -607,8 +608,14 @@ the file. Any agent and any worker may ask, and the answer is the same for the s
   `  description:`, then `rungs of <mother> | <title>:` with one line for each child of the mother of the rung (all the
   states, the oldest opened first, the rung among them and marked ` <- here`), then the decisions of the line, the
   count of the other current memories of the line and one last line that says how to change the ladder.
-- The work is the highest task above the rung that the caller sees. When the rung is the work, its own children are
-  the steps. A work with no children and no mother has no steps.
+- The work is the highest task above the rung that the caller sees and that is not an area. When the rung is the work,
+  its own children are the steps. A work with no children and no mother has no steps.
+- An area is named, never climbed: when the work hangs from an area that the caller sees, one line
+  `area: <short name> (<id>) | kioku show <id>` comes once, after the work, its why and its description and before the
+  steps, and a work that hangs from no area has no such line. The area is not a mother of steps and nothing known about
+  the area or about another work of the area is a decision of the line. A work moved into an area (`kioku move <task>
+  --to <area>`) is still a work. An area has no ladder: `kioku ladder <area>` is refused (status 1), says that it is
+  an area and not a step and gives the way, `kioku show <area>`; nothing is written.
 - The line of the rung is the rung, every task above it up to the work and every task that hangs from it. A decision
   is a current memory of the kind `decision` of a task of the line (a rejection is saved as one); the field `decision`
   that `kioku show` prints for a task is another thing and counts here only when that memory is already a decision of
