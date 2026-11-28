@@ -6,6 +6,7 @@ mod args;
 mod failure;
 mod health;
 mod jot;
+mod list_drawers;
 mod memory_args;
 mod notes;
 mod parsed;
@@ -75,6 +76,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         }
         Command::Health => health::run(out),
         Command::Task(task) => task_cmds::run(&task, out),
+        Command::ListDrawers => list_drawers::run(out),
         Command::Search {
             drawer,
             all,

@@ -92,6 +92,8 @@ pub enum Command {
         limit: usize,
         words: Vec<String>,
     },
+    /// List the drawers with their alive work.
+    ListDrawers,
     /// Something about a task.
     Task(TaskCommand),
     /// Say or change the splitter of the search index.
@@ -160,6 +162,16 @@ fn search_command(parsed: &Parsed) -> Result<Command, Failure> {
     })
 }
 
+fn drawers_command(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.exactly(0, "list")?;
+    if parsed.options.len() > 1 {
+        return Err(Failure::usage(
+            "--drawers lists every drawer with its work and goes alone: leave out the other options",
+        ));
+    }
+    Ok(Command::ListDrawers)
+}
+
 /// Reads the command line (without the program name) into a command.
 ///
 /// # Errors
@@ -189,6 +201,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("close") => task_args::close(&parsed),
         Some("reopen") => task_args::reopen(&parsed),
         Some("edit") => task_edit_args::edit(&parsed),
+        Some("list") if parsed.flag("drawers") => drawers_command(&parsed),
         Some("list") => task_args::list(&parsed),
         Some(other) => Err(Failure::usage(format!(
             "unknown command '{}'",

@@ -28,7 +28,7 @@ const WITH_VALUE: [&str; 20] = [
     "for",
     "alias",
 ];
-const FLAGS: [&str; 13] = [
+const FLAGS: [&str; 14] = [
     "personal",
     "version",
     "all",
@@ -42,6 +42,7 @@ const FLAGS: [&str; 13] = [
     "parked",
     "closed",
     "no-name",
+    "drawers",
 ];
 
 /// The words and options found on the command line.
