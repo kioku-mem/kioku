@@ -153,6 +153,62 @@ fn a_live_twin_in_the_new_drawer_refuses_the_relocation() -> TestResult {
     Ok(())
 }
 
+// a closed task of the tree does not count as a twin: it goes with the tree even when a live task of the drawer it goes
+// to has its title, and both stay in the new drawer.
+#[test]
+fn a_closed_task_of_the_tree_is_not_stopped_by_a_live_task_with_its_title() -> TestResult {
+    let sandbox = house()?;
+    let fence = open_in(&sandbox, "ana", "app", "Raise the fence")?;
+    let holes = open_child(&sandbox, "ana", &fence, "Dig the holes")?;
+    said(
+        &sandbox,
+        "ana",
+        0,
+        &["close", &holes, "--abandoned", "--reason", "Not needed"],
+    )?;
+    let live = open_in(&sandbox, "ana", "dos", "Dig the holes")?;
+    let dry = owner_says(&sandbox, 0, &["admin", "relocate", &fence, "--to", "dos"])?;
+    assert!(dry.stdout.starts_with("would relocate"), "{dry:?}");
+    owner_says(
+        &sandbox,
+        0,
+        &["admin", "relocate", &fence, "--to", "dos", "--yes"],
+    )?;
+    for id in [&fence, &holes, &live] {
+        let sql = format!("SELECT drawer FROM task WHERE id = '{id}'");
+        assert_eq!(text(&sandbox, &sql)?, "dos", "{id}");
+    }
+    Ok(())
+}
+
+// the same on the way back: undoing a relocation brings back a closed task even when a live task of the drawer it goes
+// back to has its title.
+#[test]
+fn an_undo_brings_back_a_closed_task_even_with_a_live_task_of_its_title() -> TestResult {
+    let sandbox = house()?;
+    let fence = open_in(&sandbox, "ana", "app", "Raise the fence")?;
+    let holes = open_child(&sandbox, "ana", &fence, "Dig the holes")?;
+    said(
+        &sandbox,
+        "ana",
+        0,
+        &["close", &holes, "--abandoned", "--reason", "Not needed"],
+    )?;
+    owner_says(
+        &sandbox,
+        0,
+        &["admin", "relocate", &fence, "--to", "dos", "--yes"],
+    )?;
+    let live = open_in(&sandbox, "ana", "app", "Dig the holes")?;
+    owner_says(&sandbox, 0, &["admin", "relocate", "--undo", "1"])?;
+    owner_says(&sandbox, 0, &["admin", "relocate", "--undo", "1", "--yes"])?;
+    for id in [&fence, &holes, &live] {
+        let sql = format!("SELECT drawer FROM task WHERE id = '{id}'");
+        assert_eq!(text(&sandbox, &sql)?, "app", "{id}");
+    }
+    Ok(())
+}
+
 // a task of the tree that is in progress, or parked, is held by an agent and is not relocated.
 #[test]
 fn a_task_that_an_agent_holds_is_not_relocated() -> TestResult {
