@@ -4,6 +4,8 @@ mod admin;
 mod admin_args;
 mod args;
 mod brief;
+mod common_args;
+mod common_cmds;
 mod describe;
 mod dispute;
 mod failure;
@@ -130,6 +132,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
             &words,
             out,
         ),
+        Command::Common { drawer } => common_cmds::read(drawer.as_deref(), out),
         admin_command => admin::run(&admin_command, out),
     }
 }

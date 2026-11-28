@@ -135,6 +135,25 @@ pub enum Command {
     Tokenizer { value: Option<String> },
     /// Say or change the language of the house.
     Language { value: Option<String> },
+    /// List the areas that have a common mark.
+    CommonList,
+    /// Put a common mark on an area, or take it away.
+    CommonMark {
+        area: String,
+        to: CommonWhere,
+        remove: bool,
+    },
+    /// Say what is common to a drawer.
+    Common { drawer: Option<String> },
+}
+
+/// Where a common mark points.
+#[derive(Debug, Eq, PartialEq)]
+pub enum CommonWhere {
+    /// A folder of the house.
+    Folder(String),
+    /// A drawer.
+    Drawer(String),
 }
 
 fn save_command(parsed: &Parsed) -> Result<Command, Failure> {
@@ -245,6 +264,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
             "missing command; try `kioku --version`, `kioku save`, `kioku show`, `kioku search`, `kioku jot`, `kioku health` or `kioku admin`",
         )),
         Some("admin") => admin_args::admin(&parsed),
+        Some("common") => crate::common_args::read(&parsed),
         Some("save") => save_command(&parsed),
         Some("show") => show_command(&parsed),
         Some("dispute") => crate::dispute::parse(&parsed),

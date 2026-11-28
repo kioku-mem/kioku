@@ -182,6 +182,9 @@ fn owned(command: &Command, store: &mut Store, out: &mut dyn Write) -> Result<()
         }
         Command::Tokenizer { value } => tokenizer(value.as_deref(), store, out),
         Command::Language { value } => language(value.as_deref(), store, out),
+        Command::CommonList | Command::CommonMark { .. } => {
+            crate::common_cmds::admin(command, store, out)
+        }
         _ => {
             for (name, value) in store.settings()? {
                 say(out, &format!("{name} {value}\n"))?;

@@ -19,7 +19,7 @@ pub struct FolderInfo {
 
 /// Where a folder that a person typed falls.
 #[derive(Debug, Eq, PartialEq)]
-enum Given {
+pub(crate) enum Given {
     /// The house itself.
     Root,
     /// A folder below the house, as a clean path relative to it.
@@ -45,7 +45,7 @@ fn relative(rest: &Path, given: &str) -> Result<Given> {
 }
 
 /// Reads a folder typed by a person: relative to the house or absolute.
-fn parse(home: &Path, given: &str) -> Result<Given> {
+pub(crate) fn parse(home: &Path, given: &str) -> Result<Given> {
     if given == "." {
         return Ok(Given::Root);
     }
