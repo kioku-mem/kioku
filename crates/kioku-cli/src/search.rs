@@ -17,17 +17,27 @@ fn origin_asked(words: &[String]) -> Option<String> {
     }
 }
 
+/// Where a search was asked to look: a drawer, every drawer or one task.
+pub struct Place<'a> {
+    /// The drawer asked for.
+    pub drawer: Option<&'a str>,
+    /// Whether every drawer was asked for.
+    pub all: bool,
+    /// The task asked for.
+    pub task: Option<&'a str>,
+}
+
 fn by_origin(
     caller: &str,
     wanted: &str,
-    drawer: Option<&str>,
+    place: &Place<'_>,
     limit: usize,
     out: &mut dyn Write,
 ) -> Result<(), Failure> {
     let home = locate_home()?;
     let store = Store::open(&home)?;
-    let scope = drawer.map_or(Scope::All, Scope::Drawer);
-    let found = store.search_origin(caller, wanted, scope, limit)?;
+    let scope = place.drawer.map_or(Scope::All, Scope::Drawer);
+    let found = store.search_origin(caller, wanted, scope, place.task, limit)?;
     out.write_all(origin_report(&found, wanted, caller).as_bytes())
         .and_then(|()| out.flush())
         .map_err(|error| Failure::refused(format!("cannot write the output: {error}")))
@@ -38,15 +48,15 @@ fn by_origin(
 /// # Errors
 /// Returns the failure of the command.
 pub fn run(
-    drawer: Option<&str>,
-    all: bool,
+    place: &Place<'_>,
     limit: usize,
     words: &[String],
     out: &mut dyn Write,
 ) -> Result<(), Failure> {
+    let (drawer, all) = (place.drawer, place.all);
     let caller = required_agent()?;
     if let Some(wanted) = origin_asked(words) {
-        return by_origin(&caller, &wanted, drawer, limit, out);
+        return by_origin(&caller, &wanted, place, limit, out);
     }
     let typed = search::terms(words);
     let terms = typed.words;
@@ -72,6 +82,7 @@ pub fn run(
         &Search {
             terms: &terms,
             scope,
+            task: place.task,
             limit,
         },
     )?;

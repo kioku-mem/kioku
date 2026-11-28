@@ -19,6 +19,7 @@ fn found(store: &Store, text: &str) -> Result<usize, Box<dyn std::error::Error>>
         &Search {
             terms: &terms,
             scope: Scope::Drawer("home"),
+            task: None,
             limit: 5,
         },
     )?;

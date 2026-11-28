@@ -126,6 +126,7 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
         Searched::Everywhere => {
             format!("search for {quoted} in every drawer except personal and system\n")
         }
+        Searched::Task { id } => format!("search for {quoted} in task {id}\n"),
     };
     if found.hits.is_empty() && found.jots.is_empty() {
         out.push_str("nothing found: try other words");
@@ -164,6 +165,7 @@ pub(crate) fn scope_option(searched: &Searched) -> String {
     match searched {
         Searched::Drawer { id, .. } => format!("--drawer {id}"),
         Searched::Everywhere => "--all".to_owned(),
+        Searched::Task { id } => format!("--task {id}"),
     }
 }
 
@@ -188,6 +190,7 @@ pub fn origin_report(found: &Found, origin: &str, viewer: &str) -> String {
     let place = match &found.searched {
         Searched::Drawer { id, .. } => format!("drawer {id}"),
         Searched::Everywhere => "every drawer except personal and system".to_owned(),
+        Searched::Task { id } => format!("task {id}"),
     };
     if found.hits.is_empty() {
         return format!("nothing found with origin {origin} in {place}\n");

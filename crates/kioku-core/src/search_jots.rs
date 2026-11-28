@@ -28,7 +28,7 @@ macro_rules! matching {
     () => {
         "FROM jot_fts JOIN jot AS j ON j.id = jot_fts.rowid \
          WHERE jot_fts MATCH ?1 AND j.state = 'unverified' \
-         AND (CASE ?2 WHEN 1 THEN j.drawer = ?3 \
+         AND (CASE ?2 WHEN 1 THEN j.drawer = ?3 WHEN 2 THEN j.task = ?3 \
               ELSE j.drawer IN (SELECT id FROM drawer WHERE class NOT IN ('personal', 'system')) END) \
          AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = ?4) \
               OR j.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?4))"
@@ -44,10 +44,7 @@ pub(crate) fn find(
     expression: &str,
     limit: i64,
 ) -> Result<(Vec<JotHit>, usize)> {
-    let (one, drawer) = match searched {
-        Searched::Drawer { id, .. } => (1_i64, id.as_str()),
-        Searched::Everywhere => (0_i64, ""),
-    };
+    let (one, drawer) = searched.bind();
     let mut statement = conn.prepare(concat!(
         "SELECT j.id, j.author, j.created_at, j.drawer, j.job, j.text, j.task ",
         matching!(),

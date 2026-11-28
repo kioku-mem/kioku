@@ -30,6 +30,7 @@ mod render_task_show;
 pub mod search;
 mod search_jots;
 mod search_personal;
+mod search_terms;
 pub mod supersede;
 mod task;
 mod task_close;

@@ -77,9 +77,19 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Search {
             drawer,
             all,
+            task,
             limit,
             words,
-        } => search::run(drawer.as_deref(), all, limit, &words, out),
+        } => search::run(
+            &search::Place {
+                drawer: drawer.as_deref(),
+                all,
+                task: task.as_deref(),
+            },
+            limit,
+            &words,
+            out,
+        ),
         admin_command => admin::run(&admin_command, out),
     }
 }

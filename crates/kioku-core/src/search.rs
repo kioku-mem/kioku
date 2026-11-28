@@ -7,15 +7,14 @@ use crate::error::{Error, Result};
 use crate::hops::{self, Hop};
 use crate::search_jots::{self, JotHit};
 use crate::search_personal;
+use crate::search_terms::expression;
+pub use crate::search_terms::{MAX_TERM_LETTERS, MAX_TERMS, Terms, terms};
+use crate::task;
 
 /// How many memories a search shows when the caller does not say.
 pub const DEFAULT_LIMIT: usize = 5;
 /// The most memories a search may show.
 pub const MAX_LIMIT: usize = 1_000;
-/// The most distinct words one search looks for; the rest are left out.
-pub const MAX_TERMS: usize = 32;
-/// The most letters of one word; the rest of a longer word is left out.
-pub const MAX_TERM_LETTERS: usize = 100;
 /// How many letters of a body are read from the database for a search; the answer shows fewer.
 pub const BODY_LETTERS: usize = 600;
 
@@ -37,6 +36,8 @@ pub struct Search<'a> {
     pub terms: &'a [String],
     /// Where to look.
     pub scope: Scope<'a>,
+    /// The task to look in; when there is one, `scope` is not used.
+    pub task: Option<&'a str>,
     /// How many memories to return at most.
     pub limit: usize,
 }
@@ -53,6 +54,23 @@ pub enum Searched {
     },
     /// Every drawer but the personal one and the internal one.
     Everywhere,
+    /// One task, in whatever drawer it lives.
+    Task {
+        /// The id of the task.
+        id: String,
+    },
+}
+
+impl Searched {
+    /// The two values every query takes for the place searched: 0 and nothing for every drawer, 1 and the id for one
+    /// drawer, 2 and the id for one task.
+    pub(crate) fn bind(&self) -> (i64, &str) {
+        match self {
+            Self::Everywhere => (0, ""),
+            Self::Drawer { id, .. } => (1, id),
+            Self::Task { id } => (2, id),
+        }
+    }
 }
 
 /// A memory found by a search.
@@ -104,59 +122,6 @@ pub struct Found {
     pub personal: usize,
 }
 
-fn is_word_letter(c: char) -> bool {
-    c.is_alphanumeric() || ('\u{300}'..='\u{36f}').contains(&c)
-}
-
-/// The words to look for in what a person typed.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Terms {
-    /// The words, in the order they were typed.
-    pub words: Vec<String>,
-    /// Whether some word, or part of a word, was left out because of the limits.
-    pub cut: bool,
-}
-
-/// The words to look for in what a person typed. A word is a run of letters and digits; everything else
-/// separates words, so the text can never act as the syntax of the index. A word that repeats is left out.
-#[must_use]
-pub fn terms(typed: &[String]) -> Terms {
-    let mut words: Vec<String> = Vec::new();
-    let mut cut = false;
-    for text in typed {
-        for piece in text.split(|c| !is_word_letter(c)) {
-            if !piece.chars().any(char::is_alphanumeric) {
-                continue;
-            }
-            cut |= piece.chars().nth(MAX_TERM_LETTERS).is_some();
-            let word: String = piece
-                .chars()
-                .take(MAX_TERM_LETTERS)
-                .collect::<String>()
-                .to_lowercase();
-            if words.contains(&word) {
-                continue;
-            }
-            if words.len() < MAX_TERMS {
-                words.push(word);
-            } else {
-                cut = true;
-            }
-        }
-    }
-    Terms { words, cut }
-}
-
-/// The expression the index understands for these words: each word is a quoted string and they are joined with
-/// OR. The words hold only letters and digits, so nothing in them can be taken for syntax.
-fn expression(words: &[String]) -> String {
-    words
-        .iter()
-        .map(|word| format!("\"{word}\""))
-        .collect::<Vec<_>>()
-        .join(" OR ")
-}
-
 /// Reads a search hit from a row of ten columns: number, type, drawer, owner, state, date, title, the start of
 /// the body, whether the body goes on, and the task.
 pub(crate) fn hit_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Hit> {
@@ -185,7 +150,7 @@ macro_rules! matching {
     () => {
         "FROM memory_fts JOIN memory AS m ON m.id = memory_fts.rowid \
          WHERE memory_fts MATCH ?1 \
-         AND (CASE ?2 WHEN 1 THEN m.drawer = ?3 \
+         AND (CASE ?2 WHEN 1 THEN m.drawer = ?3 WHEN 2 THEN m.task = ?3 \
               ELSE m.drawer IN (SELECT id FROM drawer WHERE class NOT IN ('personal', 'system')) END) \
          AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = ?4) \
               OR m.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?4))"
@@ -193,7 +158,16 @@ macro_rules! matching {
 }
 
 impl Store {
-    pub(crate) fn search_target(&self, agent: &AgentInfo, scope: Scope<'_>) -> Result<Searched> {
+    pub(crate) fn search_target(
+        &self,
+        agent: &AgentInfo,
+        scope: Scope<'_>,
+        task: Option<&str>,
+    ) -> Result<Searched> {
+        if let Some(token) = task {
+            let row = task::find(&self.conn, agent, token)?;
+            return Ok(Searched::Task { id: row.id });
+        }
         match scope {
             Scope::All => Ok(Searched::Everywhere),
             Scope::Drawer(token) => {
@@ -239,11 +213,8 @@ impl Store {
     /// Returns an error when the caller is not registered or the drawer cannot be used.
     pub fn search(&self, caller: &str, request: &Search<'_>) -> Result<Found> {
         let agent = self.agent(caller)?;
-        let searched = self.search_target(&agent, request.scope)?;
-        let (one, drawer_id) = match &searched {
-            Searched::Drawer { id, .. } => (1_i64, id.as_str()),
-            Searched::Everywhere => (0_i64, ""),
-        };
+        let searched = self.search_target(&agent, request.scope, request.task)?;
+        let (one, drawer_id) = searched.bind();
         let expression = expression(request.terms);
         let limit = i64::try_from(request.limit).unwrap_or(i64::MAX);
         let letters = i64::try_from(BODY_LETTERS).unwrap_or(i64::MAX);
@@ -269,11 +240,12 @@ impl Store {
         let more = usize::try_from(total.saturating_sub(shown)).unwrap_or(0);
         let (jots, more_jots) =
             search_jots::find(&self.conn, &agent, &searched, &expression, limit)?;
-        let personal = if hits.is_empty() && jots.is_empty() {
-            search_personal::count(&self.conn, &agent, &searched, &expression)?
-        } else {
-            0
-        };
+        let personal =
+            if hits.is_empty() && jots.is_empty() && !matches!(searched, Searched::Task { .. }) {
+                search_personal::count(&self.conn, &agent, &searched, &expression)?
+            } else {
+                0
+            };
         Ok(Found {
             searched,
             hits,
@@ -282,63 +254,5 @@ impl Store {
             more_jots,
             personal,
         })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn words(typed: &[&str]) -> Vec<String> {
-        terms(
-            &typed
-                .iter()
-                .map(|text| (*text).to_owned())
-                .collect::<Vec<_>>(),
-        )
-        .words
-    }
-
-    #[test]
-    fn a_word_is_a_run_of_letters_and_digits() {
-        assert_eq!(words(&["printer", "Setup"]), ["printer", "setup"]);
-        assert_eq!(
-            words(&["col:printer", "-a_b"]),
-            ["col", "printer", "a", "b"]
-        );
-        assert_eq!(
-            words(&["camion", "d\u{e9}j\u{e0}"]),
-            ["camion", "d\u{e9}j\u{e0}"]
-        );
-    }
-
-    #[test]
-    fn syntax_and_signs_are_never_words() {
-        for typed in [
-            "((", "'", "\"", "*", "^", "-", "", "  ", "\u{1b}", "..", "\\", "%",
-        ] {
-            assert!(words(&[typed]).is_empty(), "{typed:?}");
-        }
-        assert_eq!(words(&["NEAR(a b)"]), ["near", "a", "b"]);
-        assert_eq!(words(&["a\"b"]), ["a", "b"]);
-    }
-
-    #[test]
-    fn repeated_words_count_once_and_there_is_a_ceiling() {
-        assert_eq!(words(&["Cat", "cat", "CAT dog"]), ["cat", "dog"]);
-        let many: Vec<String> = (0..100).map(|n| format!("w{n}")).collect();
-        let limited = terms(&many);
-        assert_eq!(limited.words.len(), MAX_TERMS);
-        assert!(limited.cut);
-        let long = "x".repeat(500);
-        assert_eq!(words(&[&long])[0].chars().count(), MAX_TERM_LETTERS);
-        assert!(terms(&[long]).cut);
-        assert!(!terms(&["short words only".to_owned()]).cut);
-    }
-
-    #[test]
-    fn the_expression_quotes_every_word_and_joins_them_with_or() {
-        let both = words(&["printer", "setup"]);
-        assert_eq!(expression(&both), "\"printer\" OR \"setup\"");
     }
 }

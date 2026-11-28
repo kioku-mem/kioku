@@ -75,6 +75,7 @@ pub enum Command {
     Search {
         drawer: Option<String>,
         all: bool,
+        task: Option<String>,
         limit: usize,
         words: Vec<String>,
     },
@@ -122,9 +123,15 @@ fn show_command(parsed: &Parsed) -> Result<Command, Failure> {
 }
 
 fn search_command(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&["drawer", "all", "limit"], "search")?;
+    parsed.allow(&["drawer", "all", "limit", "task"], "search")?;
     let drawer = parsed.one("drawer")?;
     let all = parsed.flag("all");
+    let task = parsed.one("task")?;
+    if task.is_some() && (all || drawer.is_some()) {
+        return Err(Failure::usage(
+            "--task already narrows the search to one task: leave out --drawer and --all",
+        ));
+    }
     if all && drawer.is_some() {
         return Err(Failure::usage(
             "use --drawer to search one drawer or --all to search every drawer, not both",
@@ -134,6 +141,7 @@ fn search_command(parsed: &Parsed) -> Result<Command, Failure> {
     Ok(Command::Search {
         drawer,
         all,
+        task,
         limit,
         words: parsed.words.get(1..).unwrap_or_default().to_vec(),
     })
