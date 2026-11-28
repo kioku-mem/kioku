@@ -158,6 +158,25 @@ fn health_fails_when_it_cannot_search_or_cannot_write_and_leaves_nothing() -> Te
     Ok(())
 }
 
+// the index of the tasks is part of searching: when it is gone health says it cannot search, in one line, and
+// the probe leaves nothing.
+#[test]
+fn health_fails_when_the_index_of_tasks_is_gone() -> TestResult {
+    let sandbox = ready()?;
+    sandbox.raw()?.execute_batch("DROP TABLE task_fts")?;
+    let reader = sandbox.kioku(&["health"]).agent("wil").run()?;
+    assert_eq!(reader.code, 1, "{reader:?}");
+    assert!(
+        reader.stdout.starts_with("kioku fails | search | "),
+        "{reader:?}"
+    );
+    assert!(one_line(&reader), "{reader:?}");
+    let writer = sandbox.kioku(&["health"]).agent("bo").run()?;
+    assert_eq!(writer.code, 1, "{writer:?}");
+    assert!(one_line(&writer), "{writer:?}");
+    Ok(())
+}
+
 // with no house, or a file that is not a database, the memory does not answer: status 3 and one line.
 #[test]
 fn health_says_when_the_memory_does_not_answer() -> TestResult {

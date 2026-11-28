@@ -13,6 +13,13 @@ const JOT_UNICODE61: &str = "CREATE VIRTUAL TABLE jot_fts USING fts5(text, conte
      content_rowid = 'id', tokenize = 'unicode61 remove_diacritics 2')";
 const JOT_TRIGRAM: &str = "CREATE VIRTUAL TABLE jot_fts USING fts5(text, content = 'jot', \
      content_rowid = 'id', tokenize = 'trigram remove_diacritics 1')";
+const TASK_UNICODE61: &str = "CREATE VIRTUAL TABLE task_fts USING fts5(title, why, notes, task UNINDEXED, \
+     tokenize = 'unicode61 remove_diacritics 2')";
+const TASK_TRIGRAM: &str = "CREATE VIRTUAL TABLE task_fts USING fts5(title, why, notes, task UNINDEXED, \
+     tokenize = 'trigram remove_diacritics 1')";
+const TASK_FILL: &str = "INSERT INTO task_fts (title, why, notes, task) \
+     SELECT t.title, t.why, coalesce((SELECT group_concat(text, char(10)) \
+     FROM (SELECT text FROM task_note WHERE task = t.id ORDER BY id)), ''), t.id FROM task AS t";
 
 /// How the text of a memory is cut into the pieces that are searched.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -60,6 +67,35 @@ impl Tokenizer {
             Self::Unicode61 => JOT_UNICODE61,
             Self::Trigram => JOT_TRIGRAM,
         }
+    }
+
+    fn task_sql(self) -> &'static str {
+        match self {
+            Self::Unicode61 => TASK_UNICODE61,
+            Self::Trigram => TASK_TRIGRAM,
+        }
+    }
+}
+
+fn rebuild_task_index(conn: &Connection, tokenizer: Tokenizer) -> Result<()> {
+    conn.execute_batch("DROP TABLE task_fts")?;
+    conn.execute_batch(tokenizer.task_sql())?;
+    conn.execute_batch(TASK_FILL)?;
+    Ok(())
+}
+
+/// Makes the index of the tasks use the splitter of the house, as `align_jot_index` does for the jots.
+pub(crate) fn align_task_index(conn: &Connection) -> Result<()> {
+    let stored: Option<String> = conn
+        .query_row(
+            "SELECT value FROM meta WHERE key = 'search_tokenizer'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?;
+    match stored.as_deref().and_then(Tokenizer::parse) {
+        Some(Tokenizer::Trigram) => rebuild_task_index(conn, Tokenizer::Trigram),
+        _ => Ok(()),
     }
 }
 
@@ -127,6 +163,7 @@ impl Store {
         tx.execute_batch(tokenizer.create_sql())?;
         tx.execute("INSERT INTO memory_fts (memory_fts) VALUES ('rebuild')", [])?;
         rebuild_jot_index(&tx, tokenizer)?;
+        rebuild_task_index(&tx, tokenizer)?;
         tx.execute(
             "UPDATE meta SET value = ?1 WHERE key = 'search_tokenizer'",
             [tokenizer.as_str()],

@@ -96,6 +96,12 @@ fn search_probe(conn: &Connection, row: Option<i64>) -> std::result::Result<(), 
         |r| r.get::<_, i64>(0),
     )
     .map_err(|error| Fault::Search(cause_of(error)))?;
+    conn.query_row(
+        "SELECT count(*) FROM task_fts WHERE task_fts MATCH ?1",
+        [&expression],
+        |r| r.get::<_, i64>(0),
+    )
+    .map_err(|error| Fault::Search(cause_of(error)))?;
     if row.is_some() && found == 0 {
         return Err(Fault::Search(
             "a memory that was just written was not found by its words".to_owned(),

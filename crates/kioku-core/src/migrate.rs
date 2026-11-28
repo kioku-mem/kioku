@@ -5,16 +5,19 @@ use crate::tokenizer;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 /// The migrations, in order. Migration `n` takes the schema from version `n - 1` to version `n`.
-const MIGRATIONS: [&str; 5] = [
+const MIGRATIONS: [&str; 6] = [
     include_str!("sql/0001_base.sql"),
     include_str!("sql/0002_search.sql"),
     include_str!("sql/0003_supersede.sql"),
     include_str!("sql/0004_jots.sql"),
     include_str!("sql/0005_tasks.sql"),
+    include_str!("sql/0006_task_memories.sql"),
 ];
 
 /// The migration that adds the index of the jots; the splitter of the house is applied to it afterwards.
 const JOT_INDEX_VERSION: i64 = 4;
+/// The migration that adds the index of the tasks; the splitter of the house is applied to it afterwards.
+const TASK_INDEX_VERSION: i64 = 6;
 
 /// The newest schema version this program knows.
 #[must_use]
@@ -78,6 +81,9 @@ pub fn upgrade(conn: &mut Connection) -> Result<()> {
         tx.execute_batch(sql)?;
         if version == JOT_INDEX_VERSION {
             tokenizer::align_jot_index(&tx)?;
+        }
+        if version == TASK_INDEX_VERSION {
+            tokenizer::align_task_index(&tx)?;
         }
         tx.execute(
             "INSERT INTO meta (key, value) VALUES ('schema_version', ?1) \
