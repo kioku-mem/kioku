@@ -86,3 +86,31 @@ pub fn text(sandbox: &Sandbox, sql: &str) -> Result<String, Box<dyn Error>> {
     let value: Option<String> = sandbox.raw()?.query_row(sql, [], |row| row.get(0))?;
     Ok(value.unwrap_or_else(|| "-".to_owned()))
 }
+
+/// Runs the program as `agent`, checks the exit code, and returns what it said.
+pub fn said(
+    sandbox: &Sandbox,
+    agent: &str,
+    code: i32,
+    args: &[&str],
+) -> Result<Out, Box<dyn Error>> {
+    let out = run(sandbox, agent, args)?;
+    assert_eq!(out.code, code, "{args:?}: {out:?}");
+    Ok(out)
+}
+
+/// Every task with its state, holder and parent, and the number of notes and steps: what a refusal must not change.
+pub fn snapshot(sandbox: &Sandbox) -> Result<String, Box<dyn Error>> {
+    text(
+        sandbox,
+        "SELECT (SELECT count(*) FROM task_note) || ' ' || (SELECT count(*) FROM task_step) || ' ' || \
+         coalesce((SELECT group_concat(id || ':' || state || ':' || coalesce(holder, '-') || ':' || coalesce(parent, '-'), ',') \
+         FROM (SELECT * FROM task ORDER BY id)), '')",
+    )
+}
+
+/// Takes a task as `agent` and checks it worked.
+pub fn take(sandbox: &Sandbox, agent: &str, id: &str) -> Result<(), Box<dyn Error>> {
+    said(sandbox, agent, 0, &["take", id])?;
+    Ok(())
+}
