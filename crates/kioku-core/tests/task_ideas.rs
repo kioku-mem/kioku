@@ -191,38 +191,44 @@ fn the_parent_of_the_ideas_is_not_an_idea_for_the_rule_of_one_in_progress() -> T
 #[test]
 fn an_idea_a_task_and_the_parent_of_the_ideas_are_the_same_only_among_their_own() -> TestResult {
     let (_temp, conn) = ready()?;
-    conn.execute_batch(&marked("home-aaaa", "Ideas of home", "ana", 2))?;
+    // the ids are in an order that lets a refusal name the wrong task if the marks are not compared: each task of
+    // work that has the words of an idea or of the parent of the ideas sorts before it
+    conn.execute_batch(&task("home-aaaa", "Ideas of home", "bo"))?;
+    conn.execute_batch(&marked("home-bbbb", "Ideas of home", "ana", 2))?;
+    conn.execute_batch(&task("home-cccc", "a QUIETER fan", "bo"))?;
     conn.execute_batch(
-        "INSERT INTO task (id, drawer, parent, title, why, created_by, idea) VALUES ('home-bbbb', 'home', 'home-aaaa', 'A quieter fan', 'x', 'ana', 1)",
+        "INSERT INTO task (id, drawer, parent, title, why, created_by, idea) VALUES ('home-dddd', 'home', 'home-bbbb', 'A quieter fan', 'x', 'ana', 1)",
     )?;
-    // a task named like the parent, like the idea, and the parent named like a task, are let through
-    conn.execute_batch(&task("home-cccc", "Ideas of home", "bo"))?;
-    conn.execute_batch(&task("home-dddd", "a QUIETER fan", "bo"))?;
     conn.execute_batch(&task("app-aaaa", "Ideas of app", "bo"))?;
     conn.execute_batch(&marked("app-bbbb", "Ideas of app", "ana", 2))?;
     // an idea named like a task is let through too
     conn.execute_batch(
-        "INSERT INTO task (id, drawer, parent, title, why, created_by, idea) VALUES ('home-eeee', 'home', 'home-aaaa', 'MEND   the roof', 'x', 'ana', 1)",
+        "INSERT INTO task (id, drawer, parent, title, why, created_by, idea) VALUES ('home-eeee', 'home', 'home-bbbb', 'MEND   the roof', 'x', 'ana', 1)",
     )?;
     conn.execute_batch(&task("home-ffff", "Mend the roof", "bo"))?;
     // the same idea twice, the same parent twice and the same task twice are refused, naming the one alive
     refused(
         &conn,
-        "INSERT INTO task (id, drawer, parent, title, why, created_by, idea) VALUES ('home-gggg', 'home', 'home-aaaa', 'A  QUIETER fan', 'x', 'bo', 1)",
-        "the same task is already alive: home-bbbb",
+        "INSERT INTO task (id, drawer, parent, title, why, created_by, idea) VALUES ('home-gggg', 'home', 'home-bbbb', 'A  QUIETER fan', 'x', 'bo', 1)",
+        "the same task is already alive: home-dddd",
     );
     refused(
         &conn,
         &marked("home-gggg", "ideas of HOME", "bo", 2),
-        "the same task is already alive: home-aaaa",
+        "the same task is already alive: home-bbbb",
     );
     refused(
         &conn,
         &task("home-gggg", "mend the roof", "bo"),
         "the same task is already alive: home-ffff",
     );
+    refused(
+        &conn,
+        &task("home-gggg", "ideas OF home", "bo"),
+        "the same task is already alive: home-aaaa",
+    );
     // what is closed does not count: a new parent may be made when the old one is closed
-    conn.execute_batch(&abandon("home-aaaa", "ana", "Dropped"))?;
+    conn.execute_batch(&abandon("home-bbbb", "ana", "Dropped"))?;
     conn.execute_batch(&marked("home-gggg", "Ideas of home", "bo", 2))?;
     assert_eq!(scalar(&conn, "SELECT count(*) FROM task")?, "9");
     Ok(())
