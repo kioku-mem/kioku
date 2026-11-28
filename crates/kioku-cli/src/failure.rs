@@ -8,6 +8,9 @@ pub const REFUSED: u8 = 1;
 pub const USAGE: u8 = 2;
 /// Exit status when there is no house or the database does not answer.
 pub const NO_HOME: u8 = 3;
+/// Exit status when the command stopped to ask a question: it is not a refusal, nothing was written, and the
+/// decision is the caller's.
+pub const STOPPED: u8 = 4;
 
 /// A command that did not succeed.
 #[derive(Debug, Eq, PartialEq)]
@@ -68,6 +71,7 @@ impl From<kioku_core::Error> for Failure {
             Class::Refused => REFUSED,
             Class::Usage => USAGE,
             Class::Home => NO_HOME,
+            Class::Stopped => STOPPED,
         };
         Self {
             code,

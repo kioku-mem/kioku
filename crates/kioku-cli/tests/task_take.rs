@@ -20,7 +20,9 @@ fn put(
         sandbox,
         "ana",
         0,
-        &["save", "--task", task, "--kind", kind, "--", title, body],
+        &[
+            "save", "--task", task, "--kind", kind, "--new", "--", title, body,
+        ],
     )?;
     let number = out
         .stdout

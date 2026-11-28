@@ -6,6 +6,7 @@ use crate::drawer;
 use crate::error::{Error, Result};
 use crate::origin;
 use crate::relations::{self, Step};
+use crate::save_door;
 use crate::task_memory;
 use rusqlite::{OptionalExtension, TransactionBehavior};
 
@@ -43,6 +44,8 @@ pub struct NewMemory<'a> {
     /// The task it lives in, as typed, or nothing for a loose memory. A memory in a task takes the drawer of
     /// the task.
     pub task: Option<&'a str>,
+    /// Whether to skip the door of saving into a task: the caller has seen what is alike and saves anyway.
+    pub allow_alike: bool,
 }
 
 /// Where a saved memory fell.
@@ -178,6 +181,18 @@ impl Store {
                     "you already hold {origin} in memory #{held}; read it with `kioku show {held}` or replace it with `kioku supersede {held}`"
                 )));
             }
+        }
+        if let (Some(task), false) = (&task, new.allow_alike) {
+            save_door::check(
+                &tx,
+                &save_door::Draft {
+                    caller,
+                    drawer: &id,
+                    task,
+                    title: new.title,
+                    body: new.body,
+                },
+            )?;
         }
         tx.execute(
             "INSERT INTO memory (drawer, kind, title, body, owner, via, commit_hash, origin, task) \

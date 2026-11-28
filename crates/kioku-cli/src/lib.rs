@@ -35,6 +35,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
             kind,
             origin,
             task,
+            allow_alike,
             title,
             body,
         } => notes::save(
@@ -43,6 +44,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
                 kind: kind.as_deref(),
                 origin: origin.as_deref(),
                 task: task.as_deref(),
+                allow_alike,
                 title: &title,
             },
             body,
@@ -111,6 +113,8 @@ pub fn run(
         Err(failure) => {
             let written = if failure.whole {
                 writeln!(out, "{}", failure.message)
+            } else if failure.code == failure::STOPPED {
+                writeln!(err, "{}", failure.message)
             } else {
                 writeln!(err, "kioku: {}", failure.message)
             };

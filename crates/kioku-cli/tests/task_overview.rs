@@ -21,7 +21,7 @@ fn save(
         agent,
         0,
         &[
-            "save", "--task", task, "--kind", "lesson", "--", title, body,
+            "save", "--task", task, "--kind", "lesson", "--new", "--", title, body,
         ],
     )?;
     let number = out
@@ -260,6 +260,7 @@ fn from_eleven_memories_an_index_with_a_fixed_order_and_cut_titles() -> TestResu
                 &fence,
                 "--kind",
                 "lesson",
+                "--new",
                 "--origin",
                 &format!("engram:{origin}"),
                 "--",

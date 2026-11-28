@@ -9,6 +9,8 @@ use std::path::PathBuf;
 pub enum Class {
     /// The request is understood and refused, with its cause.
     Refused,
+    /// The request is stopped to ask the caller a question; nothing was done and the decision is the caller's.
+    Stopped,
     /// The request is badly written.
     Usage,
     /// There is no house, or the database does not answer.
@@ -54,6 +56,8 @@ pub enum Error {
     Refused(String),
     /// The request is badly written.
     Usage(String),
+    /// The request is stopped to ask a question, with the question and the ways forward.
+    Stopped(String),
 }
 
 impl Error {
@@ -75,6 +79,7 @@ impl Error {
             | Self::WorkerSave
             | Self::Refused(_) => Class::Refused,
             Self::Usage(_) => Class::Usage,
+            Self::Stopped(_) => Class::Stopped,
         }
     }
 }
@@ -110,9 +115,11 @@ impl fmt::Display for Error {
                 f,
                 "a worker does not save memories; leave a note with `kioku jot` and put it in your report instead"
             ),
-            Self::NoHome(why) | Self::Storage(why) | Self::Refused(why) | Self::Usage(why) => {
-                write!(f, "{why}")
-            }
+            Self::NoHome(why)
+            | Self::Storage(why)
+            | Self::Refused(why)
+            | Self::Usage(why)
+            | Self::Stopped(why) => write!(f, "{why}"),
         }
     }
 }

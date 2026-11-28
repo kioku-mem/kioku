@@ -49,6 +49,8 @@ pub struct SaveRequest<'a> {
     pub origin: Option<&'a str>,
     /// The task given, if any.
     pub task: Option<&'a str>,
+    /// Whether the person asked to save even when a memory is alike.
+    pub allow_alike: bool,
     /// The title.
     pub title: &'a str,
 }
@@ -83,6 +85,7 @@ pub fn save(
             commit: place.commit.as_deref(),
             origin: request.origin,
             task: request.task,
+            allow_alike: request.allow_alike,
         },
     )?;
     say(out, &format!("{}\n", saved_line(&saved)))

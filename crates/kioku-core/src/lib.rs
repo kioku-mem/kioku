@@ -29,6 +29,7 @@ mod render_search;
 pub mod render_task;
 mod render_task_edit;
 mod render_task_show;
+mod save_door;
 pub mod search;
 mod search_jots;
 mod search_personal;
