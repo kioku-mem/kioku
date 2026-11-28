@@ -238,6 +238,123 @@ fn every_drawer_names_the_drawer_of_each_line_and_leaves_the_personal_one_out() 
     Ok(())
 }
 
+// a task that was parked twice shows the note of the second parking, not the first one.
+#[test]
+fn a_task_parked_twice_shows_the_note_of_the_last_parking() -> TestResult {
+    let (sandbox, _) = ready()?;
+    let id = parked(&sandbox, "ana", "Oil the hinges", "First: waiting for oil")?;
+    take(&sandbox, "ana", &id)?;
+    said(
+        &sandbox,
+        "ana",
+        0,
+        &["park", &id, "--note", "Second: oil has come"],
+    )?;
+    let out = brief(&sandbox, "bo", &[])?;
+    assert_eq!(
+        section(&out, "parked, with where it was left:"),
+        [format!(
+            "  {id} | Oil the hinges | left: Second: oil has come"
+        )]
+    );
+    assert!(!out.stdout.contains("First:"), "{out:?}");
+    Ok(())
+}
+
+// the brief of one drawer, named or entered from its folder, shows the work of that drawer and counts nothing of the
+// others: not the home drawer, not the personal drawer.
+#[test]
+fn the_brief_of_a_drawer_leaves_out_and_does_not_count_the_work_of_the_others() -> TestResult {
+    let (sandbox, app) = ready()?;
+    agents(&sandbox, &["c1", "c2", "c3"])?;
+    let in_app = |agent: &str, title: &str| -> Result<String, Box<dyn std::error::Error>> {
+        let made = said(
+            &sandbox,
+            agent,
+            0,
+            &[
+                "open",
+                "--drawer",
+                "app",
+                "--why",
+                "Because it is needed",
+                "--",
+                title,
+            ],
+        )?;
+        Ok(tasks::opened_id(&made))
+    };
+    let shed = in_app("bo", "Wire the shed")?;
+    take(&sandbox, "bo", &shed)?;
+    let door = in_app("c1", "Paint the door")?;
+    take(&sandbox, "c1", &door)?;
+    said(
+        &sandbox,
+        "c1",
+        0,
+        &["park", &door, "--note", "Waiting for paint"],
+    )?;
+    let pump = in_app("ana", "Mount the pump")?;
+    active(&sandbox, "c2", "Sweep the yard")?;
+    parked(&sandbox, "c3", "Mend the fence", "Waiting for planks")?;
+    for title in ["Buy a ladder", "Order cement bags", "Hire a plumber"] {
+        open(&sandbox, "ana", title)?;
+    }
+    let secret = said(
+        &sandbox,
+        "kai",
+        0,
+        &[
+            "open",
+            "--drawer",
+            "personal",
+            "--why",
+            "Because it is needed",
+            "--",
+            "Pay the secret tax",
+        ],
+    )?;
+    take(&sandbox, "kai", &tasks::opened_id(&secret))?;
+    for title in ["Book the secret doctor", "Renew the secret pass"] {
+        said(
+            &sandbox,
+            "kai",
+            0,
+            &[
+                "open",
+                "--drawer",
+                "personal",
+                "--why",
+                "Because it is needed",
+                "--",
+                title,
+            ],
+        )?;
+    }
+    let named = brief(&sandbox, "ana", &["--drawer", "app"])?;
+    let entered = brief_help::brief_in(&sandbox, "ana", &app, &[])?;
+    for out in [&named, &entered] {
+        assert_eq!(out.code, 0, "{out:?}");
+        let active = section(out, "active:");
+        assert!(active.len() == 1 && active[0].contains(&shed), "{out:?}");
+        let left = section(out, "parked, with where it was left:");
+        assert!(
+            left.len() == 1 && left[0].contains(&door) && left[0].contains("Waiting for paint"),
+            "{out:?}"
+        );
+        let open_rows = section(out, "open:");
+        assert!(
+            open_rows.len() == 1 && open_rows[0].contains(&pump),
+            "{out:?}"
+        );
+        for stranger in ["yard", "fence", "ladder", "cement", "plumber", "secret"] {
+            assert!(!out.stdout.contains(stranger), "{stranger}: {out:?}");
+        }
+        assert!(!out.stdout.contains(" more "), "{out:?}");
+    }
+    Ok(())
+}
+
 // a title or a note that is too long to fit gives way, and the day, who holds the task and the note stay.
 #[test]
 fn a_long_title_gives_way_before_the_day_the_holder_and_the_note() -> TestResult {
