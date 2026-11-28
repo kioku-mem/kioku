@@ -3,6 +3,7 @@
 mod admin;
 mod admin_args;
 mod args;
+mod brief;
 mod describe;
 mod failure;
 mod hash_hint;
@@ -103,6 +104,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
             jot::run(drawer.as_deref(), task.as_deref(), text, input, out)
         }
         Command::Health => health::run(out),
+        Command::Brief { drawer, all } => brief::run(drawer.as_deref(), all, out),
         Command::Task(task) => task_cmds::run(&task, out),
         Command::ListDrawers => list_drawers::run(out),
         Command::Describe { drawer, text } => describe::run(drawer.as_deref(), text, input, out),

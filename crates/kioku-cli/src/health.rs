@@ -7,17 +7,17 @@ use kioku_core::render::escape_line;
 use kioku_core::{Health, Store, Verdict};
 use std::io::Write;
 
-fn unreachable(cause: &str) -> Failure {
+pub(crate) fn unreachable(cause: &str) -> Failure {
     Failure::answer(
         NO_HOME,
         format!("kioku unreachable | {}", escape_line(cause)),
     )
 }
 
-fn ok_line(health: &Health) -> String {
+pub(crate) fn ok_line(health: &Health) -> String {
     let read_only = if health.read_only { " | read only" } else { "" };
     format!(
-        "kioku ok{read_only} | memories {} | current {} | jots {}\n",
+        "kioku ok{read_only} | memories {} | current {} | jots {}",
         health.memories, health.current, health.jots
     )
 }
@@ -34,7 +34,7 @@ pub fn run(out: &mut dyn Write) -> Result<(), Failure> {
         .health(&caller)
         .map_err(|error| unreachable(&error.to_string()))?
     {
-        Verdict::Ok(health) => say(out, &ok_line(&health)),
+        Verdict::Ok(health) => say(out, &format!("{}\n", ok_line(&health))),
         Verdict::Fails(fault) => Err(Failure::answer(
             REFUSED,
             format!("kioku fails | {} | {}", fault.step(), fault.cause()),
