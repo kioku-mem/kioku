@@ -36,11 +36,10 @@ const WORK: &str = "FROM task AS t WHERE t.idea = 0 AND t.state = ?3 \
      AND (?2 IS NULL OR t.drawer = ?2) \
      AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = ?1) OR t.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?1))";
 
-/// When the task moved last: its newest event that is not a question, its newest note or its newest memory.
+/// When the task moved last: its newest event that is not a question (a note leaves an event) or its newest memory.
 const MOVED: &str = "max(t.created_at, \
      coalesce((SELECT max(e.at) FROM event AS e WHERE e.task = t.id AND e.action <> 'asked'), t.created_at), \
-     coalesce((SELECT max(m.created_at) FROM memory AS m WHERE m.task = t.id), t.created_at), \
-     coalesce((SELECT max(n.created_at) FROM task_note AS n WHERE n.task = t.id), t.created_at))";
+     coalesce((SELECT max(m.created_at) FROM memory AS m WHERE m.task = t.id), t.created_at))";
 
 /// The note a parked task was left with: the newest one that parked it.
 const LEFT: &str = "(SELECT substr(n.text, 1, 800) FROM task_note AS n WHERE n.task = t.id AND n.parking = 1 \
