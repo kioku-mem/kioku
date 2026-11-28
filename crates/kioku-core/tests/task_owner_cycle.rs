@@ -210,5 +210,17 @@ fn a_task_of_the_owner_is_reopened_by_the_one_who_closed_it() -> TestResult {
         &reopen("home-oaac", "pat", "Again"),
         "the same task is already alive: home-oaad",
     );
+    // the same stop when the closer is not the one who holds it: bo closed it and the owner holds it
+    owner_task(&conn, "home-oaae", "bo")?;
+    let nod = decide(&conn, "home-oaae", "bo", "Fine by him")?;
+    conn.execute_batch(&close_with("home-oaae", "bo", &format!("memory #{nod}")))?;
+    conn.execute_batch(
+        "INSERT INTO task (id, drawer, title, why, created_by, for_owner, state, holder) SELECT 'home-oaaf', drawer, title, why, created_by, 1, 'parked', 'pat' FROM task WHERE id = 'home-oaae'",
+    )?;
+    refused(
+        &conn,
+        &reopen("home-oaae", "bo", "Again"),
+        "the same task is already alive: home-oaaf",
+    );
     Ok(())
 }
