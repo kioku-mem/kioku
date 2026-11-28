@@ -37,6 +37,12 @@ pub enum Command {
     DrawerAlias { drawer: String, alias: String },
     /// List the drawers.
     DrawerList,
+    /// Give a drawer a long name and maybe an alias.
+    DrawerName {
+        drawer: String,
+        name: String,
+        alias: Option<String>,
+    },
     /// Give a drawer a folder besides its root.
     FolderAdd { drawer: String, path: String },
     /// Take a folder away from a drawer.

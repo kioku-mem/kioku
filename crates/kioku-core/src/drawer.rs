@@ -53,6 +53,38 @@ pub(crate) fn by_path(conn: &Connection, path: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
+/// Refuses the personal drawer, which takes neither a long name nor an alias.
+pub(crate) fn refuse_personal(conn: &Connection, id: &str) -> Result<()> {
+    let class: String = conn.query_row("SELECT class FROM drawer WHERE id = ?1", [id], |row| {
+        row.get(0)
+    })?;
+    if class == "personal" {
+        return Err(Error::Refused(
+            "the personal drawer is not named and takes no alias: it is always called personal"
+                .to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+/// Refuses a name that is the id or an alias of a drawer, and says which drawer has it.
+pub(crate) fn refuse_taken(conn: &Connection, name: &str) -> Result<()> {
+    let owner: Option<String> = conn
+        .query_row(
+            "SELECT id FROM drawer WHERE id = ?1 \
+             UNION ALL SELECT drawer FROM drawer_alias WHERE alias = ?1",
+            [name],
+            |row| row.get(0),
+        )
+        .optional()?;
+    match owner {
+        None => Ok(()),
+        Some(owner) => Err(Error::Refused(format!(
+            "the name '{name}' already belongs to the drawer '{owner}'; a drawer name or alias is never shared"
+        ))),
+    }
+}
+
 fn name_in_use(conn: &Connection, name: &str) -> Result<bool> {
     Ok(conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM drawer WHERE id = ?1) OR EXISTS (SELECT 1 FROM drawer_alias WHERE alias = ?1)",
@@ -106,11 +138,8 @@ impl Store {
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let id = resolve(&tx, drawer)?;
-        if name_in_use(&tx, alias)? {
-            return Err(Error::Refused(format!(
-                "the name '{alias}' is already used by a drawer or an alias"
-            )));
-        }
+        refuse_personal(&tx, &id)?;
+        refuse_taken(&tx, alias)?;
         tx.execute(
             "INSERT INTO drawer_alias (alias, drawer) VALUES (?1, ?2)",
             (alias, id),

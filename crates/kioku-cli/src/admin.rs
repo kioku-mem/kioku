@@ -116,6 +116,20 @@ fn owned(command: &Command, store: &mut Store, out: &mut dyn Write) -> Result<()
             }
             Ok(())
         }
+        Command::DrawerName {
+            drawer,
+            name,
+            alias,
+        } => {
+            let named = store.name_drawer(drawer, name, alias.as_deref())?;
+            let mut line = format!("named {} | {}", named.id, escape_line(&named.name));
+            if let Some(alias) = &named.alias {
+                line.push_str(" | alias ");
+                line.push_str(alias);
+            }
+            line.push('\n');
+            say(out, &line)
+        }
         Command::FolderAdd { drawer, path } => {
             let folder = store.add_folder(drawer, path)?;
             say(

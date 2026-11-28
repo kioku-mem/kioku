@@ -34,6 +34,7 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
             Ok(Command::DrawerList)
         }
         (Some("drawer"), Some("add")) => drawer_add(parsed),
+        (Some("drawer"), Some("name")) => drawer_name(parsed),
         (Some("drawer"), Some("folder")) => folder(parsed),
         (Some("drawer"), Some("alias")) => {
             parsed.allow(&[], "admin drawer alias")?;
@@ -49,9 +50,23 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
         }
         (Some("search"), Some("tokenizer")) => tokenizer(parsed),
         _ => Err(Failure::usage(
-            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|list|folder | search tokenizer",
+            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | search tokenizer",
         )),
     }
+}
+
+fn drawer_name(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&["alias"], "admin drawer name")?;
+    let [drawer, name] = parsed.exactly(2, "admin drawer name <drawer> <long name>")? else {
+        return Err(Failure::usage(
+            "usage: kioku admin drawer name <drawer> <long name> [--alias <alias>]",
+        ));
+    };
+    Ok(Command::DrawerName {
+        drawer: drawer.clone(),
+        name: name.clone(),
+        alias: parsed.one("alias")?,
+    })
 }
 
 fn folder(parsed: &Parsed) -> Result<Command, Failure> {
