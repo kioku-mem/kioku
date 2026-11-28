@@ -3,10 +3,10 @@
 
 use crate::agent::AgentInfo;
 use crate::connection::Store;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::task;
 use crate::task_ladder_decisions::{self, LadderDecision};
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 
 /// The most steps of a work that are listed; the rest are counted.
 pub const RUNGS_SHOWN: usize = 60;
@@ -21,11 +21,12 @@ pub(crate) fn seen(alias: &str) -> String {
 }
 
 /// The tasks from `?1` up to the top of what the agent sees, with how far each one is from `?1`. Climbing stops at a
-/// parent the agent does not see, so nothing of it is told.
+/// parent the agent does not see, so nothing of it is told, and below an area: an area is a topic and not a step, so
+/// it is never part of the way up.
 pub(crate) fn climb() -> String {
     format!(
         "up(id, depth) AS (SELECT ?1, 0 UNION ALL \
-         SELECT t.id, up.depth + 1 FROM up JOIN task AS p ON p.id = up.id JOIN task AS t ON t.id = p.parent WHERE {})",
+         SELECT t.id, up.depth + 1 FROM up JOIN task AS p ON p.id = up.id JOIN task AS t ON t.id = p.parent WHERE t.area = 0 AND {})",
         seen("t")
     )
 }
@@ -56,6 +57,8 @@ pub struct Ladder {
     pub why: String,
     /// What the work describes, when it does.
     pub description: Option<String>,
+    /// The short name and the id of the area the work hangs from, when it hangs from one that the caller sees.
+    pub area: Option<(String, String)>,
     /// The id and title of the task whose children are listed, when there is anything to list.
     pub mother: Option<(String, String)>,
     /// The first children of the mother, the oldest first.
@@ -114,6 +117,26 @@ fn above(conn: &Connection, agent: &AgentInfo, rung: &str) -> Result<(Option<Str
     Ok((mother, work))
 }
 
+/// The area that `work` hangs from, as its short name and its id, when the caller sees it.
+fn area_of(conn: &Connection, agent: &AgentInfo, work: &str) -> Result<Option<(String, String)>> {
+    Ok(conn
+        .query_row(
+            &format!(
+                "SELECT p.name, p.id FROM task AS w JOIN task AS p ON p.id = w.parent \
+                 WHERE w.id = ?1 AND p.area = 1 AND {}",
+                seen("p")
+            ),
+            (work, &agent.name),
+            |row| {
+                Ok((
+                    row.get::<_, Option<String>>(0)?.unwrap_or_default(),
+                    row.get(1)?,
+                ))
+            },
+        )
+        .optional()?)
+}
+
 /// The first children of a task that the caller sees, the oldest first, and how many more it has.
 fn children(
     conn: &Connection,
@@ -143,13 +166,21 @@ impl Store {
     /// read in one transaction, and nothing is written.
     ///
     /// # Errors
-    /// Returns an error when the caller is not registered or the task does not exist or is not seen by the caller.
+    /// Returns an error when the caller is not registered, when the task does not exist or is not seen by the caller,
+    /// or when the task is an area, which has no ladder.
     pub fn ladder(&self, caller: &str, token: &str) -> Result<Ladder> {
         let agent = self.agent(caller)?;
         let tx = self.conn.unchecked_transaction()?;
         let row = task::find(&tx, &agent, token)?;
+        if row.area {
+            return Err(Error::Refused(format!(
+                "task {id} is an area and not a step, so it has no ladder; see what hangs from it with `kioku show {id}`",
+                id = row.id
+            )));
+        }
         let (mother, work_id) = above(&tx, &agent, &row.id)?;
         let (work, why, description) = read_task(&tx, &work_id)?;
+        let area = area_of(&tx, &agent, &work_id)?;
         let parent = mother.unwrap_or_else(|| row.id.clone());
         let (rungs, more_rungs) = children(&tx, &agent, &parent)?;
         let apart = if parent == row.id || rungs.iter().any(|listed| listed.id == row.id) {
@@ -173,6 +204,7 @@ impl Store {
             work,
             why,
             description,
+            area,
             mother,
             rungs,
             more_rungs,

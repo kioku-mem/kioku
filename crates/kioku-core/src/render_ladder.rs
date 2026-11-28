@@ -129,6 +129,9 @@ pub fn ladder_report(ladder: &Ladder, given: bool) -> String {
     if let Some(description) = &ladder.description {
         writeln!(out, "  description: {}", quoted(description)).ok();
     }
+    if let Some((name, id)) = &ladder.area {
+        writeln!(out, "area: {} ({id}) | kioku show {id}", quoted(name)).ok();
+    }
     rungs_part(&mut out, ladder);
     decisions_part(&mut out, ladder);
     if ladder.others > 0 {
