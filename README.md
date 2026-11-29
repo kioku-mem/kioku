@@ -1058,8 +1058,9 @@ The server does not invent a session. Without `KIOKU_SESSION` in its environment
 
 ### The command `hook`
 
-The server refuses the command `hook`: when the first word of `args` is `hook`, or is `--` and the second is `hook` (the
-terminal skips a first `--`). Platform hooks are launched by the platform from the `kioku` program, not by an assistant,
+The server refuses the command `hook` (`kioku hook <platform> <event>`, described above): when the first word of `args`
+is `hook`, or is `--` and the second is `hook` (the terminal skips a first `--`). Platform hooks are launched by the
+platform from the `kioku` program, not by an assistant,
 and a hook that runs past its time would leave a thread alive in the server. The refusal is a refusal of the server
 itself, and it runs and writes nothing. The word `hook` anywhere else is a word like any other: `jot hook` and
 `search -- hook` run.
