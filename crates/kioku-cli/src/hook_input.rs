@@ -25,12 +25,26 @@ pub(crate) struct Fields {
     pub(crate) dir: Option<PathBuf>,
     /// The session: 1 to 128 letters, digits, `-` and `_`.
     pub(crate) session: Option<String>,
+    /// The fields of the first level that the moment asked for by name, as they came, and no other.
+    pub(crate) own: Map<String, Value>,
 }
 
-/// Reads the fields of the input, which may not pass `cap` bytes. Whatever is wrong with the input, the answer is the
-/// fields of an empty one.
-pub(crate) fn read_fields(source: &mut dyn Read, cap: usize, names: FieldNames) -> Fields {
-    read_object(source, cap).map_or_else(Fields::default, |object| fields_of(&object, names))
+impl Fields {
+    /// The text of a field of the moment; `None` when it was not there or is not a text.
+    pub(crate) fn own_text(&self, name: &str) -> Option<&str> {
+        self.own.get(name).and_then(Value::as_str)
+    }
+}
+
+/// Reads the fields of the input, which may not pass `cap` bytes, and keeps the fields of the first level named in
+/// `own` besides the folder and the session. Whatever is wrong with the input, the answer is the fields of an empty one.
+pub(crate) fn read_fields(
+    source: &mut dyn Read,
+    cap: usize,
+    names: FieldNames,
+    own: &[&str],
+) -> Fields {
+    read_object(source, cap).map_or_else(Fields::default, |object| fields_of(&object, names, own))
 }
 
 fn read_object(source: &mut dyn Read, cap: usize) -> Option<Map<String, Value>> {
@@ -77,7 +91,7 @@ fn deepest(bytes: &[u8]) -> usize {
     most
 }
 
-fn fields_of(object: &Map<String, Value>, names: FieldNames) -> Fields {
+fn fields_of(object: &Map<String, Value>, names: FieldNames, own: &[&str]) -> Fields {
     let dir = object
         .get(names.dir)
         .and_then(Value::as_str)
@@ -88,7 +102,15 @@ fn fields_of(object: &Map<String, Value>, names: FieldNames) -> Fields {
         .and_then(Value::as_str)
         .filter(|text| is_session(text))
         .map(str::to_owned);
-    Fields { dir, session }
+    let own = own
+        .iter()
+        .filter_map(|name| {
+            object
+                .get(*name)
+                .map(|value| ((*name).to_owned(), value.clone()))
+        })
+        .collect();
+    Fields { dir, session, own }
 }
 
 #[cfg(test)]
@@ -109,7 +131,7 @@ mod tests {
     }
 
     fn read(text: &str, cap: usize, names: FieldNames) -> Fields {
-        read_fields(&mut text.as_bytes(), cap, names)
+        read_fields(&mut text.as_bytes(), cap, names, &[])
     }
 
     // the limit is a parameter: the same good input of 3 MiB counts with a limit of 4 MiB and is an empty one with 1 MiB.
@@ -188,6 +210,29 @@ mod tests {
                 Err(std::io::Error::other("cannot read"))
             }
         }
-        assert_eq!(read_fields(&mut Broken, 100, CLAUDE), Fields::default());
+        assert_eq!(
+            read_fields(&mut Broken, 100, CLAUDE, &[]),
+            Fields::default()
+        );
+    }
+
+    // the fields that a moment asks for come as they were and only those; a broken input gives none of them.
+    #[test]
+    fn the_fields_of_the_moment_are_kept_by_name() {
+        let text = "{\"source\":\"compact\",\"reason\":5,\"other\":\"x\"}";
+        let got = read_fields(
+            &mut text.as_bytes(),
+            1_000_000,
+            CLAUDE,
+            &["source", "reason", "none"],
+        );
+        assert_eq!(got.own_text("source"), Some("compact"));
+        assert_eq!(got.own_text("reason"), None);
+        assert_eq!(got.own.get("reason"), Some(&Value::from(5)));
+        assert!(!got.own.contains_key("other") && !got.own.contains_key("none"));
+        let broken = read_fields(&mut "[1]".as_bytes(), 1_000_000, CLAUDE, &["source"]);
+        assert_eq!(broken, Fields::default());
+        let none = read_fields(&mut text.as_bytes(), 1_000_000, CLAUDE, &[]);
+        assert!(none.own.is_empty());
     }
 }

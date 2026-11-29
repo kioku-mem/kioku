@@ -6,6 +6,7 @@
 use crate::failure::Failure;
 use crate::hook_claude_code;
 use crate::hook_input::{FieldNames, read_fields};
+use crate::hook_own::{Own, Work};
 use crate::session::{Call, within};
 use kioku_core::render::escape_line;
 use serde_json::Value;
@@ -13,7 +14,7 @@ use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::sync::Once;
 use std::sync::mpsc::{RecvTimeoutError, channel};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The environment variable with the seconds a hook may take.
 pub(crate) const DEADLINE_VAR: &str = "KIOKU_HOOK_DEADLINE";
@@ -43,6 +44,8 @@ pub(crate) enum Outcome {
     Failed { code: u8, line: String },
     /// The hook itself failed.
     HookFailed,
+    /// The own work of the moment finished and made this answer.
+    Made(Value),
 }
 
 /// One moment of a platform: the row of its table.
@@ -66,6 +69,8 @@ pub(crate) struct Moment {
     pub(crate) hook_timeout: u64,
     /// Makes the answer of this moment.
     pub(crate) answer: fn(&Moment, &Outcome) -> Value,
+    /// What the moment does itself when running `inner` once is not all of it.
+    pub(crate) own: Option<Own>,
 }
 
 /// One platform: the row of its fields and its table of moments.
@@ -149,7 +154,12 @@ pub(crate) fn serve(
     out: &mut dyn Write,
 ) -> Result<(), Failure> {
     let seconds = deadline_seconds(moment);
-    let outcome = within_deadline(seconds, move || work(table, moment, stage, source));
+    let ends = Instant::now()
+        .checked_add(Duration::from_secs(seconds))
+        .unwrap_or_else(Instant::now);
+    let outcome = within_deadline(seconds, move || {
+        work(table, moment, stage, source, (ends, seconds))
+    });
     write_json(out, &(moment.answer)(moment, &outcome))
 }
 
@@ -159,13 +169,27 @@ fn work(
     moment: &Moment,
     stage: Stage,
     mut source: Box<dyn Read + Send>,
+    (ends, seconds): (Instant, u64),
 ) -> Outcome {
-    let fields = read_fields(&mut source, moment.input_cap, platform.fields);
+    let own = moment.own.as_ref();
+    let names = own.map_or(&[][..], |own| own.fields);
+    let fields = read_fields(&mut source, moment.input_cap, platform.fields, names);
     let call = Call {
-        dir: fields.dir,
-        session: fields.session,
+        dir: fields.dir.clone(),
+        session: fields.session.clone(),
     };
-    classify(&within(call, || stage(moment.inner)))
+    match own {
+        Some(own) => within(call, || {
+            (own.work)(&Work {
+                moment,
+                fields: &fields,
+                stage,
+                ends,
+                seconds,
+            })
+        }),
+        None => classify(&within(call, || stage(moment.inner))),
+    }
 }
 
 /// The command inside, said as the terminal would say it.
@@ -190,7 +214,7 @@ fn classify(done: &Inner) -> Outcome {
 }
 
 /// The first line that the terminal would have written for a failure, with no control character.
-fn first_line(done: &Inner) -> String {
+pub(crate) fn first_line(done: &Inner) -> String {
     let text = if done.err.trim().is_empty() {
         &done.out
     } else {
@@ -293,6 +317,7 @@ mod tests {
         default_deadline: 7,
         hook_timeout: 9,
         answer,
+        own: None,
     };
 
     fn said(text: &str) -> Inner {

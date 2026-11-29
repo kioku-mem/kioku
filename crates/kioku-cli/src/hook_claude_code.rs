@@ -1,8 +1,11 @@
-//! The platform Claude Code: the names of the fields of its input and its table of moments. Today it has one moment,
-//! `session-start`, which puts the opening of the memory in the head of the model when a session begins.
+//! The platform Claude Code: the names of the fields of its input and its table of moments. `session-start` puts the
+//! opening of the memory in the head of the model when a session begins; `session-start-compact` gives back its ladder
+//! and the notes of its session after a compact; `session-end` files the notes of the session away.
 
 use crate::hook::{Moment, Outcome, Platform};
+use crate::hook_compact::{compact_answer, compact_work, end_answer, end_work};
 use crate::hook_input::FieldNames;
+use crate::hook_own::Own;
 use serde_json::{Map, Value};
 
 /// What the model reads when the house does not answer, or when the opening did not arrive in time. It says nothing of
@@ -16,7 +19,7 @@ pub(crate) static PLATFORM: Platform = Platform {
         dir: "cwd",
         session: "session_id",
     },
-    moments: &[SESSION_START],
+    moments: &[SESSION_START, SESSION_START_COMPACT, SESSION_END],
 };
 
 /// When a session begins: the opening of the memory of the folder, as context for the model. The event is the one of
@@ -30,6 +33,41 @@ const SESSION_START: Moment = Moment {
     default_deadline: 20,
     hook_timeout: 30,
     answer: session_start,
+    own: None,
+};
+
+/// After a compact: the ladder and the notes of the session. The event is `SessionStart`, which the hookup limits to
+/// the matcher `compact`; `PostCompact` delivers nothing to the model. The input may be 1 MiB; the hook takes 20 seconds
+/// and Claude Code waits for it 30. It reads the field `source` besides the folder and the session.
+const SESSION_START_COMPACT: Moment = Moment {
+    name: "session-start-compact",
+    event: "SessionStart",
+    inner: &["ladder"],
+    input_cap: 1_048_576,
+    default_deadline: 20,
+    hook_timeout: 30,
+    answer: compact_answer,
+    own: Some(Own {
+        fields: &["source"],
+        work: compact_work,
+    }),
+};
+
+/// When the session ends: the notes of the session are filed away, and nothing is said. The input may be 1 MiB; the
+/// hook takes 3 seconds and the hookup gives Claude Code 5, in the settings and not in a plugin, which cannot raise the
+/// 1.5 seconds that `SessionEnd` has by itself.
+const SESSION_END: Moment = Moment {
+    name: "session-end",
+    event: "SessionEnd",
+    inner: &["session", "close"],
+    input_cap: 1_048_576,
+    default_deadline: 3,
+    hook_timeout: 5,
+    answer: end_answer,
+    own: Some(Own {
+        fields: &[],
+        work: end_work,
+    }),
 };
 
 /// The text the model reads when the opening failed for a reason that is not the house: `how` says it in a few words.
@@ -66,7 +104,7 @@ fn texts(outcome: &Outcome) -> (String, Option<String>) {
                 }
             )),
         ),
-        Outcome::HookFailed => (
+        Outcome::HookFailed | Outcome::Made(_) => (
             without_opening("the hook itself failed"),
             Some("Kioku could not prepare the opening: the hook itself failed".to_owned()),
         ),
@@ -221,6 +259,42 @@ mod tests {
             assert!(text.is_ascii());
             assert!(!text.contains('|') && !text.contains('/') && !text.contains("KIOKU_HOME"));
             assert!(text.contains("owner"));
+        }
+    }
+
+    // the rows of the table: the event, the limit of the input, the deadline and the timeout that the hookup is told, with the
+    // deadline lower than the timeout in each; and the names that exist.
+    #[test]
+    fn the_table_has_the_three_moments_with_their_rows() {
+        let names: Vec<&str> = PLATFORM.moments.iter().map(|moment| moment.name).collect();
+        assert_eq!(
+            names,
+            ["session-start", "session-start-compact", "session-end"]
+        );
+        for (name, event, deadline, timeout) in [
+            ("session-start", "SessionStart", 20, 30),
+            ("session-start-compact", "SessionStart", 20, 30),
+            ("session-end", "SessionEnd", 3, 5),
+        ] {
+            let row = PLATFORM
+                .moments
+                .iter()
+                .find(|moment| moment.name == name)
+                .expect("a row");
+            assert_eq!(row.event, event, "{name}");
+            assert_eq!(row.input_cap, 1_048_576, "{name}");
+            assert_eq!(
+                (row.default_deadline, row.hook_timeout),
+                (deadline, timeout),
+                "{name}"
+            );
+            assert!(row.default_deadline < row.hook_timeout, "{name}");
+        }
+        for name in ["post-compact", "PostCompact", "SessionEnd", "session_end"] {
+            assert!(
+                PLATFORM.moments.iter().all(|moment| moment.name != name),
+                "{name}"
+            );
         }
     }
 }
