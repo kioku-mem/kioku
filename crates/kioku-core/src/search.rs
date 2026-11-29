@@ -11,7 +11,7 @@ use crate::search_jots::{self, JotHit};
 use crate::search_personal;
 use crate::search_tasks;
 use crate::search_terms::expression;
-pub use crate::search_terms::{MAX_TERM_LETTERS, MAX_TERMS, Terms, terms};
+pub use crate::search_terms::{MAX_TERM_LETTERS, MAX_TERMS, PREFIX_LETTERS, Terms, terms};
 use crate::task;
 use crate::task_line::TaskLine;
 
