@@ -255,7 +255,10 @@ In every command `--` ends the options: what comes after it is text, even when i
   - `kioku brief` of the drawer has one line in the section `areas:`, `  common | <name> | <area> | drawer <drawer of the
     area> | <n> memories | kioku show <area> | kioku search looks in it` (`1 memory` in the singular); with several
     common areas it is still one line, `  common | <name> <area> (<n> memories), ... | kioku show <area> | kioku
-    search looks in them`, by name. An area with no memory that counts is not named. The line takes the place of one
+    search looks in them`, by name. It names three areas at most, each with at least eight letters of its name
+    before the dots (or the whole name when it is shorter): when three do not fit in 160 units it names two or
+    one, and the others are counted, `, and <N> more: kioku common --drawer <drawer>`, before the commands at the
+    end, which are never cut. An area with no memory that counts is not named. The line takes the place of one
     of the three own areas, so the opening does not grow: with it two own areas come out and `  and <N> more | kioku
     list --areas` counts the others. A drawer with no own area has the section with only that line. The whole house
     (`--all`), the drawer of the area, a drawer it is not common to and an agent tied away from the area do not get it.
@@ -263,7 +266,8 @@ In every command `--` ends the options: what comes after it is text, even when i
     drawer and their `<n> more` line and before the jots and the tasks, a block: `from the common area <name>
     (<area>, drawer <drawer of the area>):`, the memories as `#<n> | <type> | <owner> | <day> | drawer <drawer of the
     area> | common | <title>` with their body quoted and without the task they hang from, at most three in all, and
-    `<N> more in the common area | kioku show <area>`. The loose memories of the drawer of the area, the jots and the
+    `<N> more in the common area | kioku show <area>` when all that match come from one area, and `<N> more
+    in the common areas | kioku common --drawer <drawer>` when they come from several. The loose memories of the drawer of the area, the jots and the
     personal drawer are not in it, the limit of the search is not spent on it, and a drawer that finds nothing of its
     own but something common does not say `nothing found`.
   - `kioku save --task` is stopped, with status 4 and nothing written, by a current memory of a common area that is as

@@ -69,6 +69,8 @@ pub struct Areas {
     pub crossing_names: Vec<String>,
     /// The areas of other drawers that are common to the drawer and have memories, by short name.
     pub common: Vec<CommonLine>,
+    /// The drawer the brief is of, empty for the whole house.
+    pub drawer: String,
 }
 
 impl Areas {

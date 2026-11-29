@@ -191,3 +191,107 @@ fn outside_a_drawer_the_opening_has_no_common_line() -> Res<()> {
     assert!(common_lines(&text).is_empty(), "{text}");
     Ok(())
 }
+
+const ORDERS: &str = " | kioku show <area> | kioku search looks in them";
+
+/// Common areas of the house with long names, each with a lesson of its own words, common to the drawers under `clients`.
+fn many_areas(w: &World, count: usize) -> Res<Vec<String>> {
+    let s = &w.sandbox;
+    let names = [
+        "Aardvark",
+        "Badger",
+        "Cormorant",
+        "Dormouse",
+        "Egret",
+        "Ferret",
+    ];
+    let words = [
+        "rivers", "lanterns", "carpets", "orchards", "bridges", "kettles",
+    ];
+    let mut ids = Vec::new();
+    for at in 0..count {
+        let name = format!("{} of the long hall", names.get(at).unwrap_or(&"Gull"));
+        let id = area(
+            s,
+            None,
+            &format!("{} matters", words.get(at).unwrap_or(&"x")),
+            &name,
+        )?;
+        let word = words.get(at).unwrap_or(&"x");
+        lesson(
+            s,
+            &id,
+            &format!("Rule of {word}"),
+            &format!("Zebra{at} {word} wombat{at} quokka{at} ocelot{at} mongoose{at}"),
+        )?;
+        owner(s, &["admin", "common", &id, "--folder", "clients"])?;
+        ids.push(id);
+    }
+    Ok(ids)
+}
+
+// three areas that fit are all named whole; more than three name as many as leave room for the orders and for eight
+// letters of each name, count the others with the way to read them, and never cut the orders.
+#[test]
+fn several_common_areas_name_what_fits_and_count_the_rest() -> Res<()> {
+    let w = world()?;
+    let s = &w.sandbox;
+    let ids = many_areas(&w, 6)?;
+    let text = brief(s, "bo", &w.motos)?;
+    let lines = common_lines(&text);
+    assert_eq!(lines.len(), 1, "{text}");
+    let line = &lines[0];
+    assert!(line.encode_utf16().count() <= 160, "{line}");
+    assert!(line.ends_with(ORDERS), "{line}");
+    let named: Vec<&String> = ids.iter().filter(|id| line.contains(id.as_str())).collect();
+    assert!((1..=3).contains(&named.len()), "{line}");
+    assert_eq!(
+        named,
+        ids.iter().take(named.len()).collect::<Vec<_>>(),
+        "by name: {line}"
+    );
+    let rest = format!(
+        ", and {} more: kioku common --drawer motos{ORDERS}",
+        6 - named.len()
+    );
+    assert!(line.ends_with(&rest), "{line}");
+    assert!(
+        line.contains("Aardvark"),
+        "eight letters of the first name stay: {line}"
+    );
+    let four = brief(s, "bo", &w.bikes)?;
+    assert_eq!(
+        common_lines(&four).first().map(String::as_str),
+        Some(line.replace("--drawer motos", "--drawer bikes").as_str())
+    );
+    Ok(())
+}
+
+// the line for three areas whose names are short is the line for two and one more, with no count.
+#[test]
+fn three_short_areas_are_named_whole() -> Res<()> {
+    let w = world()?;
+    let s = &w.sandbox;
+    let mut ids = Vec::new();
+    for (at, (name, word)) in [("Ant", "rivers"), ("Bee", "lanterns"), ("Cat", "carpets")]
+        .into_iter()
+        .enumerate()
+    {
+        let id = area(s, None, &format!("{word} matters"), name)?;
+        lesson(
+            s,
+            &id,
+            &format!("Rule of {word}"),
+            &format!("Zebra{at} {word} wombat{at} quokka{at} ocelot{at} mongoose{at}"),
+        )?;
+        owner(s, &["admin", "common", &id, "--folder", "clients"])?;
+        ids.push(id);
+    }
+    let text = brief(s, "bo", &w.motos)?;
+    let want = format!(
+        "  common | Ant {} (1 memory), Bee {} (1 memory), Cat {} (1 memory){ORDERS}",
+        ids[0], ids[1], ids[2]
+    );
+    assert_eq!(common_lines(&text), [want], "{text}");
+    Ok(())
+}

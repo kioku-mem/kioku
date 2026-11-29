@@ -28,6 +28,10 @@ pub struct CommonFound {
     pub hits: Vec<CommonHit>,
     /// How many more match than are in `hits`.
     pub more: usize,
+    /// How many different areas all the memories that match come from, the ones shown and the others.
+    pub areas: usize,
+    /// The drawer that was searched.
+    pub drawer: String,
 }
 
 const FROM: &str = "FROM memory_fts JOIN memory AS m ON m.id = memory_fts.rowid JOIN reached AS r ON r.id = m.task \
@@ -72,17 +76,25 @@ pub(crate) fn find(
             },
         )?
         .collect::<std::result::Result<Vec<_>, _>>()?;
-    let total: i64 = conn.query_row(
-        &format!("{} SELECT count(*) {FROM}", reached()),
+    let (total, areas): (i64, i64) = conn.query_row(
+        &format!(
+            "{} SELECT count(*), count(DISTINCT r.area) {FROM}",
+            reached()
+        ),
         &[
             (":drawer", id as &dyn rusqlite::ToSql),
             (":caller", &agent.name),
             (":terms", &expression),
         ],
-        |row| row.get(0),
+        |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
     let more = usize::try_from(total)
         .unwrap_or(0)
         .saturating_sub(hits.len());
-    Ok(CommonFound { hits, more })
+    Ok(CommonFound {
+        hits,
+        more,
+        areas: usize::try_from(areas).unwrap_or(0),
+        drawer: id.clone(),
+    })
 }

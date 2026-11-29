@@ -87,6 +87,7 @@ pub(crate) fn read(conn: &Connection, look: Look<'_>) -> Result<Areas> {
         crossing,
         crossing_names,
         common,
+        drawer: drawer.to_owned(),
     })
 }
 

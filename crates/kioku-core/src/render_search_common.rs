@@ -37,7 +37,14 @@ pub(crate) fn write_block(out: &mut String, found: &CommonFound, viewer: &str) {
         hit.title = format!("common | {}", hit.title);
         write_hit(out, &hit, viewer);
     }
-    if found.more > 0 {
+    if found.more > 0 && found.areas > 1 {
+        writeln!(
+            out,
+            "{} more in the common areas | kioku common --drawer {}",
+            found.more, found.drawer
+        )
+        .ok();
+    } else if found.more > 0 {
         writeln!(
             out,
             "{} more in the common area | kioku show {}",

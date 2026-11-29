@@ -51,6 +51,7 @@ mod relocate_checks;
 mod relocate_undo;
 pub mod render;
 pub mod render_brief;
+mod render_brief_common;
 mod render_brief_more;
 pub mod render_common;
 pub mod render_dispute;

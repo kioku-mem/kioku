@@ -305,3 +305,43 @@ fn the_block_goes_before_the_jots_and_the_tasks() -> Res<()> {
     assert!(at("unverified jots") < at("tasks:"), "{text}");
     Ok(())
 }
+
+// when the memories that match come from more than one area, the line that counts the rest sends to the list of the
+// common areas of the drawer that was searched, and not to the first area.
+#[test]
+fn the_more_line_points_to_the_areas_when_the_memories_come_from_several() -> Res<()> {
+    let w = world()?;
+    let (a, _) = roofs(&w)?;
+    let b = area(&w.sandbox, Some(&w.shop), "Bricks and mortar", "Walls")?;
+    lesson(
+        &w.sandbox,
+        &b,
+        "Slate walls",
+        "Slate on a wall needs a membrane behind it",
+    )?;
+    lesson(
+        &w.sandbox,
+        &b,
+        "Slate corners",
+        "Slate corners are cut with a diamond blade",
+    )?;
+    owner(&w.sandbox, &["admin", "common", &b, "--folder", "clients"])?;
+    let text = search(&w, "bo", &w.motos, &["slate"])?;
+    assert_eq!(
+        text.lines().filter(|l| l.contains("| common |")).count(),
+        3,
+        "{text}"
+    );
+    assert!(
+        text.contains("\n1 more in the common areas | kioku common --drawer motos\n"),
+        "{text}"
+    );
+    assert!(!text.contains("more in the common area |"), "{text}");
+    let tied_to_one = search(&w, "bo", &w.bikes, &["slate"])?;
+    assert!(
+        tied_to_one.contains("| kioku common --drawer bikes\n"),
+        "{tied_to_one}"
+    );
+    assert!(text.contains(&a) && text.contains(&b), "{text}");
+    Ok(())
+}
