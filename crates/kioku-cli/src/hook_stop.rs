@@ -30,7 +30,7 @@ pub(crate) fn work(given: &Work<'_>) -> Outcome {
 }
 
 /// The path of the record: a text that is an absolute path, or that begins with `~/` and is resolved with `HOME`.
-fn record_path(value: &Value) -> Option<PathBuf> {
+pub(crate) fn record_path(value: &Value) -> Option<PathBuf> {
     let text = value.as_str()?;
     let path = match text.strip_prefix("~/") {
         Some(rest) => {

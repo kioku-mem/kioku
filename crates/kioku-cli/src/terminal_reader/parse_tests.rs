@@ -300,6 +300,40 @@ mod tests {
         assert!(split("   \n # only a comment").is_empty());
     }
 
+    // a command that follows a pipe says so, also across a line break after the pipe; `||`, `&&`, `;` and a line
+    // break by themselves do not link two commands.
+    #[test]
+    fn a_pipe_links_a_command_to_the_one_before() {
+        let piped = |text: &str| -> Vec<bool> {
+            parse(text, 0)
+                .expect("read")
+                .iter()
+                .map(|c| c.piped)
+                .collect()
+        };
+        assert_eq!(piped("a | b | c"), [false, true, true]);
+        assert_eq!(piped("a |& b"), [false, true]);
+        assert_eq!(piped("a |\n b"), [false, true]);
+        assert_eq!(piped("a | \\\n b"), [false, true]);
+        assert_eq!(piped("a || b"), [false, false]);
+        assert_eq!(piped("a && b | c"), [false, false, true]);
+        assert_eq!(piped("a | b; c"), [false, true, false]);
+        assert_eq!(piped("a | b\nc"), [false, true, false]);
+        assert_eq!(piped("a | b & c"), [false, true, false]);
+        assert_eq!(piped("a ; b"), [false, false]);
+        assert_eq!(piped("a | (b; c)"), [false, true, false]);
+        let inside = parse("echo $(a | b)", 0).expect("read");
+        let nested = inside
+            .first()
+            .and_then(|c| c.words.get(1))
+            .and_then(|w| w.substitutions().next())
+            .expect("a substitution");
+        assert_eq!(
+            nested.iter().map(|c| c.piped).collect::<Vec<_>>(),
+            [false, true]
+        );
+    }
+
     // the level of each command is how many parentheses, substitutions and strings hold it; more than 100 is not read.
     #[test]
     fn a_hundred_levels_are_read_and_more_are_refused() {

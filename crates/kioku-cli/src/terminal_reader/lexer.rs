@@ -35,6 +35,8 @@ pub(super) struct Parser<'a> {
     pub(super) pending: Vec<Pending>,
     fd: Option<String>,
     end: Option<usize>,
+    /// A pipe was read and the command that it feeds is not finished yet.
+    piping: bool,
 }
 
 /// Characters that end a word.
@@ -57,6 +59,7 @@ impl<'a> Parser<'a> {
             pending: Vec::new(),
             fd: None,
             end: None,
+            piping: false,
         }
     }
 
@@ -118,8 +121,10 @@ impl<'a> Parser<'a> {
             }
             '#' => self.skip_line(),
             '&' if self.at(1) == Some('>') => self.redirect(c)?,
-            ';' | '|' | '&' => {
+            '|' => self.pipe(),
+            ';' | '&' => {
                 self.finish();
+                self.piping = false;
                 self.advance(1);
             }
             '(' => self.open_group()?,
@@ -143,7 +148,16 @@ impl<'a> Parser<'a> {
         }
         let mut command = std::mem::take(&mut self.current);
         command.depth = self.depth.saturating_add(self.nest);
+        command.piped = std::mem::take(&mut self.piping);
         self.out.push(command);
+    }
+
+    /// A `|`, `|&` or `||`: the first two feed the next command with the one that ended here, the third does not.
+    fn pipe(&mut self) {
+        self.finish();
+        let or = self.at(1) == Some('|');
+        self.advance(if or || self.at(1) == Some('&') { 2 } else { 1 });
+        self.piping = !or;
     }
 
     fn open_group(&mut self) -> Result<(), TooDeep> {

@@ -72,6 +72,8 @@ pub(crate) struct Command {
     pub(crate) here_strings: Vec<Word>,
     /// How many parentheses, substitutions and strings of commands hold this command.
     pub(crate) depth: usize,
+    /// Whether the command before it sends it its input through a pipe (`|` or `|&`): it is a later part of a pipeline.
+    pub(crate) piped: bool,
 }
 
 impl Command {

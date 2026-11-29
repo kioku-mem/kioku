@@ -11,6 +11,8 @@
     reason = "the interface is wider than what the hook of the end of a turn uses: the next hooks read the same words"
 )]
 
+mod calls;
+mod calls_tests;
 mod commands;
 mod commits;
 mod heredocs;
@@ -24,6 +26,10 @@ mod word_reader;
 mod words;
 mod writes;
 
+pub(crate) use calls::{
+    Call, Role, body_expands, call_of, every, feeders, feeds_an_expansion, role, word_expands,
+    writes_a_file,
+};
 pub(crate) use commands::parse;
 pub(crate) use commands::{Command, Heredoc, Redirect, RedirectOp};
 pub(crate) use kioku_orders::{MOVING, Order, classify};

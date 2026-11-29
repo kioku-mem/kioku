@@ -4,6 +4,7 @@
 //! writing of the answer. A platform has its own module with its table of moments and the form of its answers.
 
 use crate::failure::Failure;
+use crate::hook_antigravity;
 use crate::hook_claude_code;
 use crate::hook_input::{FieldNames, read_fields};
 use crate::hook_own::{Own, Work, take_back};
@@ -22,7 +23,7 @@ pub(crate) const DEADLINE_VAR: &str = "KIOKU_HOOK_DEADLINE";
 /// The seconds a deadline may be: the lowest and the highest.
 const DEADLINES: std::ops::RangeInclusive<u64> = 1..=600;
 /// The stack of the thread that does the work: the one of the main thread.
-const STACK: usize = 8_388_608;
+pub(crate) const STACK: usize = 8_388_608;
 
 /// What the command inside said.
 #[derive(Debug, Eq, PartialEq)]
@@ -88,7 +89,8 @@ pub(crate) struct Platform {
 }
 
 /// The platforms there are.
-pub(crate) static PLATFORMS: [&Platform; 1] = [&hook_claude_code::PLATFORM];
+pub(crate) static PLATFORMS: [&Platform; 2] =
+    [&hook_claude_code::PLATFORM, &hook_antigravity::PLATFORM];
 
 /// The stage that runs the command inside.
 pub(crate) type Stage = fn(&[&str]) -> Inner;

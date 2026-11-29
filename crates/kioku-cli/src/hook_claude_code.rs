@@ -139,14 +139,14 @@ const POST_TOOL_BATCH: Moment = Moment {
 };
 
 /// The text the model reads when the opening failed for a reason that is not the house: `how` says it in a few words.
-fn without_opening(how: &str) -> String {
+pub(crate) fn without_opening(how: &str) -> String {
     format!(
         "Kioku could not prepare the opening ({how}): this session runs without the opening of the memory, and the owner of the house does not know yet. Kioku may still answer: `kioku search <words>` and `kioku list` work even when the opening failed."
     )
 }
 
 /// What the model reads and what the person sees (nothing, when all went well) for each outcome.
-fn texts(outcome: &Outcome) -> (String, Option<String>) {
+pub(crate) fn texts(outcome: &Outcome) -> (String, Option<String>) {
     match outcome {
         Outcome::Delivered(text) => (text.strip_suffix('\n').unwrap_or(text).to_owned(), None),
         Outcome::NoAnswer(line) => (
