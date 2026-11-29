@@ -102,6 +102,19 @@ impl Folder {
         self.dir.join(ARCHIVE).join(format!("{session}.json"))
     }
 
+    /// The file that records that the session was warned of a full window.
+    pub(crate) fn warned(&self, session: &str) -> PathBuf {
+        self.dir.join(format!("{session}.warned"))
+    }
+
+    /// Makes the folder of the sessions, private, when it is not there.
+    ///
+    /// # Errors
+    /// Returns the error of the system when the folder cannot be made.
+    pub(crate) fn make_dir(&self) -> io::Result<()> {
+        make_private_dir(&self.dir)
+    }
+
     /// Whether the session is alive: its file is there, not archived, and was written less than a day ago.
     pub(crate) fn is_alive(&self, session: &str) -> bool {
         let written = fs::metadata(self.live(session)).and_then(|found| found.modified());

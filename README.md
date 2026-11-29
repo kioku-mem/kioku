@@ -895,6 +895,8 @@ process itself and not an input that a caller of the library hands over, so it o
 | `claude-code` | `session-start-compact` | `SessionStart`, with the matcher `compact` | 1 MiB | 20 s | 30 s | one JSON object in one line |
 | `claude-code` | `session-end` | `SessionEnd` | 1 MiB | 3 s | 5 s | `{}` always |
 | `claude-code` | `stop` | `Stop` | 8 MiB | 5 s | 10 s | `{}` or the bounce, one JSON object in one line |
+| `claude-code` | `user-prompt-submit` | `UserPromptSubmit` | 32 MiB | 5 s | 10 s | `{}` or the warning of a full window, one JSON object in one line |
+| `claude-code` | `post-tool-batch` | `PostToolBatch` | 32 MiB | 5 s | 10 s | `{}` or the warning of a full window, one JSON object in one line |
 
 - **Names.** Platform and moment are written in lowercase with hyphens and are exact: no other capital letter, no
   other separator and no name that the platform uses inside (`Claude-Code`, `claude_code` and `SessionStart` are not
@@ -1004,8 +1006,16 @@ does not exist. What comes back after a compact comes by `SessionStart` with the
   `Kioku does not answer: the ladder and the notes of the session did not arrive in <n> s after the compact`. When the hook
   itself fails the model reads the eighth text and the person `Kioku could not prepare what comes back after the compact:
   the hook itself failed`.
-- **What it writes** is what the commands inside write: `kioku ladder` writes nothing and `kioku session show` writes only
-  when it takes a filed session up again or sets damaged notes aside.
+- **What it writes** is what the commands inside write, and the rearming: `kioku ladder` writes nothing and
+  `kioku session show` writes only when it takes a filed session up again or sets damaged notes aside; the rearming only
+  takes a mark away.
+- **Rearming.** Before it asks for anything, `session-start-compact` takes away the mark of the warning of a full window of
+  its session (see that section), so that the session can be warned again. It does so when `source` is `compact` and there is
+  a session and a house, and it does not depend on the database. When the mark cannot be taken away (a folder is in its
+  place), the person reads `the context warning could not be rearmed (<cause>), so it will not warn again in this
+  session` added to the one line `Kioku: <a>; <b>` that the moment already says, or alone as `Kioku: <notice>`, and what was
+  in the place of the mark is left as it was. Without the setting of `SessionStart` with the matcher `compact` the warning
+  is never rearmed.
 - **`session-end`** runs `kioku session close` with the folder and the session of the call, files the notes away so that
   the tasks of the session are free for another session of the same agent, and drops what it said. It does not look at
   `source` or `reason`. It answers `{}` with status 0 and nothing on the errors whatever happens: no session, no house,
@@ -1143,6 +1153,137 @@ It judges a fact and asks; it does not judge what was said.
 - **What it writes.** Nothing that any command does not write when it opens the house: no row, no file, no task, no
   memory. It only reads agents, drawers and folders, and it opens the database only when the record shows a commit or two
   files that could count.
+
+### The warning of a full window
+
+`user-prompt-submit` (`UserPromptSubmit`, when the person writes) and `post-tool-batch` (`PostToolBatch`, after a batch of
+tools) tell the model, once for each session, that little room is left before the context compacts. They run no command
+inside. There is no moment `post-compact`: `PostCompact` cannot say anything to anybody, and the rearming hangs from
+`session-start-compact`. The input of each may be 32 MiB, because a batch carries what each tool returned and the prompt
+carries what the person pasted; one byte more is a broken input. The hook takes 5 seconds and the hookup gives Claude Code
+10 (the deadline is lower than the timeout because Claude Code throws away what a hook wrote when it cuts it). The hookup
+has to register `UserPromptSubmit` and `PostToolBatch` with a `timeout` of 10 seconds, and has to give the terminal of the
+agent `KIOKU_SESSION` equal to the `session_id` of the hooks; without it `kioku session agree` ends with 2.
+
+- **When it warns**, in this order, and the first condition that fails gives `{}`: the input has no `agent_id` that is a
+  text with something in it (a subagent has its own context and does not spend the warning of the session); there is a
+  session (`session_id` and, if it is not good, `KIOKU_SESSION`); there is a house (`KIOKU_HOME` or the folders above the
+  folder of the call, and it has a `.kioku` folder); `transcript_path` is a text that is an absolute path or begins with
+  `~/` (resolved with `HOME`); what is used is known and there is a threshold; `used * 10 >= threshold * 9`, with whole
+  numbers and checked operations (with a threshold of 400001, 360001 warns and 360000 does not); and the mark can be left.
+  Failing to decide whether to warn is staying quiet.
+- **The threshold** is the cut that Claude Code makes to compact by itself, repeated: the window of the model less 20000 for
+  the answer and less 13000 of margin (967000 for a window of 1000000 and 167000 for one of 200000). The 20000 is the lower of
+  the largest output of the model and 20000, and the hook does not know the largest output; the margin and the figure of
+  167000 are read from the installed program and are not confirmed by the platform documentation. The window of a model is
+  1000000, or 200000 when `CLAUDE_CODE_DISABLE_1M_CONTEXT` says yes. There is no threshold, and no warning, when
+  `DISABLE_AUTO_COMPACT` or `DISABLE_COMPACT` says yes (`1`, `true`, `yes` or `on`, in any case, with blanks around) or when
+  the first settings file that says anything about `autoCompactEnabled` with a boolean says `false`.
+  - **The window that is asked for** is `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and, when it cannot be read, the settings. The
+    variable is read without blanks around; a last `k` or `m` in any case multiplies by a thousand or a million, the number
+    in front may have decimals, and without a letter it is a whole number of tokens; empty, `abc`, `0` and negative numbers
+    are ignored; what is lower than 100000 rises to 100000. In the settings, file by file in the order below: the
+    `autoCompactWindow` of `modelSettings.<model>` (the model of the last real message of the record, compared letter by
+    letter) when it is a whole number of 100000 or more, and the text `auto` there means the window of the model and ends the
+    search; if it does not hold, the `autoCompactWindow` of the file with the same condition. A value that is not a whole
+    number or is lower than 100000 is skipped and the next file is looked at: that last rule has no source in the platform
+    documentation, which does not say what a setting below the least does. The window that holds is the lower of the one
+    asked for and the one of the model.
+  - **The window that a gateway declares**: `CLAUDE_CODE_MAX_CONTEXT_TOKENS`, with digits only (1 to 12 of them, and 1 or
+    more), is the window of a model that Claude Code does not know. The hook does not know which names Claude Code knows and
+    writes no list: every name with `claude` in it, in any case, is taken as known and the variable does not hold for it; for
+    any other name it holds, and when the name has `[1m]` (in any case) only with `CLAUDE_CODE_DISABLE_1M_CONTEXT` set. With no
+    model in the record it does not hold. This rule has no source in the platform documentation.
+  - **The percent**: `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` with digits and, if at all, a point and more digits (`50`, `50.5`), no
+    sign, no blanks, no exponent, more than 0 and at most 100, gives the lower of `floor((window - 20000) * percent / 100)`
+    and the threshold above. It only lowers; `99` and `100` leave the usual one. What does not fit is ignored. It is counted
+    with whole numbers.
+  - **The last automatic cut**: a line of the record with `type` `system` and `subtype` `compact_boundary` has
+    `compactMetadata` with `trigger` and `preTokens`. When the last cut with `trigger` equal to `auto` that the tail shows
+    has a whole `preTokens` of 1 or more, the threshold is the lower of the one above and that number: it says at how many
+    tokens this session compacts. A manual cut says nothing. **It does not cover the first cycle of a session**: if a session
+    compacts at 200K and does not declare it, the warning does not come before the first compact. Only
+    `CLAUDE_CODE_MAX_CONTEXT_TOKENS` helps there.
+  - **The settings files**, from the one that binds most to the one that binds least, and the first one that gives a value that
+    holds wins; a file that does not exist, cannot be read, is not JSON or is not an object is skipped: managed (the path in
+    `KIOKU_MANAGED_SETTINGS` when it is set and not empty, and the managed file of the platform for Linux, in the folder
+    `/etc/claude-code`, when not), local (`<project>/.claude/settings.local.json`), project
+    (`<project>/.claude/settings.json`) and user (`<user>/settings.json`). The project is `CLAUDE_PROJECT_DIR` when set and
+    not empty and, when not, the folder of the call; the user is `CLAUDE_CONFIG_DIR` when set and not empty and, when not,
+    the folder `.claude` of the `HOME` of the process. `KIOKU_MANAGED_SETTINGS` exists so that tests do not read the managed
+    file of the machine. The settings of the command line, the folder `managed-settings.d` and the block `env` of the
+    settings are not seen by the hook and are not read.
+- **What is used** comes from the record of the conversation (`transcript_path`), read from its end in blocks of 256 KiB and
+  up to 16 MiB from the end; a line that crosses blocks is read whole. A line that is not JSON, is not an object or nests more
+  than 100 levels is skipped whole. What is used is the sum of `input_tokens`, `cache_creation_input_tokens`,
+  `cache_read_input_tokens` and `output_tokens` of the `usage` of the last message of the assistant that counts
+  (`message` of a line with `type` `assistant`). A field that is missing or `null` is 0; a field that is not a whole number
+  of 0 or more that fits in 64 bits (a text, a boolean, a list, a negative, a decimal), or a sum that overflows, makes that
+  message be skipped and the search goes back. The messages with `isSidechain` true (of a subagent), the ones of the model
+  `<synthetic>` and the ones with no `usage` do not count. Going back, a compact cut found before a usage makes the base 0, and
+  the search goes on only for an automatic cut that was not seen. What is used is **unknown**, and nothing is warned, when
+  the file does not exist, cannot be read, is a folder or a pipe with nobody on the other side, or when no usage and no cut is
+  within the 16 MiB.
+- **What entered after** the last usage (or the cut) is not counted in it, and it is estimated, counting more rather than
+  less: two letters (characters, not bytes) to a token, in the lines of the person (`user`, with their `message.content`) and in
+  the attachments (`attachment`) of the kinds `hook_additional_context`, `hook_success`, `hook_blocking_error`,
+  `queued_command`, `edited_text_file`, `total_tokens_reminder` and `silent_turn_reminder` with their fields `content`,
+  `text`, `prompt`, `snippet` and `stdout`. Other lines, the `prompt_snapshot` that the platform keeps for itself and
+  everything with `isSidechain` true do not count. A block (an object) of `type` `image` or `document` is worth 2000 whatever
+  its size; an object with `content` or `text` counts those two fields; any other object counts all its values; a base64
+  that is a text counts by its letters. When the estimate is more than 0, 2000 of slack are added. These figures are
+  decisions to count more rather than less, not confirmed by the platform documentation.
+  - **The prompt**: the input of `user-prompt-submit` carries `prompt`, the whole text that the person wrote, and the
+    record does not have it yet; its letters are added (twice when the record has it already, which only brings the
+    warning forward). A `prompt` that is not a text counts 0. `post-tool-batch` does not count it.
+  - **The batch**: the input of `post-tool-batch` carries `tool_calls`, each with `tool_use_id` and `tool_response`. The
+    platform writes the record late, so each answer is added once: the one whose `tool_use_id` (a text that is not empty) the
+    record already holds in a result of the estimated lines is skipped; one with no id or an empty id is always added. What is
+    not a list, an element that is not an object or an answer that is missing is skipped. `user-prompt-submit` does not read
+    `tool_calls`.
+- **The mark** is an empty file, `<house>/.kioku/session/<session>.warned`, next to the notes of the session. The folder is
+  made when it is needed with permission 700 and the file with 600. The file is made with `O_CREAT | O_EXCL`, one atomic
+  step: if it is there the session was warned, so eight calls at once in one session give one warning. It is left right
+  before the answer is written, after the class of the agent is read and the answer is made; when writing the answer fails
+  it is taken away, and once the deadline is over nobody leaves one. A folder in its place means that the session was warned.
+  A mark that cannot be left (the folder of the sessions is a file, no permission) gives `{}`: without remembering, the
+  warning would come in each batch. Below ninety percent, with no session, no house or no record that can be read, neither
+  the mark nor the folder is made. No table or column is added and the database is not written; `kioku session close` and
+  the rest of `kioku session` do not read or take away the mark, and it survives a close, so a resumed session does not warn
+  again until a compact. **Marks pile up**: an empty file for each session that was warned, with no limit, and only a compact
+  takes one away; nothing in the program walks that folder.
+- **Rearming** is the function `rearm_window_warning(home, session)`, called by `session-start-compact` (see above): it takes
+  away the mark of that session and of no other, and a mark that is not there is not a failure. It does not run in a
+  subagent, because `SessionStart` does not run in one.
+- **The answer** has only `hookSpecificOutput` with `hookEventName` (`UserPromptSubmit` or `PostToolBatch`) and
+  `additionalContext`, no `systemMessage`, `continue` or `decision`. The text depends on who calls (`KIOKU_AGENT`, never the
+  input): a worker of the house hears the second, and anyone else (an agent of any other class, nobody, an agent that does not
+  exist, that is not UTF-8 or that is empty, and also when the database cannot be read) hears the first. The class is read
+  only for this, with the usual way of opening the database, and a failure to read it is not a failure of the warning. The
+  two texts are constants of the program.
+
+```
+Little room is left before the context compacts. What is not written in the notes of this session is lost with the compact, and the owner of the house has to say it again: how you work together now, what is left to check (the owner's, a worker's or yours) and what is not verified yet. If the notes are up to date, nothing is lost. They are read with `kioku session show` and written with `kioku session agree <key> <text>` or `kioku session pending <key> <text>`.
+```
+
+```
+Little room is left before the context compacts. What is not written in the notes of this session is lost with the compact, and whoever gave you the job has to say it again: how you work together now, what is left to check (theirs, another worker's or yours) and what is not verified yet. If the notes are up to date, nothing is lost. They are read with `kioku session show` and written with `kioku session agree <key> <text>` or `kioku session pending <key> <text>`.
+```
+
+- **Failures.** With no house, no session, a folder that is not a house, a broken input, a record that cannot be read, a mark
+  that cannot be left, a deadline that ran out or the hook itself failing (a panic), the answer is `{}`, one line, status 0
+  and nothing on the errors: a hook that runs in each batch must not talk in each batch, and these moments can block
+  (`UserPromptSubmit` can stop a message) when they fail badly. The only thing said to the person is that the warning could
+  not be rearmed, in the message of `session-start-compact`. The deadline of 5 seconds covers opening the record, reading the
+  input and reading the class of the agent; a record that does not open, an input that does not end or a database held by
+  another writer are cut at the deadline with `{}` and without a mark, and the next call warns.
+- **A hookup written by hand with a word too many blocks the message or the batch until it is corrected.**
+  `kioku hook claude-code post-tool-batch extra`, or with an option that does not exist, exits with 2 and a line
+  `kioku: usage: ...` or `kioku: unknown option ...` on the errors, and for these two moments the 2 blocks. The hookup of
+  the program never writes one.
+- **What is not measured here** and waits for the first real session: that `SessionStart` with the matcher `compact` is
+  registered, that the variables put in the block `env` of the settings are seen (they are not), that the record is written
+  late as the documentation says, and what a quiet conversation leaves in a compact.
 
 ### What a refusal says
 

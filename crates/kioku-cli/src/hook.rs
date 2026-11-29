@@ -6,12 +6,13 @@
 use crate::failure::Failure;
 use crate::hook_claude_code;
 use crate::hook_input::{FieldNames, read_fields};
-use crate::hook_own::{Own, Work};
+use crate::hook_own::{Own, Work, take_back};
 use crate::session::{Call, within};
 use kioku_core::render::escape_line;
 use serde_json::Value;
 use std::ffi::OsString;
 use std::io::{Read, Write};
+use std::path::PathBuf;
 use std::sync::Once;
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
@@ -46,6 +47,8 @@ pub(crate) enum Outcome {
     HookFailed,
     /// The own work of the moment finished and made this answer.
     Made(Value),
+    /// The own work has this to say and left a file as its record: the file goes if the answer cannot be written.
+    Recorded { text: String, record: PathBuf },
 }
 
 /// One moment of a platform: the row of its table.
@@ -160,7 +163,7 @@ pub(crate) fn serve(
     let outcome = within_deadline(seconds, move || {
         work(table, moment, stage, source, (ends, seconds))
     });
-    write_json(out, &(moment.answer)(moment, &outcome))
+    write_json(out, &(moment.answer)(moment, &outcome)).inspect_err(|_| take_back(&outcome))
 }
 
 /// Reads the input, puts its folder and session in the call and runs the command inside.
@@ -653,5 +656,74 @@ mod tests {
         let refused = inside(&["zzq"]);
         assert_eq!(refused.code, crate::failure::USAGE);
         assert!(refused.err.starts_with("kioku: unknown command"));
+    }
+
+    fn recorded_path() -> PathBuf {
+        std::env::temp_dir().join(format!("kioku-recorded-{}", std::process::id()))
+    }
+
+    fn recording(_: &Work<'_>) -> Outcome {
+        let record = recorded_path();
+        std::fs::write(&record, "").expect("a record");
+        Outcome::Recorded {
+            text: "said".to_owned(),
+            record,
+        }
+    }
+
+    static RECORDING_PLATFORM: Platform = Platform {
+        name: "test-platform",
+        fields: FieldNames {
+            dir: "workdir",
+            session: "conversationId",
+        },
+        moments: &[RECORDING_MOMENT],
+    };
+
+    const RECORDING_MOMENT: Moment = Moment {
+        name: "recording",
+        event: "TestEvent",
+        inner: &[],
+        input_cap: 4096,
+        default_deadline: 7,
+        hook_timeout: 9,
+        answer,
+        own: Some(Own {
+            fields: &[],
+            work: recording,
+        }),
+    };
+
+    /// A writer that cannot write.
+    struct Refusing;
+
+    impl Write for Refusing {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("full"))
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    // the record that an answer left stays when the answer is written and is taken away when it cannot be written.
+    #[test]
+    fn a_record_is_taken_back_when_the_answer_cannot_be_written() {
+        let serve_with = |out: &mut dyn Write| {
+            serve(
+                &RECORDING_PLATFORM,
+                &RECORDING_MOMENT,
+                see,
+                Box::new(std::io::empty()),
+                out,
+            )
+        };
+        let mut written = Vec::new();
+        serve_with(&mut written).expect("the answer is written");
+        assert!(recorded_path().exists());
+        std::fs::remove_file(recorded_path()).expect("removed");
+        assert!(serve_with(&mut Refusing).is_err());
+        assert!(!recorded_path().exists());
     }
 }

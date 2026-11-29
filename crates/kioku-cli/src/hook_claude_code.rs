@@ -1,7 +1,18 @@
 //! The platform Claude Code: the names of the fields of its input and its table of moments. `session-start` puts the
 //! opening of the memory in the head of the model when a session begins; `session-start-compact` gives back its ladder
 //! and the notes of its session after a compact; `session-end` files the notes of the session away; `stop` looks at the
-//! turn that just closed and bounces once when work was written and nothing moved the ladder.
+//! turn that just closed and bounces once when work was written and nothing moved the ladder; `user-prompt-submit` and
+//! `post-tool-batch` warn once for each session that the context is about to compact.
+
+mod estimate;
+mod figures;
+mod mark;
+mod settings;
+mod tail;
+mod threshold;
+mod warning;
+
+pub(crate) use mark::{rearm_here, with_notice};
 
 use crate::hook::{Moment, Outcome, Platform};
 use crate::hook_compact::{compact_answer, compact_work, end_answer, end_work};
@@ -21,7 +32,14 @@ pub(crate) static PLATFORM: Platform = Platform {
         dir: "cwd",
         session: "session_id",
     },
-    moments: &[SESSION_START, SESSION_START_COMPACT, SESSION_END, STOP],
+    moments: &[
+        SESSION_START,
+        SESSION_START_COMPACT,
+        SESSION_END,
+        STOP,
+        USER_PROMPT_SUBMIT,
+        POST_TOOL_BATCH,
+    ],
 };
 
 /// When a session begins: the opening of the memory of the folder, as context for the model. The event is the one of
@@ -89,6 +107,37 @@ const STOP: Moment = Moment {
     }),
 };
 
+/// When the person writes a message: the warning of a full window, once for each session. The input may be 32 MiB because
+/// it carries what the person pasted; the hook takes 5 seconds and the platform waits for it 10.
+const USER_PROMPT_SUBMIT: Moment = Moment {
+    name: "user-prompt-submit",
+    event: "UserPromptSubmit",
+    inner: &[],
+    input_cap: figures::INPUT_CAP,
+    default_deadline: figures::DEADLINE_SECONDS,
+    hook_timeout: figures::HOOK_TIMEOUT_SECONDS,
+    answer: warning::answer,
+    own: Some(Own {
+        fields: warning::PROMPT_FIELDS,
+        work: warning::prompt_work,
+    }),
+};
+
+/// After a batch of tools: the same warning. The input may be 32 MiB because it carries what each tool returned.
+const POST_TOOL_BATCH: Moment = Moment {
+    name: "post-tool-batch",
+    event: "PostToolBatch",
+    inner: &[],
+    input_cap: figures::INPUT_CAP,
+    default_deadline: figures::DEADLINE_SECONDS,
+    hook_timeout: figures::HOOK_TIMEOUT_SECONDS,
+    answer: warning::answer,
+    own: Some(Own {
+        fields: warning::BATCH_FIELDS,
+        work: warning::batch_work,
+    }),
+};
+
 /// The text the model reads when the opening failed for a reason that is not the house: `how` says it in a few words.
 fn without_opening(how: &str) -> String {
     format!(
@@ -123,7 +172,7 @@ fn texts(outcome: &Outcome) -> (String, Option<String>) {
                 }
             )),
         ),
-        Outcome::HookFailed | Outcome::Made(_) => (
+        Outcome::HookFailed | Outcome::Made(_) | Outcome::Recorded { .. } => (
             without_opening("the hook itself failed"),
             Some("Kioku could not prepare the opening: the hook itself failed".to_owned()),
         ),
@@ -284,22 +333,25 @@ mod tests {
     // the rows of the table: the event, the limit of the input, the deadline and the timeout that the hookup is told, with the
     // deadline lower than the timeout in each; and the names that exist.
     #[test]
-    fn the_table_has_the_four_moments_with_their_rows() {
+    fn the_table_has_the_moments_with_their_rows() {
         let names: Vec<&str> = PLATFORM.moments.iter().map(|moment| moment.name).collect();
-        assert_eq!(
-            names,
-            [
-                "session-start",
-                "session-start-compact",
-                "session-end",
-                "stop"
-            ]
-        );
+        for name in [
+            "session-start",
+            "session-start-compact",
+            "session-end",
+            "stop",
+            "user-prompt-submit",
+            "post-tool-batch",
+        ] {
+            assert!(names.contains(&name), "{name}");
+        }
         for (name, event, cap, deadline, timeout) in [
             ("session-start", "SessionStart", 1_048_576, 20, 30),
             ("session-start-compact", "SessionStart", 1_048_576, 20, 30),
             ("session-end", "SessionEnd", 1_048_576, 3, 5),
             ("stop", "Stop", 8_388_608, 5, 10),
+            ("user-prompt-submit", "UserPromptSubmit", 33_554_432, 5, 10),
+            ("post-tool-batch", "PostToolBatch", 33_554_432, 5, 10),
         ] {
             let row = PLATFORM
                 .moments

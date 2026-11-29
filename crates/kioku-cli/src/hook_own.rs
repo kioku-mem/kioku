@@ -35,3 +35,10 @@ impl Work<'_> {
         Instant::now() >= self.ends
     }
 }
+
+/// Takes away the record that an answer left, when the answer could not be written.
+pub(crate) fn take_back(outcome: &Outcome) {
+    if let Outcome::Recorded { record, .. } = outcome {
+        std::fs::remove_file(record).ok();
+    }
+}

@@ -4,6 +4,7 @@
 //! would type, with the folder and the session of the call.
 
 use crate::hook::{Inner, Moment, Outcome, first_line};
+use crate::hook_claude_code::{rearm_here, with_notice};
 use crate::hook_fit::{Fitted, Pieces, fit};
 use crate::hook_own::Work;
 use crate::session::{declared_session, open_store, required_agent};
@@ -209,12 +210,14 @@ fn caller_is_worker() -> bool {
 }
 
 /// The own work of `session-start-compact`: nothing unless the session started with a compact and there is a session.
+/// The warning of a full window is rearmed first, and a rearming that fails is added to what the person reads.
 pub(crate) fn compact_work(work: &Work<'_>) -> Outcome {
     let is_compact = work.fields.own_text(SOURCE) == Some(COMPACT);
     if !is_compact || declared_session().is_none() {
         return Outcome::Made(object(work.moment.event, None, None));
     }
-    gather(work, caller_is_worker())
+    let notice = rearm_here();
+    with_notice(work.moment, gather(work, caller_is_worker()), notice)
 }
 
 /// Asks for the ladder (not for a worker) and then for the notes, and builds the answer. The deadline is looked at

@@ -108,15 +108,15 @@ pub const MODEL: &str = "claude-opus-5-5";
 /// A message of the assistant of a subagent.
 pub fn side(used: u64) -> Value {
     let mut line = said(used);
-    line["isSidechain"] = Value::Bool(true);
+    if let Some(object) = line.as_object_mut() {
+        object.insert("isSidechain".to_owned(), Value::Bool(true));
+    }
     line
 }
 
 /// A message that the platform makes up itself.
 pub fn synthetic() -> Value {
-    let mut line = assistant(0, "<synthetic>");
-    line["message"]["usage"] = usage(0);
-    line
+    assistant(0, "<synthetic>")
 }
 
 /// A line of the person with a short text.
@@ -138,8 +138,11 @@ pub fn result(id: &str, text: &str) -> Value {
 
 /// The cut that a compact leaves.
 pub fn cut(trigger: &str, tokens: Value) -> Value {
+    let mut meta = serde_json::Map::new();
+    meta.insert("trigger".to_owned(), json!(trigger));
+    meta.insert("preTokens".to_owned(), tokens);
     json!({"type": "system", "subtype": "compact_boundary", "content": "Conversation compacted",
-        "compactMetadata": {"trigger": trigger, "preTokens": tokens}})
+        "compactMetadata": meta})
 }
 
 /// `n` letters.
@@ -195,7 +198,7 @@ impl Window {
     }
 
     /// A fresh session name.
-    pub fn session(&self) -> String {
+    pub fn session() -> String {
         format!("s{}", NEXT.fetch_add(1, Ordering::Relaxed))
     }
 
@@ -210,10 +213,14 @@ impl Window {
     }
 
     /// The call of `moment` in a fresh session with `record`.
+    #[allow(
+        clippy::unused_self,
+        reason = "the tests call it on the window they build, as they call the other methods"
+    )]
     pub fn call<'a>(&self, moment: &'a str, record: &Path) -> Call<'a> {
         Call {
             moment,
-            session: Some(self.session()),
+            session: Some(Self::session()),
             record: Some(record.to_path_buf()),
             extra: json!({}),
             env: Vec::new(),
@@ -222,19 +229,26 @@ impl Window {
 
     /// The input that the platform would send for `call`.
     pub fn input(&self, call: &Call<'_>) -> Value {
-        let mut input = json!({"cwd": self.sandbox.house().display().to_string()});
+        let mut base = serde_json::Map::new();
+        base.insert(
+            "cwd".to_owned(),
+            json!(self.sandbox.house().display().to_string()),
+        );
         if let Some(session) = &call.session {
-            input["session_id"] = json!(session);
+            base.insert("session_id".to_owned(), json!(session));
         }
         if let Some(record) = &call.record {
-            input["transcript_path"] = json!(record.display().to_string());
+            base.insert(
+                "transcript_path".to_owned(),
+                json!(record.display().to_string()),
+            );
         }
-        if let (Some(base), Some(extra)) = (input.as_object_mut(), call.extra.as_object()) {
+        if let Some(extra) = call.extra.as_object() {
             for (key, value) in extra {
                 base.insert(key.clone(), value.clone());
             }
         }
-        input
+        Value::Object(base)
     }
 
     /// Runs `call` with `bytes` as its input and says what came out.
