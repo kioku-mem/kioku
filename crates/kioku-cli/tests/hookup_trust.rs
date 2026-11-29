@@ -124,7 +124,7 @@ fn a_folder_of_the_path_written_by_others_is_refused_at_any_height() -> TestResu
     Ok(())
 }
 
-// the sticky bit of a folder of the user does not save it: only the one of root does, which is how `/tmp` is trusted.
+// the sticky bit of a folder of the user does not save it: only the one of root does (that one is fixed by the unit test of `judge`, which does not need a folder of root).
 #[test]
 fn the_sticky_bit_of_a_folder_of_the_user_does_not_save_it() -> TestResult {
     let rig = Rig::new(true)?;
@@ -133,12 +133,6 @@ fn the_sticky_bit_of_a_folder_of_the_user_does_not_save_it() -> TestResult {
     untrusted(&rig, &dir.join("kioku"), &dir, "writable")?;
     chmod(&dir, 0o1755)?;
     assert_eq!(run_at(&rig, &dir.join("kioku"))?.code, 0);
-    let tmp = std::env::temp_dir();
-    let meta = std::fs::metadata(&tmp)?;
-    assert!(
-        std::os::unix::fs::MetadataExt::uid(&meta) == 0 && meta.permissions().mode() & 0o1000 != 0,
-        "the folder for temporary files is not a folder of root with the sticky bit: {tmp:?}"
-    );
     Ok(())
 }
 
@@ -253,25 +247,32 @@ fn the_path_of_the_program_for_assistants_has_to_fit_too() -> TestResult {
     does_not_fit(&rig, &good.join("kioku"), "the kioku-mcp path")
 }
 
-// the path of the house counts too.
-#[test]
-fn the_path_of_the_house_has_to_fit_too() -> TestResult {
-    let rig = Rig::new(true)?;
+/// A house with the owner `pat` and the agent `bo` in a folder whose name has spaces, which does not fit in a line.
+fn spaced_house(rig: &Rig) -> Result<String, Box<dyn std::error::Error>> {
     let spaced = rig.sandbox.root().join("a house with spaces");
     std::fs::create_dir_all(&spaced)?;
+    let text = spaced.display().to_string();
     let made = rig
         .call(&["admin", "init", "--owner", "pat"])
-        .home_var(&spaced.display().to_string())
+        .home_var(&text)
         .run()?;
     assert_eq!(made.code, 0, "{made:?}");
     let added = rig
         .call(&["admin", "agent", "add", "bo"])
-        .home_var(&spaced.display().to_string())
+        .home_var(&text)
         .run()?;
     assert_eq!(added.code, 0, "{added:?}");
+    Ok(text)
+}
+
+// the path of the house counts too.
+#[test]
+fn the_path_of_the_house_has_to_fit_too() -> TestResult {
+    let rig = Rig::new(true)?;
+    let text = spaced_house(&rig)?;
     let out = rig
         .call(&["admin", "hookup", "claude-code", "--agent", "bo"])
-        .home_var(&spaced.display().to_string())
+        .home_var(&text)
         .run()?;
     assert_eq!(out.code, 1, "{out:?}");
     assert!(out.stdout.is_empty(), "{out:?}");
@@ -279,6 +280,60 @@ fn the_path_of_the_house_has_to_fit_too() -> TestResult {
         out.stderr.lines().next().unwrap_or_default(),
         "kioku: the house path cannot be written in a settings line: it has characters outside A-Za-z0-9_./+-"
     );
+    Ok(())
+}
+
+// what is not trusted is judged before the path of the house too: a program that others write and a house with spaces is
+// refused for the program.
+#[test]
+fn trust_is_judged_before_the_characters_of_the_house() -> TestResult {
+    let rig = Rig::new(true)?;
+    let text = spaced_house(&rig)?;
+    let dir = put(&rig, "writable")?;
+    chmod(&dir.join("kioku"), 0o757)?;
+    let out = hookup::Call::new(
+        &rig.sandbox,
+        &dir.join("kioku"),
+        &["admin", "hookup", "claude-code", "--agent", "bo"],
+    )
+    .home_var(&text)
+    .run()?;
+    assert_eq!(out.code, 1, "{out:?}");
+    assert!(out.stdout.is_empty(), "{out:?}");
+    let first = out.stderr.lines().next().unwrap_or_default();
+    assert!(
+        first.starts_with("kioku: the executable cannot be hooked up: ")
+            && first.ends_with(" is writable by other users"),
+        "{out:?}"
+    );
+    Ok(())
+}
+
+// a program for assistants that cannot be looked at (here, a link that points at itself) is not one that is missing: it is
+// refused and nothing is shown.
+#[test]
+fn a_program_for_assistants_that_cannot_be_looked_at_is_refused() -> TestResult {
+    let rig = Rig::new(true)?;
+    let dir = put(&rig, "loop")?;
+    std::fs::remove_file(dir.join("kioku-mcp"))?;
+    symlink(dir.join("kioku-mcp"), dir.join("kioku-mcp"))?;
+    let before = rig.snapshot()?;
+    let out = run_at(&rig, &dir.join("kioku"))?;
+    assert_eq!(out.code, 1, "{out:?}");
+    assert!(out.stdout.is_empty(), "{out:?}");
+    let first = out.stderr.lines().next().unwrap_or_default();
+    assert!(
+        first.starts_with("kioku: the executable cannot be hooked up: ")
+            && first.contains("kioku-mcp")
+            && first.contains("cannot be looked at"),
+        "{out:?}"
+    );
+    let hints: Vec<&str> = out.stderr.lines().skip(1).collect();
+    assert!(
+        !hints.is_empty() && hints.iter().all(|l| l.starts_with("hint: ")),
+        "{out:?}"
+    );
+    assert_eq!(rig.snapshot()?, before);
     Ok(())
 }
 

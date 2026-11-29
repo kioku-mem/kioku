@@ -84,6 +84,7 @@ impl Run {
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
             .env("HOME", &self.dir)
+            .env("KIOKU_TEST_MARK", "present")
             .current_dir(&self.dir)
             .stdin(Stdio::null());
         if at_once {
@@ -127,9 +128,12 @@ fn script(dir: &Path, name: &str, body: &str) -> Result<String, Box<dyn std::err
     Ok(path.display().to_string())
 }
 
+/// The text that Kioku put in a call: the last of the list, after what was there before.
 fn text_of(result: &Value, call: usize) -> String {
-    result["calls"][call]["system"][0]["text"]
-        .as_str()
+    result["calls"][call]["system"]
+        .as_array()
+        .and_then(|list| list.last())
+        .and_then(|part| part["text"].as_str())
         .unwrap_or("<no text>")
         .to_owned()
 }
@@ -147,8 +151,9 @@ fn assert_calm(result: &Value, calls: usize) {
     assert_eq!(list, calls, "{result}");
     for call in result["calls"].as_array().into_iter().flatten() {
         assert!(call.get("threw").is_none(), "{call}");
-        assert_eq!(call["system"].as_array().map(Vec::len), Some(1), "{call}");
-        assert_eq!(call["system"][0]["type"], "text", "{call}");
+        assert_eq!(call["system"].as_array().map(Vec::len), Some(2), "{call}");
+        assert_eq!(call["system"][0]["text"], "already here", "{call}");
+        assert_eq!(call["system"][1]["type"], "text", "{call}");
     }
 }
 
@@ -167,13 +172,7 @@ fn the_text_of_the_plugin_has_what_the_contract_fixes() -> TestResult {
     assert_eq!(text.matches("ctx.session.hook(\"context\"").count(), 1);
     let imports: Vec<&str> = text.lines().filter(|l| l.starts_with("import ")).collect();
     assert_eq!(imports, ["import { spawn } from \"node:child_process\""]);
-    for forbidden in [
-        "require(",
-        "exec(",
-        "shell: true",
-        "KIOKU_SESSION",
-        "@opencode",
-    ] {
+    for forbidden in ["require(", "exec(", "shell", "KIOKU_SESSION", "@opencode"] {
         assert!(!text.contains(forbidden), "{forbidden}");
     }
     for literal in [
@@ -352,6 +351,22 @@ fn every_failure_is_the_constant_and_is_not_tried_again() -> TestResult {
             )?,
         ),
         (
+            "a list",
+            script(
+                &bin,
+                "list",
+                &format!("{counted}\necho '{{\"additionalContext\": [\"a\", \"b\"]}}'"),
+            )?,
+        ),
+        (
+            "an object with a length",
+            script(
+                &bin,
+                "object",
+                &format!("{counted}\necho '{{\"additionalContext\": {{\"length\": 3}}}}'"),
+            )?,
+        ),
+        (
             "status 3",
             script(&bin, "three", &format!("{counted}\nexit 3"))?,
         ),
@@ -402,7 +417,7 @@ fn is_gone(pid: &str) -> bool {
     false
 }
 
-// a program that does not end is killed at the wait (put here at 1500 ms) and the constant is given; one that ignores
+// a program that does not end is killed at the wait (put here at 1000 ms, and the call comes back before 1500: not at twice the wait) and the constant is given; one that ignores
 // the signal TERM does not stay alive either, because the plugin kills with KILL.
 #[test]
 fn a_program_that_does_not_end_is_killed_at_the_wait() -> TestResult {
@@ -419,12 +434,12 @@ fn a_program_that_does_not_end_is_killed_at_the_wait() -> TestResult {
             name,
             &format!("echo $$ >{}\n{trap}exec sleep 40", pid.display()),
         )?;
-        let run = Run::new(&rig, &program, "1500")?;
+        let run = Run::new(&rig, &program, "1000")?;
         let result = run.calls(&["s1"], false)?;
         assert_calm(&result, 1);
         assert_eq!(text_of(&result, 0), NO_ANSWER, "{name}");
         let took = result["calls"][0]["ms"].as_u64().unwrap_or(0);
-        assert!((1200..9000).contains(&took), "{name}: {took} ms");
+        assert!((950..1500).contains(&took), "{name}: {took} ms");
         let number = std::fs::read_to_string(&pid)?;
         assert!(
             is_gone(number.trim()),
@@ -454,5 +469,75 @@ fn a_failure_inside_the_plugin_never_throws() -> TestResult {
     for call in result["calls"].as_array().into_iter().flatten() {
         assert!(call.get("threw").is_none(), "{call}");
     }
+    Ok(())
+}
+
+// the program gets the environment of the process (the plugin does not start it with only the two variables of Kioku)
+// besides `KIOKU_AGENT` and `KIOKU_HOME`.
+#[test]
+fn the_program_gets_the_environment_of_the_process() -> TestResult {
+    if !node_is_here("the_program_gets_the_environment") {
+        return Ok(());
+    }
+    let rig = Rig::new(false)?;
+    let seen = rig.sandbox.root().join("seen");
+    std::fs::create_dir_all(&seen)?;
+    let real = rig.installed.exe().display().to_string();
+    let spy = script(
+        &seen,
+        "kioku",
+        &format!(
+            "echo \"$KIOKU_TEST_MARK $KIOKU_AGENT\" >{}/env\nexec {real} \"$@\"",
+            seen.display()
+        ),
+    )?;
+    let run = Run::new(&rig, &spy, "30000")?;
+    let result = run.calls(&["s1"], false)?;
+    assert_calm(&result, 1);
+    assert_eq!(std::fs::read_to_string(seen.join("env"))?, "present bo\n");
+    Ok(())
+}
+
+// a big opening arrives whole: the plugin reads until the output is closed and not until the process ends, and the
+// program here ends as soon as it has written it.
+#[test]
+fn a_big_opening_arrives_whole() -> TestResult {
+    if !node_is_here("a_big_opening_arrives_whole") {
+        return Ok(());
+    }
+    let rig = Rig::new(false)?;
+    let bin = rig.sandbox.root().join("bin");
+    std::fs::create_dir_all(&bin)?;
+    let program = script(
+        &bin,
+        "big",
+        "printf '{\"additionalContext\":\"'\nhead -c 900000 /dev/zero | tr '\\000' a\nprintf '\"}\\n'",
+    )?;
+    let run = Run::new(&rig, &program, "30000")?;
+    let result = run.calls(&["s1"], false)?;
+    assert_calm(&result, 1);
+    assert_eq!(text_of(&result, 0), "a".repeat(900_000));
+    Ok(())
+}
+
+// the plugin reads until the output is closed and not until the program ends: here the program ends at once and a process
+// that it left behind says the rest of the opening later, and the text arrives whole.
+#[test]
+fn the_rest_of_the_opening_that_comes_after_the_program_ends_arrives() -> TestResult {
+    if !node_is_here("the_rest_of_the_opening") {
+        return Ok(());
+    }
+    let rig = Rig::new(false)?;
+    let bin = rig.sandbox.root().join("bin");
+    std::fs::create_dir_all(&bin)?;
+    let program = script(
+        &bin,
+        "late",
+        "printf '{\"additionalContext\":\"first part, '\n(sleep 0.5; printf 'second part\"}\\n') &\nexit 0",
+    )?;
+    let run = Run::new(&rig, &program, "30000")?;
+    let result = run.calls(&["s1"], false)?;
+    assert_calm(&result, 1);
+    assert_eq!(text_of(&result, 0), "first part, second part");
     Ok(())
 }

@@ -221,6 +221,12 @@ fn the_moments_of_claude_code_do_not_exist_here() -> TestResult {
     assert!(platform.stderr.contains("opencode"), "{platform:?}");
     assert!(platform.stderr.contains("claude-code"), "{platform:?}");
     assert!(platform.stderr.contains("antigravity"), "{platform:?}");
+    assert!(
+        platform
+            .stderr
+            .contains("hint: the platforms are claude-code, antigravity, opencode\n"),
+        "{platform:?}"
+    );
     assert_eq!(trace(&sandbox)?, before);
     Ok(())
 }

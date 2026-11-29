@@ -79,6 +79,9 @@ fn the_option_agent_is_only_of_the_hookup() -> TestResult {
         &["admin", "agent", "list", "--agent", "bo"],
         &["admin", "--agent", "bo", "hookup", "claude-code"],
         &["list", "--agent"],
+        &["list", "hookup", "--agent", "bo"],
+        &["foo", "hookup", "claude-code", "--agent", "bo"],
+        &["hookup", "hookup", "claude-code", "--agent", "bo"],
     ] {
         let out = rig.call(words).run()?;
         assert_eq!(out.code, 2, "{words:?}: {out:?}");
@@ -153,7 +156,11 @@ fn a_platform_that_does_not_exist_is_refused_with_the_names_that_do() -> TestRes
         for name in ["claude-code", "antigravity", "opencode"] {
             assert!(hints.join("\n").contains(name), "{out:?}");
         }
-        assert_eq!(hints.len(), 1, "{out:?}");
+        assert_eq!(
+            hints,
+            ["hint: the platforms are claude-code, antigravity, opencode"],
+            "{out:?}"
+        );
         plain(&out);
     }
     let escaped = refused(&rig, 1, &["a\nb", "--agent", "bo"])?;

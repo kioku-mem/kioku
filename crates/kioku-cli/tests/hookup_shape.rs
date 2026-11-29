@@ -12,6 +12,73 @@ use std::os::unix::fs::symlink;
 
 const PLATFORMS: [&str; 3] = ["claude-code", "antigravity", "opencode"];
 
+/// The text of "where it goes" of each block, as the contract writes it.
+const PLACES: [(&str, &str, &str); 6] = [
+    (
+        "claude-code",
+        "settings",
+        "~/.claude/settings.json for every project, .claude/settings.json for one project, or .claude/settings.local.json for you alone in one project",
+    ),
+    (
+        "claude-code",
+        "mcp",
+        ".mcp.json in the root of the project (Claude Code asks the person to approve it the first time the project is opened)",
+    ),
+    (
+        "antigravity",
+        "hooks",
+        "~/.gemini/config/hooks.json for every workspace, or .agents/hooks.json in one workspace",
+    ),
+    (
+        "antigravity",
+        "mcp",
+        "~/.gemini/config/mcp_config.json for every workspace, or .agents/mcp_config.json in one workspace",
+    ),
+    (
+        "opencode",
+        "plugin",
+        "kioku/index.js, a folder named kioku with this file inside, in .opencode/plugins/ of a project or in ~/.config/opencode/plugins/ for every project",
+    ),
+    (
+        "opencode",
+        "mcp",
+        "opencode.jsonc in the root of the project, or ~/.config/opencode/opencode.jsonc for every project",
+    ),
+];
+
+const FIRST_VERSION: &str = "if the hooks of the first version of Kioku (the ones that start kioku.sh) are still in that file, take them out first or the opening arrives twice";
+
+/// Every note that each platform says, in its order.
+const NOTES: [(&str, &[&str]); 3] = [
+    (
+        "claude-code",
+        &[
+            "add these groups to the hooks that settings.json already has; do not replace the file",
+            FIRST_VERSION,
+            "the timeout of SessionEnd is 5 s and goes in settings.json and not in a plugin: Claude Code gives 1.5 s to all the hooks of SessionEnd and raises that only with the timeout of a settings file",
+        ],
+    ),
+    (
+        "antigravity",
+        &[
+            "add the kioku group to the hooks.json that already exists; do not replace the file",
+            FIRST_VERSION,
+            "not measured with agy: what an empty object {} means in pre-tool-use and in pre-invocation, what allow does when the default policy would ask, and what allow does against an ask of the gate of the house",
+        ],
+    ),
+    (
+        "opencode",
+        &[
+            "add the mcp block to the key mcp of opencode.jsonc and keep the plugin in its own folder kioku; do not replace the file",
+            "not measured with OpenCode: the plugin and the shape of its hooks (context, ctx.location and event.system) are read from the documentation and were not run with OpenCode",
+            "not measured: that OpenCode loads the plugin as the folder kioku with index.js and without Plugin.define, nor that ctx.location.directory is the folder of the project of each session (the documentation says it is the folder of the instance of the plugin)",
+            "KIOKU_SESSION is not set in the terminal of OpenCode, because the hook of its terminal does not receive the session; this is not measured with OpenCode",
+        ],
+    ),
+];
+
+const NO_MCP: &str = "kioku-mcp is not in the same folder as kioku, so there is no mcp block; put the program for assistants next to kioku and run this again";
+
 // each platform says its first line, the executable, its blocks in their order and its notes, and the program for
 // assistants is the one next to the executable.
 #[test]
@@ -131,5 +198,64 @@ fn showing_writes_nothing() -> TestResult {
         assert!(!rig.sandbox.house().join(name).exists(), "{name}");
     }
     assert_eq!(std::fs::read_dir(&user)?.count(), 0);
+    Ok(())
+}
+
+// the notes come after the last block, in the three platforms, with and without the program for assistants: nothing but
+// notes is left once the last `end block` has been said.
+#[test]
+fn the_notes_come_after_the_last_block() -> TestResult {
+    for with_mcp in [true, false] {
+        let rig = Rig::new(with_mcp)?;
+        for platform in PLATFORMS {
+            let out = rig.raw(platform, "bo", None)?;
+            let lines: Vec<&str> = out.stdout.lines().collect();
+            let last = lines
+                .iter()
+                .rposition(|line| *line == "end block")
+                .ok_or("no block")?;
+            let tail = lines.get(last + 1..).unwrap_or_default();
+            assert!(!tail.is_empty(), "{platform}: no note after the last block");
+            assert!(
+                tail.iter().all(|line| line.starts_with("note: ")),
+                "{platform}: {tail:?}"
+            );
+            let before = lines.get(..=last).unwrap_or_default();
+            assert!(
+                !before.iter().any(|line| line.starts_with("note: ")),
+                "{platform}: a note comes before the last block"
+            );
+        }
+    }
+    Ok(())
+}
+
+// where each block goes is said with the words of the contract, letter by letter.
+#[test]
+fn where_each_block_goes_is_said_as_the_contract_says() -> TestResult {
+    let rig = Rig::new(true)?;
+    for (platform, name, place) in PLACES {
+        let shown = rig.show(platform, "bo")?;
+        assert_eq!(shown.block(name)?.place, place, "{platform} {name}");
+    }
+    Ok(())
+}
+
+// each platform says all of its notes, and only those, in their order; without the program for assistants the last one
+// says so.
+#[test]
+fn each_platform_says_all_of_its_notes() -> TestResult {
+    for with_mcp in [true, false] {
+        let rig = Rig::new(with_mcp)?;
+        for (platform, notes) in NOTES {
+            let shown = rig.show(platform, "bo")?;
+            let mut expected: Vec<&str> = notes.to_vec();
+            if !with_mcp {
+                expected.push(NO_MCP);
+            }
+            let got: Vec<&str> = shown.notes.iter().map(String::as_str).collect();
+            assert_eq!(got, expected, "{platform} with_mcp={with_mcp}");
+        }
+    }
     Ok(())
 }
