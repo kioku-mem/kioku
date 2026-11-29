@@ -66,9 +66,6 @@ fn parse(bytes: &[u8]) -> Option<Map<String, Value>> {
 /// The sum of the four counts of the usage of a message and its model; `None` when the line does not count or its usage
 /// cannot be believed.
 fn usage_of(object: &Map<String, Value>) -> Option<(u64, Option<String>)> {
-    if is_true(object, "isSidechain") {
-        return None;
-    }
     let message = object.get("message")?.as_object()?;
     let model = message.get("model").and_then(Value::as_str);
     if model == Some("<synthetic>") {

@@ -118,6 +118,34 @@ mod tests {
         std::fs::remove_dir_all(&home).ok();
     }
 
+    // eight threads that leave the mark of the same session at the same moment: one of them makes it, in every round.
+    #[test]
+    fn the_mark_is_made_by_one_of_many_at_once() {
+        let home = house("race");
+        let folder = Folder::of(&home).expect("a house");
+        for round in 0..300 {
+            let session = format!("r{round}");
+            let gate = std::sync::Barrier::new(8);
+            let made = std::thread::scope(|scope| {
+                let threads: Vec<_> = (0..8)
+                    .map(|_| {
+                        scope.spawn(|| {
+                            gate.wait();
+                            leave(&folder, &session).is_some()
+                        })
+                    })
+                    .collect();
+                threads
+                    .into_iter()
+                    .map(|thread| thread.join().expect("a thread"))
+                    .filter(|made| *made)
+                    .count()
+            });
+            assert_eq!(made, 1, "round {round}");
+        }
+        std::fs::remove_dir_all(&home).ok();
+    }
+
     // a folder where the mark would go, and a file where the folder would go, give no mark.
     #[test]
     fn a_mark_that_cannot_be_left_is_none() {
