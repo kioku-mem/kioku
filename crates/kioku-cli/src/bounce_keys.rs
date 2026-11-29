@@ -106,5 +106,8 @@ mod tests {
             [digest("a")]
         );
         assert!(keys_of(&format!("x{TAIL_OPEN}0123456789ABCDEF)")).is_empty());
+        // a word of more or of fewer than sixteen letters is not a key.
+        assert!(keys_of(&format!("x{TAIL_OPEN}{}0)", digest("a"))).is_empty());
+        assert!(keys_of(&format!("x{TAIL_OPEN}{})", &digest("a")[..15])).is_empty());
     }
 }

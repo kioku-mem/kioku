@@ -181,4 +181,49 @@ mod tests {
             "you changed 5 files of drawer f (\"a\", \"b\", \"c\" and 2 more)"
         );
     }
+
+    // the notice has at most 10000 units: with exactly 10000 it is whole, and with one more the last fact is only counted.
+    #[test]
+    fn a_notice_of_exactly_the_limit_is_whole_and_one_unit_more_is_cut() {
+        let make = |letters: usize| Notice {
+            facts: vec![Fact::Commit {
+                drawer: "d".repeat(letters),
+            }],
+            left_out: 0,
+            keys: Vec::new(),
+        };
+        let room = LIMIT - units(&notice(&make(0)));
+        let whole = notice(&make(room));
+        assert_eq!(units(&whole), LIMIT);
+        assert!(whole.contains(&"d".repeat(room)));
+        let cut = notice(&make(room + 1));
+        assert!(units(&cut) <= LIMIT, "{}", units(&cut));
+        assert!(
+            cut.contains("Before closing the turn: and 1 more."),
+            "{cut}"
+        );
+    }
+
+    // what does not fit in the keys of a notice is counted in its text, with the facts or alone.
+    #[test]
+    fn what_did_not_fit_in_the_keys_is_counted_in_the_text() {
+        let said = |facts: usize, left_out: usize| {
+            notice(&Notice {
+                facts: (0..facts)
+                    .map(|n| Fact::Commit {
+                        drawer: format!("d{n}"),
+                    })
+                    .collect(),
+                left_out,
+                keys: Vec::new(),
+            })
+        };
+        assert!(
+            said(2, 3).contains("drawer d0; you made a commit in drawer d1; and 3 more."),
+            "{}",
+            said(2, 3)
+        );
+        assert!(said(0, 2).contains("Before closing the turn: and 2 more."));
+        assert!(!said(2, 0).contains(" more"));
+    }
 }

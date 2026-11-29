@@ -230,3 +230,29 @@ fn an_order_of_a_failed_call_covers_nothing() -> TestResult {
     notice(world.close(Some("bo"), &plug)?)?;
     Ok(())
 }
+
+// only a tool whose name begins with `mcp__` and ends with `__kioku` is the plug-in: another name that ends the same, or
+// that begins the same, is not, and what it says closes nothing.
+#[test]
+fn a_tool_that_only_looks_like_the_plug_in_is_not_the_plug_in() -> TestResult {
+    let world = World::new()?;
+    for name in [
+        "tool__kioku",
+        "x_mcp__kioku",
+        "mcp_srv__kioku",
+        "mcp__srv__kioku_x",
+    ] {
+        let mut rec = world.two_in_forge();
+        rec.tool(
+            name,
+            &serde_json::json!({"args": ["close", "forge-1"]}),
+            &world.forge,
+            None,
+        );
+        notice(world.close(Some("bo"), &rec)?)?;
+    }
+    let mut real = world.two_in_forge();
+    real.plug_in("srv", &["close", "forge-1"]);
+    said_nothing(world.close(Some("bo"), &real)?, "the plug-in itself")?;
+    Ok(())
+}

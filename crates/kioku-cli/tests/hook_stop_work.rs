@@ -487,3 +487,84 @@ fn what_a_subagent_wrote_is_not_work_of_the_turn() -> TestResult {
     said_nothing(world.close(Some("bo"), &rec)?, "one write of its own")?;
     Ok(())
 }
+
+/// How many keys the tail of a notice carries.
+fn keys_in(text: &str) -> usize {
+    text.rsplit_once(" (bounce: ").map_or(0, |(_, after)| {
+        after.trim_end_matches(')').split(' ').count()
+    })
+}
+
+// two commits in one drawer, in the same folder or in another one of it, are one fact with one key.
+#[test]
+fn two_commits_in_one_drawer_are_said_once_with_one_key() -> TestResult {
+    let world = World::new()?;
+    let mut rec = world.rec();
+    rec.person("ship it")
+        .bash("git commit -m one")
+        .bash_in("git commit -m two", &world.forge.join("src"))
+        .bash("git commit -m three");
+    let text = notice(world.close(Some("bo"), &rec)?)?;
+    assert_eq!(
+        text.matches("a commit in drawer forge").count(),
+        1,
+        "{text}"
+    );
+    assert_eq!(keys_in(&text), 1, "{text}");
+    Ok(())
+}
+
+// a path that is the folder of a drawer itself, the first one or one of the others, is no file: it adds nothing to a
+// batch.
+#[test]
+fn the_folder_of_a_drawer_is_not_a_file() -> TestResult {
+    let world = World::new()?;
+    for folder in [&world.forge, &world.extra] {
+        let mut rec = world.rec();
+        rec.person("change it")
+            .write(folder)
+            .write(&world.forge.join("gate.rs"));
+        said_nothing(world.close(Some("bo"), &rec)?, "a folder and a file")?;
+    }
+    let mut rec = world.rec();
+    rec.person("change it")
+        .write(&world.forge)
+        .write(&world.extra)
+        .write(&world.forge.join("gate.rs"))
+        .write(&world.forge.join("hinge.rs"));
+    let text = notice(world.close(Some("bo"), &rec)?)?;
+    assert!(text.contains("2 files of drawer forge"), "{text}");
+    Ok(())
+}
+
+// a line whose folder is not an absolute path is not used: what it writes and commits is read in the folder of the
+// call, which is the one of the input.
+#[test]
+fn a_folder_of_a_line_that_is_not_absolute_is_not_used() -> TestResult {
+    let world = World::new()?;
+    let relative = std::path::Path::new("not/absolute");
+    let mut tools = world.rec();
+    tools
+        .person("change it")
+        .write_in("one.rs", relative)
+        .write_in("two.rs", relative);
+    says(
+        &notice(world.close(Some("bo"), &tools)?)?,
+        &["one.rs", "two.rs"],
+    );
+    let mut terminal = world.rec();
+    terminal
+        .person("change it")
+        .bash_in("echo a > one.rs; echo b > two.rs", relative);
+    says(
+        &notice(world.close(Some("bo"), &terminal)?)?,
+        &["one.rs", "two.rs"],
+    );
+    let mut commit = world.rec();
+    commit
+        .person("ship it")
+        .bash_in("git commit -m x", relative);
+    let text = notice(world.close(Some("bo"), &commit)?)?;
+    assert!(text.contains("a commit in drawer forge"), "{text}");
+    Ok(())
+}

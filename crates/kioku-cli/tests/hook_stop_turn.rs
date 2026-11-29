@@ -252,3 +252,48 @@ fn a_new_step_forgets_what_was_bounced() -> TestResult {
     said_nothing(world.close(Some("bo"), &read)?, "a read")?;
     Ok(())
 }
+
+// what a call of the terminal of an earlier turn wrote or committed is not work of this one, not even when its line
+// names Kioku, which is when the line is read; the same calls in the turn of now are work.
+#[test]
+fn what_a_terminal_call_of_an_earlier_turn_did_is_not_work_of_this_one() -> TestResult {
+    let world = World::new()?;
+    let writes = "echo a > one.rs; echo b > two.rs; kioku show forge-1";
+    let commit = "git commit -m kioku && kioku show forge-1";
+    for command in [writes, commit] {
+        let mut before = world.rec();
+        before.person("before").bash(command).person("now");
+        said_nothing(world.close(Some("bo"), &before)?, command)?;
+        let mut now = world.rec();
+        now.person("now").bash(command);
+        notice(world.close(Some("bo"), &now)?)?;
+    }
+    Ok(())
+}
+
+// two files with the same path inside two folders of one drawer are two files: telling of one pair does not cover the
+// other, and the same pair again is covered.
+#[test]
+fn the_same_path_in_two_folders_of_a_drawer_is_not_the_same_file() -> TestResult {
+    let world = World::new()?;
+    let mut rec = world.rec();
+    rec.person("first")
+        .write(&world.forge.join("x.rs"))
+        .write(&world.forge.join("y.rs"));
+    let first = notice(world.close(Some("bo"), &rec)?)?;
+    rec.notice(&first)
+        .person("second")
+        .write(&world.extra.join("x.rs"))
+        .write(&world.extra.join("y.rs"));
+    let second = notice(world.close(Some("bo"), &rec)?)?;
+    assert!(second.contains("2 files of drawer forge"), "{second}");
+    rec.notice(&second)
+        .person("third")
+        .write(&world.extra.join("x.rs"))
+        .write(&world.extra.join("y.rs"));
+    said_nothing(
+        world.close(Some("bo"), &rec)?,
+        "the pair of the other folder was told",
+    )?;
+    Ok(())
+}
