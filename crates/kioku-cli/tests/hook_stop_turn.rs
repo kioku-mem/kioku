@@ -204,6 +204,11 @@ fn a_new_step_forgets_what_was_bounced() -> TestResult {
     in_turn.person("next").bash("kioku take forge-1");
     again(&mut in_turn);
     notice(world.close(Some("bo"), &in_turn)?)?;
+    // a notice that stands before the take, in the very same turn, is of the step before.
+    let mut same_turn = world.two_in_forge();
+    let first = notice(world.close(Some("bo"), &same_turn)?)?;
+    same_turn.notice(&first).bash("kioku take forge-1");
+    notice(world.close(Some("bo"), &same_turn)?)?;
     let mut earlier = base()?;
     earlier
         .person("take it")

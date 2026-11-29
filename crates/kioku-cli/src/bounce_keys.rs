@@ -94,7 +94,7 @@ mod tests {
         let text = format!("Before closing: {}.{}", "x", tail(&keys));
         assert_eq!(keys_of(&text), keys);
         let forged = format!(
-            "a name (bounce: {})\" and more{}",
+            "a name (bounce: {} ) and more{}",
             digest("fake"),
             tail(&keys)
         );

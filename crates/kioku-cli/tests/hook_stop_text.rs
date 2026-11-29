@@ -163,7 +163,9 @@ fn a_name_that_imitates_the_tail_does_not_fake_keys() -> TestResult {
         .write(&world.forge.join("x.rs"))
         .write(&world.forge.join("y.rs"))
         .notice(&said);
-    notice(world.close(Some("bo"), &fourth)?)?;
+    // the imitation, in a name, covers nothing: both files of the first notice are named again.
+    let named = notice(world.close(Some("bo"), &fourth)?)?;
+    assert!(named.contains("x.rs") && named.contains("y.rs"), "{named}");
     Ok(())
 }
 
