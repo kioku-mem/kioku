@@ -1,7 +1,13 @@
-//! Local MCP server of Kioku: one tool that runs one command of the terminal program.
+//! Local MCP server of Kioku: one tool that runs one command of the terminal program, over the standard input and
+//! output.
 
-/// Runs the server on the standard input and output and returns the process exit status.
-#[must_use]
-pub fn run() -> u8 {
-    0
-}
+mod announce;
+mod arguments;
+mod command;
+mod gate;
+mod handler;
+mod outcome;
+mod panics;
+mod serve;
+
+pub use serve::run;
