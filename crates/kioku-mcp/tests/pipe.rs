@@ -160,7 +160,7 @@ fn closing_the_pipe_before_any_word_ends_the_server_with_0_and_silence() -> Test
     Ok(())
 }
 
-// the pipe closed with a call in flight: the server waits for the call, that is done, and leaves with 0 in silence.
+// the pipe closed with a call in flight for longer than the library waits (5 seconds): the server waits for the call, that is done, and leaves with 0 in silence.
 #[test]
 fn closing_the_pipe_with_a_call_in_flight_waits_for_the_call() -> TestResult {
     let sandbox = Sandbox::new()?;
@@ -175,7 +175,7 @@ fn closing_the_pipe_with_a_call_in_flight_waits_for_the_call() -> TestResult {
     ))?;
     std::thread::sleep(Duration::from_millis(500));
     let release = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(4));
+        std::thread::sleep(Duration::from_secs(8));
         busy.execute_batch("COMMIT").ok();
     });
     let done = server.finish()?;
@@ -192,7 +192,7 @@ fn closing_the_pipe_with_a_call_in_flight_waits_for_the_call() -> TestResult {
         String::from_utf8_lossy(&done.stderr)
     );
     assert!(
-        done.seconds >= 2.0,
+        done.seconds >= 5.0,
         "the server left in {} seconds: it did not wait for the call",
         done.seconds
     );
