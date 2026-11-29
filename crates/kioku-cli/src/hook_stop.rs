@@ -134,6 +134,24 @@ mod tests {
         }
     }
 
+    // a close with nothing to say is an answer that the work made, and not a failure with status 0: with no record to
+    // read the work is quiet, and its answer is `{}`.
+    #[test]
+    fn a_quiet_close_is_an_answer_made_and_not_a_failure() {
+        let moment = row();
+        let fields = Fields::default();
+        let given = Work {
+            moment: &moment,
+            fields: &fields,
+            stage: crate::hook::inside,
+            ends: std::time::Instant::now(),
+            seconds: 5,
+        };
+        let outcome = work(&given);
+        assert_eq!(outcome, Outcome::Made(Value::Object(Map::new())));
+        assert_eq!(answer(&moment, &outcome).to_string(), "{}");
+    }
+
     // only the boolean true and a text that is not empty say that the close continues or is of a subagent.
     #[test]
     fn only_the_exact_forms_of_the_flags_count() {

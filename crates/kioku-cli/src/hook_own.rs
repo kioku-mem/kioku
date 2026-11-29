@@ -10,7 +10,8 @@ use std::time::Instant;
 pub(crate) struct Own {
     /// The fields of the first level of the input that the work reads.
     pub(crate) fields: &'static [&'static str],
-    /// The work: it runs the commands inside by `stage` and says what happened.
+    /// The work: it runs the commands inside by `stage`, or none, and says what happened. A work that has nothing to say
+    /// makes an empty answer (`Outcome::Made`), which is not a failure.
     pub(crate) work: fn(&Work<'_>) -> Outcome,
 }
 
