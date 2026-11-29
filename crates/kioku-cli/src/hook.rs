@@ -11,7 +11,6 @@ use kioku_core::render::escape_line;
 use serde_json::Value;
 use std::ffi::OsString;
 use std::io::{Read, Write};
-use std::panic::AssertUnwindSafe;
 use std::sync::Once;
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
@@ -209,22 +208,22 @@ fn first_line(done: &Inner) -> String {
         .collect()
 }
 
-/// Runs `work` on its own thread and waits `seconds` for it. The thread that does not end is left behind and the
-/// process ends without it; what the command inside had begun to write is undone by the database.
+/// Runs `work` on its own thread and waits `seconds` for it. A thread that panics sends nothing, which is the hook
+/// failing. The thread that does not end is left behind and the process ends without it; what the command inside had
+/// begun to write is undone by the database.
 fn within_deadline(seconds: u64, work: impl FnOnce() -> Outcome + Send + 'static) -> Outcome {
     let (send, receive) = channel();
     let spawned = std::thread::Builder::new()
         .stack_size(STACK)
         .spawn(move || {
-            send.send(std::panic::catch_unwind(AssertUnwindSafe(work)))
-                .ok();
+            send.send(work()).ok();
         });
     if spawned.is_err() {
         return Outcome::HookFailed;
     }
     match receive.recv_timeout(Duration::from_secs(seconds)) {
-        Ok(Ok(outcome)) => outcome,
-        Ok(Err(_)) | Err(RecvTimeoutError::Disconnected) => Outcome::HookFailed,
+        Ok(outcome) => outcome,
+        Err(RecvTimeoutError::Disconnected) => Outcome::HookFailed,
         Err(RecvTimeoutError::Timeout) => Outcome::TooLate(seconds),
     }
 }

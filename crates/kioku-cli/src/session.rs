@@ -239,8 +239,10 @@ mod tests {
     fn the_four_functions_read_the_call_first() {
         let name = "session::tests::the_four_functions_read_the_call_first";
         if !crate::test_child::is_child() {
-            let out = crate::test_child::rerun(name, &[(SESSION_VAR, "from-env")]);
-            assert!(out.status.success(), "{out:?}");
+            for env in [vec![(SESSION_VAR, "from-env")], Vec::new()] {
+                let out = crate::test_child::rerun(name, &env);
+                assert!(out.status.success(), "{env:?}: {out:?}");
+            }
             return;
         }
         let house = std::env::temp_dir().join(format!("kioku-call-{}", std::process::id()));
@@ -248,8 +250,9 @@ mod tests {
         std::fs::create_dir_all(house.join(".kioku")).unwrap();
         std::fs::create_dir_all(&inside).unwrap();
         let process_dir = std::env::current_dir().unwrap();
-        assert_eq!(declared_session().as_deref(), Some("from-env"));
-        assert_eq!(required_session().ok().as_deref(), Some("from-env"));
+        let env = std::env::var(SESSION_VAR).ok();
+        assert_eq!(declared_session(), env);
+        assert_eq!(required_session().ok(), env);
         assert_eq!(current_dir().unwrap(), process_dir);
         let call = Call {
             dir: Some(inside.clone()),
@@ -266,12 +269,12 @@ mod tests {
             session: None,
         };
         within(only_dir, || {
-            assert_eq!(declared_session().as_deref(), Some("from-env"));
-            assert_eq!(required_session().ok().as_deref(), Some("from-env"));
+            assert_eq!(declared_session(), env);
+            assert_eq!(required_session().ok(), env);
         });
         assert_eq!(current_dir().unwrap(), process_dir);
         assert_eq!(std::env::current_dir().unwrap(), process_dir);
-        assert_eq!(std::env::var(SESSION_VAR).as_deref(), Ok("from-env"));
+        assert_eq!(std::env::var(SESSION_VAR).ok(), env);
         std::fs::remove_dir_all(&house).ok();
     }
 
