@@ -64,6 +64,16 @@ impl Run {
 
     /// Runs the harness with the sessions that call, one after the other or all at once.
     fn calls(&self, sessions: &[&str], at_once: bool) -> Result<Value, Box<dyn std::error::Error>> {
+        self.calls_with(sessions, at_once, false)
+    }
+
+    /// The same, with an event that has no list to push the text in when `broken` is true.
+    fn calls_with(
+        &self,
+        sessions: &[&str],
+        at_once: bool,
+        broken: bool,
+    ) -> Result<Value, Box<dyn std::error::Error>> {
         let harness =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/support/plugin_harness.mjs");
         let mut node = Command::new("node");
@@ -78,6 +88,9 @@ impl Run {
             .stdin(Stdio::null());
         if at_once {
             node.env("HARNESS_PARALLEL", "1");
+        }
+        if broken {
+            node.env("HARNESS_NO_SYSTEM", "1");
         }
         let done = node.output()?;
         assert!(done.status.success(), "{done:?}");
@@ -417,6 +430,29 @@ fn a_program_that_does_not_end_is_killed_at_the_wait() -> TestResult {
             is_gone(number.trim()),
             "{name}: the process {number} stayed alive"
         );
+    }
+    Ok(())
+}
+
+// something that breaks inside the plugin (here, an event with no list to push the text in) never throws out of the hook:
+// the call to the model goes on.
+#[test]
+fn a_failure_inside_the_plugin_never_throws() -> TestResult {
+    if !node_is_here("a_failure_inside_the_plugin") {
+        return Ok(());
+    }
+    let rig = Rig::new(false)?;
+    let run = Run::new(&rig, &rig.installed.exe().display().to_string(), "30000")?;
+    let result = run.calls_with(&["s1", "s2"], false, true)?;
+    assert_eq!(result["id"], "kioku", "{result}");
+    assert!(result["setup_error"].is_null(), "{result}");
+    assert_eq!(
+        result["calls"].as_array().map(Vec::len),
+        Some(2),
+        "{result}"
+    );
+    for call in result["calls"].as_array().into_iter().flatten() {
+        assert!(call.get("threw").is_none(), "{call}");
     }
     Ok(())
 }
