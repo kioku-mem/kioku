@@ -345,3 +345,42 @@ fn the_more_line_points_to_the_areas_when_the_memories_come_from_several() -> Re
     assert!(text.contains(&a) && text.contains(&b), "{text}");
     Ok(())
 }
+
+// the memory that matches best goes first even when it is the oldest, and of two that match the same the newest goes
+// first.
+#[test]
+fn the_block_has_the_best_match_first_and_the_newest_among_equals() -> Res<()> {
+    let w = world()?;
+    let s = &w.sandbox;
+    let a = area(s, Some(&w.shop), "Metal on a roof", "Metals")?;
+    owner(s, &["admin", "common", &a, "--folder", "clients"])?;
+    lesson(
+        s,
+        &a,
+        "Slate roofing basics",
+        "Slate roofs last longer than tile when slate is laid well",
+    )?;
+    lesson(
+        s,
+        &a,
+        "Copper gutters",
+        "Gutters of copper outlast every other metal beside slate",
+    )?;
+    lesson(
+        s,
+        &a,
+        "Lead flashing",
+        "Strips made from lead flex round chimney bases slate",
+    )?;
+    let text = search(&w, "bo", &w.motos, &["slate"])?;
+    let titles: Vec<&str> = text
+        .lines()
+        .filter_map(|l| l.split_once("| common | ").map(|(_, title)| title))
+        .collect();
+    assert_eq!(
+        titles,
+        ["Slate roofing basics", "Lead flashing", "Copper gutters"],
+        "{text}"
+    );
+    Ok(())
+}

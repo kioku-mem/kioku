@@ -159,3 +159,48 @@ fn the_common_memories_count_in_the_three_and_the_rest() -> Res<()> {
     );
     Ok(())
 }
+
+// a common memory that was replaced does not stop a save that is alike to it, and the one that replaced it still does.
+#[test]
+fn a_replaced_common_memory_does_not_stop_the_save() -> Res<()> {
+    let w = world()?;
+    let (_, _, n) = rule(&w)?;
+    go(
+        &w.sandbox,
+        Some("ana"),
+        None,
+        0,
+        &[
+            "supersede",
+            &n,
+            "--reason",
+            "It changed",
+            "--",
+            "Pump the tyres each morning",
+            "Each tyre in the yard is pumped by hand every morning before the shop opens",
+        ],
+    )?;
+    let mine = open_in(&w.sandbox, &w.motos, "Rent a bike to a client")?;
+    let before = snapshot(&w.sandbox)?;
+    let current = go(
+        &w.sandbox,
+        Some("ana"),
+        Some(&w.motos),
+        4,
+        &[
+            "save",
+            "--task",
+            &mine,
+            "--kind",
+            "lesson",
+            "--",
+            "Pump the tyres each morning",
+            "Each tyre in the yard is pumped by hand every morning before the shop opens",
+        ],
+    )?;
+    assert!(current.all().contains("common area "), "{current:?}");
+    assert_eq!(snapshot(&w.sandbox)?, before, "the stop wrote");
+    let old = copy(&w, "ana", &w.motos, &mine, &[])?;
+    assert_eq!(old.code, 0, "{old:?}");
+    Ok(())
+}
