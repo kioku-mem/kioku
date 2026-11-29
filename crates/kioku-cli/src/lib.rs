@@ -51,6 +51,7 @@ mod task_list_args;
 mod task_move_args;
 mod task_open_args;
 mod task_stuck_args;
+mod terminal_reader;
 #[cfg(test)]
 mod test_child;
 mod way;

@@ -1,0 +1,76 @@
+//! Telling an order of Kioku from other words: which orders move the ladder of tasks, and which take a task.
+
+use super::words::Word;
+use std::path::Path;
+
+/// The orders of Kioku that move the ladder.
+pub(crate) const MOVING: [&str; 11] = [
+    "save",
+    "note",
+    "open",
+    "park",
+    "close",
+    "reopen",
+    "edit",
+    "move",
+    "supersede",
+    "adopt",
+    "pin",
+];
+
+/// What an order of Kioku does to the ladder.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Order {
+    /// It is one of the eleven that move the ladder.
+    Moves,
+    /// It is `take`, which opens a new step and moves nothing.
+    Takes,
+    /// Any other: it reads, or does something else that does not count.
+    Other,
+}
+
+/// What an order of Kioku does, by its first word.
+pub(crate) fn classify(word: &str) -> Order {
+    if MOVING.contains(&word) {
+        Order::Moves
+    } else if word == "take" {
+        Order::Takes
+    } else {
+        Order::Other
+    }
+}
+
+/// The last part of the path that a word names, when the word can be read.
+pub(super) fn base_name(word: &Word) -> Option<String> {
+    let text = word.text()?;
+    Path::new(&text)
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+}
+
+/// The order of Kioku whose word is at `at`: a word whose last part is `kioku`, and the word right after it.
+pub(super) fn order_at(words: &[Word], at: usize) -> Option<Order> {
+    if base_name(words.get(at)?)? != "kioku" {
+        return None;
+    }
+    let next = words.get(at.saturating_add(1))?.text()?;
+    Some(classify(&next))
+}
+
+/// The string that `bash -c` or `sh -c` runs, when the word at `at` is one of them. The option is any group of
+/// letters that holds a `c`.
+pub(super) fn shell_string(words: &[Word], at: usize) -> Option<String> {
+    let name = base_name(words.get(at)?)?;
+    if name != "bash" && name != "sh" {
+        return None;
+    }
+    let rest = words.get(at.saturating_add(1)..)?;
+    let flag = rest.iter().position(|word| {
+        word.text().is_some_and(|text| {
+            text.strip_prefix('-').is_some_and(|letters| {
+                letters.contains('c') && letters.chars().all(|c| c.is_ascii_lowercase())
+            })
+        })
+    })?;
+    rest.get(flag.saturating_add(1))?.text()
+}
