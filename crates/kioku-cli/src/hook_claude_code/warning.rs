@@ -144,9 +144,6 @@ fn decide(given: &Work<'_>, kind: Kind) -> Option<(String, PathBuf)> {
     } else {
         FOR_OWNER
     };
-    if given.is_late() {
-        return None;
-    }
     let made = mark::leave(&folder, &session)?;
     if given.is_late() {
         std::fs::remove_file(&made).ok();
@@ -161,6 +158,7 @@ mod tests {
     use crate::hook::{Inner, Platform, serve, silence_panics};
     use crate::hook_input::FieldNames;
     use crate::hook_own::Own;
+    use crate::session::{Call, within};
     use crate::test_child::{is_child, rerun};
     use serde_json::json;
 
@@ -344,6 +342,87 @@ mod tests {
                 assert!(text.contains(command), "{command}");
             }
         }
+    }
+
+    /// The record of a conversation whose last message used far more than the threshold, in a folder of the test that is
+    /// also a house (it has a `.kioku` folder), and the path of the mark of the session `late-1`.
+    fn full_house(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("kioku-warning-{name}-{}", std::process::id()));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(dir.join(".kioku")).expect("a house");
+        let line = json!({
+            "type": "assistant",
+            "isSidechain": false,
+            "message": {
+                "id": "m", "model": "claude-opus-5-5", "role": "assistant",
+                "content": [{"type": "text", "text": "x"}],
+                "usage": {"input_tokens": 2, "cache_creation_input_tokens": 1000,
+                          "cache_read_input_tokens": 989_000, "output_tokens": 100},
+            },
+        });
+        let record = dir.join("record.jsonl");
+        std::fs::write(&record, format!("{line}\n")).expect("a record");
+        let mark = Folder::of(&dir).expect("a house").warned("late-1");
+        (dir, record, mark)
+    }
+
+    /// Runs `decide` for the moment of the person, in the call of the session `late-1` inside `dir`, with a deadline that
+    /// ends `ends` from now (zero is a deadline that is over).
+    fn decided(
+        dir: &std::path::Path,
+        record: &std::path::Path,
+        ends: std::time::Duration,
+    ) -> Option<PathBuf> {
+        let mut own = Map::new();
+        own.insert(
+            "transcript_path".to_owned(),
+            json!(record.display().to_string()),
+        );
+        let fields = Fields {
+            dir: Some(dir.to_path_buf()),
+            session: Some("late-1".to_owned()),
+            own,
+        };
+        let work = Work {
+            moment: &BLOWING_UP,
+            fields: &fields,
+            stage: nothing,
+            ends: std::time::Instant::now().checked_add(ends).expect("a time"),
+            seconds: 5,
+        };
+        let call = Call {
+            dir: Some(dir.to_path_buf()),
+            session: Some("late-1".to_owned()),
+        };
+        within(call, || decide(&work, Kind::Prompt)).map(|(_, mark)| mark)
+    }
+
+    // a deadline that is over when the mark has been left takes the mark away and says nothing: with everything else
+    // asking for the warning, there is no warning and no mark; the same call with time left warns and leaves the mark. The
+    // test runs again as a child process with a clean environment, so that nothing of the real one changes the threshold.
+    #[test]
+    fn a_deadline_that_is_over_leaves_no_warning_and_no_mark() {
+        let name = "hook_claude_code::warning::tests::a_deadline_that_is_over_leaves_no_warning_and_no_mark";
+        if !is_child() {
+            let done = rerun(name, &[]);
+            assert!(
+                done.status.success(),
+                "{}{}",
+                String::from_utf8_lossy(&done.stdout),
+                String::from_utf8_lossy(&done.stderr)
+            );
+            return;
+        }
+        let (dir, record, mark) = full_house("late");
+        let left = std::time::Duration::from_secs(300);
+        let warned = decided(&dir, &record, left);
+        assert_eq!(warned.as_deref(), Some(mark.as_path()));
+        assert!(mark.exists(), "the mark of a warning that is given stays");
+        std::fs::remove_file(&mark).expect("the mark goes");
+        let late = decided(&dir, &record, std::time::Duration::ZERO);
+        assert_eq!(late, None, "no warning when the deadline is over");
+        assert!(!mark.exists(), "a late warning leaves no mark");
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     // the README carries a copy of each text, so that a hookup and a reader can compare.
