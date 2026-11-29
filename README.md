@@ -324,6 +324,13 @@ In every command `--` ends the options: what comes after it is text, even when i
 - The words are joined with OR, so one more word never empties the answer. Capitals do not matter, and neither do
   accents with the default splitter. What is typed is only text: quotes, brackets, `*`, `:`, `AND`, `OR` and
   `NEAR` are searched as letters or left out. A search with no word in it exits with 2.
+- A word of more than 7 letters is looked for by its first 7 letters, and a word of 7 letters or fewer is looked
+  for whole: `relocating` finds `relocated` and `relocation`, and `printer` does not find `printers` while
+  `printers` finds `printer`. Digits and the letters of any alphabet count one each; a combining accent written
+  as a separate mark is not a letter and stays with the letter it follows. The cut is the same for the memories,
+  the common areas, the tasks, the jots and the count of the personal drawer, and with both splitters. Two words
+  that start the same weigh as one word. The first line of the answer shows the words as they were typed, not
+  their first letters.
 - Without options a search looks in the drawer of the folder where it runs, and the answer says which drawer and
   how to cross to the others. Outside a drawer it exits with 1 and names `--drawer` and `--all`. `--all` looks in
   every drawer but `personal` and `system`; `personal` comes out only with `--drawer personal`; `system` never.
