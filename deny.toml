@@ -39,6 +39,19 @@ deny = [
     { crate = "curl", reason = "Kioku talks over local pipes only" },
     { crate = "surf", reason = "Kioku talks over local pipes only" },
     { crate = "attohttpc", reason = "Kioku talks over local pipes only" },
+    { crate = "tiny_http", reason = "Kioku talks over local pipes only" },
+    { crate = "tungstenite", reason = "Kioku talks over local pipes only" },
+    { crate = "tokio-tungstenite", reason = "Kioku talks over local pipes only" },
+    { crate = "warp", reason = "Kioku talks over local pipes only" },
+    { crate = "actix-web", reason = "Kioku talks over local pipes only" },
+    { crate = "actix-http", reason = "Kioku talks over local pipes only" },
+    { crate = "rocket", reason = "Kioku talks over local pipes only" },
+    { crate = "axum", reason = "Kioku talks over local pipes only" },
+    { crate = "tower", reason = "Kioku talks over local pipes only" },
+    { crate = "h2", reason = "Kioku talks over local pipes only" },
+    { crate = "rustls", reason = "Kioku talks over local pipes only" },
+    { crate = "openssl", reason = "Kioku talks over local pipes only" },
+    { crate = "native-tls", reason = "Kioku talks over local pipes only" },
 ]
 
 [sources]

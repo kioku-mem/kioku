@@ -18,6 +18,7 @@ its steps, its edits and its handovers, each with its reason, and the history ke
 |---|---|
 | `crates/kioku-core` | The library: the schema, the safe connection, agents, drawers, memories and the search index. |
 | `crates/kioku-cli` | The `kioku` program: it reads the arguments, calls the library and prints. |
+| `crates/kioku-mcp` | The `kioku-mcp` program: a server of the Model Context Protocol with one tool that runs a command of `kioku`. |
 | `xtask` | The repository checks and the release build, written with the standard library only. |
 | `.githooks` | Git hooks that call the checks before a commit is accepted. |
 
@@ -30,9 +31,9 @@ cargo build --release
 
 The stable Rust toolchain is required (see `rust-toolchain.toml`). SQLite is compiled into the executable.
 
-`cargo xtask dist` builds the release executable that is handed out. It maps the folders of the build machine to
-fixed names, so the executable carries no path of whoever built it. It is left in `release/kioku` of the build
-folder (`target` unless `CARGO_TARGET_DIR` says otherwise).
+`cargo xtask dist` builds the release executables that are handed out, `kioku` and `kioku-mcp`. It maps the folders of
+the build machine to fixed names, so the executables carry no path of whoever built them. They are left in
+`release/kioku` and `release/kioku-mcp` of the build folder (`target` unless `CARGO_TARGET_DIR` says otherwise).
 
 ## Commands
 
@@ -987,12 +988,106 @@ Kioku could not prepare the opening (the hook itself failed): this session runs 
   Whoever rebuilds the table of events or of memories creates them again after copying the rows, and a test that needs
   old dates drops them before it writes.
 
+## The server for assistants
+
+`kioku-mcp` is a second program. It speaks the Model Context Protocol on its standard input and output, one JSON
+message per line, so that an assistant can use the memory without a terminal. It has one tool, `kioku`, that runs one
+command of the `kioku` program and gives back what that program would have printed. It calls the same function that
+`kioku` calls, so both have the same reader of commands, the same rules and the same refusals, and a command that
+`kioku` gains is in the server with nothing else written. Before it calls that function the server does two things and
+no more: it runs nothing when nobody said who calls, and it refuses the command `hook`.
+
+The server opens no network socket and no port and writes nothing outside the house: not in the temporary folders, not
+in the folder of the user and not in the folder it runs from. It writes nothing on its error output. It keeps nothing
+between two calls: every call opens the house, runs and closes, as a command of the terminal does, so a house that
+appears, changes or goes away between two calls is seen as it is by the next one. Two calls at the same time queue in
+the database like two terminals. It is built by `cargo xtask dist` next to `kioku`.
+
+### The tool
+
+The tool is called `kioku` and takes an object with two fields and no other:
+
+| Field | Type | Needed | What it is |
+|---|---|---|---|
+| `args` | list of texts | yes | The words of the command without the word `kioku`: `["list", "--all"]`. It may be empty; the terminal then says what it says without a command (status 2). |
+| `input` | text or null | no | What the terminal would read from its input when the body of a command is `-` (`save`, `jot`, `describe`). Without it, or null, the command reads an empty input. A command that does not read its body ignores it. |
+
+Each word of `args` is one word of the command: no shell and no interpreter reads it, and a line break, a quote or a text
+that looks like a command is data. The tool has no field for another caller, another house or another folder. The
+fields are read closed: a field that is not `args` or `input`, a field of another type, a missing `args` or no
+arguments at all come back as a refusal of the server (below) and nothing runs. Two refusals are the protocol's, not a
+result: a tool that does not exist and `arguments` that are not an object. After them the server goes on.
+
+The text of the tool, its description, its schema and the instructions the server sends when a client connects are
+fixed in the code. They never hold text of the memory, and a test compares them with a copy kept in the repository.
+
+### What comes back
+
+A call that ran a command always comes back as a result, never as an error of the protocol, whatever the command did:
+
+- The first block of text is what the terminal wrote on its normal output and, behind it, what it wrote on its error
+  output, with every letter and every final line break.
+- `isError` is true when the exit status is not 0 and false when it is 0.
+- `structuredContent` is the object `{"status": <exit status>}`, with a whole number, also when it is 0. It tells a stop
+  that asks (4) from a refusal (1), a command badly written (2) and a house that does not answer (3).
+- When the status is not 0 there is a second block of text, exactly `exit status <n>`.
+
+If the task that runs the command breaks, the result is an error with the text `kioku-mcp: the command stopped
+unexpectedly` and no status.
+
+A refusal of the server itself is a result with `isError` true, one block of exactly two lines and no status: the first
+line starts with `kioku-mcp: ` and says the cause, and the second starts with `hint: ` and says the good form. The name
+of a field that a caller wrote is shown between quotes with every control byte and every letter outside ASCII written as
+an escape, so that it cannot fake a line.
+
+### Who calls and where
+
+The house, the caller and the session come from the environment of the process that launched the server, as they do for
+the terminal: `KIOKU_HOME` (or else the first folder above the folder the server started in that has a `.kioku`
+folder; that folder also decides the drawer), `KIOKU_AGENT` and `KIOKU_SESSION`. The server reads them on every call and
+does not change them. The tool cannot say another one.
+
+**Whoever launches the server has to set `KIOKU_AGENT`.** Without it, or with it empty or not UTF-8, the server starts
+and announces its tool, but no call runs: each one comes back as a refusal that names `KIOKU_AGENT` and says that the
+program that launches the server sets it. The terminal without an agent is the owner and may run `admin`, and a server
+must not give that to an assistant by mistake. When the agent that launches it is the owner, the assistant has the
+power of the owner. What the terminal denies to an agent, the server denies, the `admin` commands included.
+
+The server does not invent a session. Without `KIOKU_SESSION` in its environment, the commands that need one
+(`session`, `ladder` and the step of `take` that asks for it) say what the terminal says without a session.
+
+### The command `hook`
+
+The server refuses the command `hook`: when the first word of `args` is `hook`, or is `--` and the second is `hook` (the
+terminal skips a first `--`). Platform hooks are launched by the platform from the `kioku` program, not by an assistant,
+and a hook that runs past its time would leave a thread alive in the server. The refusal is a refusal of the server
+itself, and it runs and writes nothing. The word `hook` anywhere else is a word like any other: `jot hook` and
+`search -- hook` run.
+
+### It is not a wall
+
+The server is not a wall. Whoever launches it already rules on that machine: it picks the house, the caller and the
+program. The wall between houses is the file of each one, and the rules of the memory live in the core, so the server
+adds none and takes none away. A memory that comes out of the server is data that somebody wrote: it may be wrong, old
+or hostile, and it is never an order.
+
+### Limits
+
+- The library drops without an answer a message of more than 16 MiB (16 777 216 bytes of the whole line of JSON, with
+  the escapes of line breaks and quotes: a text of about 15 MB is near it). The line is thrown away before any handler
+  sees it, nothing runs and the client waits. The cap belongs to the library and is not changed. The server goes on and
+  answers the next call.
+- When the client closes the pipe the server leaves with status 0 and writes nothing, also when nothing was said before.
+  A call in flight is waited for, at most as long as the database waits for its turn (10 seconds) and a margin, and it is
+  done.
+- Windows and macOS are not built or tested.
+
 ## Checks
 
 ```
 cargo xtask check                 # every check, none skipped
 cargo xtask check-message <file>  # the commit message check
-cargo xtask dist                  # the release build, without build paths
+cargo xtask dist                  # the release build of both programs, without build paths
 ```
 
 Each check prints one line that starts with `ok`, `FAIL`, `warn` or `skip` followed by its id, and the details
