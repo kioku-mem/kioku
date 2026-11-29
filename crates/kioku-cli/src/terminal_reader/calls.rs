@@ -181,14 +181,14 @@ fn starts_expansion(c: char) -> bool {
         || matches!(c, '_' | '{' | '(' | '?' | '$' | '@' | '*' | '#' | '!' | '-')
 }
 
-/// Whether the shell would change a text before a program got it: a `$` that starts an expansion, or a backtick.
+/// Whether the shell would change a text before a program got it: a `$` that starts an expansion. A backtick is not
+/// looked for here: the reader makes every backtick, closed or not, a substitution, and a substitution is a part of its
+/// own (see `word_expands`).
 fn text_expands(text: &str) -> bool {
     let mut chars = text.chars();
     while let Some(c) = chars.next() {
-        match c {
-            '`' => return true,
-            '$' if chars.clone().next().is_some_and(starts_expansion) => return true,
-            _ => {}
+        if c == '$' && chars.clone().next().is_some_and(starts_expansion) {
+            return true;
         }
     }
     false
