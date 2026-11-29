@@ -1,4 +1,5 @@
-//! The `dist` command: builds the executable that is handed out, without the paths of the machine that built it.
+//! The `dist` command: builds the executables that are handed out (the terminal program and the server), without the paths
+//! of the machine that built them.
 
 use crate::report::Outcome;
 use crate::runner::Runner;
@@ -35,7 +36,8 @@ fn absolute(root: &Path, path: &str) -> PathBuf {
     root.join(path)
 }
 
-/// Builds the release executable of the command line program with every path of the build machine mapped away.
+/// Builds the release executables of the command line program and of the server with every path of the build machine
+/// mapped away.
 #[must_use]
 pub fn dist(runner: &dyn Runner, root: &Path, env: &dyn Fn(&str) -> Option<String>) -> Outcome {
     for name in ["RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"] {
@@ -79,6 +81,8 @@ pub fn dist(runner: &dyn Runner, root: &Path, env: &dyn Fn(&str) -> Option<Strin
             "--locked",
             "--package",
             "kioku-cli",
+            "--package",
+            "kioku-mcp",
             "--config",
             &config,
         ],
@@ -108,7 +112,9 @@ mod tests {
         assert_eq!(outcome.status, Status::Ok);
         let calls = fake.calls();
         let build = calls.last().cloned().unwrap_or_default();
-        assert!(build.starts_with("cargo build --release --locked --package kioku-cli --config "));
+        assert!(build.starts_with(
+            "cargo build --release --locked --package kioku-cli --package kioku-mcp --config "
+        ));
         for part in [
             "--remap-path-prefix=/work/repo=/kioku",
             "--remap-path-prefix=/out=/target",
