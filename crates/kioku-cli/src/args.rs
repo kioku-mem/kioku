@@ -157,6 +157,8 @@ pub enum Command {
     Common(crate::common_args::CommonCommand),
     /// What a platform starts by itself at a moment of a session.
     Hook { platform: String, event: String },
+    /// Show what to put in the settings of a platform so that it starts the hooks and the program for assistants.
+    Hookup { platform: String, agent: String },
 }
 
 fn save_command(parsed: &Parsed) -> Result<Command, Failure> {

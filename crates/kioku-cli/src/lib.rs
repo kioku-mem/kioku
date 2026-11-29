@@ -2,6 +2,7 @@
 
 mod admin;
 mod admin_args;
+mod admin_hookup;
 mod admin_relocate;
 mod args;
 mod bounce_keys;
@@ -25,10 +26,15 @@ mod hook_claude_code;
 mod hook_compact;
 mod hook_fit;
 mod hook_input;
+mod hook_opencode;
 mod hook_own;
 mod hook_stop;
 mod hook_stop_drawers;
 mod hook_stop_text;
+mod hookup_agy;
+mod hookup_claude;
+mod hookup_opencode;
+mod hookup_trust;
 mod idle;
 mod jot;
 mod ladder_cmd;

@@ -1,5 +1,6 @@
 //! The `kioku admin` commands: opening a house, the list of agents and the list of drawers.
 
+use crate::admin_hookup;
 use crate::admin_relocate;
 use crate::args::Command;
 use crate::failure::Failure;
@@ -202,11 +203,14 @@ pub fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure> {
         return init(owner, out);
     }
     let caller = declared_agent()?;
-    let (_, mut store) = open_store()?;
+    let (home, mut store) = open_store()?;
     store.require_owner(caller.as_deref())?;
     match command {
         Command::Relocate(relocation) => {
             admin_relocate::run(relocation, caller.as_deref(), &mut store, out)
+        }
+        Command::Hookup { platform, agent } => {
+            admin_hookup::run((platform, agent), &home, &store, out)
         }
         _ => owned(command, &mut store, out),
     }

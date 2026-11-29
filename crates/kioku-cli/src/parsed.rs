@@ -163,7 +163,7 @@ fn leading_words(usage: &str) -> usize {
 fn valued_option(option: &str) -> Option<&str> {
     option
         .strip_prefix("--")
-        .filter(|name| WITH_VALUE.contains(name) || *name == "area")
+        .filter(|name| WITH_VALUE.contains(name) || matches!(*name, "area" | "agent"))
 }
 
 /// The name, without dashes, of an option that the reader knows and that takes no value.
@@ -194,6 +194,11 @@ fn lexopt_failure(error: &lexopt::Error) -> Failure {
     }
 }
 
+/// Whether the words so far are `admin hookup`, the only command that has the option `--agent`.
+fn is_hookup(words: &[String]) -> bool {
+    matches!(words, [first, second, ..] if first == "admin" && second == "hookup")
+}
+
 pub(crate) fn scan(args: &[OsString]) -> Result<Parsed, Failure> {
     let mut parser = Parser::from_args(args.iter().cloned());
     let mut parsed = Parsed {
@@ -205,7 +210,8 @@ pub(crate) fn scan(args: &[OsString]) -> Result<Parsed, Failure> {
             Arg::Long(name)
                 if WITH_VALUE.contains(&name)
                     || (name == "area"
-                        && parsed.words.first().map(String::as_str) == Some("open")) =>
+                        && parsed.words.first().map(String::as_str) == Some("open"))
+                    || (name == "agent" && is_hookup(&parsed.words)) =>
             {
                 let name = name.to_owned();
                 let value = parser

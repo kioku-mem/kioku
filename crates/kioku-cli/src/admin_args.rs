@@ -53,8 +53,23 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
         (Some("search"), Some("tokenizer")) => tokenizer(parsed),
         (Some("language"), _) => language(parsed),
         (Some("common"), _) => crate::common_args::admin(parsed),
+        (Some("hookup"), _) => hookup(parsed),
         _ => Err(Failure::usage(
-            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | search tokenizer | language | common",
+            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | search tokenizer | language | common | hookup",
+        )),
+    }
+}
+
+fn hookup(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&["agent"], "admin hookup")?;
+    let agent = parsed.one("agent")?;
+    match (parsed.words.get(2..).unwrap_or_default(), agent) {
+        ([platform], Some(agent)) => Ok(Command::Hookup {
+            platform: platform.clone(),
+            agent,
+        }),
+        _ => Err(Failure::usage(
+            "usage: kioku admin hookup <platform> --agent <name>",
         )),
     }
 }

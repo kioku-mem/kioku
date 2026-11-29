@@ -7,6 +7,7 @@ use crate::failure::Failure;
 use crate::hook_antigravity;
 use crate::hook_claude_code;
 use crate::hook_input::{FieldNames, read_fields};
+use crate::hook_opencode;
 use crate::hook_own::{Own, Work, take_back};
 use crate::session::{Call, within};
 use kioku_core::render::escape_line;
@@ -66,10 +67,6 @@ pub(crate) struct Moment {
     /// The seconds the hook may take when no deadline is given.
     pub(crate) default_deadline: u64,
     /// The seconds that the platform waits for the hook before it cuts it, as the hookup sets them.
-    #[cfg_attr(
-        not(test),
-        allow(dead_code, reason = "the hookup reads the timeout of each moment")
-    )]
     pub(crate) hook_timeout: u64,
     /// Makes the answer of this moment.
     pub(crate) answer: fn(&Moment, &Outcome) -> Value,
@@ -89,8 +86,11 @@ pub(crate) struct Platform {
 }
 
 /// The platforms there are.
-pub(crate) static PLATFORMS: [&Platform; 2] =
-    [&hook_claude_code::PLATFORM, &hook_antigravity::PLATFORM];
+pub(crate) static PLATFORMS: [&Platform; 3] = [
+    &hook_claude_code::PLATFORM,
+    &hook_antigravity::PLATFORM,
+    &hook_opencode::PLATFORM,
+];
 
 /// The stage that runs the command inside.
 pub(crate) type Stage = fn(&[&str]) -> Inner;
