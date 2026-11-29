@@ -295,3 +295,33 @@ fn output_to_a_device_is_not_a_file() -> TestResult {
     assert!(reason(&answer).contains("its own call"), "{answer}");
     Ok(())
 }
+
+// each `bash -c` or `sh -c` inside another spends a level of the nesting that the reader allows, as a substitution does:
+// under 98 substitutions two strings of commands one inside the other are read, and under 99 the second one is level 101,
+// the line is not read and is approved as it is.
+#[test]
+fn a_string_of_commands_spends_a_level_of_the_nesting() -> TestResult {
+    let (sandbox, _) = ready()?;
+    let under = |levels: usize, shell: &str| {
+        format!(
+            "echo {}$({shell} -c '{shell} -c \"kioku session show\"'{}",
+            "$(echo ".repeat(levels.saturating_sub(1)),
+            ")".repeat(levels)
+        )
+    };
+    for shell in ["bash", "sh"] {
+        let read = under(98, shell);
+        assert_eq!(
+            decide(&sandbox, Some(CHAT), &read)?,
+            rewritten(&read, CHAT),
+            "{read}"
+        );
+        let not_read = under(99, shell);
+        assert_eq!(
+            decide(&sandbox, Some(CHAT), &not_read)?,
+            allowed(),
+            "{not_read}"
+        );
+    }
+    Ok(())
+}
