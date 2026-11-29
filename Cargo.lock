@@ -91,6 +91,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kioku-mcp"
+version = "0.1.0"
+dependencies = [
+ "kioku-cli",
+]
+
+[[package]]
 name = "lexopt"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
