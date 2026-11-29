@@ -70,6 +70,7 @@ fn a_broken_input_is_an_input_with_no_fields() -> TestResult {
         ("empty", Vec::new()),
         ("text", b"this is not json".to_vec()),
         ("list", b"[]".to_vec()),
+        ("list with an object", format!("[{good}]").into_bytes()),
         ("string", b"\"cwd\"".to_vec()),
         ("null", b"null".to_vec()),
         ("number", b"123".to_vec()),
