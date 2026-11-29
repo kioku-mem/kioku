@@ -257,6 +257,27 @@ mod tests {
         assert_eq!(allow().to_string(), "{\"decision\":\"allow\"}");
     }
 
+    // an outcome that leaves a record file belongs to the moments of Claude Code that warn; no moment here makes one, and
+    // if one arrived it would be answered as a failure of the hook: the command runs, the model hears nothing, and the
+    // start says that it could not be prepared.
+    #[test]
+    fn an_outcome_that_records_a_file_is_answered_as_a_failure() {
+        let recorded = || Outcome::Recorded {
+            text: "x".to_owned(),
+            record: std::path::PathBuf::from("/nonexistent/record"),
+        };
+        assert_eq!(tool_answer(moment("pre-tool-use"), &recorded()), allow());
+        assert_eq!(
+            invocation_answer(moment("pre-invocation"), &recorded()).to_string(),
+            "{}"
+        );
+        let value = start_answer(moment("session-start"), &recorded());
+        assert_eq!(
+            value["injectSteps"][0]["systemMessage"]["systemMessage"].as_str(),
+            Some(without_opening("the hook itself failed").as_str())
+        );
+    }
+
     fn boom_work(_: &crate::hook_own::Work<'_>) -> Outcome {
         panic!("this must not be written");
     }
