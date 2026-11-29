@@ -1,11 +1,13 @@
 //! The platform Claude Code: the names of the fields of its input and its table of moments. `session-start` puts the
 //! opening of the memory in the head of the model when a session begins; `session-start-compact` gives back its ladder
-//! and the notes of its session after a compact; `session-end` files the notes of the session away.
+//! and the notes of its session after a compact; `session-end` files the notes of the session away; `stop` looks at the
+//! turn that just closed and bounces once when work was written and nothing moved the ladder.
 
 use crate::hook::{Moment, Outcome, Platform};
 use crate::hook_compact::{compact_answer, compact_work, end_answer, end_work};
 use crate::hook_input::FieldNames;
 use crate::hook_own::Own;
+use crate::hook_stop;
 use serde_json::{Map, Value};
 
 /// What the model reads when the house does not answer, or when the opening did not arrive in time. It says nothing of
@@ -19,7 +21,7 @@ pub(crate) static PLATFORM: Platform = Platform {
         dir: "cwd",
         session: "session_id",
     },
-    moments: &[SESSION_START, SESSION_START_COMPACT, SESSION_END],
+    moments: &[SESSION_START, SESSION_START_COMPACT, SESSION_END, STOP],
 };
 
 /// When a session begins: the opening of the memory of the folder, as context for the model. The event is the one of
@@ -67,6 +69,23 @@ const SESSION_END: Moment = Moment {
     own: Some(Own {
         fields: &[],
         work: end_work,
+    }),
+};
+
+/// When the agent closes a turn: the platform event is `Stop`; the input may be 8 MiB because it carries the last message
+/// of the model whole; the hook takes 5 seconds and the platform waits for it 10. The work is its own, not a command: it
+/// keeps the fields it reads from the input and runs no command inside.
+const STOP: Moment = Moment {
+    name: "stop",
+    event: "Stop",
+    inner: &[],
+    input_cap: 8_388_608,
+    default_deadline: 5,
+    hook_timeout: 10,
+    answer: hook_stop::answer,
+    own: Some(Own {
+        fields: hook_stop::KEEPS,
+        work: hook_stop::work,
     }),
 };
 
@@ -265,16 +284,22 @@ mod tests {
     // the rows of the table: the event, the limit of the input, the deadline and the timeout that the hookup is told, with the
     // deadline lower than the timeout in each; and the names that exist.
     #[test]
-    fn the_table_has_the_three_moments_with_their_rows() {
+    fn the_table_has_the_four_moments_with_their_rows() {
         let names: Vec<&str> = PLATFORM.moments.iter().map(|moment| moment.name).collect();
         assert_eq!(
             names,
-            ["session-start", "session-start-compact", "session-end"]
+            [
+                "session-start",
+                "session-start-compact",
+                "session-end",
+                "stop"
+            ]
         );
-        for (name, event, deadline, timeout) in [
-            ("session-start", "SessionStart", 20, 30),
-            ("session-start-compact", "SessionStart", 20, 30),
-            ("session-end", "SessionEnd", 3, 5),
+        for (name, event, cap, deadline, timeout) in [
+            ("session-start", "SessionStart", 1_048_576, 20, 30),
+            ("session-start-compact", "SessionStart", 1_048_576, 20, 30),
+            ("session-end", "SessionEnd", 1_048_576, 3, 5),
+            ("stop", "Stop", 8_388_608, 5, 10),
         ] {
             let row = PLATFORM
                 .moments
@@ -282,7 +307,7 @@ mod tests {
                 .find(|moment| moment.name == name)
                 .expect("a row");
             assert_eq!(row.event, event, "{name}");
-            assert_eq!(row.input_cap, 1_048_576, "{name}");
+            assert_eq!(row.input_cap, cap, "{name}");
             assert_eq!(
                 (row.default_deadline, row.hook_timeout),
                 (deadline, timeout),

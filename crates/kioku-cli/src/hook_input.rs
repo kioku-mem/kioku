@@ -25,7 +25,8 @@ pub(crate) struct Fields {
     pub(crate) dir: Option<PathBuf>,
     /// The session: 1 to 128 letters, digits, `-` and `_`.
     pub(crate) session: Option<String>,
-    /// The fields of the first level that the moment asked for by name, as they came, and no other.
+    /// The fields of the first level that the moment asked for by name, as they came, and no other. The others are
+    /// dropped, which keeps a field that can be enormous (the last message of the model) out of memory.
     pub(crate) own: Map<String, Value>,
 }
 
@@ -234,5 +235,27 @@ mod tests {
         assert_eq!(broken, Fields::default());
         let none = read_fields(&mut text.as_bytes(), 1_000_000, CLAUDE, &[]);
         assert!(none.own.is_empty());
+    }
+
+    // the fields a moment asks to keep are kept as they came and the others are dropped; a broken input keeps none.
+    #[test]
+    fn only_the_fields_asked_for_are_kept() {
+        let text = serde_json::json!({
+            "cwd": dir_text(),
+            "transcript_path": "/t.jsonl",
+            "stop_hook_active": true,
+            "last_assistant_message": "x".repeat(1000),
+        })
+        .to_string();
+        let kept = |names: &[&str], text: &str| {
+            read_fields(&mut text.as_bytes(), 1_000_000, CLAUDE, names).own
+        };
+        let some = kept(&["transcript_path", "stop_hook_active", "agent_id"], &text);
+        assert_eq!(some.len(), 2);
+        assert_eq!(some.get("transcript_path"), Some(&Value::from("/t.jsonl")));
+        assert_eq!(some.get("stop_hook_active"), Some(&Value::Bool(true)));
+        assert!(kept(&[], &text).is_empty());
+        assert!(kept(&["transcript_path"], "not json").is_empty());
+        assert!(kept(&["transcript_path"], &format!("{text} x")).is_empty());
     }
 }

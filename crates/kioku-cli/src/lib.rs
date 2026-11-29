@@ -4,6 +4,8 @@ mod admin;
 mod admin_args;
 mod admin_relocate;
 mod args;
+mod bounce_keys;
+mod bounce_plan;
 mod brief;
 mod common_args;
 mod common_cmds;
@@ -20,6 +22,9 @@ mod hook_compact;
 mod hook_fit;
 mod hook_input;
 mod hook_own;
+mod hook_stop;
+mod hook_stop_drawers;
+mod hook_stop_text;
 mod idle;
 mod jot;
 mod ladder_cmd;
@@ -54,6 +59,9 @@ mod task_stuck_args;
 mod terminal_reader;
 #[cfg(test)]
 mod test_child;
+mod transcript;
+mod transcript_forms;
+mod transcript_lines;
 mod way;
 
 use args::Command;

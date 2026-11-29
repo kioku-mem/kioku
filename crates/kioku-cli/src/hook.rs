@@ -55,7 +55,7 @@ pub(crate) struct Moment {
     pub(crate) name: &'static str,
     /// The event of the platform that delivers the answer to the model.
     pub(crate) event: &'static str,
-    /// The words of the command that the hook runs inside.
+    /// The words of the command that the hook runs inside; empty for a moment whose own work runs none.
     pub(crate) inner: &'static [&'static str],
     /// The most bytes the input may have.
     pub(crate) input_cap: usize,
@@ -275,7 +275,7 @@ fn parse_deadline(text: &str) -> Option<u64> {
 /// Puts a handler of panics that writes nothing, once: a panic of the work is caught and said by the answer, and the
 /// message that the default handler would write on the errors must not be written. It is state of the whole process,
 /// which is why a hook only runs from the executable.
-fn silence_panics() {
+pub(crate) fn silence_panics() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| std::panic::set_hook(Box::new(|_| {})));
 }
@@ -394,7 +394,7 @@ mod tests {
                     moment.name
                 );
                 assert!(
-                    moment.input_cap > 0 && !moment.inner.is_empty(),
+                    moment.input_cap > 0 && (!moment.inner.is_empty() || moment.own.is_some()),
                     "{}",
                     moment.name
                 );
