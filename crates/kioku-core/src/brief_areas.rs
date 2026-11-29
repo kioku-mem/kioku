@@ -1,9 +1,10 @@
 //! The areas of a drawer as the brief tells them: each with its three counts, what hangs from no area and what hangs
 //! from an area of another drawer. Which task is under an area is read here for the order of the work sections too.
 
-use crate::brief_extra::{AreaLine, Areas};
+use crate::brief_extra::{AreaLine, Areas, CommonLine};
 use crate::brief_layout::AREA_ROWS;
 use crate::brief_read::Look;
+use crate::common_read;
 use crate::error::Result;
 use crate::task_area_list;
 use rusqlite::Connection;
@@ -61,10 +62,16 @@ pub(crate) fn read(conn: &Connection, look: Look<'_>) -> Result<Areas> {
             drawer,
         )?
     };
-    let more = cards.len().saturating_sub(AREA_ROWS);
+    let common = common(conn, look.caller, drawer)?;
+    let room = if common.is_empty() {
+        AREA_ROWS
+    } else {
+        AREA_ROWS.saturating_sub(1)
+    };
+    let more = cards.len().saturating_sub(room);
     let lines = cards
         .into_iter()
-        .take(AREA_ROWS)
+        .take(room)
         .map(|card| AreaLine {
             name: card.name,
             id: card.id,
@@ -79,5 +86,25 @@ pub(crate) fn read(conn: &Connection, look: Look<'_>) -> Result<Areas> {
         loose,
         crossing,
         crossing_names,
+        common,
     })
+}
+
+/// The areas that are common to the drawer, that the caller may see and that have memories that count: the line of
+/// what is common takes the place of one own area, so it is told once however many there are.
+fn common(conn: &Connection, caller: &str, drawer: &str) -> Result<Vec<CommonLine>> {
+    let tied = conn
+        .prepare("SELECT drawer FROM agent_drawer WHERE agent = ?1")?
+        .query_map([caller], |row| row.get(0))?
+        .collect::<std::result::Result<Vec<String>, _>>()?;
+    Ok(common_read::areas_of(conn, drawer, &tied)?
+        .into_iter()
+        .filter(|card| card.memories > 0)
+        .map(|card| CommonLine {
+            name: card.name,
+            id: card.id,
+            drawer: card.drawer,
+            memories: card.memories,
+        })
+        .collect())
 }

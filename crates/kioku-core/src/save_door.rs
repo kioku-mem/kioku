@@ -1,6 +1,7 @@
 //! The door of saving a memory into a task: a current memory of the drawer that is alike to what is saved stops the
 //! save, asks whether it corrects that memory and shows the ways forward. Nothing is written when it stops.
 
+use crate::common_memories::reached;
 use crate::error::{Error, Result};
 use crate::language;
 use crate::render::escape_line;
@@ -26,7 +27,25 @@ pub(crate) struct Draft<'a> {
     pub body: &'a str,
 }
 
+/// The common area a memory comes from and the drawer the area lives in.
+struct Common {
+    area: String,
+    drawer: String,
+}
+
+/// A current memory that the door reads: one of the drawer, or one of a common area.
+struct Source {
+    id: i64,
+    owner: String,
+    day: String,
+    title: String,
+    body: String,
+    task: Option<String>,
+    common: Option<Common>,
+}
+
 struct Alike {
+    common: Option<Common>,
     id: i64,
     owner: String,
     day: String,
@@ -46,35 +65,71 @@ fn closer(one: &Alike, other: &Alike) -> Ordering {
         .then_with(|| other.id.cmp(&one.id))
 }
 
+/// The current memories of the drawer, and then the current memories of the areas that are common to it, that the
+/// caller may see: the door treats them all as the rest of the drawer.
+fn sources(conn: &Connection, draft: &Draft<'_>) -> Result<Vec<Source>> {
+    let mut statement = conn.prepare(
+        "SELECT id, owner, substr(created_at, 1, 10), title, body, task FROM memory \
+         WHERE drawer = ?1 AND state = 'current' ORDER BY id",
+    )?;
+    let mut found = statement
+        .query_map([draft.drawer], |row| {
+            Ok(Source {
+                id: row.get(0)?,
+                owner: row.get(1)?,
+                day: row.get(2)?,
+                title: row.get(3)?,
+                body: row.get(4)?,
+                task: row.get(5)?,
+                common: None,
+            })
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let mut common = conn.prepare(&format!(
+        "{} SELECT m.id, m.owner, substr(m.created_at, 1, 10), m.title, m.body, m.task, r.area, r.drawer \
+         FROM memory AS m JOIN reached AS r ON r.id = m.task \
+         WHERE m.state = 'current' AND m.drawer = r.drawer ORDER BY m.id",
+        reached()
+    ))?;
+    let from_common = common
+        .query_map(
+            &[
+                (":drawer", &draft.drawer as &dyn rusqlite::ToSql),
+                (":caller", &draft.caller),
+            ],
+            |row| {
+                Ok(Source {
+                    id: row.get(0)?,
+                    owner: row.get(1)?,
+                    day: row.get(2)?,
+                    title: row.get(3)?,
+                    body: row.get(4)?,
+                    task: row.get(5)?,
+                    common: Some(Common {
+                        area: row.get(6)?,
+                        drawer: row.get(7)?,
+                    }),
+                })
+            },
+        )?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    found.extend(from_common);
+    Ok(found)
+}
+
 fn alike_memories(conn: &Connection, draft: &Draft<'_>) -> Result<Vec<Alike>> {
     let language = language::current(conn)?;
     let mine = stems::words(&format!("{}\n{}", draft.title, draft.body), language);
     if mine.is_empty() {
         return Ok(Vec::new());
     }
-    let mut statement = conn.prepare(
-        "SELECT id, owner, substr(created_at, 1, 10), title, body, task FROM memory \
-         WHERE drawer = ?1 AND state = 'current' ORDER BY id",
-    )?;
-    let rows = statement
-        .query_map([draft.drawer], |row| {
-            Ok((
-                row.get::<_, i64>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
-                row.get::<_, String>(3)?,
-                row.get::<_, String>(4)?,
-                row.get::<_, Option<String>>(5)?,
-            ))
-        })?
-        .collect::<std::result::Result<Vec<_>, _>>()?;
     let mut found = Vec::new();
-    for (id, owner, day, title, body, task) in rows {
-        let theirs = stems::words(&format!("{title}\n{body}"), language);
+    for source in sources(conn, draft)? {
+        let theirs = stems::words(&format!("{}\n{}", source.title, source.body), language);
         let Some(likeness) = crate::task_words::compare(&mine, &theirs) else {
             continue;
         };
-        let of_the_task = task.as_deref() == Some(draft.task);
+        let of_the_task = source.task.as_deref() == Some(draft.task);
         let stops = if of_the_task {
             likeness.reaches_task_floor()
         } else {
@@ -82,11 +137,12 @@ fn alike_memories(conn: &Connection, draft: &Draft<'_>) -> Result<Vec<Alike>> {
         };
         if stops {
             found.push(Alike {
-                id,
-                owner,
-                day,
-                title,
-                task,
+                common: source.common,
+                id: source.id,
+                owner: source.owner,
+                day: source.day,
+                title: source.title,
+                task: source.task,
                 likeness,
                 of_the_task,
             });
@@ -107,8 +163,11 @@ fn memory_line(alike: &Alike, caller: &str) -> String {
         (Some(other), false) => format!(" | in {}", escape_line(other)),
         (None, false) => " | loose in the drawer".to_owned(),
     };
+    let from = alike.common.as_ref().map_or_else(String::new, |common| {
+        format!(" | common area {} | drawer {}", common.area, common.drawer)
+    });
     format!(
-        "  does it correct #{}? | {whose} | {} | {}{place}",
+        "  does it correct #{}? | {whose} | {} | {}{place}{from}",
         alike.id,
         alike.day,
         escape_line(&alike.title)

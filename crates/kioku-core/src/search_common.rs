@@ -1,0 +1,88 @@
+//! The memories of the common areas that match a search from a drawer: the current ones that hang from an area that is
+//! common to the drawer, best first, three at most, with how many more there are.
+
+use crate::agent::AgentInfo;
+use crate::common_memories::reached;
+use crate::error::Result;
+use crate::search::{BODY_LETTERS, Hit, Searched, hit_from_row};
+use rusqlite::Connection;
+
+/// The most memories the block of what is common shows.
+pub const COMMON_ROWS: usize = 3;
+
+/// A memory found in a common area, and the area it comes from.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CommonHit {
+    /// The memory; it says no task.
+    pub hit: Hit,
+    /// The id of the area.
+    pub area: String,
+    /// The short name of the area.
+    pub name: String,
+}
+
+/// The block of what is common in the answer to a search.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CommonFound {
+    /// The memories, best first.
+    pub hits: Vec<CommonHit>,
+    /// How many more match than are in `hits`.
+    pub more: usize,
+}
+
+const FROM: &str = "FROM memory_fts JOIN memory AS m ON m.id = memory_fts.rowid JOIN reached AS r ON r.id = m.task \
+     WHERE memory_fts MATCH :terms AND m.state = 'current' AND m.drawer = r.drawer";
+
+/// Looks for the words in the common areas of the drawer that was searched. Only a search of one drawer has a block.
+pub(crate) fn find(
+    conn: &Connection,
+    agent: &AgentInfo,
+    searched: &Searched,
+    expression: &str,
+) -> Result<CommonFound> {
+    let Searched::Drawer { id, .. } = searched else {
+        return Ok(CommonFound::default());
+    };
+    let letters = i64::try_from(BODY_LETTERS).unwrap_or(i64::MAX);
+    let shown = i64::try_from(COMMON_ROWS).unwrap_or(i64::MAX);
+    let mut statement = conn.prepare(&format!(
+        "{} SELECT m.id, m.kind, m.drawer, m.owner, m.state, m.created_at, m.title, \
+         substr(m.body, 1, :letters), length(m.body) > :letters, m.task, r.area, \
+         (SELECT coalesce(name, '') FROM task WHERE id = r.area) {FROM} \
+         ORDER BY bm25(memory_fts, 3.0, 1.0), m.id DESC LIMIT :shown",
+        reached()
+    ))?;
+    let hits = statement
+        .query_map(
+            &[
+                (":drawer", id as &dyn rusqlite::ToSql),
+                (":caller", &agent.name),
+                (":terms", &expression),
+                (":letters", &letters),
+                (":shown", &shown),
+            ],
+            |row| {
+                let mut hit = hit_from_row(row)?;
+                hit.task = None;
+                Ok(CommonHit {
+                    hit,
+                    area: row.get(10)?,
+                    name: row.get(11)?,
+                })
+            },
+        )?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let total: i64 = conn.query_row(
+        &format!("{} SELECT count(*) {FROM}", reached()),
+        &[
+            (":drawer", id as &dyn rusqlite::ToSql),
+            (":caller", &agent.name),
+            (":terms", &expression),
+        ],
+        |row| row.get(0),
+    )?;
+    let more = usize::try_from(total)
+        .unwrap_or(0)
+        .saturating_sub(hits.len());
+    Ok(CommonFound { hits, more })
+}

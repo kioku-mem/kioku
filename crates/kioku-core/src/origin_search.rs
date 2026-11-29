@@ -61,6 +61,7 @@ impl Store {
             more_jots: 0,
             tasks: Vec::new(),
             more_tasks: 0,
+            common: crate::search_common::CommonFound::default(),
             personal: 0,
         })
     }

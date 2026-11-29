@@ -6,6 +6,7 @@ use crate::drawer;
 use crate::error::{Error, Result};
 use crate::hops::{self, Hop};
 use crate::pin;
+use crate::search_common::{self, CommonFound};
 use crate::search_jots::{self, JotHit};
 use crate::search_personal;
 use crate::search_tasks;
@@ -126,6 +127,8 @@ pub struct Found {
     pub tasks: Vec<TaskLine>,
     /// How many more tasks match than are in `tasks`.
     pub more_tasks: usize,
+    /// The memories of the common areas of the drawer that match, apart from the rest.
+    pub common: CommonFound,
     /// When nothing was found: how many memories and unverified jots of the personal drawer match, if the caller
     /// may read them and did not ask for that drawer; 0 otherwise.
     pub personal: usize,
@@ -250,9 +253,11 @@ impl Store {
             search_jots::find(&self.conn, &agent, &searched, &expression, limit)?;
         let (tasks, more_tasks) =
             search_tasks::find(&self.conn, &agent, &searched, &expression, limit)?;
+        let common = search_common::find(&self.conn, &agent, &searched, &expression)?;
         let personal = if hits.is_empty()
             && jots.is_empty()
             && tasks.is_empty()
+            && common.hits.is_empty()
             && !matches!(searched, Searched::Task { .. })
         {
             search_personal::count(&self.conn, &agent, &searched, &expression)?
@@ -267,6 +272,7 @@ impl Store {
             more_jots,
             tasks,
             more_tasks,
+            common,
             personal,
         })
     }

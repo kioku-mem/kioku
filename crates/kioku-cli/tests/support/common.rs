@@ -157,3 +157,43 @@ pub fn snapshot(sandbox: &Sandbox) -> Res<String> {
         |row| row.get(0),
     )?)
 }
+
+/// Opens a task as `ana` in the drawer of `dir` and returns its id.
+pub fn open_in(sandbox: &Sandbox, dir: &Path, title: &str) -> Res<String> {
+    let out = go(
+        sandbox,
+        Some("ana"),
+        Some(dir),
+        0,
+        &["open", "--why", "x", "--", title],
+    )?;
+    Ok(id_of(&out))
+}
+
+/// Saves a loose lesson as `ana` in the drawer of `dir`.
+pub fn loose(sandbox: &Sandbox, dir: &Path, title: &str, body: &str) -> Res<()> {
+    go(
+        sandbox,
+        Some("ana"),
+        Some(dir),
+        0,
+        &["save", "--kind", "lesson", "--", title, body],
+    )?;
+    Ok(())
+}
+
+/// The opening of the drawer of `dir` as `who` reads it, one text.
+pub fn brief(sandbox: &Sandbox, who: &str, dir: &Path) -> Res<String> {
+    Ok(go(sandbox, Some(who), Some(dir), 0, &["brief"])?.stdout)
+}
+
+/// The lines of the section `name:` of an opening, the ones that begin with two spaces after it.
+pub fn section(text: &str, name: &str) -> Vec<String> {
+    let head = format!("{name}:");
+    text.lines()
+        .skip_while(|line| *line != head)
+        .skip(1)
+        .take_while(|line| line.starts_with("  "))
+        .map(str::to_owned)
+        .collect()
+}

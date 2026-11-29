@@ -3,6 +3,7 @@
 use crate::hops::HopKind;
 use crate::render::{escape_line, quote_body, shell_word};
 use crate::render_jots::write_jots;
+use crate::render_search_common::write_block;
 use crate::render_task::task_line;
 use crate::search::{Found, Hit, MAX_LIMIT, Searched};
 use std::fmt::Write;
@@ -142,7 +143,11 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
         }
         Searched::Task { id } => format!("search for {quoted} in task {id}\n"),
     };
-    if found.hits.is_empty() && found.jots.is_empty() && found.tasks.is_empty() {
+    if found.hits.is_empty()
+        && found.jots.is_empty()
+        && found.tasks.is_empty()
+        && found.common.hits.is_empty()
+    {
         out.push_str("nothing found: try other words");
         if matches!(
             found.searched,
@@ -170,6 +175,7 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
         write_hit(&mut out, hit, viewer);
     }
     write_more(&mut out, found, &words.join(" "));
+    write_block(&mut out, &found.common, viewer);
     write_jots(&mut out, found, words, viewer);
     write_tasks(&mut out, found, words);
     out

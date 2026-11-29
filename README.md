@@ -250,6 +250,25 @@ In every command `--` ends the options: what comes after it is text, even when i
   --areas`: the current memories of the area and of what hangs from it at any level in its drawer, whether the task
   is closed or not. An agent tied to some drawers sees only the areas that live in them, and a drawer it is tied
   away from is answered as a drawer that does not exist, with the words it wrote and no other drawer.
+- Where the area is common it comes out in three places, and in each one only the memories that count (the ones that
+  were replaced are not there):
+  - `kioku brief` of the drawer has one line in the section `areas:`, `  common | <name> | <area> | drawer <drawer of the
+    area> | <n> memories | kioku show <area> | kioku search looks in it` (`1 memory` in the singular); with several
+    common areas it is still one line, `  common | <name> <area> (<n> memories), ... | kioku show <area> | kioku
+    search looks in them`, by name. An area with no memory that counts is not named. The line takes the place of one
+    of the three own areas, so the opening does not grow: with it two own areas come out and `  and <N> more | kioku
+    list --areas` counts the others. A drawer with no own area has the section with only that line. The whole house
+    (`--all`), the drawer of the area, a drawer it is not common to and an agent tied away from the area do not get it.
+  - `kioku search` of one drawer (by folder or `--drawer`, not `--all` and not `--task`) adds, after the memories of the
+    drawer and their `<n> more` line and before the jots and the tasks, a block: `from the common area <name>
+    (<area>, drawer <drawer of the area>):`, the memories as `#<n> | <type> | <owner> | <day> | drawer <drawer of the
+    area> | common | <title>` with their body quoted and without the task they hang from, at most three in all, and
+    `<N> more in the common area | kioku show <area>`. The loose memories of the drawer of the area, the jots and the
+    personal drawer are not in it, the limit of the search is not spent on it, and a drawer that finds nothing of its
+    own but something common does not say `nothing found`.
+  - `kioku save --task` is stopped, with status 4 and nothing written, by a current memory of a common area that is as
+    alike as one of the drawer is (the same floor): its line ends with `| common area <area> | drawer <drawer of the
+    area>`, and `--new` saves. Taking the mark away takes the stop away.
 
 ### The personal drawer
 

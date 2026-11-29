@@ -1,7 +1,7 @@
 //! Showing the sections of the second delivery of the brief: what waits for the owner, the owner's oks, the areas,
 //! the tasks with every part closed, the tasks that come from a memory that no longer counts and the quiet tasks.
 
-use crate::brief_extra::{Areas, Pick, Picks, Quiet, Tail};
+use crate::brief_extra::{Areas, CommonLine, Pick, Picks, Quiet, Tail};
 use crate::idle::DEFAULT_DAYS;
 use crate::render::escape_line;
 use crate::render_brief::place_options;
@@ -190,6 +190,7 @@ pub(crate) fn areas(out: &mut Vec<String>, areas: &Areas, scope: Scope<'_>) {
             )),
         ]));
     }
+    common(out, &areas.common);
     rest(out, areas.more, "kioku list --areas", scope);
     if !areas.lines.is_empty() && areas.loose > 0 {
         let names: Vec<&str> = areas.lines.iter().map(|line| line.name.as_str()).collect();
@@ -209,5 +210,49 @@ pub(crate) fn areas(out: &mut Vec<String>, areas: &Areas, scope: Scope<'_>) {
             )),
             Piece::free(&areas.crossing_names.join(", "), 1),
         ]));
+    }
+}
+
+/// How many memories an area says it has: `1 memory` or `<n> memories`.
+fn memories(count: i64) -> String {
+    if count == 1 {
+        "1 memory".to_owned()
+    } else {
+        format!("{count} memories")
+    }
+}
+
+/// The one line of what is common: an area, or all of them by name, and how to read it.
+fn common(out: &mut Vec<String>, areas: &[CommonLine]) {
+    match areas {
+        [] => {}
+        [one] => out.push(fit(&[
+            Piece::fixed("  common | "),
+            Piece::free(&one.name, 1),
+            Piece::fixed(format!(
+                " | {} | drawer {} | {} | kioku show {} | kioku search looks in it",
+                one.id,
+                one.drawer,
+                memories(one.memories),
+                one.id
+            )),
+        ])),
+        many => {
+            let mut pieces = vec![Piece::fixed("  common | ")];
+            for (at, line) in many.iter().enumerate() {
+                let comma = if at == 0 { "" } else { ", " };
+                pieces.push(Piece::fixed(comma));
+                pieces.push(Piece::free(&line.name, 1));
+                pieces.push(Piece::fixed(format!(
+                    " {} ({})",
+                    line.id,
+                    memories(line.memories)
+                )));
+            }
+            pieces.push(Piece::fixed(
+                " | kioku show <area> | kioku search looks in them",
+            ));
+            out.push(fit(&pieces));
+        }
     }
 }
