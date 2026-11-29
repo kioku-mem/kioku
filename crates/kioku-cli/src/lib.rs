@@ -13,6 +13,10 @@ mod duplicates;
 mod failure;
 mod hash_hint;
 mod health;
+mod hook;
+mod hook_args;
+mod hook_claude_code;
+mod hook_input;
 mod idle;
 mod jot;
 mod ladder_cmd;
@@ -44,6 +48,8 @@ mod task_list_args;
 mod task_move_args;
 mod task_open_args;
 mod task_stuck_args;
+#[cfg(test)]
+mod test_child;
 mod way;
 
 use args::Command;
@@ -146,6 +152,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Common(common_args::CommonCommand::Read { drawer }) => {
             common_cmds::read(drawer.as_deref(), out)
         }
+        Command::Hook { platform, event } => hook::run(&platform, &event, out),
         admin_command => admin::run(&admin_command, out),
     }
 }
@@ -153,7 +160,8 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
 /// Runs the command line and returns the process exit status.
 ///
 /// The house comes from `KIOKU_HOME` and the caller from `KIOKU_AGENT`. The standard input is read only when
-/// a body is given as `-`.
+/// a body is given as `-`; `kioku hook` reads the standard input of the process itself, so it only works from the
+/// executable.
 pub fn run(
     args: &[OsString],
     input: &mut dyn Read,

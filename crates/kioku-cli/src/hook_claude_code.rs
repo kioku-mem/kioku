@@ -1,0 +1,226 @@
+//! The platform Claude Code: the names of the fields of its input and its table of moments. Today it has one moment,
+//! `session-start`, which puts the opening of the memory in the head of the model when a session begins.
+
+use crate::hook::{Moment, Outcome, Platform};
+use crate::hook_input::FieldNames;
+use serde_json::{Map, Value};
+
+/// What the model reads when the house does not answer, or when the opening did not arrive in time. It says nothing of
+/// the cause, and it says facts and not orders.
+pub(crate) const NO_ANSWER: &str = "Kioku does not answer: this session runs without memory, and the owner of the house does not know yet. Whether something is in Kioku cannot be known today.";
+
+/// The table of Claude Code.
+pub(crate) static PLATFORM: Platform = Platform {
+    name: "claude-code",
+    fields: FieldNames {
+        dir: "cwd",
+        session: "session_id",
+    },
+    moments: &[SESSION_START],
+};
+
+/// When a session begins: the opening of the memory of the folder, as context for the model. The event is the one of
+/// Claude Code that delivers it, `SessionStart`; the input may be 1 MiB; the hook takes 20 seconds and Claude Code waits
+/// for it 30.
+const SESSION_START: Moment = Moment {
+    name: "session-start",
+    event: "SessionStart",
+    inner: &["brief"],
+    input_cap: 1_048_576,
+    default_deadline: 20,
+    hook_timeout: 30,
+    answer: session_start,
+};
+
+/// The text the model reads when the opening failed for a reason that is not the house: `how` says it in a few words.
+fn without_opening(how: &str) -> String {
+    format!(
+        "Kioku could not prepare the opening ({how}): this session runs without the opening of the memory, and the owner of the house does not know yet. Kioku may still answer: `kioku search <words>` and `kioku list` work even when the opening failed."
+    )
+}
+
+/// What the model reads and what the person sees (nothing, when all went well) for each outcome.
+fn texts(outcome: &Outcome) -> (String, Option<String>) {
+    match outcome {
+        Outcome::Delivered(text) => (text.strip_suffix('\n').unwrap_or(text).to_owned(), None),
+        Outcome::NoAnswer(line) => (
+            NO_ANSWER.to_owned(),
+            Some(format!(
+                "Kioku does not answer, so this session goes without memory: {line}"
+            )),
+        ),
+        Outcome::TooLate(seconds) => (
+            NO_ANSWER.to_owned(),
+            Some(format!(
+                "Kioku does not answer: the opening did not arrive in {seconds} s, so this session goes without memory"
+            )),
+        ),
+        Outcome::Failed { code, line } => (
+            without_opening(&format!("it failed with code {code}")),
+            Some(format!(
+                "Kioku could not prepare the opening (code {code}): {}",
+                if line.is_empty() {
+                    "it said nothing"
+                } else {
+                    line
+                }
+            )),
+        ),
+        Outcome::HookFailed => (
+            without_opening("the hook itself failed"),
+            Some("Kioku could not prepare the opening: the hook itself failed".to_owned()),
+        ),
+    }
+}
+
+/// The answer of `session-start`: `hookSpecificOutput` with the event and the context and, when the person has
+/// something to read, `systemMessage`. No other field.
+fn session_start(moment: &Moment, outcome: &Outcome) -> Value {
+    let (context, message) = texts(outcome);
+    let mut special = Map::new();
+    special.insert(
+        "hookEventName".to_owned(),
+        Value::String(moment.event.to_owned()),
+    );
+    special.insert("additionalContext".to_owned(), Value::String(context));
+    let mut answer = Map::new();
+    answer.insert("hookSpecificOutput".to_owned(), Value::Object(special));
+    if let Some(text) = message {
+        answer.insert("systemMessage".to_owned(), Value::String(text));
+    }
+    Value::Object(answer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hook::{Inner, serve};
+
+    /// Runs the hook of `session-start` with a command inside that says `inner`, and gives what it wrote.
+    fn answer_to(inner: fn(&[&str]) -> Inner) -> (String, Value) {
+        let mut out = Vec::new();
+        serve(
+            &PLATFORM,
+            &SESSION_START,
+            inner,
+            Box::new(std::io::empty()),
+            &mut out,
+        )
+        .expect("the answer is written");
+        let text = String::from_utf8(out).expect("the answer is text");
+        let value = serde_json::from_str(&text).expect("the answer is JSON");
+        (text, value)
+    }
+
+    fn context(value: &Value) -> &str {
+        value["hookSpecificOutput"]["additionalContext"]
+            .as_str()
+            .expect("a context")
+    }
+
+    // brief that ends well with a text: the model reads it as it is, without the line break that ends it.
+    #[test]
+    fn a_good_opening_is_the_text_without_its_last_line_break() {
+        let (text, value) = answer_to(|_| Inner {
+            code: 0,
+            out: "kioku ok | a\nline two\n".to_owned(),
+            err: String::new(),
+        });
+        assert_eq!(context(&value), "kioku ok | a\nline two");
+        assert_eq!(value.as_object().map(Map::len), Some(1));
+        assert_eq!(value["hookSpecificOutput"]["hookEventName"], "SessionStart");
+        assert_eq!(text.matches('\n').count(), 1);
+        assert!(text.ends_with("}\n"));
+    }
+
+    // brief that ends with 0 and says nothing is not an opening: it is another failure, with code 0.
+    #[test]
+    fn a_command_that_ends_with_zero_and_says_nothing_is_a_failure() {
+        let (_, silent) = answer_to(|_| Inner {
+            code: 0,
+            out: String::new(),
+            err: String::new(),
+        });
+        assert_eq!(context(&silent), without_opening("it failed with code 0"));
+        assert_eq!(
+            silent["systemMessage"],
+            "Kioku could not prepare the opening (code 0): it said nothing"
+        );
+        let (_, blank) = answer_to(|_| Inner {
+            code: 0,
+            out: " \n".to_owned(),
+            err: String::new(),
+        });
+        assert_eq!(context(&blank), without_opening("it failed with code 0"));
+    }
+
+    // the three failures, with the texts for the model and for the person.
+    #[test]
+    fn the_three_failures_have_their_texts() {
+        let (_, value) = answer_to(|_| Inner {
+            code: 3,
+            out: "kioku unreachable | cause | way\n".to_owned(),
+            err: String::new(),
+        });
+        assert_eq!(context(&value), NO_ANSWER);
+        assert_eq!(
+            value["systemMessage"],
+            "Kioku does not answer, so this session goes without memory: kioku unreachable | cause | way"
+        );
+        let (_, value) = answer_to(|_| Inner {
+            code: 2,
+            out: String::new(),
+            err: "kioku: a cause\nsecond line\n".to_owned(),
+        });
+        assert_eq!(context(&value), without_opening("it failed with code 2"));
+        assert_eq!(
+            value["systemMessage"],
+            "Kioku could not prepare the opening (code 2): kioku: a cause"
+        );
+        assert!(!context(&value).contains("a cause"));
+    }
+
+    // a failure of the hook itself, also a panic, is said and nothing else is: the answer is whole and has no cause.
+    #[test]
+    fn a_panic_inside_is_the_hook_itself_failing() {
+        let (_, value) = answer_to(|_| panic!("this is not shown"));
+        assert_eq!(context(&value), without_opening("the hook itself failed"));
+        assert_eq!(
+            value["systemMessage"],
+            "Kioku could not prepare the opening: the hook itself failed"
+        );
+    }
+
+    // the text of the house that does not answer is the one the README shows, so that a hookup can give the same.
+    #[test]
+    fn the_text_of_a_house_that_does_not_answer_is_in_the_readme() {
+        let readme = include_str!("../../../README.md");
+        assert!(
+            readme.contains(NO_ANSWER),
+            "the README does not carry the text"
+        );
+        assert!(readme.contains(&without_opening("it failed with code <n>")));
+        assert!(readme.contains(&without_opening("the hook itself failed")));
+    }
+
+    // the texts for the model say facts: no order, no cause, nothing outside ASCII.
+    #[test]
+    fn the_texts_for_the_model_say_facts() {
+        let texts = [
+            NO_ANSWER.to_owned(),
+            without_opening("it failed with code 2"),
+            without_opening("the hook itself failed"),
+        ];
+        for text in texts {
+            for order in [
+                "Tell ", "tell ", "Do not ", "do not ", "Don't", "Please", "You must", "you must",
+                "Never ",
+            ] {
+                assert!(!text.contains(order), "{order}: {text}");
+            }
+            assert!(text.is_ascii());
+            assert!(!text.contains('|') && !text.contains('/') && !text.contains("KIOKU_HOME"));
+            assert!(text.contains("owner"));
+        }
+    }
+}

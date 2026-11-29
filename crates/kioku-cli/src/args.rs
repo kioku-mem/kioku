@@ -155,6 +155,8 @@ pub enum Command {
     Language { value: Option<String> },
     /// Something about common areas.
     Common(crate::common_args::CommonCommand),
+    /// What a platform starts by itself at a moment of a session.
+    Hook { platform: String, event: String },
 }
 
 fn save_command(parsed: &Parsed) -> Result<Command, Failure> {
@@ -256,6 +258,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         )),
         Some("admin") => admin_args::admin(&parsed),
         Some("common") => crate::common_args::read(&parsed),
+        Some("hook") => crate::hook_args::parse(&parsed),
         Some("save") => save_command(&parsed),
         Some("show") => show_command(&parsed),
         Some("dispute") => crate::dispute::parse(&parsed),

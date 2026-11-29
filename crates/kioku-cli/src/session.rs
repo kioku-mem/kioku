@@ -2,6 +2,7 @@
 
 use crate::failure::Failure;
 use kioku_core::{Store, home};
+use std::cell::RefCell;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -14,11 +15,65 @@ pub const JOB_VAR: &str = "KIOKU_JOB";
 /// The environment variable with the session of the caller.
 pub const SESSION_VAR: &str = "KIOKU_SESSION";
 
-/// The session the launcher gave; `None` when the variable is not set, is empty or is not a session name. No other
-/// variable and nothing about the calling process gives a session.
+/// What a call gives that the process does not: the folder it works in and its session, as a hook receives them from
+/// a platform. A call lives on one thread, and neither the folder of the process nor its environment change with it.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct Call {
+    /// The folder the call works in; the folder of the process when it is `None`.
+    pub(crate) dir: Option<PathBuf>,
+    /// The session of the call, already checked to be a session name; the environment gives it when it is `None`.
+    pub(crate) session: Option<String>,
+}
+
+const NO_CALL: Call = Call {
+    dir: None,
+    session: None,
+};
+
+thread_local! {
+    static CALL: RefCell<Call> = const { RefCell::new(NO_CALL) };
+}
+
+/// Puts back what the thread had when the call ends, also when it ends in a panic.
+struct Restore(Call);
+
+impl Drop for Restore {
+    fn drop(&mut self) {
+        let before = std::mem::take(&mut self.0);
+        CALL.try_with(|slot| *slot.borrow_mut() = before).ok();
+    }
+}
+
+/// Runs `work` on this thread with `call` as what the call gives, and puts back what was there before.
+pub(crate) fn within<T>(call: Call, work: impl FnOnce() -> T) -> T {
+    let before = CALL.with(|slot| std::mem::replace(&mut *slot.borrow_mut(), call));
+    let _restore = Restore(before);
+    work()
+}
+
+fn call_dir() -> Option<PathBuf> {
+    CALL.with(|slot| slot.borrow().dir.clone())
+}
+
+fn call_session() -> Option<String> {
+    CALL.with(|slot| slot.borrow().session.clone())
+}
+
+/// The session as it is given: the one of the call and, when the call has none, the one of the environment. Every
+/// read of the session goes through here.
+fn given_session() -> Option<OsString> {
+    choose_session(call_session(), std::env::var_os(SESSION_VAR))
+}
+
+fn choose_session(call: Option<String>, environment: Option<OsString>) -> Option<OsString> {
+    call.map(OsString::from).or(environment)
+}
+
+/// The session the caller gave; `None` when there is none, it is empty or it is not a session name. A call gives it
+/// first and the launcher in `KIOKU_SESSION` after; nothing about the calling process gives a session.
 #[must_use]
 pub fn declared_session() -> Option<String> {
-    session_from(std::env::var_os(SESSION_VAR))
+    session_from(given_session())
 }
 
 fn session_from(value: Option<OsString>) -> Option<String> {
@@ -30,10 +85,14 @@ fn session_from(value: Option<OsString>) -> Option<String> {
 /// The session, required.
 ///
 /// # Errors
-/// Returns a usage failure that names `KIOKU_SESSION` and says who gives it, when the variable is not set or is not
-/// a session name.
+/// Returns a usage failure that names `KIOKU_SESSION` and says who gives it, when there is no session or it is not a
+/// session name.
 pub fn required_session() -> Result<String, Failure> {
-    let given = std::env::var_os(SESSION_VAR).filter(|value| !value.is_empty());
+    required_from(given_session())
+}
+
+fn required_from(given: Option<OsString>) -> Result<String, Failure> {
+    let given = given.filter(|value| !value.is_empty());
     match given {
         None => Err(Failure::usage(format!(
             "{SESSION_VAR} is not set; whoever launches the program gives the session in it, and the program does not guess it"
@@ -94,11 +153,14 @@ pub fn required_agent() -> Result<String, Failure> {
     })
 }
 
-/// The folder the command runs in.
+/// The folder the command runs in: the one of the call and, when the call has none, the one of the process.
 ///
 /// # Errors
 /// Returns a failure when the folder cannot be read.
 pub fn current_dir() -> Result<PathBuf, Failure> {
+    if let Some(dir) = call_dir() {
+        return Ok(dir);
+    }
     std::env::current_dir()
         .map_err(|error| Failure::no_home(format!("cannot read the current folder: {error}")))
 }
@@ -137,6 +199,122 @@ mod tests {
             session_from(Some(OsString::from("run-1_a"))),
             Some("run-1_a".to_owned())
         );
+    }
+
+    // the session of the call is given before the one of the environment, and the environment is the fallback.
+    #[test]
+    fn the_session_of_the_call_comes_before_the_one_of_the_environment() {
+        let text = |value: &str| Some(OsString::from(value));
+        assert_eq!(
+            choose_session(Some("call".to_owned()), text("env")),
+            text("call")
+        );
+        assert_eq!(choose_session(None, text("env")), text("env"));
+        assert_eq!(choose_session(Some("call".to_owned()), None), text("call"));
+        assert_eq!(choose_session(None, None), None);
+    }
+
+    // a session that is required is refused with the words of always when there is none or it is not a name.
+    #[test]
+    fn a_required_session_is_refused_when_it_is_missing_or_bad() {
+        let missing = required_from(None).err().map(|failure| failure.message);
+        assert!(missing.is_some_and(|text| text.contains("is not set")));
+        let empty = required_from(Some(OsString::new()))
+            .err()
+            .map(|failure| failure.message);
+        assert!(empty.is_some_and(|text| text.contains("is not set")));
+        let bad = required_from(Some(OsString::from("a b")))
+            .err()
+            .map(|failure| failure.message);
+        assert!(bad.is_some_and(|text| text.contains("is not a session name")));
+        assert_eq!(
+            required_from(Some(OsString::from("run-1"))).ok().as_deref(),
+            Some("run-1")
+        );
+    }
+
+    // the four functions read the call before the process, with the process folder and its environment left as they
+    // are: this runs in a child process whose environment has a session and no house.
+    #[test]
+    fn the_four_functions_read_the_call_first() {
+        let name = "session::tests::the_four_functions_read_the_call_first";
+        if !crate::test_child::is_child() {
+            let out = crate::test_child::rerun(name, &[(SESSION_VAR, "from-env")]);
+            assert!(out.status.success(), "{out:?}");
+            return;
+        }
+        let house = std::env::temp_dir().join(format!("kioku-call-{}", std::process::id()));
+        let inside = house.join("a").join("b");
+        std::fs::create_dir_all(house.join(".kioku")).unwrap();
+        std::fs::create_dir_all(&inside).unwrap();
+        let process_dir = std::env::current_dir().unwrap();
+        assert_eq!(declared_session().as_deref(), Some("from-env"));
+        assert_eq!(required_session().ok().as_deref(), Some("from-env"));
+        assert_eq!(current_dir().unwrap(), process_dir);
+        let call = Call {
+            dir: Some(inside.clone()),
+            session: Some("from-call".to_owned()),
+        };
+        within(call, || {
+            assert_eq!(declared_session().as_deref(), Some("from-call"));
+            assert_eq!(required_session().ok().as_deref(), Some("from-call"));
+            assert_eq!(current_dir().unwrap(), inside);
+            assert_eq!(locate_home().unwrap(), house);
+        });
+        let only_dir = Call {
+            dir: Some(inside.clone()),
+            session: None,
+        };
+        within(only_dir, || {
+            assert_eq!(declared_session().as_deref(), Some("from-env"));
+            assert_eq!(required_session().ok().as_deref(), Some("from-env"));
+        });
+        assert_eq!(current_dir().unwrap(), process_dir);
+        assert_eq!(std::env::current_dir().unwrap(), process_dir);
+        assert_eq!(std::env::var(SESSION_VAR).as_deref(), Ok("from-env"));
+        std::fs::remove_dir_all(&house).ok();
+    }
+
+    // two calls at once in the same process do not mix, and what a call gave is gone when it ends, also by a panic.
+    #[test]
+    fn two_calls_at_once_do_not_mix_and_end_cleanly() {
+        let seen = |dir: &str, session: &str| {
+            let call = Call {
+                dir: Some(PathBuf::from(dir)),
+                session: Some(session.to_owned()),
+            };
+            std::thread::spawn(move || {
+                within(call, || {
+                    let mut found = Vec::new();
+                    for _ in 0..200 {
+                        std::thread::yield_now();
+                        found.push((current_dir().ok(), declared_session()));
+                    }
+                    found
+                })
+            })
+        };
+        let (first, second) = (seen("/one", "uno"), seen("/two", "dos"));
+        for (dir, session) in first.join().unwrap() {
+            assert_eq!(
+                (dir, session),
+                (Some(PathBuf::from("/one")), Some("uno".to_owned()))
+            );
+        }
+        for (dir, session) in second.join().unwrap() {
+            assert_eq!(
+                (dir, session),
+                (Some(PathBuf::from("/two")), Some("dos".to_owned()))
+            );
+        }
+        let call = Call {
+            dir: Some(PathBuf::from("/gone")),
+            session: Some("gone".to_owned()),
+        };
+        let ended = std::panic::catch_unwind(|| within(call, || std::panic::panic_any("stop")));
+        assert!(ended.is_err());
+        assert_eq!(call_dir(), None);
+        assert_eq!(call_session(), None);
     }
 
     #[test]

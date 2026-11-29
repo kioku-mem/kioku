@@ -100,6 +100,7 @@ quoted, with control characters escaped.
 | `kioku admin language [spanish\|english\|none]` | Says or changes the language of the house, which decides what a word is when two texts are compared (see Tasks). |
 | `kioku admin common [<area> (--folder <path>\|--drawer <drawer>) [--remove]]` | Marks an area as common to the drawers under a folder, or to one drawer; with `--remove` takes that mark away; with no arguments lists the marked areas (see Common areas). |
 | `kioku common [--drawer <id>]` | Says which areas are common to a drawer, each with its memories (see Common areas). |
+| `kioku hook <platform> <event>` | What a platform starts by itself at a moment of a session, answered with what the commands of a person say: today `kioku hook claude-code session-start`, which puts the opening in the head of the model. It reads the input of the process and only works from the executable (see Hooks). |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
 database does not answer, 4 a command stopped to ask before it wrote anything: `kioku close` and `kioku save --task` (its answer is on the standard output). `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
@@ -879,6 +880,82 @@ words and undoes it all in a transaction that is never committed, so no row, eve
   The cause is the one of before and may carry ` | ` itself when it names a path, so read the line by its first part and
   its last. The last part is always the same text: it says to look at `KIOKU_HOME` and, if that does not help, to tell
   the owner of the house. `kioku brief` says the same line through the same function, and nothing is written.
+
+### Hooks
+
+`kioku hook <platform> <event>` is what a platform runs by itself at a moment of a session. It takes two words and no
+option, and inside it runs the commands that an agent would type: today `kioku brief`. A platform has its table of
+moments, and a moment has its row. Nothing else of the program changes with a hook. It reads the standard input of the
+process itself and not an input that a caller of the library hands over, so it only works from the executable.
+
+| Platform | Moment | Event of the platform | Limit of the input | Deadline when none is given | Timeout of the hookup | Answer |
+|---|---|---|---|---|---|---|
+| `claude-code` | `session-start` | `SessionStart` | 1 MiB | 20 s | 30 s | one JSON object in one line |
+
+- **Names.** Platform and moment are written in lowercase with hyphens and are exact: no other capital letter, no
+  other separator and no name that the platform uses inside (`Claude-Code`, `claude_code` and `SessionStart` are not
+  names). The moment is not the event: the hookup ties the moment to the event of the platform that delivers its
+  answer to the model, and the answer carries the name of that event. A word too few, a word too many or an option
+  exits with 2 and `kioku: usage: kioku hook <platform> <event>`. A platform or a moment that does not exist exits with
+  1, before the input is read and before the house is looked at, writes nothing and says
+  `kioku: unknown platform '<word>'` or `kioku: unknown event '<word>' for platform '<platform>'` and, in lines that
+  start with `hint: `, the names that exist. It is 1 and not 2 on purpose: a platform that takes the status 2 of a hook
+  for an order to stop an action must not be stopped by a hookup that was written wrong.
+- **The input.** One JSON object arrives on the standard input. It is read with tolerance: an input that is empty,
+  cannot be read, is not UTF-8, is not one whole object (a text, a list, a number, an object with something behind,
+  two objects), is longer than the limit of its moment or has more than 100 levels of nesting (the object on the
+  outside is the first) is an input with no fields, and it is not an error. Only the fields that the table of the
+  platform names are used: for `claude-code` the folder is `cwd`, which counts when it is a text, an absolute path and
+  a folder that exists, and the session is `session_id`, which counts when it is a session name (see Sessions). Every
+  other field is ignored, `hook_event_name` and `source` included: the line of commands says the moment, and which
+  `source` starts the hook is the choice of the hookup. An input that does not finish arriving is not a broken one: it
+  spends the deadline.
+- **Where and who.** The folder is the one of the input and, when it does not count, the one where the program runs;
+  the house comes from `KIOKU_HOME` or from the folders above that folder, and the drawer from that folder. The session
+  is the one of the input and, when it does not count, `KIOKU_SESSION`. Who calls (`KIOKU_AGENT`) and the house
+  (`KIOKU_HOME`) come from the environment, and nothing in the input changes them. The folder of the process and its
+  environment are not changed: the commands inside read the folder and the session of the call first.
+- **The answer** of `claude-code session-start` is one JSON object in one line with a line break at the end, written
+  in one go, and the status is 0 whatever happens inside, with nothing on the errors. It has only
+  `hookSpecificOutput` (with `hookEventName` `SessionStart` and `additionalContext`) and, when the person has
+  something to read, `systemMessage`. When all goes well `additionalContext` is what `kioku brief` says, as it is,
+  without the line break that ends it, and there is no `systemMessage`. Claude Code lets 10000 letters of each field
+  through, and the brief has no more.
+- **The three failures.** The model reads a fixed text that says facts, never the text of a failure; the person reads
+  the cause in `systemMessage`.
+  - The house does not answer (the command inside exits with 3): the model reads the first text below, and the person
+    reads `Kioku does not answer, so this session goes without memory: ` followed by the line that `kioku brief` says.
+  - The opening does not arrive in time: the model reads the first text below, and the person reads
+    `Kioku does not answer: the opening did not arrive in <n> s, so this session goes without memory`.
+  - Any other failure (the command inside exits with a status that is not 0 or 3, or exits with 0 and says nothing, or
+    the hook itself fails, also with a panic): the model reads the second text below, with `<n>` the status (0 when it
+    exited with 0 and said nothing), or the third when the hook itself failed. The person reads
+    `Kioku could not prepare the opening (code <n>): ` followed by the first line that the terminal would have
+    written, or `Kioku could not prepare the opening: the hook itself failed`.
+
+```
+Kioku does not answer: this session runs without memory, and the owner of the house does not know yet. Whether something is in Kioku cannot be known today.
+```
+
+```
+Kioku could not prepare the opening (it failed with code <n>): this session runs without the opening of the memory, and the owner of the house does not know yet. Kioku may still answer: `kioku search <words>` and `kioku list` work even when the opening failed.
+```
+
+```
+Kioku could not prepare the opening (the hook itself failed): this session runs without the opening of the memory, and the owner of the house does not know yet. Kioku may still answer: `kioku search <words>` and `kioku list` work even when the opening failed.
+```
+
+- **The deadline.** Everything the hook does, reading the input included, fits in the seconds of `KIOKU_HOOK_DEADLINE`:
+  a whole number from 1 to 600 written with digits only (`+5`, `2.5`, ` 2`, `0` and `601` are not read). When it is not
+  there or is not good, the deadline is the one of the row of the moment. When it runs out the hook leaves what it
+  was doing, answers with the second failure and exits with 0; the work that stays behind ends with the process, and
+  what the database had begun to write is undone. The deadline of every moment is lower than the timeout of its hookup,
+  because Claude Code throws away what a hook wrote when it cuts it.
+- **What it writes.** Nothing that the command inside would not write: `kioku brief` writes only the question of the
+  quiet tasks. A refusal of the names writes nothing, and neither does a panic: the hook puts, once and after it knows
+  that the platform and the moment exist, a handler of panics that writes nothing.
+- **Exit statuses.** 0 for every answer of a moment that exists, 1 for a platform or a moment that does not exist, 2 for
+  a command line that is badly written.
 
 ### What a refusal says
 
