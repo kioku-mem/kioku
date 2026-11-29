@@ -44,6 +44,7 @@ mod task_list_args;
 mod task_move_args;
 mod task_open_args;
 mod task_stuck_args;
+mod way;
 
 use args::Command;
 use failure::Failure;
