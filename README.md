@@ -101,7 +101,7 @@ quoted, with control characters escaped.
 | `kioku admin language [spanish\|english\|none]` | Says or changes the language of the house, which decides what a word is when two texts are compared (see Tasks). |
 | `kioku admin common [<area> (--folder <path>\|--drawer <drawer>) [--remove]]` | Marks an area as common to the drawers under a folder, or to one drawer; with `--remove` takes that mark away; with no arguments lists the marked areas (see Common areas). |
 | `kioku common [--drawer <id>]` | Says which areas are common to a drawer, each with its memories (see Common areas). |
-| `kioku hook <platform> <event>` | What a platform starts by itself at a moment of a session, answered with what the commands of a person say: `kioku hook claude-code session-start`, which puts the opening in the head of the model, `session-start-compact`, which gives back the ladder and the notes of the session after a compact, and `session-end`, which files the notes away. It reads the input of the process and only works from the executable (see Hooks). |
+| `kioku hook <platform> <event>` | What a platform starts by itself at a moment of a session, answered with what the commands of a person say: `kioku hook claude-code session-start`, which puts the opening in the head of the model, `session-start-compact`, which gives back the ladder and the notes of the session after a compact, `session-end`, which files the notes away, and `stop`, which at the close of a turn asks once whether the work done moved the ladder. It reads the input of the process and only works from the executable (see Hooks). |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
 database does not answer, 4 a command stopped to ask before it wrote anything: `kioku close` and `kioku save --task` (its answer is on the standard output). `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
@@ -885,7 +885,7 @@ words and undoes it all in a transaction that is never committed, so no row, eve
 ### Hooks
 
 `kioku hook <platform> <event>` is what a platform runs by itself at a moment of a session. It takes two words and no
-option, and inside it runs the commands that an agent would type: `kioku brief`, `kioku ladder`, `kioku session show` and `kioku session close`. A platform has its table of
+option, and inside it runs the commands that an agent would type (`kioku brief`, `kioku ladder`, `kioku session show` and `kioku session close`) or does its own work (`stop`). A platform has its table of
 moments, and a moment has its row. Nothing else of the program changes with a hook. It reads the standard input of the
 process itself and not an input that a caller of the library hands over, so it only works from the executable.
 
@@ -894,6 +894,7 @@ process itself and not an input that a caller of the library hands over, so it o
 | `claude-code` | `session-start` | `SessionStart` | 1 MiB | 20 s | 30 s | one JSON object in one line |
 | `claude-code` | `session-start-compact` | `SessionStart`, with the matcher `compact` | 1 MiB | 20 s | 30 s | one JSON object in one line |
 | `claude-code` | `session-end` | `SessionEnd` | 1 MiB | 3 s | 5 s | `{}` always |
+| `claude-code` | `stop` | `Stop` | 8 MiB | 5 s | 10 s | `{}` or the bounce, one JSON object in one line |
 
 - **Names.** Platform and moment are written in lowercase with hyphens and are exact: no other capital letter, no
   other separator and no name that the platform uses inside (`Claude-Code`, `claude_code` and `SessionStart` are not
@@ -911,8 +912,8 @@ process itself and not an input that a caller of the library hands over, so it o
   platform names are used: for `claude-code` the folder is `cwd`, which counts when it is a text, an absolute path and
   a folder that exists, and the session is `session_id`, which counts when it is a session name (see Sessions). Every
   other field is ignored, `hook_event_name` included: the line of commands says the moment, and which `source` starts
-  `session-start` is the choice of the hookup. `session-start-compact` also reads `source`, and `session-end` reads no
-  field besides the two (`reason` is not looked at). An input that does not finish arriving is not a broken one: it
+  `session-start` is the choice of the hookup. `session-start-compact` also reads `source`, `session-end` reads no
+  field besides the two (`reason` is not looked at), and `stop` keeps the three fields that its own section names. An input that does not finish arriving is not a broken one: it
   spends the deadline.
 - **Where and who.** The folder is the one of the input and, when it does not count, the one where the program runs;
   the house comes from `KIOKU_HOME` or from the folders above that folder, and the drawer from that folder. The session
@@ -1044,6 +1045,104 @@ Kioku does not answer: the ladder and the notes of the session did not arrive af
 ```
 Kioku could not prepare what comes back after the compact (the hook itself failed), and the owner of the house does not know yet. `kioku ladder` and `kioku session show` may still answer.
 ```
+
+### The moment `claude-code stop`
+
+At the close of a turn the hook reads the record of the conversation, which Claude Code leaves in a file, and looks at
+what the agent did in the turn. When the agent **wrote work** and **no order of Kioku moved its ladder**, the hook
+bounces once: it answers with a notice that Claude Code hands to the model and that makes it go on a little, so that it
+decides whether what it did changes a step or brings a decision and notes it. In every other case it answers `{}`.
+It judges a fact and asks; it does not judge what was said.
+
+- **The input.** The limit is 8 MiB, because the input carries the last message of the model whole. Only these fields
+  are kept: `transcript_path` (a text that is an absolute path, or that begins with `~/`, which is resolved with `HOME`;
+  a relative path is no path), `stop_hook_active` (only the boolean `true` counts, not a text or a number), `agent_id`
+  (only a text that is not empty counts: the close is of a subagent), `cwd` and `session_id` (the moment does not use
+  the session). A broken input is an input with no fields: with no record there is nothing to look at. An input with no
+  line break at the end is good.
+- **The answer** is `{}` or `{"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": "<text>"}}` and no
+  other field (no `decision`, no `reason`, no `continue`, no `systemMessage`), in one line, with status 0 whatever
+  happens and nothing on the errors. The three failures (the house does not answer or is late, any other failure, the
+  hook itself failing, a panic included) answer `{}`: a notice would make the model go on, and the opening already said
+  that Kioku does not answer.
+- **Who is bounced.** The agent that writes in Kioku: the one that `KIOKU_AGENT` names (as in the terminal), which is
+  registered and is not a worker. The owner is bounced. No agent, an agent that does not exist, an empty one or one that
+  is not UTF-8 is not bounced. What the input says about who calls or about the house does not count.
+- **Which drawer a path is of.** The deepest drawer that has a folder and holds the path, whether the caller sees it or
+  not: the root of the house is the drawer `home`, and every drawer has its root and the folders it was given
+  besides. When the deepest drawer is one that the caller does not see, the path is nobody's: it does not count and it
+  is not named, and an agent tied to some drawers never learns that another exists. What is outside the house is of no
+  drawer. A path is compared in its clean form (`.` and `..` taken out) and in its resolved form (links resolved; of a
+  path that no longer exists, the folder above it that does), and a drawer holds it if it holds either. The resolved form
+  only compares: the notice says the names as they were written and no path.
+- **What is work.** In one drawer of those the caller sees: a **commit** (`git commit`, not `--dry-run`, in a folder of
+  the drawer) or a **batch** (two or more distinct files, distinct once clean and resolved). One file alone is not work,
+  whatever its name and wherever it is. A call of the terminal that ended with an error still counts for what it wrote
+  and committed (it is not known what part of a chain ran, and a notice too many is better than a ladder left old without
+  saying); a call of any other tool that ended with an error did nothing. What a subagent wrote (`isSidechain`) is not of
+  who closes the turn.
+- **How writes are read.** The tools `Write`, `Edit`, `MultiEdit` and `NotebookEdit` write the path of their
+  `file_path` (`notebook_path`); a relative path is joined to the `cwd` of the line of the record and, if it has none, to
+  the one of the input. The terminal (`Bash`) is read without running it by the reader of terminal commands, which is
+  the only one of the program: redirections (`>`, `>>`, `>|`, `&>`, `&>>`, with a descriptor in front), `tee` and `sed`
+  in its place (`-i`, `-i<suffix>`, `-Ei`, `--in-place`). Relative paths are joined to the folder of the line and to the
+  `cd` of the command itself. Not read: what is between quotes or after a backslash, the body of a heredoc, comments,
+  `[[ ]]` and `(( ))`, a word with `$( )` or backquotes, a variable that is not known, a word with spaces, quotes or
+  `*?[]$\;&|<>(){}` or that begins with `=`, a target with no word, `/dev/...`, and `<<<` (it is not a heredoc). Only a
+  closed list of words goes in front of the command word (assignments, `export`, `local`, `declare`, `readonly`,
+  `typeset`, `if`, `then`, `else`, `elif`, `do`, `while`, `until`, `!`, `{`, `}`, `time`, `nohup`, `command`, `exec`,
+  `env`, `sudo`, `nice`, `uv run`); with any other word in front (`ssh`, `timeout`, `xargs`...) that word is the command
+  and what follows is not a command. Text that nests more than 100 levels (parentheses, `$( )`, strings inside strings)
+  is not read at all and counts for nothing; with 100 or fewer it is read.
+- **What the reader does not see write, by decision**, and so is not work: `cp`, `mv`, `touch`, `install`, `dd`,
+  `perl -pi`, `awk -i inplace`, `patch`, `git apply`, `git checkout -- <files>`, `git mv`, `ed`, `rsync`, `curl -o`,
+  whatever a launched program writes (`python3 -c ...`) and the file-writing tools of an MCP server. If the owner of the
+  house wants the most common of them to count, that is another decision.
+- **What moves the ladder.** One of eleven orders: `save`, `note`, `open`, `park`, `close`, `reopen`, `edit`, `move`,
+  `supersede`, `adopt`, `pin`. It is seen in two ways: by the terminal (a command word whose last path part is `kioku`,
+  after the closed list above, followed by one of the eleven; it is looked for also inside `$( )`, backquotes and the
+  string of `bash -c` and `sh -c`, where only orders of Kioku are looked for and no writes) and by the plug-in (a call of
+  a tool whose name begins with `mcp__` and ends with `__kioku`, whatever the server is called, whose `args` begin with
+  one of the eleven). `echo kioku save`, a `kioku` between quotes, in a comment or in a heredoc, and anything behind `ssh`
+  are not orders. Reading (`show`, `ladder`, `list`, `search`, `brief`, `health`, `history`...), `take`, `jot`,
+  `session`, `admin` and the rest do not move it. An order of a call that ended with an error did not happen. Moving
+  the ladder at any point of the turn covers the notice, before or after the writing.
+- **The turn and the step.** Only a line of the person cuts the turn: a `user` line with a text that is not blank, or
+  blocks with no `tool_result`, that is not `isMeta`, `isCompactSummary` or `isSidechain` and has no `origin` or has
+  `origin.kind` equal to `human` (a task notification does not cut it). A compact (`compact_boundary`) cuts the turn and
+  the step. The **step** goes from the last order that moved the ladder, the last `kioku take` or the last compact
+  to the close. In a step each work bounces once: what a close already bounced is read from the notices of
+  the record (`attachment` of type `hook_additional_context` with `hookEvent` `Stop`; the notice of another hook does not
+  count), and a notice of this same turn covers it even if the platform does not say `stop_hook_active`. A `kioku take`
+  opens a new step even inside the turn.
+- **The keys.** A notice ends with `" (bounce: <key> <key> ...)"`: the last such tail of a notice is the one that is
+  read, so a file name that imitates one is not. A key is 16 lowercase hexadecimal letters: the FNV-1a digest of 64 bits,
+  written in the program and fixed between versions, of the drawer, the folder of the drawer and the path of a file
+  inside it (a batch has one key per file), of the word `commit` and the drawer (a commit has one), or of the word `all`
+  and the drawer (the mark). A commit is new when its key was not bounced in the step; a batch is new when it brings a
+  file whose key was not bounced and its drawer has no mark, and only the new files are named.
+- **The limit of 50 keys.** A notice carries at most 50 keys. When the new files of all the drawers bring more, the
+  notice carries instead one mark per drawer, and a drawer with a mark does not bounce by batch again until the step
+  ends (a commit does: the mark is for batches). Keys are never dropped without saying so: what does not fit is said by the
+  mark. The limit is real: after a first bounce of more than 50 new files, the other files of that drawer in the same
+  step do not bounce again. If even the marks do not fit in 50 keys (more than 50 drawers with news, or more than 25 with a
+  commit and a batch each), the last ones are said as `and <n> more` and their keys are not kept, so they bounce again.
+- **The notice** is one line with no control character, of at most 10000 UTF-16 units (not letters). It says, between
+  `Before closing the turn: ` and the instructions, `you made a commit in drawer <id>` and/or `you changed <n> files of
+  drawer <id> ("<name>", "<name>", "<name>" and <k> more)`, separated by `; `. A file name is data that a person wrote: it
+  is cut at 60 letters, goes between double quotes, and every control character (0x00 to 0x1f, 0x7f, 0x80 to 0x9f, U+2028
+  and U+2029, the line break included) is written as `\u{<hex>}`, the quote and the backslash with a backslash. When the
+  facts do not fit in the limit the last are said as `and <n> more` and the keys of all are kept. It names the drawer,
+  the files or the word `commit`, and `kioku ladder`, `kioku edit` and `kioku move`; it has no path.
+- **The record** is read from its end, by blocks, up to 16 MiB; what is further back is not looked at. A line that
+  cannot be read, that is cut, or that nests thousands of levels is skipped. A record that does not exist, is a folder,
+  is empty or is garbage is no work.
+- **The deadline** is 5 s when none is given (`KIOKU_HOOK_DEADLINE` changes it) with a timeout of the hookup of 10 s, and
+  it covers reading the input, reading the record and opening the house: an input or a record that does not end, and a
+  base that another connection holds, are cut at the deadline with `{}` and status 0.
+- **What it writes.** Nothing that any command does not write when it opens the house: no row, no file, no task, no
+  memory. It only reads agents, drawers and folders, and it opens the database only when the record shows a commit or two
+  files that could count.
 
 ### What a refusal says
 
