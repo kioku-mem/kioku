@@ -273,3 +273,25 @@ fn the_rewritten_line_works_with_the_session_of_the_chat() -> TestResult {
     assert!(other.stdout.contains("0 of 8"), "{other:?}");
     Ok(())
 }
+
+// the output sent to any path under `/dev/`, and not only to `/dev/null`, is not sent to a file: the order of the session
+// is rewritten; a path that only has `dev` in it is a file, and the line is refused.
+#[test]
+fn output_to_a_device_is_not_a_file() -> TestResult {
+    let (sandbox, _) = ready()?;
+    for command in [
+        "kioku session show > /dev/stderr",
+        "kioku session show >/dev/stdout",
+        "kioku session show &> /dev/tty",
+        "kioku session show >> /dev/fd/2",
+    ] {
+        assert_eq!(
+            decide(&sandbox, Some(CHAT), command)?,
+            rewritten(command, CHAT),
+            "{command}"
+        );
+    }
+    let answer = decide(&sandbox, Some(CHAT), "kioku session show > /tmp/dev/stderr")?;
+    assert!(reason(&answer).contains("its own call"), "{answer}");
+    Ok(())
+}

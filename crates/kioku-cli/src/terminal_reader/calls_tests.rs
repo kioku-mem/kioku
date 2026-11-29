@@ -255,6 +255,49 @@ mod tests {
         }
     }
 
+    // the output sent to any path under `/dev/` is not sent to a file, and a path that only has `dev` in it is.
+    #[test]
+    fn any_path_under_dev_is_not_a_file() {
+        let writes = |text: &str| commands(text).first().is_some_and(writes_a_file);
+        for text in [
+            "a > /dev/stderr",
+            "a >/dev/stdout",
+            "a >> /dev/stderr",
+            "a &> /dev/tty",
+            "a > /dev/fd/2",
+            "a 1> /dev/pts/0",
+        ] {
+            assert!(!writes(text), "{text}");
+        }
+        for text in [
+            "a > /dev",
+            "a > dev/stderr",
+            "a > /devices/x",
+            "a > /tmp/dev/stderr",
+        ] {
+            assert!(writes(text), "{text}");
+        }
+    }
+
+    // each `bash -c` or `sh -c` inside another spends one level of the nesting that the reader allows: from a text that
+    // sits at level 99 one string is read and a string inside it is not, and from level 100 not even the first.
+    #[test]
+    fn a_string_of_commands_spends_a_level() {
+        let found = |text: &str, depth: usize| {
+            parse(text, depth)
+                .and_then(|all| every(&all))
+                .map(|all| all.iter().any(|c| call_of(c).is_some()))
+        };
+        for shell in ["bash", "sh"] {
+            let one = format!("{shell} -c 'kioku session show'");
+            let two = format!("{shell} -c '{shell} -c \"kioku session show\"'");
+            assert_eq!(found(&one, 99), Ok(true), "{one}");
+            assert_eq!(found(&one, 100), Err(TooDeep), "{one}");
+            assert_eq!(found(&two, 98), Ok(true), "{two}");
+            assert_eq!(found(&two, 99), Err(TooDeep), "{two}");
+        }
+    }
+
     fn word_of(text: &str) -> bool {
         let all = commands(&format!("x {text}"));
         all.first()

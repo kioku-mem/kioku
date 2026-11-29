@@ -219,3 +219,26 @@ fn the_veto_needs_no_house_and_writes_nothing() -> TestResult {
     assert_eq!(std::fs::read(sandbox.database())?, before);
     Ok(())
 }
+
+// `agree` and `pending` write a text only under `session`: the same word under another order of Kioku is a word like any
+// other, and a line with a `$` in it goes through.
+#[test]
+fn agree_and_pending_write_a_text_only_under_session() -> TestResult {
+    let (sandbox, _) = ready()?;
+    for command in [
+        "kioku search agree \"$x\"",
+        "kioku search pending \"cost $200\"",
+        "kioku list agree \"$x\"",
+        "kioku show pending \"$HOME\"",
+        "kioku brief agree `date`",
+    ] {
+        for conversation in [Some(CHAT), None] {
+            let answer = decide(&sandbox, conversation, command)?;
+            assert!(!is_vetoed(&answer), "{command}: {answer}");
+            assert!(passes(&answer, command), "{command}: {answer}");
+        }
+    }
+    let under_session = decide(&sandbox, Some(CHAT), "kioku session agree k \"$x\"")?;
+    assert!(is_vetoed(&under_session), "{under_session}");
+    Ok(())
+}

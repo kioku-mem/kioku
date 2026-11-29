@@ -229,3 +229,28 @@ fn the_answers_of_a_batch_are_counted_in_each_form() -> Res<()> {
     }
     Ok(())
 }
+
+// only a block of the type `tool_result` holds the id of a call that the record has: another block that carries a
+// `tool_use_id` does not make the batch skip the answer of that id, and a result with that id does.
+#[test]
+fn only_a_tool_result_holds_the_id_of_a_call() -> Res<()> {
+    let win = Window::new()?;
+    let big = || Value::String(letters(116_000));
+    for block in [
+        json!({"type": "text", "text": "x", "tool_use_id": "t1"}),
+        json!({"type": "tool_use", "id": "t1", "name": "Read", "input": {}, "tool_use_id": "t1"}),
+        json!({"tool_use_id": "t1"}),
+    ] {
+        let line = json!({"type": "user", "message": {"role": "user", "content": [block]}});
+        let record = Record::default().with(&said(300_000)).with(&line);
+        assert!(
+            warns(&win, BATCH, &record, batch(Some("t1"), big()))?,
+            "{line}"
+        );
+    }
+    let held = Record::default()
+        .with(&said(300_000))
+        .with(&result("t1", "x"));
+    assert!(!warns(&win, BATCH, &held, batch(Some("t1"), big()))?);
+    Ok(())
+}

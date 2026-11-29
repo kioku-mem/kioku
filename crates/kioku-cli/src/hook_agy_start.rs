@@ -452,6 +452,61 @@ mod tests {
         );
     }
 
+    fn only_the_drawers(words: &[&str]) -> Inner {
+        match words {
+            ["list", "--drawers"] => says_everything(words),
+            _ => inner(1, "", "bad"),
+        }
+    }
+
+    fn only_what_is_carried(words: &[&str]) -> Inner {
+        match words {
+            ["list", "--by", ..] => says_everything(words),
+            _ => inner(1, "", "bad"),
+        }
+    }
+
+    fn only_the_opening(words: &[&str]) -> Inner {
+        match words {
+            ["brief"] => says_everything(words),
+            _ => inner(1, "", "bad"),
+        }
+    }
+
+    // when only one of the three commands arrives, whichever it is (also the last one), what arrived is given and the
+    // other two are said as missing: it is not the failure of a start of which none arrived.
+    #[test]
+    fn one_command_that_arrives_is_enough_to_give_the_start() {
+        for (stage, has, missing) in [
+            (
+                only_the_drawers as Stage,
+                "every drawer: app 1",
+                "kioku list --by <you> --all, kioku brief",
+            ),
+            (
+                only_what_is_carried as Stage,
+                "- t1 | Mend",
+                "kioku list --drawers, kioku brief",
+            ),
+            (
+                only_the_opening as Stage,
+                "kioku ok | all well\nline two",
+                "kioku list --drawers, kioku list --by <you> --all",
+            ),
+        ] {
+            let (text, notice) = text_of(&with_work(10, stage, |work| gather(work, false)));
+            assert!(text.contains(has), "{text}");
+            assert!(!text.contains("could not prepare"), "{text}");
+            assert_eq!(
+                notice.as_deref(),
+                Some(
+                    format!("Kioku did not deliver all of the start of this chat: {missing}")
+                        .as_str()
+                )
+            );
+        }
+    }
+
     // none arrived: a command that says that the house does not answer, whichever it is, wins over any other failure, and
     // the person reads the line of the brief when the brief is one of them; otherwise the first of the order that failed.
     #[test]
