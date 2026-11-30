@@ -142,12 +142,15 @@ impl Reply {
         self.blocks.first().map_or("", String::as_str)
     }
 
-    /// The exit status of the command, when the answer carries one.
+    /// The exit status of the command, read from the blocks as the model reads it: 0 for a result that is not an error
+    /// and has one block, `n` for an error whose second block is `exit status n`, and none for anything else (a
+    /// refusal of the server has no status).
     pub fn status(&self) -> Option<i64> {
-        self.structured
-            .as_ref()
-            .and_then(|value| value.get("status"))
-            .and_then(Value::as_i64)
+        match (self.is_error, self.blocks.as_slice()) {
+            (Some(false), [_]) => Some(0),
+            (Some(true), [_, second]) => second.strip_prefix("exit status ")?.parse().ok(),
+            _ => None,
+        }
     }
 }
 
@@ -362,13 +365,13 @@ impl Drop for Server {
 }
 
 /// Checks the shape of a refusal that the server itself writes: a result marked as error, one block of two lines
-/// in plain ASCII (`kioku-mcp: ...` and `hint: ...`) and no status. Returns the two lines.
+/// in plain ASCII (`kioku-mcp: ...` and `hint: ...`) and no structured content. Returns the two lines.
 pub fn own_refusal(answer: &Value, what: &str) -> Result<(String, String), Box<dyn Error>> {
     let reply = Reply::parse(answer).map_err(|error| format!("{what}: {error}"))?;
     assert_eq!(reply.is_error, Some(true), "{what}: {reply:?}");
     assert_eq!(
         reply.structured, None,
-        "{what}: a status came with a refusal: {reply:?}"
+        "{what}: structured content came with a refusal: {reply:?}"
     );
     assert_eq!(reply.blocks.len(), 1, "{what}: {reply:?}");
     let text = reply.text().to_owned();

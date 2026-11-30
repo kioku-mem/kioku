@@ -1752,9 +1752,9 @@ A call that ran a command always comes back as a result, never as an error of th
 - The first block of text is what the terminal wrote on its normal output and, behind it, what it wrote on its error
   output, with every letter and every final line break.
 - `isError` is true when the exit status is not 0 and false when it is 0.
-- `structuredContent` is the object `{"status": <exit status>}`, with a whole number, also when it is 0. It tells a stop
-  that asks (4) from a refusal (1), a command badly written (2) and a house that does not answer (3).
-- When the status is not 0 there is a second block of text, exactly `exit status <n>`.
+- When the status is not 0 there is a second block of text, exactly `exit status <n>`. It tells a stop that asks (4)
+  from a refusal (1), a command badly written (2) and a house that does not answer (3).
+- The result has no structured content, with any status, because the platforms show the model that in place of the text.
 
 If the task that runs the command breaks, the result is an error with the text `kioku-mcp: the command stopped
 unexpectedly` and no status.
