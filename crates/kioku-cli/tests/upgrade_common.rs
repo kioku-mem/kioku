@@ -14,7 +14,7 @@ const MEMORIES: &str = "SELECT group_concat(id || '|' || drawer || '|' || kind |
 
 const EVENTS: &str = "SELECT group_concat(id || '|' || at || '|' || agent || '|' || action || '|' || coalesce(memory, '-') || '|' || coalesce(detail, '-') || '|' || coalesce(task, '-') || '|' || coalesce(step, '-') || '|' || coalesce(note, '-'), ';') FROM (SELECT * FROM event ORDER BY id)";
 
-const RULES: &str = "SELECT group_concat(name || '=' || sql, char(10)) FROM (SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name NOT LIKE 'common_area%' ORDER BY name)";
+const RULES: &str = "SELECT group_concat(name || '=' || sql, char(10)) FROM (SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name NOT LIKE 'common_area%' AND tbl_name NOT IN ('thing', 'thing_alias', 'cable', 'mention', 'thing_move') ORDER BY name)";
 
 fn house_with_areas(sandbox: &Sandbox) -> TestResult {
     std::fs::create_dir_all(sandbox.house().join(".kioku"))?;
@@ -74,7 +74,7 @@ fn a_house_of_the_previous_piece_gets_common_areas_and_keeps_everything() -> Tes
     let (events, tasks, memories, rules) = (one(EVENTS)?, one(TASKS)?, one(MEMORIES)?, one(RULES)?);
     drop(old);
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 19\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 20\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     let now =
         |sql: &str| -> Result<String, rusqlite::Error> { raw.query_row(sql, [], |row| row.get(0)) };
@@ -104,7 +104,7 @@ fn the_key_of_a_mark_points_at_the_rebuilt_task_table() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_with_areas(&sandbox)?;
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 19\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 20\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     let now =
         |sql: &str| -> Result<String, rusqlite::Error> { raw.query_row(sql, [], |row| row.get(0)) };

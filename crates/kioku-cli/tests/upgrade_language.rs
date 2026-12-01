@@ -56,7 +56,7 @@ fn a_house_of_the_pieces_before_gets_the_language_as_none_and_keeps_its_events()
         .query_row("SELECT max(id) FROM event", [], |row| row.get(0))?;
     assert!(last > 5, "the old house has its history: {before}");
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 19\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 20\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     let kept: String = raw.query_row(EVENTS, [], |row| row.get(0))?;
     assert_eq!(kept, before);
