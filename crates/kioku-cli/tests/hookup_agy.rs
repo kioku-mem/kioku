@@ -152,10 +152,10 @@ fn the_hook_of_the_tool_gives_the_session_to_the_terminal() -> TestResult {
     Ok(())
 }
 
-// the notes: the block is added and the file is not replaced, the first version leaves before, and what is not measured
-// with the platform is said.
+// the notes: the block is added and the file is not replaced, the first version leaves before, and what was measured with
+// the platform is said as measured: nothing is left that is said as not measured.
 #[test]
-fn the_notes_say_to_add_and_what_is_not_measured() -> TestResult {
+fn the_notes_say_to_add_and_what_was_measured() -> TestResult {
     let rig = Rig::new(true)?;
     let shown = rig.show("antigravity", "ana")?;
     let merge = shown.note_with("do not replace")?;
@@ -164,10 +164,17 @@ fn the_notes_say_to_add_and_what_is_not_measured() -> TestResult {
         "{merge}"
     );
     shown.note_with("first version")?;
-    let measured = shown.note_with("not measured")?;
-    for word in ["{}", "allow"] {
-        assert!(measured.contains(word), "{measured}");
-    }
+    let measured = shown.note_with("measured with agy")?;
+    assert!(measured.starts_with("measured with agy"), "{measured}");
+    let empty = shown.note_with("{}")?;
+    assert!(empty.starts_with("measured with agy"), "{empty}");
+    let deny = shown.note_with("deny of another hook")?;
+    assert!(deny.contains("allow"), "{deny}");
+    assert!(
+        shown.note_with("not measured").is_err(),
+        "a note still says not measured: {:?}",
+        shown.notes
+    );
     let mcp = shown.block("mcp")?;
     assert!(mcp.place.contains("mcp_config.json"), "{}", mcp.place);
     Ok(())

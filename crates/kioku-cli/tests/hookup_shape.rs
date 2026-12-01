@@ -63,15 +63,18 @@ const NOTES: [(&str, &[&str]); 3] = [
         &[
             "add the kioku group to the hooks.json that already exists; do not replace the file",
             FIRST_VERSION,
-            "not measured with agy: what an empty object {} means in pre-tool-use and in pre-invocation, what allow does when the default policy would ask, and what allow does against an ask of the gate of the house",
+            "measured with agy 1.5.20: an empty object {} in pre-tool-use denies the command, and in pre-invocation it changes nothing",
+            "measured with agy: allow leaves the decision to the permission policy, and a policy that asks still asks",
+            "measured with agy 1.5.20: a hook that the platform kills at its timeout blocks the command; the hook of Kioku ends by itself before that and allows",
+            "measured with agy 1.5.20: a deny of another hook wins over the allow of Kioku",
         ],
     ),
     (
         "opencode",
         &[
             "add the mcp block to the key mcp of opencode.jsonc and keep the plugin in its own folder kioku; do not replace the file",
-            "not measured with OpenCode: the plugin and the shape of its hooks (context, ctx.location and event.system) are read from the documentation and were not run with OpenCode",
-            "not measured: that OpenCode loads the plugin as the folder kioku with index.js and without Plugin.define, nor that ctx.location.directory is the folder of the project of each session (the documentation says it is the folder of the instance of the plugin)",
+            "measured with OpenCode 2.4.2: the plugin loads as the folder kioku with index.js, as the single file kioku.js and from the global folder, without Plugin.define",
+            "measured with OpenCode 2.4.2: one instance of the plugin runs for each project, and each session receives the drawer of its project",
             "KIOKU_SESSION is not set in the terminal of OpenCode, because the hook of its terminal does not receive the session; this is not measured with OpenCode",
         ],
     ),

@@ -63,7 +63,10 @@ pub(crate) fn show(setup: &Setup<'_>) -> Result<Shown, Failure> {
         notes: vec![
             add_note("the kioku group to the hooks.json that already exists"),
             FIRST_VERSION_NOTE.to_owned(),
-            "not measured with agy: what an empty object {} means in pre-tool-use and in pre-invocation, what allow does when the default policy would ask, and what allow does against an ask of the gate of the house".to_owned(),
+            "measured with agy 1.5.20: an empty object {} in pre-tool-use denies the command, and in pre-invocation it changes nothing".to_owned(),
+            "measured with agy: allow leaves the decision to the permission policy, and a policy that asks still asks".to_owned(),
+            "measured with agy 1.5.20: a hook that the platform kills at its timeout blocks the command; the hook of Kioku ends by itself before that and allows".to_owned(),
+            "measured with agy 1.5.20: a deny of another hook wins over the allow of Kioku".to_owned(),
         ],
     };
     servers_block(

@@ -45,8 +45,8 @@ pub(crate) fn show(setup: &Setup<'_>) -> Result<Shown, Failure> {
         }],
         notes: vec![
             add_note("the mcp block to the key mcp of opencode.jsonc and keep the plugin in its own folder kioku"),
-            "not measured with OpenCode: the plugin and the shape of its hooks (context, ctx.location and event.system) are read from the documentation and were not run with OpenCode".to_owned(),
-            "not measured: that OpenCode loads the plugin as the folder kioku with index.js and without Plugin.define, nor that ctx.location.directory is the folder of the project of each session (the documentation says it is the folder of the instance of the plugin)".to_owned(),
+            "measured with OpenCode 2.4.2: the plugin loads as the folder kioku with index.js, as the single file kioku.js and from the global folder, without Plugin.define".to_owned(),
+            "measured with OpenCode 2.4.2: one instance of the plugin runs for each project, and each session receives the drawer of its project".to_owned(),
             "KIOKU_SESSION is not set in the terminal of OpenCode, because the hook of its terminal does not receive the session; this is not measured with OpenCode".to_owned(),
         ],
     };
