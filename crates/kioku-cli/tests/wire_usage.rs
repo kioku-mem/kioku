@@ -97,3 +97,48 @@ fn no_house_is_code_3() -> TestResult {
     assert!(out.stdout.is_empty(), "{out:?}");
     Ok(())
 }
+
+// the name is read without the spaces at its edges, whole and by parts, as the other name of an alias is: a space before an `@`
+// or a `:`, after a kind or after a drawer, does not change what the name says.
+#[test]
+fn a_name_is_read_without_the_spaces_at_its_edges() -> TestResult {
+    let map = Map::new()?;
+    let app = map.save("bo", "app", "Kiln schedule")?;
+    let yard = map.save("bo", "yard", "Yard notes")?;
+    map.hand_thing("app", "Pottery Kiln", "machine", "bo")?;
+    let site = map.wired("bo", app, &["--thing", " @acme:site"])?;
+    assert!(
+        wiring::has_line(&site, "  thing @acme", &["| new", "site"]),
+        "{site:?}"
+    );
+    let kind = map.wired("bo", app, &["--thing", "Pottery Kiln:machine "])?;
+    assert!(
+        wiring::has_line(&kind, "  thing Pottery Kiln", &["| used", "machine"]),
+        "{kind:?}"
+    );
+    let drawer = map.wired(
+        "bo",
+        yard,
+        &["--thing", &format!("Pottery Kiln{}app ", '@')],
+    )?;
+    assert!(
+        wiring::has_line(&drawer, "  thing Pottery Kiln", &["| used", "app"]),
+        "{drawer:?}"
+    );
+    let spread = map.wired(
+        "bo",
+        yard,
+        &["--thing", &format!("Pottery Kiln : machine {} app", '@')],
+    )?;
+    assert!(
+        wiring::has_line(
+            &spread,
+            "  thing Pottery Kiln",
+            &["| used", "machine", "app"]
+        ),
+        "{spread:?}"
+    );
+    let bare = map.refused("bo", app, &["--thing", " :foo"], 1)?;
+    assert!(bare.stderr.contains("needs a kind"), "{bare:?}");
+    Ok(())
+}

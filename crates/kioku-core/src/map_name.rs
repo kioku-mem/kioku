@@ -4,6 +4,9 @@
 //! it has to be one of the list; the name has no control character, has 1 to 200 letters and has a plain form that is not
 //! empty and has at most 200 letters. The upper layer first takes `@<drawer>` off the end, and only the commands that write
 //! use it: for the commands that read, a name with an `@` is a name.
+//!
+//! Both layers read without the spaces at the edges: the whole text first, then each of its parts. A control character is
+//! looked for before that, in the text as it was written, and the letters are counted on what is left.
 
 use crate::error::{Error, Result};
 use crate::map_lists::THING_KINDS;
@@ -116,10 +119,11 @@ fn listed_kind(written: &str) -> Result<&'static str> {
 /// kind that is empty or is not in the list of kinds.
 pub fn read_name(text: &str) -> Result<ThingName> {
     control_free(text, "thing")?;
+    let text = text.trim();
     let (name, kind) = match text.rfind(':').filter(|at| *at > 0) {
         Some(at) => {
             let (name, tail) = text.split_at(at);
-            (name, Some(listed_kind(tail.get(1..).unwrap_or(""))?))
+            (name, Some(listed_kind(tail.get(1..).unwrap_or("").trim())?))
         }
         None => (text, None),
     };
@@ -151,10 +155,10 @@ pub fn split_drawer(text: &str) -> (&str, Option<&str>) {
 /// The errors of `read_name`.
 pub fn read_ref(text: &str) -> Result<ThingRef> {
     control_free(text, "thing")?;
-    let (rest, drawer) = split_drawer(text);
+    let (rest, drawer) = split_drawer(text.trim());
     Ok(ThingRef {
         thing: read_name(rest)?,
-        drawer: drawer.map(str::to_owned),
+        drawer: drawer.map(|written| written.trim().to_owned()),
     })
 }
 

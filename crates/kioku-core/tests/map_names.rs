@@ -95,7 +95,7 @@ fn a_name_and_its_plain_form_have_one_to_two_hundred_letters() {
         !message.contains(&too_long),
         "the answer repeats the whole name: {message}"
     );
-    for empty in ["", "   ", "\"\"", "\u{ab}\u{bb}", "\" \"", " :machine"] {
+    for empty in ["", "   ", "\"\"", "\u{ab}\u{bb}", "\" \""] {
         assert!(read_name(empty).is_err(), "{empty:?} was read");
     }
     let message = usage("\"\":machine");
@@ -171,4 +171,41 @@ fn an_alias_has_two_parts_and_each_one_is_read() {
         read_alias(&at).ok().and_then(|spec| spec.target.drawer),
         Some("yard".to_owned())
     );
+}
+
+// the whole text and each of its parts are read without the spaces at their edges, before the text is cut at the colon and at the
+// at sign; a control character at an edge is still refused, and the letters are counted on what is left.
+#[test]
+fn the_text_and_its_parts_are_read_without_the_spaces_at_their_edges() {
+    let site = read_name(" @acme:site").map(|name| (name.name, name.kind));
+    assert_eq!(site.ok(), Some(("@acme".to_owned(), Some("site"))));
+    let kind = read_name("Kiln:machine ").map(|name| (name.name, name.kind));
+    assert_eq!(kind.ok(), Some(("Kiln".to_owned(), Some("machine"))));
+    let spaced = read_name("Kiln : machine").map(|name| (name.name, name.kind));
+    assert_eq!(spaced.ok(), Some(("Kiln".to_owned(), Some("machine"))));
+    let first_colon = read_name(" :foo").map(|name| (name.name, name.kind));
+    assert_eq!(first_colon.ok(), Some((":foo".to_owned(), None)));
+    let with_drawer = format!("Kiln:machine{}app ", '@');
+    let read =
+        read_ref(&with_drawer).map(|found| (found.thing.name, found.thing.kind, found.drawer));
+    assert_eq!(
+        read.ok(),
+        Some(("Kiln".to_owned(), Some("machine"), Some("app".to_owned())))
+    );
+    let leading = format!(" {}acme:site", '@');
+    let at_start = read_ref(&leading).map(|found| (found.thing.name, found.drawer));
+    assert_eq!(at_start.ok(), Some(("@acme".to_owned(), None)));
+    let apart = format!(" Kiln : machine {} app ", '@');
+    let read = read_ref(&apart).map(|found| (found.thing.name, found.thing.kind, found.drawer));
+    assert_eq!(
+        read.ok(),
+        Some(("Kiln".to_owned(), Some("machine"), Some("app".to_owned())))
+    );
+    assert!(read_name("\tKiln").is_err());
+    assert!(read_name("Kiln:machine\n").is_err());
+    assert!(read_ref(" Kiln\t").is_err());
+    let edge = format!(" {} ", "a".repeat(MAX_NAME_LETTERS));
+    assert!(read_name(&edge).is_ok());
+    let over = format!(" {} ", "a".repeat(MAX_NAME_LETTERS + 1));
+    assert!(read_name(&over).is_err());
 }

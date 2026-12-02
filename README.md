@@ -148,6 +148,9 @@ for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
 - `--thing <name>[:<kind>]` names a thing. The name is read without capitals, accents or quotes, so `Pottery Kiln`
   and `pottery kiln` are the same name. The kind is the word after the last `:` when it is one of the kinds of the list; a
   kind that is not in the list is badly written (status 2) and the answer prints the list. A name has at most 200 letters.
+  The spaces at the edges of the whole text, of the name, of the kind and of the drawer do not count: `" Kiln : machine "`
+  is the thing `Kiln` of kind `machine`. The letters are counted without them, and a line break or a tab, even at the edge, is
+  badly written.
 - Where a thing is looked for, in this order: the drawer of the memory; `home`, when the caller sees it; the other drawers
   that the caller sees. The first place that has it gives it. Several things in the last place, or the same alias on two
   things, are refused with the things named: say the kind (`<name>:<kind>`), or the drawer.
