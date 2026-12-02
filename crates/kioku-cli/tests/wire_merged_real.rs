@@ -124,3 +124,32 @@ fn a_personal_alias_to_a_merged_thing_outside_is_the_rule_of_what_is_personal() 
     assert!(!merged.all().contains("yard"), "{merged:?}");
     Ok(())
 }
+
+// a name written without a kind finds the thing of another drawer, and the drawer of the memory has a thing merged with that name and
+// no kind: making it here with a kind is a different thing (the kind is not the same), so the answer still advises `--here, with its
+// kind` and does not say that it was merged; and following the advice works.
+#[test]
+fn a_name_without_kind_is_still_advised_to_make_it_here_with_its_kind() -> TestResult {
+    let map = Map::new()?;
+    map.hand_thing("app", "CrossGear", "", "bo")?;
+    map.hand_thing("yard", "YardGear", "", "bo")?;
+    merge(&map, &at("CrossGear", "app"), &at("YardGear", "yard"))?;
+    let memory = map.save("ana", "app", "App main")?;
+
+    let out = map.refused("ana", memory, &["--thing", "CrossGear"], 1)?;
+    assert!(
+        out.stderr.contains("--here, with its kind"),
+        "the advice is given: {out:?}"
+    );
+    assert!(!out.all().contains("was merged in this drawer"), "{out:?}");
+
+    map.wired("ana", memory, &["--thing", "CrossGear:machine", "--here"])?;
+    assert_eq!(
+        map.text(
+            "SELECT count(*) FROM thing WHERE drawer = 'app' AND plain = 'crossgear' AND kind = 'machine' AND merged_into IS NULL"
+        )?,
+        "1",
+        "the advice works: the thing with its kind is made in the drawer of the memory"
+    );
+    Ok(())
+}
