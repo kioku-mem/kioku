@@ -217,7 +217,8 @@ impl Seeing {
              || (SELECT ifnull(group_concat(memory || '-' || thing || ifnull(retired_at, ''), ';'), '') FROM mention) || '/' \
              || (SELECT count(*) FROM cable) || '/' || (SELECT count(*) FROM thing_move) || '/' \
              || (SELECT count(*) FROM agent) || '/' || (SELECT ifnull(group_concat(id || state, ';'), '') FROM memory) || '/' \
-             || (SELECT ifnull(group_concat(name || seq, ';'), '') FROM sqlite_sequence)",
+             || (SELECT ifnull(group_concat(name || seq, ';'), '') FROM sqlite_sequence) || '/' \
+             || (SELECT ifnull(group_concat(key || '=' || value, ';'), '') FROM meta)",
         )
     }
 
