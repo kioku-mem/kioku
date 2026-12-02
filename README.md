@@ -156,6 +156,12 @@ for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
   things, are refused with the things named: say the kind (`<name>:<kind>`), or the drawer.
 - `<name>@<drawer>` looks only in that drawer and never makes a thing there. A drawer that does not exist and one that the
   caller does not see get the same answer, which lists the drawers that the caller sees.
+- An order is done in three steps, in one transaction, so that the place of an option in the line does not change what it
+  does: first the `--thing` that come with a kind and whose name is not the name of an `--alias` of the order, in the order
+  written; then the `--alias`, in passes (an alias whose thing is not found yet waits when that thing is the name of another
+  alias of the order that is not given yet; two aliases that name each other are refused); then the other `--thing`, in the
+  order written. An alias that the order gives serves for a `--thing` with a kind, one with `@`, for adopting and for a name
+  that a thing of another drawer has. What an order does is what the same statements do in two orders one after the other.
 - A thing that does not exist is made in the drawer of the memory when the name comes with a kind; `wire` asks for the
   kind otherwise, and `save --thing` makes it with no kind. A thing with no kind that is named with a kind gets that kind
   (`adopted`) unless a merged thing keeps that name and kind (refused, with the thing that stays) or a live thing of the
@@ -174,8 +180,10 @@ for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
   memory gives an alias only to a personal thing: when the thing is found outside what is personal, one thing or several, the
   order is refused with that rule and nothing of outside is named. `--alias` alone records no mention.
 - The answer of `wire` is `wired #<number> | things <t> | cables 0 | retired 0 | aliases <a>`, a line `  thing <name> |
-  new|used|adopted | <kind or no kind>` for each thing (with its drawer when it is not the one of the memory, and the alias
-  by which it was found) and a line `  alias <other name> | <thing>` for each alias, with `| already there` when the thing
+  new|used|adopted | <kind or no kind>` for each thing, once, in the place of its first appearance (a thing
+  that is named twice says what the order did to it: `new` if the order made it, `adopted` if it gave it its kind, `used` if
+  not; the kind is the one it has when the order ends; its drawer is said when it is not the one of the memory, and the alias by
+  which its first appearance found it only when the order neither made it nor adopted it) and a line `  alias <other name> | <thing>` for each alias, with `| already there` when the thing
   had it. All of an order is written or none: what is refused (status 1) or badly written (status 2) leaves nothing
   written. A memory that is not seen, that does not exist or that is in the internal drawer gets the same answer.
 - `save --thing` saves the memory as always and then notes its things with the same rules; its answer is the same line.

@@ -1,0 +1,183 @@
+//! The steps of an order of `wire`, so that what an order does does not depend on the place of its options in the line:
+//! first the things that come with a kind and are not named like an alias of the order, then the aliases (in passes, until
+//! one gives none), then the other things. What an order does in one line is what the same statements would do in two
+//! orders one after the other. The mention of each thing is written after the steps, and each thing once.
+
+use crate::error::{Error, Result};
+use crate::map_alias::Given;
+use crate::map_declare::{Bare, WireRequest, WiredThing};
+use crate::map_name::{AliasSpec, ThingRef, kind_list};
+use crate::map_resolve::{How, Mode, Resolved, Resolver};
+use crate::render::escape_line;
+
+/// A thing of the order with the place where it was written.
+pub(crate) type Placed<'a> = (usize, &'a ThingRef);
+
+/// Splits the things of the order: the first are those with a kind whose name is not the name of an alias of the order; the
+/// others (with no kind, and those named like an alias of the order) come after the aliases.
+pub(crate) fn split<'a>(request: &'a WireRequest<'_>) -> (Vec<Placed<'a>>, Vec<Placed<'a>>) {
+    request.things.iter().enumerate().partition(|(_, thing)| {
+        thing.thing.kind.is_some()
+            && !request
+                .aliases
+                .iter()
+                .any(|spec| spec.plain == thing.thing.plain)
+    })
+}
+
+/// The things that these names stand for, in the order they are given, each with the place where it was written.
+pub(crate) fn settle(
+    resolver: &Resolver<'_>,
+    here: bool,
+    bare: Bare,
+    things: &[Placed<'_>],
+) -> Result<Vec<(usize, Resolved)>> {
+    things
+        .iter()
+        .map(|(index, thing)| {
+            resolver
+                .settle(thing, here, bare)
+                .map(|found| (*index, found))
+        })
+        .collect()
+}
+
+/// Whether the alias at `index` names a thing by the name that another alias of the order, not given yet, is going to give.
+fn waits(index: usize, all: &[AliasSpec], given: &[Option<Given>]) -> bool {
+    let plain = all.get(index).map(|spec| spec.target.thing.plain.as_str());
+    all.iter()
+        .zip(given)
+        .enumerate()
+        .any(|(at, (other, done))| {
+            at != index && done.is_none() && Some(other.plain.as_str()) == plain
+        })
+}
+
+/// Gives the aliases in passes: one whose thing is not found yet waits when the name of that thing is an alias of the order that
+/// was not given; the others are refused as always. The aliases come back in the order they were written.
+pub(crate) fn give_aliases(
+    resolver: &Resolver<'_>,
+    request: &WireRequest<'_>,
+) -> Result<Vec<Given>> {
+    let mut given: Vec<Option<Given>> = vec![None; request.aliases.len()];
+    loop {
+        let mut gave = false;
+        for (index, spec) in request.aliases.iter().enumerate() {
+            if given.get(index).is_some_and(Option::is_some) {
+                continue;
+            }
+            let wait = waits(index, request.aliases, &given);
+            if let (Some(done), Some(slot)) = (
+                resolver.give_alias(request.memory, spec, wait)?,
+                given.get_mut(index),
+            ) {
+                *slot = Some(done);
+                gave = true;
+            }
+        }
+        if !gave {
+            break;
+        }
+    }
+    let left: Vec<String> = request
+        .aliases
+        .iter()
+        .zip(&given)
+        .filter(|(_, done)| done.is_none())
+        .map(|(spec, _)| format!("'{}'", escape_line(&spec.alias)))
+        .collect();
+    if !left.is_empty() {
+        return Err(Error::Refused(format!(
+            "the aliases {} name each other and no thing that exists: say a thing that exists for one of them",
+            left.join(", ")
+        )));
+    }
+    Ok(given.into_iter().flatten().collect())
+}
+
+/// What the order did to a thing, from the least to the most.
+fn rank(how: How) -> u8 {
+    match how {
+        How::Used => 0,
+        How::Adopted => 1,
+        How::New => 2,
+    }
+}
+
+/// Each thing once, in the place where it was first written, with the strongest of what the order did to it (`new` over
+/// `adopted`, and `adopted` over `used`), the kind that it has when the order ends and the alias by which it was found only
+/// when the order did not make it or give it a kind.
+pub(crate) fn one_each(
+    resolver: &Resolver<'_>,
+    mut settled: Vec<(usize, Resolved)>,
+) -> Result<Vec<(i64, WiredThing)>> {
+    settled.sort_by_key(|(index, _)| *index);
+    let mut named: Vec<(i64, WiredThing)> = Vec::new();
+    for (_, found) in settled {
+        if let Some((_, thing)) = named.iter_mut().find(|(id, _)| *id == found.id) {
+            if rank(found.how) > rank(thing.how) {
+                thing.how = found.how;
+            }
+            continue;
+        }
+        named.push((
+            found.id,
+            WiredThing {
+                name: found.name,
+                kind: found.kind,
+                drawer: found.drawer,
+                how: found.how,
+                via: found.via,
+            },
+        ));
+    }
+    for (id, thing) in &mut named {
+        if thing.how != How::Used {
+            thing.via = None;
+        }
+        thing.kind = resolver.kind_now(*id)?;
+    }
+    Ok(named)
+}
+
+impl Resolver<'_> {
+    /// The thing a name stands for, made when it does not exist.
+    pub(crate) fn settle(&self, thing: &ThingRef, here: bool, bare: Bare) -> Result<Resolved> {
+        if let Some(found) = self.search(thing, Mode::Declare { here })? {
+            return Ok(found);
+        }
+        if thing.thing.kind.is_some() || bare == Bare::Makes {
+            return self.create(&thing.thing);
+        }
+        Err(Error::Refused(format!(
+            "'{}' needs a kind: it is not a thing yet, so say it as <name>:<kind> (the kinds are: {})",
+            escape_line(&thing.thing.name),
+            kind_list()
+        )))
+    }
+
+    /// The kind that a thing has now.
+    fn kind_now(&self, thing: i64) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .query_row("SELECT kind FROM thing WHERE id = ?1", [thing], |row| {
+                row.get(0)
+            })?)
+    }
+
+    /// Says that the memory talks about the thing, once.
+    pub(crate) fn mention(&self, memory: i64, thing: i64) -> Result<()> {
+        let present = self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM mention WHERE memory = ?1 AND thing = ?2)",
+            (memory, thing),
+            |row| row.get::<_, bool>(0),
+        )?;
+        if !present {
+            self.conn.execute(
+                "INSERT INTO mention (memory, thing, agent) VALUES (?1, ?2, ?3)",
+                (memory, thing, &self.agent.name),
+            )?;
+        }
+        Ok(())
+    }
+}

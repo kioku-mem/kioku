@@ -1,5 +1,6 @@
 //! Declaring what a memory talks about: the things it names, the other names it gives them and the mention of each thing. It is
 //! one transaction that takes the turn to write: when something fails nothing is written, and the good things are not either.
+//! The order is done in steps (`map_steps`): the things with a kind, the aliases, the other things, and then the mentions.
 
 use crate::agent::{self, AgentInfo};
 use crate::chain;
@@ -7,11 +8,11 @@ use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::map_alias::Given;
 use crate::map_find::drawer_class;
-use crate::map_name::{AliasSpec, ThingRef, kind_list};
+use crate::map_name::{AliasSpec, ThingRef};
 use crate::map_reach::{DrawerClass, MapViewer};
-use crate::map_resolve::{How, Mode, Resolved, Resolver};
+use crate::map_resolve::{How, Resolver};
+use crate::map_steps as steps;
 use crate::memory;
-use crate::render::escape_line;
 use rusqlite::{Connection, TransactionBehavior};
 
 /// What a memory is said to talk about.
@@ -57,7 +58,7 @@ pub struct Wired {
 
 /// Whether a name that is not found may be made without a kind.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Bare {
+pub(crate) enum Bare {
     /// The command asks for the kind (`wire`).
     Asks,
     /// The thing is made without a kind (`save --thing`).
@@ -89,48 +90,6 @@ fn memory_drawer(
     Ok((row.drawer, class))
 }
 
-impl Resolver<'_> {
-    /// The thing a name stands for, made when it does not exist. `Ok(None)` means that a name with no kind was not found and the
-    /// answer can wait for the aliases of the same order.
-    fn settle(
-        &self,
-        thing: &ThingRef,
-        here: bool,
-        bare: Bare,
-        wait: bool,
-    ) -> Result<Option<Resolved>> {
-        if let Some(found) = self.search(thing, Mode::Declare { here })? {
-            return Ok(Some(found));
-        }
-        if thing.thing.kind.is_some() || bare == Bare::Makes {
-            return self.create(&thing.thing).map(Some);
-        }
-        if wait {
-            return Ok(None);
-        }
-        Err(Error::Refused(format!(
-            "'{}' needs a kind: it is not a thing yet, so say it as <name>:<kind> (the kinds are: {})",
-            escape_line(&thing.thing.name),
-            kind_list()
-        )))
-    }
-
-    fn mention(&self, memory: i64, thing: i64) -> Result<()> {
-        let present = self.conn.query_row(
-            "SELECT EXISTS (SELECT 1 FROM mention WHERE memory = ?1 AND thing = ?2)",
-            (memory, thing),
-            |row| row.get::<_, bool>(0),
-        )?;
-        if !present {
-            self.conn.execute(
-                "INSERT INTO mention (memory, thing, agent) VALUES (?1, ?2, ?3)",
-                (memory, thing, &self.agent.name),
-            )?;
-        }
-        Ok(())
-    }
-}
-
 fn declare(
     conn: &Connection,
     caller: &str,
@@ -151,41 +110,16 @@ fn declare(
         class,
         home,
     };
-    let wait = !request.aliases.is_empty() && bare == Bare::Asks;
-    let mut settled: Vec<(usize, Resolved)> = Vec::new();
-    let mut waiting = Vec::new();
-    for (index, thing) in request.things.iter().enumerate() {
-        match resolver.settle(thing, request.here, bare, wait)? {
-            Some(found) => settled.push((index, found)),
-            None => waiting.push((index, thing)),
-        }
+    let (first, last) = steps::split(request);
+    let mut settled = steps::settle(&resolver, request.here, bare, &first)?;
+    let aliases = steps::give_aliases(&resolver, request)?;
+    settled.extend(steps::settle(&resolver, request.here, bare, &last)?);
+    // The cables of an order go here: after the things and the aliases that they name, before the mentions.
+    let named = steps::one_each(&resolver, settled)?;
+    for (id, _) in &named {
+        resolver.mention(request.memory, *id)?;
     }
-    let mut aliases = Vec::new();
-    for spec in request.aliases {
-        aliases.push(resolver.give_alias(request.memory, spec)?);
-    }
-    for (index, thing) in waiting {
-        if let Some(found) = resolver.settle(thing, request.here, bare, false)? {
-            settled.push((index, found));
-        }
-    }
-    settled.sort_by_key(|(index, _)| *index);
-    let mut things: Vec<WiredThing> = Vec::new();
-    let mut ids: Vec<i64> = Vec::new();
-    for (_, found) in settled {
-        if ids.contains(&found.id) {
-            continue;
-        }
-        ids.push(found.id);
-        resolver.mention(request.memory, found.id)?;
-        things.push(WiredThing {
-            name: found.name,
-            kind: found.kind,
-            drawer: found.drawer,
-            how: found.how,
-            via: found.via,
-        });
-    }
+    let things = named.into_iter().map(|(_, thing)| thing).collect();
     Ok(Wired {
         memory: request.memory,
         drawer,

@@ -48,6 +48,7 @@ mod map_plain;
 mod map_reach;
 mod map_reject;
 mod map_resolve;
+mod map_steps;
 pub mod memory;
 pub mod migrate;
 pub mod names;
