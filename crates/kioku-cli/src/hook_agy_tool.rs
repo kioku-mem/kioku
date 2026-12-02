@@ -19,7 +19,7 @@ const TERMINAL_TOOL: &str = "run_command";
 const LINE_FIELD: &str = "CommandLine";
 
 /// The orders of Kioku that write a text that the caller dictates, besides the two of the session.
-const WRITING: [&str; 13] = [
+const WRITING: [&str; 14] = [
     "save",
     "supersede",
     "jot",
@@ -33,6 +33,7 @@ const WRITING: [&str; 13] = [
     "move",
     "stuck",
     "dispute",
+    "wire",
 ];
 /// The orders of the session that write a text that the caller dictates.
 const SESSION_WRITING: [&str; 2] = ["agree", "pending"];
@@ -164,9 +165,11 @@ mod tests {
             "park",
             "reopen",
             "move",
+            "wire",
         ] {
             assert!(WRITING.contains(&order), "{order}");
         }
+        assert_eq!(WRITING.len(), 14);
         assert_eq!(SESSION_WRITING, ["agree", "pending"]);
         for order in [
             "show", "search", "list", "brief", "ladder", "take", "pin", "link", "adopt", "history",

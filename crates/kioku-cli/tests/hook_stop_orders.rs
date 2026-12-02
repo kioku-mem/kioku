@@ -41,7 +41,7 @@ const PLUG_IN: [&[&str]; 11] = [
 ];
 
 /// Commands that read, take, jot or administer: they do not move the ladder.
-const NOT_MOVING: [&str; 12] = [
+const NOT_MOVING: [&str; 13] = [
     "kioku show forge-1 && kioku ladder",
     "kioku list",
     "kioku search gate",
@@ -53,6 +53,7 @@ const NOT_MOVING: [&str; 12] = [
     "kioku session show",
     "kioku session agree key 'work in small steps'",
     "kioku admin doctor",
+    "kioku wire 12 --thing 'Pottery Kiln:machine'",
     "echo 'kioku save x y' | wc -c",
 ];
 

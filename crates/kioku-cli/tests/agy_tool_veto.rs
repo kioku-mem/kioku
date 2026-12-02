@@ -42,7 +42,7 @@ fn why(answer: &Value) -> String {
 }
 
 /// Every order that writes a text, with a `$200` in it.
-const ORDERS: [&str; 15] = [
+const ORDERS: [&str; 16] = [
     "kioku save --drawer app --kind lesson \"T\" \"cost $200\"",
     "kioku supersede 12 --reason \"cost $200\" -- \"Title\" \"body\"",
     "kioku jot \"cost $200\"",
@@ -58,6 +58,7 @@ const ORDERS: [&str; 15] = [
     "kioku session pending rev \"cost $200\"",
     "kioku stuck app-lrbh --missing \"cost $200\"",
     "kioku dispute 4 --against 5 --why \"cost $200\"",
+    "kioku wire 4 --thing \"Pottery Kiln:machine\" --alias \"cost $200\"",
 ];
 
 // each order of the list is vetoed with the double quotes, with no session in the chat, and the veto says how to pass the
