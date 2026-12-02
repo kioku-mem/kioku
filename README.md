@@ -61,7 +61,7 @@ quoted, with control characters escaped.
 | `kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>` | Replaces one or more memories with a new one. |
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
 | `kioku link <number> <number>` | Joins two current memories with "see also". |
-| `kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--alias "<other name> = <thing>"]... [--cable "<from> \| <cable kind> \| <to> \| <state> \| <phrase>[ \| <second phrase>]"]... [--retire "<from> \| <cable kind> \| <to>"]... [--here]` | Says what a memory talks about: the things it names (made when they do not exist), the other names it gives them, the cables that join them, the cables it no longer holds, and the mention of each thing. Without a number it shows how to write all that, with the lists of cable kinds, states and thing kinds. See The map. |
+| `kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--alias "<other name> = <thing>"]... [--cable "<from> \| <cable kind> \| <to> \| <state> \| <phrase>[ \| <second phrase>]"]... [--retire "<from> \| <cable kind> \| <to>"]... [--here] [--new]` | Says what a memory talks about: the things it names (made when they do not exist), the other names it gives them, the cables that join them, the cables it no longer holds, and the mention of each thing. It stops, with status 4 and nothing written, when a thing it would make looks like one that exists; `--new` makes it anyway. Without a number it shows how to write all that, with the lists of cable kinds, states and thing kinds. See The map. |
 | `kioku thing <name>[:<kind>] [--drawer <id> \| --all]` | Shows a thing with its kind, its drawer, its aliases and the memories that talk about it. It only reads. See Seeing a thing. |
 | `kioku history <number>` | Lists the replacements around a memory, with who, when and why. |
 | `kioku pin <number> <paper>` | Says in which paper the rule of a memory lives. Pinning it again changes the paper. |
@@ -170,6 +170,35 @@ for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
   them); only the live things with no kind count for that, and among them the name rules over an alias. A thing that has a
   kind never changes it. `--here` (only in `wire`) makes the thing in the drawer of the
   memory even when a thing of that name is in `home`, and it asks for a kind.
+- A thing that the order would make, with a kind, and that looks like one that already exists stops the order: `wire`
+  exits with code 4, prints on its normal output what it found and writes nothing (`nothing is written`: no thing, alias,
+  cable or mention of the order stays, not even the ones that were fine). It looks in the drawer of the memory and in
+  `home` when the caller sees it, never in another drawer and never at what is personal when the caller does not see it. A
+  thing looks like another when their plain names (the form of the name without capitals, accents or quotes) share
+  trigrams, the groups of three letters that a word has, with its edges padded, at the rate that Postgres `pg_trgm` calls
+  `similarity`: 0.45 or more, counted with whole numbers (`common * 20 >= union * 9`), stops the order. The same name with
+  another kind looks like it too, and so does an alias of a thing. What the same order makes or gives does not count, and
+  neither does a thing that exists and is only used, adopted or joined by a cable, an alias, `save --thing` or a
+  `--thing` with no kind. With `--here` the thing of `home` with the same name is left out, because the order asked to
+  make it here. The answer is, for each thing that would be made, in the order written:
+
+  ```
+  stopped before wiring #41 | these new things look like others that exist
+    new Clay Furnace | machine | drawer app
+      like Pottery Kiln | machine | drawer app
+      like Pottery Kilns | machine | drawer app
+      and 2 more
+  if it is one of those, name it with its kind: --thing "<name>:<kind>"
+  if the memory calls one of those by another name, give it as an alias: --alias "<the name the memory uses> = <name>:<kind>"
+  if it is another thing, repeat the same command with --new
+  ```
+
+  Up to five `like` lines come, the most alike first (then by plain name and by age) and `and <k> more` for the rest; a
+  `like` line is the stored name of the thing, its kind and its drawer, an alias counts with the name of its thing. `--new`
+  repeats the order and makes the thing; it is bad use (status 2, nothing written) when the order would not have stopped.
+  When the order fails for another reason (status 1) it says that failure first, and under it the new things that look
+  like others, unless `--new` was given. The refusals of the caller and of the memory are the same with or without `--new`.
+  The order takes the turn to write before it looks, so two orders at once never both make a thing that looks like the other.
 - `--alias "<other name> = <thing>"` gives the thing another name, in the name of the caller and from the memory. The thing
   must exist: `--alias` never makes it and never gives it a kind. An alias that names with a kind a thing that has none is
   refused (`no kind`) with the ways forward: name it without a kind, give it the kind with `--thing` (that counts in the same
@@ -250,7 +279,14 @@ memories (7; newest 5):
   or `| archived` when the memory no longer counts. A mention that was retired does not count, and one that entered by a
   cable counts like any other. What a person wrote comes with its control characters escaped.
 - A thing that is not there is refused (status 1) with its name and where it looked; when it is in other drawers the
-  caller sees, the answer says which and how to ask with `--drawer`. Several things that answer to the name are refused
+  caller sees, the answer says which and how to ask with `--drawer`.
+  When it is not there anywhere the caller looks, the answer goes on with `similar things, the nearest first:` and one
+  line for each thing that looks like the name, `  <name> | <kind or no kind> | drawer <id>` (five at most, then
+  `  and <k> more`). A thing looks like the name from 0.20 up, counted with whole numbers (`common * 5 >= union`) on the plain
+  names and on the aliases the caller sees, in the drawer that was looked at and in `home`, or in every drawer the caller
+  sees with `--all` (never the personal one unless it was asked for). When nothing looks like it the line is
+  `none looks like it; look in every drawer with --all`, and with `--all` just `none looks like it`. When the name exists in another drawer
+  the caller sees, that is said instead and no list comes. A thing that the caller cannot see is never named. Several things that answer to the name are refused
   with how many there are, in which drawer, and one line for each that starts with two spaces and `kioku thing ` and can
   be typed as it is, from any folder: with `--drawer` or `--all` each line carries its drawer. When their kinds differ the
   answer asks for the kind and each line is `<name>:<kind>`; when they have the same kind it does not.
