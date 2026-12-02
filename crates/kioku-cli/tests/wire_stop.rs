@@ -447,3 +447,142 @@ fn a_pair_between_the_two_floors_is_shown_and_does_not_stop() -> TestResult {
     assert_eq!(house.things_in("app")?, "2");
     Ok(())
 }
+
+// a thing whose name has no letter or digit is still alike by its alias: the more alike of the name and the aliases counts, and a name
+// with nothing in it is worth less than any alias that has something in common.
+#[test]
+fn a_thing_with_no_letters_is_alike_by_its_alias() -> TestResult {
+    let house = Seeing::new()?;
+    let memory = house.save("bo", "app", "Router notes")?;
+    let signs = house.thing("app", "+++", "+++", "machine", "bo")?;
+    house.alias(&signs, "Router", "router", None)?;
+    let out = house.stopped("bo", memory, &["--thing", "Routers:machine"])?;
+    assert_eq!(
+        out.stdout,
+        stop_text(
+            memory,
+            &[
+                "  new Routers | machine | drawer app",
+                "    like +++ | machine | drawer app",
+            ]
+        )
+    );
+    Ok(())
+}
+
+// a thing without a kind that the order adopts is shown as it was before the order, with no kind, and never with the kind that the
+// order does not get to write; the thing keeps no kind in the database.
+#[test]
+fn an_adopted_thing_is_shown_with_no_kind() -> TestResult {
+    let house = Seeing::new()?;
+    let memory = house.save("bo", "app", "Hammer notes")?;
+    house.thing("app", "Hammer", "hammer", "", "bo")?;
+    let kind = "SELECT ifnull(kind, 'none') FROM thing WHERE plain = 'hammer'";
+    let two_names = house.stopped(
+        "bo",
+        memory,
+        &["--thing", "Hammer:machine", "--thing", "Hammers:machine"],
+    )?;
+    assert_eq!(
+        two_names.stdout,
+        stop_text(
+            memory,
+            &[
+                "  new Hammers | machine | drawer app",
+                "    like Hammer | no kind | drawer app",
+            ]
+        )
+    );
+    assert_eq!(house.cell(kind)?, "none");
+    let two_kinds = house.stopped(
+        "bo",
+        memory,
+        &["--thing", "Hammer:machine", "--thing", "Hammer:program"],
+    )?;
+    assert_eq!(
+        two_kinds.stdout,
+        stop_text(
+            memory,
+            &[
+                "  new Hammer | program | drawer app",
+                "    like Hammer | no kind | drawer app",
+            ]
+        )
+    );
+    assert_eq!(house.cell(kind)?, "none");
+    Ok(())
+}
+
+// the block that goes with a failure says the adopted thing the same way.
+#[test]
+fn an_adopted_thing_is_shown_with_no_kind_next_to_a_failure() -> TestResult {
+    let house = Seeing::new()?;
+    let memory = house.save("bo", "app", "Hammer notes")?;
+    house.thing("app", "Hammer", "hammer", "", "bo")?;
+    let out = house.wire_refused(
+        "bo",
+        memory,
+        &[
+            "--thing",
+            "Hammer:machine",
+            "--thing",
+            "Hammers:machine",
+            "--thing",
+            "Nameless",
+        ],
+        1,
+    )?;
+    assert!(
+        out.stderr
+            .lines()
+            .any(|line| line == "    like Hammer | no kind | drawer app"),
+        "{out:?}"
+    );
+    assert!(!out.stderr.contains("like Hammer | machine"), "{out:?}");
+    assert_eq!(
+        house.cell("SELECT ifnull(kind, 'none') FROM thing WHERE plain = 'hammer'")?,
+        "none"
+    );
+    Ok(())
+}
+
+// the blocks come in the order in which each thing was first written, also when a new thing is written first with no kind and then
+// with one: that is the order of the lines `thing` of the same order made with `--new`.
+#[test]
+fn the_blocks_follow_the_first_time_each_thing_was_written() -> TestResult {
+    let house = Seeing::new()?;
+    let memory = house.save("bo", "app", "Kiln notes")?;
+    house.thing("app", "Kiln", "kiln", "machine", "bo")?;
+    house.thing("app", "Oven", "oven", "machine", "bo")?;
+    let order = [
+        "--thing",
+        "Kilns",
+        "--thing",
+        "Ovens:machine",
+        "--thing",
+        "Kilns:machine",
+    ];
+    let stopped = house.stopped("bo", memory, &order)?;
+    assert_eq!(
+        stopped.stdout,
+        stop_text(
+            memory,
+            &[
+                "  new Kilns | machine | drawer app",
+                "    like Kiln | machine | drawer app",
+                "  new Ovens | machine | drawer app",
+                "    like Oven | machine | drawer app",
+            ]
+        )
+    );
+    let mut again = order.to_vec();
+    again.push("--new");
+    let made = house.wired("bo", memory, &again)?;
+    let kilns = made.stdout.find("  thing Kilns | new");
+    let ovens = made.stdout.find("  thing Ovens | new");
+    assert!(
+        kilns.is_some() && ovens.is_some() && kilns < ovens,
+        "{made:?}"
+    );
+    Ok(())
+}

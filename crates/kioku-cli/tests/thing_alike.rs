@@ -348,3 +348,21 @@ fn the_plain_form_of_the_name_is_what_is_counted() -> TestResult {
     );
     Ok(())
 }
+
+// a thing whose name has no letter or digit shows for a name that looks like one of its aliases.
+#[test]
+fn a_thing_with_no_letters_shows_by_its_alias() -> TestResult {
+    let house = Seeing::new()?;
+    let signs = house.thing("app", "+++", "+++", "machine", "bo")?;
+    house.alias(&signs, "Router", "router", None)?;
+    let out = house.refuses("bo", "house", &["Route", "--drawer", "app"], 1)?;
+    assert!(out.stderr.lines().any(|l| l == SIMILAR), "{out:?}");
+    assert!(
+        out.stderr
+            .lines()
+            .any(|l| l == "  +++ | machine | drawer app"),
+        "{out:?}"
+    );
+    assert!(!out.stderr.contains("none looks like it"), "{out:?}");
+    Ok(())
+}

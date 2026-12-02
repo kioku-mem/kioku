@@ -73,10 +73,19 @@ pub fn shown_when_missing(count: Overlap) -> bool {
     reaches(count, 1, 5)
 }
 
-/// Compares two counts by the fractions they stand for, without dividing: `Greater` when the first is the more alike.
+/// Compares two counts by the fractions they stand for, without dividing: `Greater` when the first is the more alike. A count with
+/// no trigrams (a union of zero) is worth nothing: less than any count with something in common and the same as one with nothing in
+/// common, so that this is an order and not only a cross product.
 #[must_use]
-pub(crate) fn more_alike(first: Overlap, second: Overlap) -> std::cmp::Ordering {
-    let left = first.common.saturating_mul(second.union);
-    let right = second.common.saturating_mul(first.union);
-    left.cmp(&right)
+pub fn more_alike(first: Overlap, second: Overlap) -> std::cmp::Ordering {
+    match (first.union, second.union) {
+        (0, 0) => std::cmp::Ordering::Equal,
+        (0, _) => 0_usize.cmp(&second.common),
+        (_, 0) => first.common.cmp(&0),
+        _ => {
+            let left = first.common.saturating_mul(second.union);
+            let right = second.common.saturating_mul(first.union);
+            left.cmp(&right)
+        }
+    }
 }

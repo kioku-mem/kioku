@@ -20,6 +20,16 @@ pub(crate) struct Block {
     alike: Vec<Alike>,
 }
 
+/// The place of the first time that a thing was written in the order, whatever it was called then.
+fn first_written(settled: &[(usize, Resolved)], id: i64) -> usize {
+    settled
+        .iter()
+        .filter(|(_, found)| found.id == id)
+        .map(|(index, _)| *index)
+        .min()
+        .unwrap_or(usize::MAX)
+}
+
 /// The last thing and the last alias that exist before the order writes anything: what the order writes itself has a higher number
 /// and does not count as alike to what the same order makes.
 pub(crate) fn before(conn: &Connection) -> Result<Until> {
@@ -45,7 +55,12 @@ impl Resolver<'_> {
             .iter()
             .filter(|(_, found)| found.how == How::New && found.kind.is_some())
             .collect();
-        made.sort_by_key(|(index, _)| *index);
+        made.sort_by_key(|(_, found)| first_written(settled, found.id));
+        let adopted: Vec<i64> = settled
+            .iter()
+            .filter(|(_, found)| found.how == How::Adopted)
+            .map(|(_, found)| found.id)
+            .collect();
         let drawers = self.here_and_home();
         let mut blocks: Vec<Block> = Vec::new();
         let mut done: Vec<i64> = Vec::new();
@@ -63,7 +78,12 @@ impl Resolver<'_> {
                 until,
                 leave_out,
             };
-            let alike = alike_things(self.conn, &self.viewer, &look)?;
+            let mut alike = alike_things(self.conn, &self.viewer, &look)?;
+            for one in &mut alike {
+                if adopted.contains(&one.thing.id) {
+                    one.thing.kind = None;
+                }
+            }
             if !alike.is_empty() {
                 blocks.push(Block {
                     name: found.name.clone(),

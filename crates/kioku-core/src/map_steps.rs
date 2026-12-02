@@ -97,9 +97,7 @@ pub(crate) fn resolve(
     let mut failures = Failures::default();
     let (first, last) = split(request);
     let mut settled = settle(resolver, (request.here, bare), &first, &mut failures)?;
-    let aliases = failures
-        .keep(give_aliases(resolver, request))?
-        .unwrap_or_default();
+    let aliases = give_aliases(resolver, request, &mut failures)?;
     settled.extend(settle(
         resolver,
         (request.here, bare),
@@ -119,57 +117,88 @@ pub(crate) fn resolve(
     })
 }
 
-/// Whether the alias at `index` names a thing by the name that another alias of the order, not given yet, is going to give.
-fn waits(index: usize, all: &[AliasSpec], given: &[Option<Given>]) -> bool {
+/// How far each alias of the order has got: given, refused, or still to do.
+struct Progress {
+    /// The alias given at each place of the order.
+    given: Vec<Option<Given>>,
+    /// Whether the alias at each place was refused.
+    refused: Vec<bool>,
+}
+
+impl Progress {
+    fn new(count: usize) -> Self {
+        Self {
+            given: vec![None; count],
+            refused: vec![false; count],
+        }
+    }
+
+    /// Whether the alias at `index` is over: given or refused.
+    fn over(&self, index: usize) -> bool {
+        self.given.get(index).is_some_and(Option::is_some)
+            || self.refused.get(index).copied().unwrap_or(false)
+    }
+}
+
+/// Whether the alias at `index` names a thing by the name that another alias of the order, not over yet, is going to give.
+fn waits(index: usize, all: &[AliasSpec], progress: &Progress) -> bool {
     let plain = all.get(index).map(|spec| spec.target.thing.plain.as_str());
     all.iter()
-        .zip(given)
         .enumerate()
-        .any(|(at, (other, done))| {
-            at != index && done.is_none() && Some(other.plain.as_str()) == plain
-        })
+        .any(|(at, other)| at != index && !progress.over(at) && Some(other.plain.as_str()) == plain)
 }
 
 /// Gives the aliases in passes: one whose thing is not found yet waits when the name of that thing is an alias of the order that
-/// was not given; the others are refused as always. The aliases come back in the order they were written.
+/// is not over; the others are refused as always. An alias that is refused does not stop the rest: the first refusal is kept in
+/// `failures` and the aliases that are good are given, so the answer does not depend on the place of each alias in the order. The
+/// aliases come back in the order they were written.
 pub(crate) fn give_aliases(
     resolver: &Resolver<'_>,
     request: &WireRequest<'_>,
+    failures: &mut Failures,
 ) -> Result<Vec<Given>> {
-    let mut given: Vec<Option<Given>> = vec![None; request.aliases.len()];
+    let mut progress = Progress::new(request.aliases.len());
     loop {
-        let mut gave = false;
+        let mut moved = false;
         for (index, spec) in request.aliases.iter().enumerate() {
-            if given.get(index).is_some_and(Option::is_some) {
+            if progress.over(index) {
                 continue;
             }
-            let wait = waits(index, request.aliases, &given);
-            if let (Some(done), Some(slot)) = (
-                resolver.give_alias(request.memory, spec, wait)?,
-                given.get_mut(index),
-            ) {
-                *slot = Some(done);
-                gave = true;
+            let wait = waits(index, request.aliases, &progress);
+            match failures.keep(resolver.give_alias(request.memory, spec, wait))? {
+                Some(Some(done)) => {
+                    if let Some(slot) = progress.given.get_mut(index) {
+                        *slot = Some(done);
+                    }
+                    moved = true;
+                }
+                Some(None) => {}
+                None => {
+                    if let Some(slot) = progress.refused.get_mut(index) {
+                        *slot = true;
+                    }
+                    moved = true;
+                }
             }
         }
-        if !gave {
+        if !moved {
             break;
         }
     }
     let left: Vec<String> = request
         .aliases
         .iter()
-        .zip(&given)
-        .filter(|(_, done)| done.is_none())
-        .map(|(spec, _)| format!("'{}'", escape_line(&spec.alias)))
+        .enumerate()
+        .filter(|(index, _)| !progress.over(*index))
+        .map(|(_, spec)| format!("'{}'", escape_line(&spec.alias)))
         .collect();
     if !left.is_empty() {
-        return Err(Error::Refused(format!(
+        failures.keep::<()>(Err(Error::Refused(format!(
             "the aliases {} name each other and no thing that exists: say a thing that exists for one of them",
             left.join(", ")
-        )));
+        ))))?;
     }
-    Ok(given.into_iter().flatten().collect())
+    Ok(progress.given.into_iter().flatten().collect())
 }
 
 /// What the order did to a thing, from the least to the most.

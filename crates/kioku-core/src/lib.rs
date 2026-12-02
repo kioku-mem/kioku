@@ -194,7 +194,7 @@ pub use map_reach::{DrawerClass, DrawerPlace, MapRow, MapViewer, map_reach, map_
 pub use map_reject::{drawers_named, several_things, thing_label, unknown_drawer};
 pub use map_resolve::How;
 pub use map_retire::RetiredCable;
-pub use map_similar::{Overlap, overlap, shown_when_missing, stops_creation};
+pub use map_similar::{Overlap, more_alike, overlap, shown_when_missing, stops_creation};
 pub use map_view::{MEMORIES_SHOWN, MemoryLine, ThingAsk, ThingView};
 pub use memory::{DrawerChoice, Kind, MemoryView, NewMemory, Saved};
 pub use pin::Pinned;

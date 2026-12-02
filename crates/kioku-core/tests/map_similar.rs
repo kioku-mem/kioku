@@ -1,7 +1,8 @@
 //! The count of trigrams between two plain names: the value of the trigram similarity of a database, written by hand, and the two
 //! floors that are measured with whole numbers.
 
-use kioku_core::{Overlap, overlap, plain, shown_when_missing, stops_creation};
+use kioku_core::{Overlap, more_alike, overlap, plain, shown_when_missing, stops_creation};
+use std::cmp::Ordering;
 use std::error::Error;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -170,4 +171,67 @@ fn the_plain_form_in_front_makes_capitals_and_accents_not_count() {
     }
     let (common, union) = counted("Cafe Bar", "cafe bar");
     assert!(common < union);
+}
+
+fn count(common: usize, union: usize) -> Overlap {
+    Overlap { common, union }
+}
+
+// a count with no trigrams in it (union zero) is worth less than any count with something in common, and the same as any count
+// with nothing in common, whichever side it is on.
+#[test]
+fn a_count_with_no_trigrams_is_worth_less_than_one_in_common() {
+    let none = count(0, 0);
+    for some in [count(1, 5), count(6, 8), count(1, 20), count(8, 8)] {
+        assert_eq!(more_alike(some, none), Ordering::Greater, "{some:?}");
+        assert_eq!(more_alike(none, some), Ordering::Less, "{some:?}");
+    }
+    for nothing in [count(0, 0), count(0, 7)] {
+        assert_eq!(more_alike(nothing, none), Ordering::Equal, "{nothing:?}");
+        assert_eq!(more_alike(none, nothing), Ordering::Equal, "{nothing:?}");
+    }
+}
+
+// comparing two counts is an order: what is more than another is less the other way, and more than more is more.
+#[test]
+fn comparing_two_counts_is_an_order() {
+    let counts = [
+        count(0, 0),
+        count(0, 7),
+        count(1, 5),
+        count(2, 10),
+        count(6, 8),
+        count(3, 4),
+        count(8, 8),
+        count(1, 20),
+    ];
+    for first in counts {
+        for second in counts {
+            assert_eq!(
+                more_alike(first, second),
+                more_alike(second, first).reverse(),
+                "{first:?} {second:?}"
+            );
+            for third in counts {
+                if more_alike(first, second) != Ordering::Less
+                    && more_alike(second, third) != Ordering::Less
+                {
+                    assert_ne!(
+                        more_alike(first, third),
+                        Ordering::Less,
+                        "{first:?} {second:?} {third:?}"
+                    );
+                }
+                if more_alike(first, second) == Ordering::Greater
+                    && more_alike(second, third) == Ordering::Greater
+                {
+                    assert_eq!(
+                        more_alike(first, third),
+                        Ordering::Greater,
+                        "{first:?} {second:?} {third:?}"
+                    );
+                }
+            }
+        }
+    }
 }

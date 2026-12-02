@@ -159,3 +159,39 @@ fn only_the_first_of_two_failures_is_said() -> TestResult {
     assert!(!out.stderr.contains("nowheretwo"), "{out:?}");
     Ok(())
 }
+
+// an alias that fails does not stop the others: the answer does not depend on the order in which the aliases are written, with or
+// without `--new`, and nothing is written. The first failure is the one that is said, and the thing that is named by the alias that
+// is good is not made again as new, so no block of similar things comes with the failure.
+#[test]
+fn a_failing_alias_does_not_change_the_answer_by_its_place() -> TestResult {
+    let house = Seeing::new()?;
+    let memory = house.save("bo", "app", "Notes")?;
+    house.thing("app", "Kiln", "kiln", "machine", "bo")?;
+    let good = ["--alias", "Kilns = Kiln"];
+    let bad = ["--alias", "Bad = Ghost"];
+    let thing = ["--thing", "Kilns:machine"];
+    let ways = [[good, bad].concat(), [bad, good].concat()];
+    let mut said = Vec::new();
+    for (way, first) in ways.iter().zip(["good", "bad"]) {
+        let mut args: Vec<&str> = way.clone();
+        args.extend(thing);
+        let out = house.wire_refused("bo", memory, &args, 1)?;
+        assert!(out.stderr.contains("Ghost"), "{first}: {out:?}");
+        assert!(!out.stderr.contains("also,"), "{first}: {out:?}");
+        assert!(!out.stderr.contains("look like"), "{first}: {out:?}");
+        let mut with_new = args.clone();
+        with_new.push("--new");
+        let new = house.wire_refused("bo", memory, &with_new, 2)?;
+        said.push((out.stderr, new.stderr));
+    }
+    let mut both = said.iter();
+    assert_eq!(both.next(), both.next());
+    assert_eq!(said.len(), 2);
+    assert_eq!(house.things_in("app")?, "1");
+    assert_eq!(
+        house.cell("SELECT count(*) FROM thing_alias WHERE plain IN ('kilns', 'bad')")?,
+        "0"
+    );
+    Ok(())
+}
