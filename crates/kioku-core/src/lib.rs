@@ -38,9 +38,12 @@ mod kind;
 pub mod language;
 pub mod link;
 mod look;
+mod map_find;
 mod map_lists;
+mod map_name;
 mod map_plain;
 mod map_reach;
+mod map_reject;
 pub mod memory;
 pub mod migrate;
 pub mod names;
@@ -156,9 +159,15 @@ pub use idle::{IdleTask, IdleTasks, Idled};
 pub use jot::{Jotted, NewJot};
 pub use language::Language;
 pub use link::Linked;
+pub use map_find::{FoundThing, drawer_class, find_things};
 pub use map_lists::{CABLE_KINDS, ListEntry, STATES, THING_KINDS};
+pub use map_name::{
+    AliasSpec, MAX_NAME_LETTERS, ThingName, ThingRef, kind_list, read_alias, read_name, read_ref,
+    split_drawer,
+};
 pub use map_plain::{PLAIN_VERSION, plain};
 pub use map_reach::{DrawerClass, DrawerPlace, MapRow, MapViewer, map_reach, map_reach_count};
+pub use map_reject::{drawers_named, several_things, thing_label, unknown_drawer};
 pub use memory::{DrawerChoice, Kind, MemoryView, NewMemory, Saved};
 pub use pin::Pinned;
 pub use relations::{History, Step};
