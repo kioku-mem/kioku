@@ -423,3 +423,27 @@ fn the_plain_form_decides_not_the_written_name() -> TestResult {
     );
     Ok(())
 }
+
+// a name between a fifth and nine twentieths alike to a thing of the drawer does not stop the order, and `kioku thing` shows that
+// same thing for that name: the pair `glaze tank` and `glaze kiln` has 6 trigrams in common and 16 in the union (0.375), so it is
+// over 1/5 and under 9/20, and the same pair fixes the two floors from the terminal.
+#[test]
+fn a_pair_between_the_two_floors_is_shown_and_does_not_stop() -> TestResult {
+    let house = Seeing::new()?;
+    let memory = house.save("bo", "app", "Kiln notes")?;
+    house.thing("app", "Glaze Kiln", "glaze kiln", "machine", "bo")?;
+    let seen = house.refuses("bo", "house", &["Glaze Tank", "--drawer", "app"], 1)?;
+    assert!(
+        seen.stderr
+            .lines()
+            .any(|line| line == "  Glaze Kiln | machine | drawer app"),
+        "{seen:?}"
+    );
+    let made = house.wired("bo", memory, &["--thing", "Glaze Tank:machine"])?;
+    assert!(
+        made.stdout.contains("  thing Glaze Tank | new | machine\n"),
+        "{made:?}"
+    );
+    assert_eq!(house.things_in("app")?, "2");
+    Ok(())
+}

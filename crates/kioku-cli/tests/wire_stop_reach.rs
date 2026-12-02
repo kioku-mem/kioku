@@ -354,3 +354,30 @@ fn a_worker_does_not_declare_and_hears_nothing_of_similar_things() -> TestResult
     assert_eq!(plain.stderr, with_new.stderr);
     Ok(())
 }
+
+// from a memory of `home` the drawer of the memory and `home` are the same drawer: the thing of `home` that looks like the new one is
+// said once, in the whole text of the stop, and the drawer is not looked at twice.
+#[test]
+fn from_a_memory_of_home_the_alike_thing_is_said_once() -> TestResult {
+    let house = house()?;
+    let home = house.home.clone();
+    let memory = house.save("bo", &home, "House notes")?;
+    house.thing(&home, "Plotter", "plotter", "machine", "bo")?;
+    let new = format!("  new Plotters | machine | drawer {home}");
+    let like = format!("    like Plotter | machine | drawer {home}");
+    for agent in ["bo", "pat", "hia"] {
+        let out = house.stopped(agent, memory, &["--thing", "Plotters:machine"])?;
+        assert_eq!(
+            out.stdout,
+            stop_text(memory, &[new.as_str(), like.as_str()]),
+            "{agent}"
+        );
+        let here = house.stopped(agent, memory, &["--thing", "Plotters:machine", "--here"])?;
+        assert_eq!(
+            here.stdout,
+            stop_text(memory, &[new.as_str(), like.as_str()]),
+            "{agent} --here"
+        );
+    }
+    Ok(())
+}
