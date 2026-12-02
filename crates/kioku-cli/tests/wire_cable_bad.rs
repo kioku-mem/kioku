@@ -141,3 +141,43 @@ fn an_empty_order_and_a_missing_value_are_badly_written() -> TestResult {
     assert!(good.stderr.contains("kioku jot"), "{good:?}");
     Ok(())
 }
+
+// a control character at the edge of a part of a cable or of a retirement, or beside a bar, is badly written: the edges are looked at
+// before the spaces are cut. Plain spaces at the edges are still cut. The phrase is not a part of this rule.
+#[test]
+fn a_control_character_at_the_edge_of_a_part_is_badly_written() -> TestResult {
+    let map = Map::new()?;
+    let memory = map.say("bo", "app", "Line notes", "Alpha Unit feeds Beta Unit")?;
+    map.hand_things("machine", &[("app", "Alpha Unit"), ("app", "Beta Unit")])?;
+    let cable_parts = ["Alpha Unit", "uses", "Beta Unit", "done"];
+    for control in ['\t', '\n', '\r', '\u{b}', '\u{c}', '\u{85}'] {
+        for at in 0..4 {
+            for before in [true, false] {
+                let mut parts = cable_parts.map(str::to_owned);
+                if let Some(part) = parts.get_mut(at) {
+                    *part = if before {
+                        format!("{control}{part}")
+                    } else {
+                        format!("{part}{control}")
+                    };
+                }
+                let cable = format!(
+                    "{} | {} | {} | {} | Alpha Unit feeds Beta Unit",
+                    parts[0], parts[1], parts[2], parts[3]
+                );
+                map.bad_cable("bo", memory, &cable, 2)?;
+                if at < 3 {
+                    let union = format!("{} | {} | {}", parts[0], parts[1], parts[2]);
+                    map.bad_retire("bo", memory, &union, 2)?;
+                }
+            }
+        }
+    }
+    let spaced = "   Alpha Unit   |  uses |   Beta Unit  |  done  | Alpha Unit feeds Beta Unit";
+    map.cabled("bo", memory, &[spaced])?;
+    assert_eq!(map.live(memory)?, "1");
+    let phrase = "Alpha Unit | marks | Beta Unit | done | Alpha Unit feeds\nBeta Unit";
+    let refused = map.bad_cable("bo", memory, phrase, 1)?;
+    assert!(refused.stderr.contains("is not in memory"), "{refused:?}");
+    Ok(())
+}

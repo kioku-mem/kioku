@@ -47,7 +47,7 @@ pub struct AliasSpec {
     pub target: ThingRef,
 }
 
-fn control_free(text: &str, what: &str) -> Result<()> {
+pub(crate) fn control_free(text: &str, what: &str) -> Result<()> {
     if text.chars().any(char::is_control) {
         return Err(Error::Usage(format!(
             "a {what} cannot hold a control character (a line break, a tab...): {}",

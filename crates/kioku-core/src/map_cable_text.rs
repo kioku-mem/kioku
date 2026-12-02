@@ -4,7 +4,7 @@
 
 use crate::error::{Error, Result};
 use crate::map_lists::{CABLE_KINDS, ListEntry, STATES};
-use crate::map_name::{ThingRef, read_ref};
+use crate::map_name::{ThingRef, control_free, read_ref};
 use crate::render::escape_line;
 
 /// The most letters that a phrase and a second phrase have: the database refuses more.
@@ -59,17 +59,30 @@ fn listed(list: &[ListEntry], written: &str, (what, plural): (&str, &str)) -> Re
         })
 }
 
+/// A part of a cable that is not the phrase, without the spaces at its edges. A control character is looked for before the edges are
+/// cut, so a tab or a line break at the edge is not lost.
+fn edge_free<'a>(part: &'a str, what: &str) -> Result<&'a str> {
+    control_free(part, what)?;
+    Ok(part.trim())
+}
+
 /// Reads `--cable`.
 ///
 /// # Errors
 /// Returns a usage error when a part is missing or empty, when the kind or the state is not in its list, and the errors of
 /// `read_ref` for each side.
 pub fn read_cable(text: &str) -> Result<CableSpec> {
-    let parts: Vec<&str> = text.splitn(5, '|').map(str::trim).collect();
+    let parts: Vec<&str> = text.splitn(5, '|').collect();
     let [from, kind, to, state, phrases] = parts.as_slice() else {
         return Err(Error::Usage(CABLE_USAGE.to_owned()));
     };
-    if parts.iter().any(|part| part.is_empty()) {
+    let (from, kind) = (edge_free(from, "thing")?, edge_free(kind, "cable kind")?);
+    let (to, state) = (edge_free(to, "thing")?, edge_free(state, "cable state")?);
+    let phrases = phrases.trim();
+    if [from, kind, to, state, phrases]
+        .iter()
+        .any(|part| part.is_empty())
+    {
         return Err(Error::Usage(CABLE_USAGE.to_owned()));
     }
     let kind = listed(&CABLE_KINDS, kind, ("a kind of cable", "kinds of cable"))?;
@@ -79,7 +92,7 @@ pub fn read_cable(text: &str) -> Result<CableSpec> {
         kind,
         to: read_ref(to)?,
         state,
-        phrases: (*phrases).to_owned(),
+        phrases: phrases.to_owned(),
     })
 }
 
@@ -89,11 +102,13 @@ pub fn read_cable(text: &str) -> Result<CableSpec> {
 /// Returns a usage error when it does not have exactly three parts, when one is empty or when the kind is not in the list, and
 /// the errors of `read_ref` for each side.
 pub fn read_retire(text: &str) -> Result<RetireSpec> {
-    let parts: Vec<&str> = text.split('|').map(str::trim).collect();
+    let parts: Vec<&str> = text.split('|').collect();
     let [from, kind, to] = parts.as_slice() else {
         return Err(Error::Usage(RETIRE_USAGE.to_owned()));
     };
-    if parts.iter().any(|part| part.is_empty()) {
+    let (from, kind) = (edge_free(from, "thing")?, edge_free(kind, "cable kind")?);
+    let to = edge_free(to, "thing")?;
+    if [from, kind, to].iter().any(|part| part.is_empty()) {
         return Err(Error::Usage(RETIRE_USAGE.to_owned()));
     }
     Ok(RetireSpec {
