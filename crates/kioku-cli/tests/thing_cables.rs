@@ -400,3 +400,44 @@ fn a_cable_of_a_personal_memory_shows_only_when_the_thing_found_is_personal() ->
     }
     Ok(())
 }
+
+fn paper_cable_on(
+    house: &Seeing,
+    (from, kind, to, state): (&str, &str, &str, &str),
+    day: &str,
+) -> TestResult {
+    house.sql(&format!(
+        "INSERT INTO cable (from_thing, kind, to_thing, state, paper, phrase, said_on, agent) VALUES ({from}, '{kind}', {to}, '{state}', 'plan.md', 'a phrase of the paper', '{day}', 'pat')"
+    ))
+}
+
+// the lines go by the day of their union, the newest first; a retired cable only gives its day to the union when the retired
+// cables are shown, so that the order of the live lines does not change with the option.
+#[test]
+fn a_retired_cable_gives_its_day_to_the_order_only_with_all_cables() -> TestResult {
+    let house = Seeing::new()?;
+    let a = house.thing("app", "Alpha Unit", "alpha unit", "machine", "bo")?;
+    let b = house.thing("app", "Beta Unit", "beta unit", "machine", "bo")?;
+    let c = house.thing("app", "Gamma Unit", "gamma unit", "machine", "bo")?;
+    paper_cable_on(&house, (&a, "uses", &b, "done"), "2026-01-10")?;
+    paper_cable_on(&house, (&a, "uses", &b, "trial"), "2026-03-10")?;
+    paper_cable_on(&house, (&a, "uses", &c, "done"), "2026-02-10")?;
+    house.sql(&format!(
+        "UPDATE cable SET retired_at = {NOW}, retired_by = 'pat' WHERE id = 2"
+    ))?;
+    let names = |text: &str| -> Vec<String> {
+        text.lines()
+            .filter_map(|line| line.trim().split(' ').next().map(str::to_owned))
+            .filter(|word| word == "Beta" || word == "Gamma")
+            .collect()
+    };
+    let plain = out_of(&house, "bo", &["Alpha Unit", "--drawer", "app"])?;
+    assert_eq!(names(&plain), ["Gamma", "Beta"], "{plain}");
+    let all = out_of(
+        &house,
+        "bo",
+        &["Alpha Unit", "--drawer", "app", "--all-cables"],
+    )?;
+    assert_eq!(names(&all), ["Beta", "Beta", "Gamma"], "{all}");
+    Ok(())
+}
