@@ -18,9 +18,9 @@ use crate::task_list_args;
 use crate::task_move_args;
 use crate::task_open_args;
 use crate::task_stuck_args;
-use kioku_core::AgentKind;
 use kioku_core::render::escape_line;
 use kioku_core::search;
+use kioku_core::{AgentKind, AliasSpec, ThingRef};
 use std::ffi::OsString;
 
 /// What the person asked for.
@@ -72,8 +72,16 @@ pub enum Command {
         origin: Option<String>,
         task: Option<String>,
         allow_alike: bool,
+        things: Vec<ThingRef>,
         title: String,
         body: String,
+    },
+    /// Say what a memory talks about.
+    Wire {
+        number: i64,
+        things: Vec<ThingRef>,
+        aliases: Vec<AliasSpec>,
+        here: bool,
     },
     /// Show a memory.
     Show { number: i64 },
@@ -161,29 +169,6 @@ pub enum Command {
     Hookup { platform: String, agent: String },
 }
 
-fn save_command(parsed: &Parsed) -> Result<Command, Failure> {
-    let allowed: &[&str] = if parsed.flag("new") && parsed.one("task")?.is_some() {
-        &["drawer", "kind", "origin", "task", "new"]
-    } else {
-        &["drawer", "kind", "origin", "task"]
-    };
-    parsed.allow(allowed, "save")?;
-    let [title, body] = parsed.exactly(2, "save <title> <body>")? else {
-        return Err(Failure::usage(
-            "usage: kioku save [--drawer <id>] [--task <task>] --kind <kind> <title> <body>",
-        ));
-    };
-    Ok(Command::Save {
-        drawer: parsed.one("drawer")?,
-        kind: parsed.one("kind")?,
-        origin: parsed.one("origin")?,
-        task: parsed.one("task")?,
-        allow_alike: parsed.flag("new"),
-        title: title.clone(),
-        body: body.clone(),
-    })
-}
-
 fn show_command(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["all"], "show")?;
     let [text] = exactly_numbered(parsed, 1, "show <number>", (1, "kioku show 5"))? else {
@@ -261,12 +246,13 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("admin") => admin_args::admin(&parsed),
         Some("common") => crate::common_args::read(&parsed),
         Some("hook") => crate::hook_args::parse(&parsed),
-        Some("save") => save_command(&parsed),
+        Some("save") => crate::save_args::save_command(&parsed),
         Some("show") => show_command(&parsed),
         Some("dispute") => crate::dispute::parse(&parsed),
         Some("supersede") => memory_args::supersede(&parsed),
         Some("adopt") => memory_args::adopt(&parsed),
         Some("link") => memory_args::link(&parsed),
+        Some("wire") => crate::wire::parse(&parsed),
         Some("history") => memory_args::history(&parsed),
         Some("pin") => memory_args::pin(&parsed),
         Some("idle") => idle::parse(&parsed),

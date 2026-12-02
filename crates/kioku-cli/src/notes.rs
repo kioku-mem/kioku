@@ -5,7 +5,8 @@ use crate::rung::{self, How};
 use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::memory::MAX_BODY_BYTES;
 use kioku_core::render::{escape_line, memory_card, saved_line};
-use kioku_core::{DrawerChoice, Kind, NewMemory, Store, context};
+use kioku_core::render_map::not_noted_line;
+use kioku_core::{DrawerChoice, Kind, NewMemory, Store, ThingRef, context};
 use std::io::{Read, Write};
 
 pub(crate) fn say(out: &mut dyn Write, text: &str) -> Result<(), Failure> {
@@ -52,6 +53,8 @@ pub struct SaveRequest<'a> {
     pub task: Option<&'a str>,
     /// Whether the person asked to save even when a memory is alike.
     pub allow_alike: bool,
+    /// The things that the memory talks about.
+    pub things: &'a [ThingRef],
     /// The title.
     pub title: &'a str,
 }
@@ -90,6 +93,11 @@ pub fn save(
         },
     )?;
     say(out, &format!("{}\n", saved_line(&saved)))?;
+    if !request.things.is_empty()
+        && let Err(error) = store.note_things(&caller, saved.id, request.things)
+    {
+        say(out, &not_noted_line(saved.id, &error.to_string()))?;
+    }
     match &saved.task {
         Some(task) => rung::finish(out, &store, task, How::Touch),
         None => Ok(()),

@@ -51,6 +51,7 @@ mod pin;
 mod replace;
 mod review;
 mod rung;
+mod save_args;
 mod search;
 mod session;
 mod session_args;
@@ -73,6 +74,7 @@ mod transcript;
 mod transcript_forms;
 mod transcript_lines;
 mod way;
+mod wire;
 
 use args::Command;
 use failure::Failure;
@@ -94,6 +96,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
             origin,
             task,
             allow_alike,
+            things,
             title,
             body,
         } => notes::save(
@@ -103,12 +106,14 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
                 origin: origin.as_deref(),
                 task: task.as_deref(),
                 allow_alike,
+                things: &things,
                 title: &title,
             },
             body,
             input,
             out,
         ),
+        wire @ Command::Wire { .. } => wire::run(&wire, out),
         Command::Show { number } => notes::show(number, out),
         Command::Supersede {
             numbers,
