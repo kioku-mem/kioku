@@ -230,6 +230,22 @@ fn every_letter_that_the_check_refuses_is_taken_off() {
     }
 }
 
+// the marks that go with a letter, U+0300 to U+036F, are taken off from the first to the last; the characters just before and
+// just after that range are not marks and stay.
+#[test]
+fn the_marks_from_u0300_to_u036f_are_taken_off_and_the_characters_next_to_them_stay() {
+    for code in 0x300_u32..=0x36f {
+        let Some(mark) = char::from_u32(code) else {
+            continue;
+        };
+        assert_eq!(plain(&format!("a{mark}b")), "ab", "U+{code:04X}");
+    }
+    assert_eq!(plain("a\u{300}"), "a");
+    assert_eq!(plain("a\u{36f}"), "a");
+    assert_eq!(plain("a\u{2ff}b"), "a\u{2ff}b", "U+02FF is not a mark");
+    assert_eq!(plain("a\u{370}b"), "a\u{371}b", "U+0370 is a letter");
+}
+
 // a plain form longer than 200 letters, which a name of 200 letters can have when a letter decomposes into several,
 // is not cut: the database refuses it with the name of its check.
 #[test]
