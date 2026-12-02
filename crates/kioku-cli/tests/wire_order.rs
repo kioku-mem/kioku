@@ -439,3 +439,97 @@ fn a_thing_that_the_order_only_used_says_the_alias_of_its_first_appearance() -> 
     );
     Ok(())
 }
+
+// two aliases chained with the middle one named with a drawer are given in any order: the one that waits is not looked for before
+// the alias it waits for is given.
+#[test]
+fn chained_aliases_with_a_drawer_are_given_in_any_order() -> TestResult {
+    let (map, memory) = kiln()?;
+    map.hand_thing("yard", "Crane", "machine", "bo")?;
+    let behind = at("Chain Three", "yard");
+    let crane = at("Crane", "yard");
+    let first = map.wired(
+        "bo",
+        memory,
+        &[
+            "--alias",
+            &format!("Chain Four = {behind}"),
+            "--alias",
+            &format!("Chain Three = {crane}"),
+        ],
+    )?;
+    assert_eq!(
+        first.stdout.lines().next(),
+        Some(first_line(memory, 0, 2).as_str())
+    );
+    assert_eq!(
+        map.text(
+            "SELECT count(*) FROM thing_alias a JOIN thing t ON t.id = a.thing \
+             WHERE a.plain IN ('chain four', 'chain three') AND t.plain = 'crane' AND t.drawer = 'yard'"
+        )?,
+        "2"
+    );
+    Ok(())
+}
+
+// two aliases chained through a name that is also the name of a thing of another drawer that the caller sees are given in any
+// order: the first waits for the second, and finds the thing of its own drawer.
+#[test]
+fn chained_aliases_through_a_name_of_another_drawer_are_given_in_any_order() -> TestResult {
+    let (map, memory) = kiln()?;
+    map.hand_thing("yard", "Crane", "machine", "bo")?;
+    let out = map.wired(
+        "bo",
+        memory,
+        &[
+            "--alias",
+            "Hoist = Crane",
+            "--alias",
+            "Crane = Pottery Kiln",
+        ],
+    )?;
+    assert_eq!(
+        out.stdout.lines().next(),
+        Some(first_line(memory, 0, 2).as_str())
+    );
+    assert_eq!(
+        map.text(
+            "SELECT count(*) FROM thing_alias a JOIN thing t ON t.id = a.thing \
+             WHERE a.plain IN ('hoist', 'crane') AND t.plain = 'pottery kiln' AND t.drawer = 'app'"
+        )?,
+        "2"
+    );
+    Ok(())
+}
+
+// waiting does not hide a broken chain or a loop: an alias whose chain ends in nothing, and two that name each other, are refused
+// as always, in any order, and nothing is written.
+#[test]
+fn a_broken_chain_and_a_loop_are_still_refused_in_any_order() -> TestResult {
+    let (map, memory) = kiln()?;
+    map.hand_thing("yard", "Crane", "machine", "bo")?;
+    let behind = at("Hoist", "yard");
+    for args in [
+        ["--alias", "Hop = Hoist", "--alias", "Hoist = Nowhere"],
+        ["--alias", "Hoist = Nowhere", "--alias", "Hop = Hoist"],
+    ] {
+        let broken = map.refused("bo", memory, &args, 1)?;
+        assert!(
+            broken.stderr.contains("there is no thing 'Nowhere'"),
+            "{broken:?}"
+        );
+    }
+    let looped = map.refused(
+        "bo",
+        memory,
+        &[
+            "--alias",
+            &format!("Hop = {behind}"),
+            "--alias",
+            "Hoist = Hop",
+        ],
+        1,
+    )?;
+    assert!(looped.stderr.contains("name each other"), "{looped:?}");
+    Ok(())
+}

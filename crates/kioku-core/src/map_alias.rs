@@ -41,19 +41,10 @@ pub(crate) fn personal_rule() -> Error {
 
 impl Resolver<'_> {
     /// Gives the alias to the thing it names, in the name of the caller and from `memory`; a thing that does not exist is
-    /// not made. When the thing is not found and `wait` is true, nothing is said and nothing is given: the thing may be the name
-    /// that another alias of the same order gives.
-    pub(crate) fn give_alias(
-        &self,
-        memory: i64,
-        spec: &AliasSpec,
-        wait: bool,
-    ) -> Result<Option<Given>> {
+    /// not made.
+    pub(crate) fn give_alias(&self, memory: i64, spec: &AliasSpec) -> Result<Given> {
         let typed = &spec.target.thing.name;
         let Some(target) = self.search(&spec.target, Mode::Alias)? else {
-            if wait {
-                return Ok(None);
-            }
             return Err(Error::Refused(format!(
                 "there is no thing '{}' to give the alias '{}' to; name it with --thing in the same order, or say one that exists",
                 escape_line(typed),
@@ -74,7 +65,7 @@ impl Resolver<'_> {
             |row| row.get(0),
         )?;
         if target.plain == spec.plain || present {
-            return Ok(Some(given));
+            return Ok(given);
         }
         self.refuse_taken(&spec.alias, &spec.plain, (target.id, &target.drawer))?;
         let written = self.conn.execute(
@@ -82,10 +73,10 @@ impl Resolver<'_> {
             (target.id, &spec.alias, &spec.plain, memory, &self.agent.name),
         );
         written.map_err(|error| rejected_by_database(error, &spec.alias))?;
-        Ok(Some(Given {
+        Ok(Given {
             already: false,
             ..given
-        }))
+        })
     }
 
     /// Refuses an alias that is already the name, or an alias, of another live thing of the drawer of its thing, of the drawer of

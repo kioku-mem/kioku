@@ -148,8 +148,8 @@ fn waits(index: usize, all: &[AliasSpec], progress: &Progress) -> bool {
         .any(|(at, other)| at != index && !progress.over(at) && Some(other.plain.as_str()) == plain)
 }
 
-/// Gives the aliases in passes: one whose thing is not found yet waits when the name of that thing is an alias of the order that
-/// is not over; the others are refused as always. An alias that is refused does not stop the rest: the first refusal is kept in
+/// Gives the aliases in passes: one whose thing is named like an alias of the order that is not over waits, and its thing is not
+/// looked for until that alias is over; the others are refused as always. An alias that is refused does not stop the rest: the first refusal is kept in
 /// `failures` and the aliases that are good are given, so the answer does not depend on the place of each alias in the order. The
 /// aliases come back in the order they were written.
 pub(crate) fn give_aliases(
@@ -164,22 +164,18 @@ pub(crate) fn give_aliases(
             if progress.over(index) {
                 continue;
             }
-            let wait = waits(index, request.aliases, &progress);
-            match failures.keep(resolver.give_alias(request.memory, spec, wait))? {
-                Some(Some(done)) => {
-                    if let Some(slot) = progress.given.get_mut(index) {
-                        *slot = Some(done);
-                    }
-                    moved = true;
-                }
-                Some(None) => {}
-                None => {
-                    if let Some(slot) = progress.refused.get_mut(index) {
-                        *slot = true;
-                    }
-                    moved = true;
-                }
+            if waits(index, request.aliases, &progress) {
+                continue;
             }
+            let done = failures.keep(resolver.give_alias(request.memory, spec))?;
+            let refused = done.is_none();
+            if let Some(slot) = progress.given.get_mut(index) {
+                *slot = done;
+            }
+            if let Some(slot) = progress.refused.get_mut(index) {
+                *slot = refused;
+            }
+            moved = true;
         }
         if !moved {
             break;
