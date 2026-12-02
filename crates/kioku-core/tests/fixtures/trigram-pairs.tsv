@@ -1,0 +1,4658 @@
+# Pairs of invented names and the value that the trigram similarity of a database gives them, measured on the names as written.
+# Columns: first name, second name, value, separated by a tab.
+/srv/app/config.toml	/srv/app/config.yaml	0.6666667
+/srv/app/config.toml	2	0
+/srv/app/config.toml	22	0
+/srv/app/config.toml	222	0
+/srv/app/config.toml	a a	0.04761905
+/srv/app/config.toml	aa	0.045454547
+/srv/app/config.toml	aaa	0.04347826
+/srv/app/config.toml	aaaa	0.04347826
+/srv/app/config.toml	config.toml	0.6
+/srv/app/config.toml	gateway payment	0
+/srv/app/config.toml	long name with five	0
+/srv/app/config.toml	long name with five words	0
+/srv/app/config.toml	long name with four words	0
+/srv/app/config.toml	nandu	0
+/srv/app/config.toml	node a internal	0.028571429
+/srv/app/config.toml	node-a.internal	0.028571429
+/srv/app/config.toml	node-b.internal	0
+/srv/app/config.toml	paiment gateway	0
+/srv/app/config.toml	payment gateway	0
+/srv/app/config.toml	payment gateways	0
+/srv/app/config.toml	payment gatewey	0
+/srv/app/config.toml	payments gateway	0
+/srv/app/config.toml	short name	0.033333335
+/srv/app/config.toml	srv app config toml	1
+/srv/app/config.toml	tallar	0.03846154
+/srv/app/config.toml	taller	0.03846154
+/srv/app/config.toml	v 2	0
+/srv/app/config.toml	v2	0
+/srv/app/config.toml	склад	0
+/srv/app/config.toml	склады	0
+/srv/app/config.toml	かな	0
+/srv/app/config.toml	かなた	0
+/srv/app/config.toml	한글	0
+/srv/app/config.toml	한글날	0
+/srv/app/config.yaml	2	0
+/srv/app/config.yaml	22	0
+/srv/app/config.yaml	222	0
+/srv/app/config.yaml	a a	0.04761905
+/srv/app/config.yaml	aa	0.045454547
+/srv/app/config.yaml	aaa	0.04347826
+/srv/app/config.yaml	aaaa	0.04347826
+/srv/app/config.yaml	config.toml	0.33333334
+/srv/app/config.yaml	gateway payment	0
+/srv/app/config.yaml	long name with five	0
+/srv/app/config.yaml	long name with five words	0
+/srv/app/config.yaml	long name with four words	0
+/srv/app/config.yaml	nandu	0
+/srv/app/config.yaml	node a internal	0.028571429
+/srv/app/config.yaml	node-a.internal	0.028571429
+/srv/app/config.yaml	node-b.internal	0
+/srv/app/config.yaml	paiment gateway	0
+/srv/app/config.yaml	payment gateway	0
+/srv/app/config.yaml	payment gateways	0
+/srv/app/config.yaml	payment gatewey	0
+/srv/app/config.yaml	payments gateway	0
+/srv/app/config.yaml	short name	0.033333335
+/srv/app/config.yaml	srv app config toml	0.6666667
+/srv/app/config.yaml	tallar	0
+/srv/app/config.yaml	taller	0
+/srv/app/config.yaml	v 2	0
+/srv/app/config.yaml	v2	0
+/srv/app/config.yaml	склад	0
+/srv/app/config.yaml	склады	0
+/srv/app/config.yaml	かな	0
+/srv/app/config.yaml	かなた	0
+/srv/app/config.yaml	한글	0
+/srv/app/config.yaml	한글날	0
+2	22	0.25
+2	222	0.2
+2	a a	0
+2	aa	0
+2	aaa	0
+2	aaaa	0
+2	gateway payment	0
+2	long name with five	0
+2	long name with five words	0
+2	long name with four words	0
+2	nandu	0
+2	paiment gateway	0
+2	payment gateway	0
+2	payment gateways	0
+2	payment gatewey	0
+2	payments gateway	0
+2	short name	0
+2	tallar	0
+2	taller	0
+2	склад	0
+2	склады	0
+2	かな	0
+2	かなた	0
+2	한글	0
+2	한글날	0
+22	222	0.75
+22	a a	0
+22	aa	0
+22	aaa	0
+22	aaaa	0
+22	gateway payment	0
+22	long name with five	0
+22	long name with five words	0
+22	long name with four words	0
+22	nandu	0
+22	paiment gateway	0
+22	payment gateway	0
+22	payment gateways	0
+22	payment gatewey	0
+22	payments gateway	0
+22	short name	0
+22	tallar	0
+22	taller	0
+22	склад	0
+22	склады	0
+22	かな	0
+22	かなた	0
+22	한글	0
+22	한글날	0
+222	a a	0
+222	aa	0
+222	aaa	0
+222	aaaa	0
+222	gateway payment	0
+222	long name with five	0
+222	long name with five words	0
+222	long name with four words	0
+222	nandu	0
+222	paiment gateway	0
+222	payment gateway	0
+222	payment gateways	0
+222	payment gatewey	0
+222	payments gateway	0
+222	short name	0
+222	tallar	0
+222	taller	0
+222	склад	0
+222	склады	0
+222	かな	0
+222	かなた	0
+222	한글	0
+222	한글날	0
+a	/srv/app/config.toml	0.04761905
+a	/srv/app/config.yaml	0.04761905
+a	2	0
+a	22	0
+a	222	0
+a	a a	1
+a	aa	0.25
+a	aaa	0.2
+a	aaaa	0.2
+a	ab	0.25
+a	abc	0.2
+a	abcd	0.16666667
+a	abd	0.2
+a	api	0.2
+a	api v2	0.125
+a	api v3	0.125
+a	api-v2	0.125
+a	apis	0.16666667
+a	b	0
+a	ba	0
+a	config.toml	0
+a	flow invoice	0
+a	gate sensor	0
+a	gateway payment	0
+a	invoice	0
+a	invoice flow	0
+a	invoice flows	0
+a	invoices flow	0
+a	long name with five	0
+a	long name with five words	0
+a	long name with four words	0
+a	main gate	0
+a	main gate sensor	0
+a	main gate sensors	0
+a	nandu	0
+a	node a internal	0.125
+a	node-a.internal	0.125
+a	node-b.internal	0
+a	office printer	0
+a	office printer one	0
+a	office printer two	0
+a	paiment gateway	0
+a	payment gateway	0
+a	payment gateways	0
+a	payment gatewey	0
+a	payments gateway	0
+a	printer office one	0
+a	read	0
+a	red	0
+a	reed	0
+a	rod	0
+a	short name	0
+a	side gate sensor	0
+a	srv app config toml	0.04761905
+a	tallar	0
+a	taller	0
+a	v 2	0
+a	v2	0
+a	x1	0
+a	x10	0
+a	x2	0
+a	склад	0
+a	склады	0
+a	かな	0
+a	かなた	0
+a	한글	0
+a	한글날	0
+aa	a a	0.25
+aa	aaa	0.75
+aa	aaaa	0.75
+aaa	a a	0.2
+aaa	aaaa	1
+aaaa	a a	0.2
+ab	/srv/app/config.toml	0.045454547
+ab	/srv/app/config.yaml	0.045454547
+ab	2	0
+ab	22	0
+ab	222	0
+ab	a a	0.25
+ab	aa	0.2
+ab	aaa	0.16666667
+ab	aaaa	0.16666667
+ab	abc	0.4
+ab	abcd	0.33333334
+ab	abd	0.4
+ab	api	0.16666667
+ab	api v2	0.11111111
+ab	api v3	0.11111111
+ab	api-v2	0.11111111
+ab	apis	0.14285715
+ab	b	0
+ab	ba	0
+ab	config.toml	0
+ab	flow invoice	0
+ab	gate sensor	0
+ab	gateway payment	0
+ab	invoice	0
+ab	invoice flow	0
+ab	invoice flows	0
+ab	invoices flow	0
+ab	long name with five	0
+ab	long name with five words	0
+ab	long name with four words	0
+ab	main gate	0
+ab	main gate sensor	0
+ab	main gate sensors	0
+ab	nandu	0
+ab	node a internal	0.055555556
+ab	node-a.internal	0.055555556
+ab	node-b.internal	0
+ab	office printer	0
+ab	office printer one	0
+ab	office printer two	0
+ab	paiment gateway	0
+ab	payment gateway	0
+ab	payment gateways	0
+ab	payment gatewey	0
+ab	payments gateway	0
+ab	printer office one	0
+ab	read	0
+ab	red	0
+ab	reed	0
+ab	rod	0
+ab	short name	0
+ab	side gate sensor	0
+ab	srv app config toml	0.045454547
+ab	tallar	0
+ab	taller	0
+ab	v 2	0
+ab	v2	0
+ab	x1	0
+ab	x10	0
+ab	x2	0
+ab	склад	0
+ab	склады	0
+ab	かな	0
+ab	かなた	0
+ab	한글	0
+ab	한글날	0
+abc	/srv/app/config.toml	0.04347826
+abc	/srv/app/config.yaml	0.04347826
+abc	2	0
+abc	22	0
+abc	222	0
+abc	a a	0.2
+abc	aa	0.16666667
+abc	aaa	0.14285715
+abc	aaaa	0.14285715
+abc	abcd	0.5
+abc	abd	0.33333334
+abc	api	0.14285715
+abc	api v2	0.1
+abc	api v3	0.1
+abc	api-v2	0.1
+abc	apis	0.125
+abc	b	0
+abc	ba	0
+abc	config.toml	0
+abc	flow invoice	0
+abc	gate sensor	0
+abc	gateway payment	0
+abc	invoice	0
+abc	invoice flow	0
+abc	invoice flows	0
+abc	invoices flow	0
+abc	long name with five	0
+abc	long name with five words	0
+abc	long name with four words	0
+abc	main gate	0
+abc	main gate sensor	0
+abc	main gate sensors	0
+abc	nandu	0
+abc	node a internal	0.05263158
+abc	node-a.internal	0.05263158
+abc	node-b.internal	0
+abc	office printer	0
+abc	office printer one	0
+abc	office printer two	0
+abc	paiment gateway	0
+abc	payment gateway	0
+abc	payment gateways	0
+abc	payment gatewey	0
+abc	payments gateway	0
+abc	printer office one	0
+abc	read	0
+abc	red	0
+abc	reed	0
+abc	rod	0
+abc	short name	0
+abc	side gate sensor	0
+abc	srv app config toml	0.04347826
+abc	tallar	0
+abc	taller	0
+abc	v 2	0
+abc	v2	0
+abc	x1	0
+abc	x10	0
+abc	x2	0
+abc	склад	0
+abc	склады	0
+abc	かな	0
+abc	かなた	0
+abc	한글	0
+abc	한글날	0
+abcd	/srv/app/config.toml	0.041666668
+abcd	/srv/app/config.yaml	0.041666668
+abcd	2	0
+abcd	22	0
+abcd	222	0
+abcd	a a	0.16666667
+abcd	aa	0.14285715
+abcd	aaa	0.125
+abcd	aaaa	0.125
+abcd	abd	0.2857143
+abcd	api	0.125
+abcd	api v2	0.09090909
+abcd	api v3	0.09090909
+abcd	api-v2	0.09090909
+abcd	apis	0.11111111
+abcd	b	0
+abcd	ba	0
+abcd	config.toml	0
+abcd	flow invoice	0
+abcd	gate sensor	0
+abcd	gateway payment	0
+abcd	invoice	0
+abcd	invoice flow	0
+abcd	invoice flows	0
+abcd	invoices flow	0
+abcd	long name with five	0
+abcd	long name with five words	0
+abcd	long name with four words	0
+abcd	main gate	0
+abcd	main gate sensor	0
+abcd	main gate sensors	0
+abcd	nandu	0
+abcd	node a internal	0.05
+abcd	node-a.internal	0.05
+abcd	node-b.internal	0
+abcd	office printer	0
+abcd	office printer one	0
+abcd	office printer two	0
+abcd	paiment gateway	0
+abcd	payment gateway	0
+abcd	payment gateways	0
+abcd	payment gatewey	0
+abcd	payments gateway	0
+abcd	printer office one	0
+abcd	read	0
+abcd	red	0
+abcd	reed	0
+abcd	rod	0
+abcd	short name	0
+abcd	side gate sensor	0
+abcd	srv app config toml	0.041666668
+abcd	tallar	0
+abcd	taller	0
+abcd	v 2	0
+abcd	v2	0
+abcd	x1	0
+abcd	x10	0
+abcd	x2	0
+abcd	склад	0
+abcd	склады	0
+abcd	かな	0
+abcd	かなた	0
+abcd	한글	0
+abcd	한글날	0
+abd	/srv/app/config.toml	0.04347826
+abd	/srv/app/config.yaml	0.04347826
+abd	2	0
+abd	22	0
+abd	222	0
+abd	a a	0.2
+abd	aa	0.16666667
+abd	aaa	0.14285715
+abd	aaaa	0.14285715
+abd	api	0.14285715
+abd	api v2	0.1
+abd	api v3	0.1
+abd	api-v2	0.1
+abd	apis	0.125
+abd	b	0
+abd	ba	0
+abd	config.toml	0
+abd	flow invoice	0
+abd	gate sensor	0
+abd	gateway payment	0
+abd	invoice	0
+abd	invoice flow	0
+abd	invoice flows	0
+abd	invoices flow	0
+abd	long name with five	0
+abd	long name with five words	0
+abd	long name with four words	0
+abd	main gate	0
+abd	main gate sensor	0
+abd	main gate sensors	0
+abd	nandu	0
+abd	node a internal	0.05263158
+abd	node-a.internal	0.05263158
+abd	node-b.internal	0
+abd	office printer	0
+abd	office printer one	0
+abd	office printer two	0
+abd	paiment gateway	0
+abd	payment gateway	0
+abd	payment gateways	0
+abd	payment gatewey	0
+abd	payments gateway	0
+abd	printer office one	0
+abd	read	0
+abd	red	0
+abd	reed	0
+abd	rod	0
+abd	short name	0
+abd	side gate sensor	0
+abd	srv app config toml	0.04347826
+abd	tallar	0
+abd	taller	0
+abd	v 2	0
+abd	v2	0
+abd	x1	0
+abd	x10	0
+abd	x2	0
+abd	склад	0
+abd	склады	0
+abd	かな	0
+abd	かなた	0
+abd	한글	0
+abd	한글날	0
+api	/srv/app/config.toml	0.09090909
+api	/srv/app/config.yaml	0.09090909
+api	2	0
+api	22	0
+api	222	0
+api	a a	0.2
+api	aa	0.16666667
+api	aaa	0.14285715
+api	aaaa	0.14285715
+api	api v2	0.5714286
+api	api v3	0.5714286
+api	api-v2	0.5714286
+api	apis	0.5
+api	config.toml	0
+api	flow invoice	0
+api	gate sensor	0
+api	gateway payment	0
+api	invoice	0
+api	invoice flow	0
+api	invoice flows	0
+api	invoices flow	0
+api	long name with five	0
+api	long name with five words	0
+api	long name with four words	0
+api	main gate	0
+api	main gate sensor	0
+api	main gate sensors	0
+api	nandu	0
+api	node a internal	0.05263158
+api	node-a.internal	0.05263158
+api	node-b.internal	0
+api	office printer	0
+api	office printer one	0
+api	office printer two	0
+api	paiment gateway	0
+api	payment gateway	0
+api	payment gateways	0
+api	payment gatewey	0
+api	payments gateway	0
+api	printer office one	0
+api	read	0
+api	red	0
+api	reed	0
+api	rod	0
+api	short name	0
+api	side gate sensor	0
+api	srv app config toml	0.09090909
+api	tallar	0
+api	taller	0
+api	v 2	0
+api	v2	0
+api	склад	0
+api	склады	0
+api	かな	0
+api	かなた	0
+api	한글	0
+api	한글날	0
+api v2	/srv/app/config.toml	0.08
+api v2	/srv/app/config.yaml	0.08
+api v2	2	0
+api v2	22	0
+api v2	222	0
+api v2	a a	0.125
+api v2	aa	0.11111111
+api v2	aaa	0.1
+api v2	aaaa	0.1
+api v2	api v3	0.5555556
+api v2	api-v2	1
+api v2	config.toml	0
+api v2	flow invoice	0
+api v2	gate sensor	0
+api v2	gateway payment	0
+api v2	invoice	0
+api v2	invoice flow	0
+api v2	invoice flows	0
+api v2	invoices flow	0
+api v2	long name with five	0
+api v2	long name with five words	0
+api v2	long name with four words	0
+api v2	main gate	0
+api v2	main gate sensor	0
+api v2	main gate sensors	0
+api v2	nandu	0
+api v2	node a internal	0.045454547
+api v2	node-a.internal	0.045454547
+api v2	node-b.internal	0
+api v2	office printer	0
+api v2	office printer one	0
+api v2	office printer two	0
+api v2	paiment gateway	0
+api v2	payment gateway	0
+api v2	payment gateways	0
+api v2	payment gatewey	0
+api v2	payments gateway	0
+api v2	printer office one	0
+api v2	read	0
+api v2	red	0
+api v2	reed	0
+api v2	rod	0
+api v2	short name	0
+api v2	side gate sensor	0
+api v2	srv app config toml	0.08
+api v2	tallar	0
+api v2	taller	0
+api v2	v 2	0.1
+api v2	v2	0.42857143
+api v2	склад	0
+api v2	склады	0
+api v2	かな	0
+api v2	かなた	0
+api v2	한글	0
+api v2	한글날	0
+api v3	/srv/app/config.toml	0.08
+api v3	/srv/app/config.yaml	0.08
+api v3	2	0
+api v3	22	0
+api v3	222	0
+api v3	a a	0.125
+api v3	aa	0.11111111
+api v3	aaa	0.1
+api v3	aaaa	0.1
+api v3	config.toml	0
+api v3	flow invoice	0
+api v3	gate sensor	0
+api v3	gateway payment	0
+api v3	invoice	0
+api v3	invoice flow	0
+api v3	invoice flows	0
+api v3	invoices flow	0
+api v3	long name with five	0
+api v3	long name with five words	0
+api v3	long name with four words	0
+api v3	main gate	0
+api v3	main gate sensor	0
+api v3	main gate sensors	0
+api v3	nandu	0
+api v3	node a internal	0.045454547
+api v3	node-a.internal	0.045454547
+api v3	node-b.internal	0
+api v3	office printer	0
+api v3	office printer one	0
+api v3	office printer two	0
+api v3	paiment gateway	0
+api v3	payment gateway	0
+api v3	payment gateways	0
+api v3	payment gatewey	0
+api v3	payments gateway	0
+api v3	printer office one	0
+api v3	read	0
+api v3	red	0
+api v3	reed	0
+api v3	rod	0
+api v3	short name	0
+api v3	side gate sensor	0
+api v3	srv app config toml	0.08
+api v3	tallar	0
+api v3	taller	0
+api v3	v 2	0.1
+api v3	v2	0.11111111
+api v3	склад	0
+api v3	склады	0
+api v3	かな	0
+api v3	かなた	0
+api v3	한글	0
+api v3	한글날	0
+api-v2	/srv/app/config.toml	0.08
+api-v2	/srv/app/config.yaml	0.08
+api-v2	2	0
+api-v2	22	0
+api-v2	222	0
+api-v2	a a	0.125
+api-v2	aa	0.11111111
+api-v2	aaa	0.1
+api-v2	aaaa	0.1
+api-v2	api v3	0.5555556
+api-v2	config.toml	0
+api-v2	flow invoice	0
+api-v2	gate sensor	0
+api-v2	gateway payment	0
+api-v2	invoice	0
+api-v2	invoice flow	0
+api-v2	invoice flows	0
+api-v2	invoices flow	0
+api-v2	long name with five	0
+api-v2	long name with five words	0
+api-v2	long name with four words	0
+api-v2	main gate	0
+api-v2	main gate sensor	0
+api-v2	main gate sensors	0
+api-v2	nandu	0
+api-v2	node a internal	0.045454547
+api-v2	node-a.internal	0.045454547
+api-v2	node-b.internal	0
+api-v2	office printer	0
+api-v2	office printer one	0
+api-v2	office printer two	0
+api-v2	paiment gateway	0
+api-v2	payment gateway	0
+api-v2	payment gateways	0
+api-v2	payment gatewey	0
+api-v2	payments gateway	0
+api-v2	printer office one	0
+api-v2	read	0
+api-v2	red	0
+api-v2	reed	0
+api-v2	rod	0
+api-v2	short name	0
+api-v2	side gate sensor	0
+api-v2	srv app config toml	0.08
+api-v2	tallar	0
+api-v2	taller	0
+api-v2	v 2	0.1
+api-v2	v2	0.42857143
+api-v2	склад	0
+api-v2	склады	0
+api-v2	かな	0
+api-v2	かなた	0
+api-v2	한글	0
+api-v2	한글날	0
+apis	/srv/app/config.toml	0.08695652
+apis	/srv/app/config.yaml	0.08695652
+apis	2	0
+apis	22	0
+apis	222	0
+apis	a a	0.16666667
+apis	aa	0.14285715
+apis	aaa	0.125
+apis	aaaa	0.125
+apis	api v2	0.33333334
+apis	api v3	0.33333334
+apis	api-v2	0.33333334
+apis	config.toml	0
+apis	flow invoice	0
+apis	gate sensor	0
+apis	gateway payment	0
+apis	invoice	0
+apis	invoice flow	0
+apis	invoice flows	0
+apis	invoices flow	0
+apis	long name with five	0
+apis	long name with five words	0
+apis	long name with four words	0
+apis	main gate	0
+apis	main gate sensor	0
+apis	main gate sensors	0
+apis	nandu	0
+apis	node a internal	0.05
+apis	node-a.internal	0.05
+apis	node-b.internal	0
+apis	office printer	0
+apis	office printer one	0
+apis	office printer two	0
+apis	paiment gateway	0
+apis	payment gateway	0
+apis	payment gateways	0
+apis	payment gatewey	0
+apis	payments gateway	0
+apis	printer office one	0
+apis	read	0
+apis	red	0
+apis	reed	0
+apis	rod	0
+apis	short name	0
+apis	side gate sensor	0
+apis	srv app config toml	0.08695652
+apis	tallar	0
+apis	taller	0
+apis	v 2	0
+apis	v2	0
+apis	склад	0
+apis	склады	0
+apis	かな	0
+apis	かなた	0
+apis	한글	0
+apis	한글날	0
+b	/srv/app/config.toml	0
+b	/srv/app/config.yaml	0
+b	2	0
+b	22	0
+b	222	0
+b	a a	0
+b	aa	0
+b	aaa	0
+b	aaaa	0
+b	api	0
+b	api v2	0
+b	api v3	0
+b	api-v2	0
+b	apis	0
+b	ba	0.25
+b	config.toml	0
+b	flow invoice	0
+b	gate sensor	0
+b	gateway payment	0
+b	invoice	0
+b	invoice flow	0
+b	invoice flows	0
+b	invoices flow	0
+b	long name with five	0
+b	long name with five words	0
+b	long name with four words	0
+b	main gate	0
+b	main gate sensor	0
+b	main gate sensors	0
+b	nandu	0
+b	node a internal	0
+b	node-a.internal	0
+b	node-b.internal	0.125
+b	office printer	0
+b	office printer one	0
+b	office printer two	0
+b	paiment gateway	0
+b	payment gateway	0
+b	payment gateways	0
+b	payment gatewey	0
+b	payments gateway	0
+b	printer office one	0
+b	read	0
+b	red	0
+b	reed	0
+b	rod	0
+b	short name	0
+b	side gate sensor	0
+b	srv app config toml	0
+b	tallar	0
+b	taller	0
+b	v 2	0
+b	v2	0
+b	x1	0
+b	x10	0
+b	x2	0
+b	склад	0
+b	склады	0
+b	かな	0
+b	かなた	0
+b	한글	0
+b	한글날	0
+ba	/srv/app/config.toml	0
+ba	/srv/app/config.yaml	0
+ba	2	0
+ba	22	0
+ba	222	0
+ba	a a	0
+ba	aa	0
+ba	aaa	0
+ba	aaaa	0
+ba	api	0
+ba	api v2	0
+ba	api v3	0
+ba	api-v2	0
+ba	apis	0
+ba	config.toml	0
+ba	flow invoice	0
+ba	gate sensor	0
+ba	gateway payment	0
+ba	invoice	0
+ba	invoice flow	0
+ba	invoice flows	0
+ba	invoices flow	0
+ba	long name with five	0
+ba	long name with five words	0
+ba	long name with four words	0
+ba	main gate	0
+ba	main gate sensor	0
+ba	main gate sensors	0
+ba	nandu	0
+ba	node a internal	0
+ba	node-a.internal	0
+ba	node-b.internal	0.055555556
+ba	office printer	0
+ba	office printer one	0
+ba	office printer two	0
+ba	paiment gateway	0
+ba	payment gateway	0
+ba	payment gateways	0
+ba	payment gatewey	0
+ba	payments gateway	0
+ba	printer office one	0
+ba	read	0
+ba	red	0
+ba	reed	0
+ba	rod	0
+ba	short name	0
+ba	side gate sensor	0
+ba	srv app config toml	0
+ba	tallar	0
+ba	taller	0
+ba	v 2	0
+ba	v2	0
+ba	x1	0
+ba	x10	0
+ba	x2	0
+ba	склад	0
+ba	склады	0
+ba	かな	0
+ba	かなた	0
+ba	한글	0
+ba	한글날	0
+big kiln	/srv/app/config.toml	0.035714287
+big kiln	/srv/app/config.yaml	0.035714287
+big kiln	2	0
+big kiln	22	0
+big kiln	222	0
+big kiln	a	0
+big kiln	a a	0
+big kiln	aa	0
+big kiln	aaa	0
+big kiln	aaaa	0
+big kiln	ab	0
+big kiln	abc	0
+big kiln	abcd	0
+big kiln	abd	0
+big kiln	api	0
+big kiln	api v2	0
+big kiln	api v3	0
+big kiln	api-v2	0
+big kiln	apis	0
+big kiln	b	0.1
+big kiln	ba	0.09090909
+big kiln	biling server	0.0952381
+big kiln	billing	0.13333334
+big kiln	billing server	0.09090909
+big kiln	billing servers	0.08695652
+big kiln	billing service	0.08695652
+big kiln	config.toml	0.05
+big kiln	desk front	0
+big kiln	flow invoice	0
+big kiln	front desk	0
+big kiln	front desk printer	0
+big kiln	front-desk	0
+big kiln	frontdesk	0
+big kiln	gate sensor	0
+big kiln	gateway payment	0
+big kiln	invoice	0
+big kiln	invoice flow	0
+big kiln	invoice flows	0
+big kiln	invoices flow	0
+big kiln	kiln big	1
+big kiln	long name with five	0
+big kiln	long name with five words	0
+big kiln	long name with four words	0
+big kiln	main gate	0
+big kiln	main gate sensor	0
+big kiln	main gate sensors	0
+big kiln	nandu	0
+big kiln	nevo	0
+big kiln	node a internal	0
+big kiln	node-a.internal	0
+big kiln	node-b.internal	0.041666668
+big kiln	north warehouse	0
+big kiln	office printer	0
+big kiln	office printer one	0
+big kiln	office printer two	0
+big kiln	oven	0
+big kiln	ovens	0
+big kiln	owen	0
+big kiln	paiment gateway	0
+big kiln	payment gateway	0
+big kiln	payment gateways	0
+big kiln	payment gatewey	0
+big kiln	payments gateway	0
+big kiln	printer office one	0
+big kiln	read	0
+big kiln	red	0
+big kiln	reed	0
+big kiln	rod	0
+big kiln	server billing	0.09090909
+big kiln	short name	0
+big kiln	side gate sensor	0
+big kiln	south warehouse	0
+big kiln	srv app config toml	0.035714287
+big kiln	tallar	0
+big kiln	taller	0
+big kiln	the big kiln	0.6923077
+big kiln	v 2	0
+big kiln	v2	0
+big kiln	warehouse	0
+big kiln	warehouse north	0
+big kiln	x1	0
+big kiln	x10	0
+big kiln	x2	0
+big kiln	склад	0
+big kiln	склады	0
+big kiln	かな	0
+big kiln	かなた	0
+big kiln	한글	0
+big kiln	한글날	0
+biling server	/srv/app/config.toml	0.030303031
+biling server	/srv/app/config.yaml	0.030303031
+biling server	2	0
+biling server	22	0
+biling server	222	0
+biling server	a	0
+biling server	a a	0
+biling server	aa	0
+biling server	aaa	0
+biling server	aaaa	0
+biling server	ab	0
+biling server	abc	0
+biling server	abcd	0
+biling server	abd	0
+biling server	api	0
+biling server	api v2	0
+biling server	api v3	0
+biling server	api-v2	0
+biling server	apis	0
+biling server	b	0.06666667
+biling server	ba	0.0625
+biling server	billing	0.375
+biling server	billing service	0.5
+biling server	config.toml	0
+biling server	flow invoice	0
+biling server	gate sensor	0.083333336
+biling server	gateway payment	0
+biling server	invoice	0
+biling server	invoice flow	0
+biling server	invoice flows	0
+biling server	invoices flow	0
+biling server	long name with five	0.030303031
+biling server	long name with five words	0.02631579
+biling server	long name with four words	0.02631579
+biling server	main gate	0
+biling server	main gate sensor	0.06896552
+biling server	main gate sensors	0.06666667
+biling server	nandu	0
+biling server	node a internal	0
+biling server	node-a.internal	0
+biling server	node-b.internal	0.03448276
+biling server	north warehouse	0
+biling server	office printer	0.035714287
+biling server	office printer one	0.032258064
+biling server	office printer two	0.03125
+biling server	paiment gateway	0
+biling server	payment gateway	0
+biling server	payment gateways	0
+biling server	payment gatewey	0
+biling server	payments gateway	0
+biling server	printer office one	0.032258064
+biling server	read	0
+biling server	red	0
+biling server	reed	0
+biling server	rod	0
+biling server	server billing	0.8125
+biling server	short name	0.041666668
+biling server	side gate sensor	0.071428575
+biling server	south warehouse	0.03448276
+biling server	srv app config toml	0.030303031
+biling server	tallar	0
+biling server	taller	0.05
+biling server	v 2	0
+biling server	v2	0
+biling server	warehouse	0
+biling server	warehouse north	0
+biling server	x1	0
+biling server	x10	0
+biling server	x2	0
+biling server	склад	0
+biling server	склады	0
+biling server	かな	0
+biling server	かなた	0
+biling server	한글	0
+biling server	한글날	0
+billing	/srv/app/config.toml	0
+billing	/srv/app/config.yaml	0
+billing	2	0
+billing	22	0
+billing	222	0
+billing	a	0
+billing	a a	0
+billing	aa	0
+billing	aaa	0
+billing	aaaa	0
+billing	ab	0
+billing	abc	0
+billing	abcd	0
+billing	abd	0
+billing	api	0
+billing	api v2	0
+billing	api v3	0
+billing	api-v2	0
+billing	apis	0
+billing	b	0.11111111
+billing	ba	0.1
+billing	config.toml	0
+billing	flow invoice	0
+billing	gate sensor	0
+billing	gateway payment	0
+billing	invoice	0
+billing	invoice flow	0
+billing	invoice flows	0
+billing	invoices flow	0
+billing	long name with five	0.037037037
+billing	long name with five words	0.03125
+billing	long name with four words	0.03125
+billing	main gate	0
+billing	main gate sensor	0
+billing	main gate sensors	0
+billing	nandu	0
+billing	node a internal	0
+billing	node-a.internal	0
+billing	node-b.internal	0.04347826
+billing	north warehouse	0
+billing	office printer	0
+billing	office printer one	0
+billing	office printer two	0
+billing	paiment gateway	0
+billing	payment gateway	0
+billing	payment gateways	0
+billing	payment gatewey	0
+billing	payments gateway	0
+billing	printer office one	0
+billing	read	0
+billing	red	0
+billing	reed	0
+billing	rod	0
+billing	short name	0
+billing	side gate sensor	0
+billing	south warehouse	0
+billing	srv app config toml	0
+billing	tallar	0
+billing	taller	0
+billing	v 2	0
+billing	v2	0
+billing	warehouse	0
+billing	warehouse north	0
+billing	x1	0
+billing	x10	0
+billing	x2	0
+billing	склад	0
+billing	склады	0
+billing	かな	0
+billing	かなた	0
+billing	한글	0
+billing	한글날	0
+billing server	/srv/app/config.toml	0.029411765
+billing server	/srv/app/config.yaml	0.029411765
+billing server	2	0
+billing server	22	0
+billing server	222	0
+billing server	a	0
+billing server	a a	0
+billing server	aa	0
+billing server	aaa	0
+billing server	aaaa	0
+billing server	ab	0
+billing server	abc	0
+billing server	abcd	0
+billing server	abd	0
+billing server	api	0
+billing server	api v2	0
+billing server	api v3	0
+billing server	api-v2	0
+billing server	apis	0
+billing server	b	0.0625
+billing server	ba	0.05882353
+billing server	biling server	0.8125
+billing server	billing	0.53333336
+billing server	billing servers	0.8235294
+billing server	billing service	0.6315789
+billing server	config.toml	0
+billing server	flow invoice	0
+billing server	gate sensor	0.08
+billing server	gateway payment	0
+billing server	invoice	0
+billing server	invoice flow	0
+billing server	invoice flows	0
+billing server	invoices flow	0
+billing server	long name with five	0.029411765
+billing server	long name with five words	0.025641026
+billing server	long name with four words	0.025641026
+billing server	main gate	0
+billing server	main gate sensor	0.06666667
+billing server	main gate sensors	0.06451613
+billing server	nandu	0
+billing server	node a internal	0
+billing server	node-a.internal	0
+billing server	node-b.internal	0.033333335
+billing server	north warehouse	0
+billing server	office printer	0.03448276
+billing server	office printer one	0.03125
+billing server	office printer two	0.030303031
+billing server	paiment gateway	0
+billing server	payment gateway	0
+billing server	payment gateways	0
+billing server	payment gatewey	0
+billing server	payments gateway	0
+billing server	printer office one	0.03125
+billing server	read	0
+billing server	red	0
+billing server	reed	0
+billing server	rod	0
+billing server	server billing	1
+billing server	short name	0.04
+billing server	side gate sensor	0.06896552
+billing server	south warehouse	0.033333335
+billing server	srv app config toml	0.029411765
+billing server	tallar	0
+billing server	taller	0.04761905
+billing server	v 2	0
+billing server	v2	0
+billing server	warehouse	0
+billing server	warehouse north	0
+billing server	x1	0
+billing server	x10	0
+billing server	x2	0
+billing server	склад	0
+billing server	склады	0
+billing server	かな	0
+billing server	かなた	0
+billing server	한글	0
+billing server	한글날	0
+billing servers	/srv/app/config.toml	0.028571429
+billing servers	/srv/app/config.yaml	0.028571429
+billing servers	2	0
+billing servers	22	0
+billing servers	222	0
+billing servers	a	0
+billing servers	a a	0
+billing servers	aa	0
+billing servers	aaa	0
+billing servers	aaaa	0
+billing servers	ab	0
+billing servers	abc	0
+billing servers	abcd	0
+billing servers	abd	0
+billing servers	api	0
+billing servers	api v2	0
+billing servers	api v3	0
+billing servers	api-v2	0
+billing servers	apis	0
+billing servers	b	0.05882353
+billing servers	ba	0.055555556
+billing servers	biling server	0.6666667
+billing servers	billing	0.5
+billing servers	billing service	0.6
+billing servers	config.toml	0
+billing servers	flow invoice	0
+billing servers	gate sensor	0.07692308
+billing servers	gateway payment	0
+billing servers	invoice	0
+billing servers	invoice flow	0
+billing servers	invoice flows	0
+billing servers	invoices flow	0
+billing servers	long name with five	0.028571429
+billing servers	long name with five words	0.025
+billing servers	long name with four words	0.025
+billing servers	main gate	0
+billing servers	main gate sensor	0.06451613
+billing servers	main gate sensors	0.09677419
+billing servers	nandu	0
+billing servers	node a internal	0
+billing servers	node-a.internal	0
+billing servers	node-b.internal	0.032258064
+billing servers	north warehouse	0
+billing servers	office printer	0
+billing servers	office printer one	0
+billing servers	office printer two	0
+billing servers	paiment gateway	0
+billing servers	payment gateway	0
+billing servers	payment gateways	0
+billing servers	payment gatewey	0
+billing servers	payments gateway	0
+billing servers	printer office one	0
+billing servers	read	0
+billing servers	red	0
+billing servers	reed	0
+billing servers	rod	0
+billing servers	server billing	0.8235294
+billing servers	short name	0.03846154
+billing servers	side gate sensor	0.06666667
+billing servers	south warehouse	0.032258064
+billing servers	srv app config toml	0.028571429
+billing servers	tallar	0
+billing servers	taller	0
+billing servers	v 2	0
+billing servers	v2	0
+billing servers	warehouse	0
+billing servers	warehouse north	0
+billing servers	x1	0
+billing servers	x10	0
+billing servers	x2	0
+billing servers	склад	0
+billing servers	склады	0
+billing servers	かな	0
+billing servers	かなた	0
+billing servers	한글	0
+billing servers	한글날	0
+billing service	/srv/app/config.toml	0.028571429
+billing service	/srv/app/config.yaml	0.028571429
+billing service	2	0
+billing service	22	0
+billing service	222	0
+billing service	a	0
+billing service	a a	0
+billing service	aa	0
+billing service	aaa	0
+billing service	aaaa	0
+billing service	ab	0
+billing service	abc	0
+billing service	abcd	0
+billing service	abd	0
+billing service	api	0
+billing service	api v2	0
+billing service	api v3	0
+billing service	api-v2	0
+billing service	apis	0
+billing service	b	0.05882353
+billing service	ba	0.055555556
+billing service	billing	0.5
+billing service	config.toml	0
+billing service	flow invoice	0.074074075
+billing service	gate sensor	0.07692308
+billing service	gateway payment	0
+billing service	invoice	0.09090909
+billing service	invoice flow	0.074074075
+billing service	invoice flows	0.071428575
+billing service	invoices flow	0.03448276
+billing service	long name with five	0.028571429
+billing service	long name with five words	0.025
+billing service	long name with four words	0.025
+billing service	main gate	0
+billing service	main gate sensor	0.06451613
+billing service	main gate sensors	0.0625
+billing service	nandu	0
+billing service	node a internal	0
+billing service	node-a.internal	0
+billing service	node-b.internal	0.032258064
+billing service	north warehouse	0
+billing service	office printer	0.06896552
+billing service	office printer one	0.0625
+billing service	office printer two	0.060606062
+billing service	paiment gateway	0
+billing service	payment gateway	0
+billing service	payment gateways	0
+billing service	payment gatewey	0
+billing service	payments gateway	0
+billing service	printer office one	0.0625
+billing service	read	0
+billing service	red	0
+billing service	reed	0
+billing service	rod	0
+billing service	server billing	0.6315789
+billing service	short name	0.03846154
+billing service	side gate sensor	0.06666667
+billing service	south warehouse	0.032258064
+billing service	srv app config toml	0.028571429
+billing service	tallar	0
+billing service	taller	0
+billing service	v 2	0
+billing service	v2	0
+billing service	warehouse	0
+billing service	warehouse north	0
+billing service	x1	0
+billing service	x10	0
+billing service	x2	0
+billing service	склад	0
+billing service	склады	0
+billing service	かな	0
+billing service	かなた	0
+billing service	한글	0
+billing service	한글날	0
+config.toml	2	0
+config.toml	22	0
+config.toml	222	0
+config.toml	a a	0
+config.toml	aa	0
+config.toml	aaa	0
+config.toml	aaaa	0
+config.toml	gateway payment	0
+config.toml	long name with five	0
+config.toml	long name with five words	0
+config.toml	long name with four words	0
+config.toml	nandu	0
+config.toml	node a internal	0
+config.toml	node-a.internal	0
+config.toml	node-b.internal	0
+config.toml	paiment gateway	0
+config.toml	payment gateway	0
+config.toml	payment gateways	0
+config.toml	payment gatewey	0
+config.toml	payments gateway	0
+config.toml	short name	0
+config.toml	tallar	0.055555556
+config.toml	taller	0.055555556
+config.toml	v 2	0
+config.toml	v2	0
+config.toml	склад	0
+config.toml	склады	0
+config.toml	かな	0
+config.toml	かなた	0
+config.toml	한글	0
+config.toml	한글날	0
+desk front	/srv/app/config.toml	0
+desk front	/srv/app/config.yaml	0
+desk front	2	0
+desk front	22	0
+desk front	222	0
+desk front	a	0
+desk front	a a	0
+desk front	aa	0
+desk front	aaa	0
+desk front	aaaa	0
+desk front	ab	0
+desk front	abc	0
+desk front	abcd	0
+desk front	abd	0
+desk front	api	0
+desk front	api v2	0
+desk front	api v3	0
+desk front	api-v2	0
+desk front	apis	0
+desk front	b	0
+desk front	ba	0
+desk front	biling server	0
+desk front	billing	0
+desk front	billing server	0
+desk front	billing servers	0
+desk front	billing service	0
+desk front	config.toml	0
+desk front	flow invoice	0.04347826
+desk front	gate sensor	0
+desk front	gateway payment	0.03846154
+desk front	invoice	0
+desk front	invoice flow	0.04347826
+desk front	invoice flows	0.041666668
+desk front	invoices flow	0.041666668
+desk front	long name with five	0.033333335
+desk front	long name with five words	0.028571429
+desk front	long name with four words	0.028571429
+desk front	main gate	0
+desk front	main gate sensor	0
+desk front	main gate sensors	0
+desk front	nandu	0
+desk front	node a internal	0
+desk front	node-a.internal	0
+desk front	node-b.internal	0
+desk front	north warehouse	0
+desk front	office printer	0
+desk front	office printer one	0
+desk front	office printer two	0
+desk front	paiment gateway	0.03846154
+desk front	payment gateway	0.03846154
+desk front	payment gateways	0.037037037
+desk front	payment gatewey	0.03846154
+desk front	payments gateway	0
+desk front	printer office one	0
+desk front	read	0
+desk front	red	0
+desk front	reed	0
+desk front	rod	0
+desk front	server billing	0
+desk front	short name	0
+desk front	side gate sensor	0
+desk front	south warehouse	0
+desk front	srv app config toml	0
+desk front	tallar	0
+desk front	taller	0
+desk front	v 2	0
+desk front	v2	0
+desk front	warehouse	0
+desk front	warehouse north	0
+desk front	x1	0
+desk front	x10	0
+desk front	x2	0
+desk front	склад	0
+desk front	склады	0
+desk front	かな	0
+desk front	かなた	0
+desk front	한글	0
+desk front	한글날	0
+flow invoice	/srv/app/config.toml	0
+flow invoice	/srv/app/config.yaml	0
+flow invoice	2	0
+flow invoice	22	0
+flow invoice	222	0
+flow invoice	a a	0
+flow invoice	aa	0
+flow invoice	aaa	0
+flow invoice	aaaa	0
+flow invoice	config.toml	0
+flow invoice	gateway payment	0
+flow invoice	invoice	0.61538464
+flow invoice	long name with five	0.03125
+flow invoice	long name with five words	0.027027028
+flow invoice	long name with four words	0.027027028
+flow invoice	nandu	0
+flow invoice	node a internal	0.074074075
+flow invoice	node-a.internal	0.074074075
+flow invoice	node-b.internal	0.074074075
+flow invoice	office printer	0.07692308
+flow invoice	office printer one	0.06896552
+flow invoice	office printer two	0.06666667
+flow invoice	paiment gateway	0
+flow invoice	payment gateway	0
+flow invoice	payment gateways	0
+flow invoice	payment gatewey	0
+flow invoice	payments gateway	0
+flow invoice	printer office one	0.06896552
+flow invoice	read	0
+flow invoice	red	0
+flow invoice	reed	0
+flow invoice	rod	0
+flow invoice	short name	0
+flow invoice	srv app config toml	0
+flow invoice	tallar	0
+flow invoice	taller	0
+flow invoice	v 2	0
+flow invoice	v2	0
+flow invoice	склад	0
+flow invoice	склады	0
+flow invoice	かな	0
+flow invoice	かなた	0
+flow invoice	한글	0
+flow invoice	한글날	0
+front desk	/srv/app/config.toml	0
+front desk	/srv/app/config.yaml	0
+front desk	2	0
+front desk	22	0
+front desk	222	0
+front desk	a	0
+front desk	a a	0
+front desk	aa	0
+front desk	aaa	0
+front desk	aaaa	0
+front desk	ab	0
+front desk	abc	0
+front desk	abcd	0
+front desk	abd	0
+front desk	api	0
+front desk	api v2	0
+front desk	api v3	0
+front desk	api-v2	0
+front desk	apis	0
+front desk	b	0
+front desk	ba	0
+front desk	biling server	0
+front desk	billing	0
+front desk	billing server	0
+front desk	billing servers	0
+front desk	billing service	0
+front desk	config.toml	0
+front desk	desk front	1
+front desk	flow invoice	0.04347826
+front desk	front desk printer	0.57894737
+front desk	front-desk	1
+front desk	frontdesk	0.61538464
+front desk	gate sensor	0
+front desk	gateway payment	0.03846154
+front desk	invoice	0
+front desk	invoice flow	0.04347826
+front desk	invoice flows	0.041666668
+front desk	invoices flow	0.041666668
+front desk	long name with five	0.033333335
+front desk	long name with five words	0.028571429
+front desk	long name with four words	0.028571429
+front desk	main gate	0
+front desk	main gate sensor	0
+front desk	main gate sensors	0
+front desk	nandu	0
+front desk	node a internal	0
+front desk	node-a.internal	0
+front desk	node-b.internal	0
+front desk	north warehouse	0
+front desk	office printer	0
+front desk	office printer one	0
+front desk	office printer two	0
+front desk	paiment gateway	0.03846154
+front desk	payment gateway	0.03846154
+front desk	payment gateways	0.037037037
+front desk	payment gatewey	0.03846154
+front desk	payments gateway	0
+front desk	printer office one	0
+front desk	read	0
+front desk	red	0
+front desk	reed	0
+front desk	rod	0
+front desk	server billing	0
+front desk	short name	0
+front desk	side gate sensor	0
+front desk	south warehouse	0
+front desk	srv app config toml	0
+front desk	tallar	0
+front desk	taller	0
+front desk	v 2	0
+front desk	v2	0
+front desk	warehouse	0
+front desk	warehouse north	0
+front desk	x1	0
+front desk	x10	0
+front desk	x2	0
+front desk	склад	0
+front desk	склады	0
+front desk	かな	0
+front desk	かなた	0
+front desk	한글	0
+front desk	한글날	0
+front desk printer	/srv/app/config.toml	0
+front desk printer	/srv/app/config.yaml	0
+front desk printer	2	0
+front desk printer	22	0
+front desk printer	222	0
+front desk printer	a	0
+front desk printer	a a	0
+front desk printer	aa	0
+front desk printer	aaa	0
+front desk printer	aaaa	0
+front desk printer	ab	0
+front desk printer	abc	0
+front desk printer	abcd	0
+front desk printer	abd	0
+front desk printer	api	0
+front desk printer	api v2	0
+front desk printer	api v3	0
+front desk printer	api-v2	0
+front desk printer	apis	0
+front desk printer	b	0
+front desk printer	ba	0
+front desk printer	biling server	0.03125
+front desk printer	billing	0
+front desk printer	billing server	0.030303031
+front desk printer	billing servers	0
+front desk printer	billing service	0
+front desk printer	config.toml	0
+front desk printer	desk front	0.57894737
+front desk printer	flow invoice	0.032258064
+front desk printer	gate sensor	0
+front desk printer	gateway payment	0.060606062
+front desk printer	invoice	0
+front desk printer	invoice flow	0.032258064
+front desk printer	invoice flows	0.03125
+front desk printer	invoices flow	0.03125
+front desk printer	long name with five	0.02631579
+front desk printer	long name with five words	0.023255814
+front desk printer	long name with four words	0.023255814
+front desk printer	main gate	0
+front desk printer	main gate sensor	0
+front desk printer	main gate sensors	0
+front desk printer	nandu	0
+front desk printer	node a internal	0.09375
+front desk printer	node-a.internal	0.09375
+front desk printer	node-b.internal	0.09375
+front desk printer	north warehouse	0
+front desk printer	office printer	0.30769232
+front desk printer	office printer one	0.27586207
+front desk printer	office printer two	0.26666668
+front desk printer	paiment gateway	0.060606062
+front desk printer	payment gateway	0.060606062
+front desk printer	payment gateways	0.05882353
+front desk printer	payment gatewey	0.060606062
+front desk printer	payments gateway	0.028571429
+front desk printer	printer office one	0.27586207
+front desk printer	read	0
+front desk printer	red	0
+front desk printer	reed	0
+front desk printer	rod	0
+front desk printer	server billing	0.030303031
+front desk printer	short name	0
+front desk printer	side gate sensor	0
+front desk printer	south warehouse	0
+front desk printer	srv app config toml	0
+front desk printer	tallar	0
+front desk printer	taller	0.04
+front desk printer	v 2	0
+front desk printer	v2	0
+front desk printer	warehouse	0
+front desk printer	warehouse north	0
+front desk printer	x1	0
+front desk printer	x10	0
+front desk printer	x2	0
+front desk printer	склад	0
+front desk printer	склады	0
+front desk printer	かな	0
+front desk printer	かなた	0
+front desk printer	한글	0
+front desk printer	한글날	0
+front-desk	/srv/app/config.toml	0
+front-desk	/srv/app/config.yaml	0
+front-desk	2	0
+front-desk	22	0
+front-desk	222	0
+front-desk	a	0
+front-desk	a a	0
+front-desk	aa	0
+front-desk	aaa	0
+front-desk	aaaa	0
+front-desk	ab	0
+front-desk	abc	0
+front-desk	abcd	0
+front-desk	abd	0
+front-desk	api	0
+front-desk	api v2	0
+front-desk	api v3	0
+front-desk	api-v2	0
+front-desk	apis	0
+front-desk	b	0
+front-desk	ba	0
+front-desk	biling server	0
+front-desk	billing	0
+front-desk	billing server	0
+front-desk	billing servers	0
+front-desk	billing service	0
+front-desk	config.toml	0
+front-desk	desk front	1
+front-desk	flow invoice	0.04347826
+front-desk	front desk printer	0.57894737
+front-desk	frontdesk	0.61538464
+front-desk	gate sensor	0
+front-desk	gateway payment	0.03846154
+front-desk	invoice	0
+front-desk	invoice flow	0.04347826
+front-desk	invoice flows	0.041666668
+front-desk	invoices flow	0.041666668
+front-desk	long name with five	0.033333335
+front-desk	long name with five words	0.028571429
+front-desk	long name with four words	0.028571429
+front-desk	main gate	0
+front-desk	main gate sensor	0
+front-desk	main gate sensors	0
+front-desk	nandu	0
+front-desk	node a internal	0
+front-desk	node-a.internal	0
+front-desk	node-b.internal	0
+front-desk	north warehouse	0
+front-desk	office printer	0
+front-desk	office printer one	0
+front-desk	office printer two	0
+front-desk	paiment gateway	0.03846154
+front-desk	payment gateway	0.03846154
+front-desk	payment gateways	0.037037037
+front-desk	payment gatewey	0.03846154
+front-desk	payments gateway	0
+front-desk	printer office one	0
+front-desk	read	0
+front-desk	red	0
+front-desk	reed	0
+front-desk	rod	0
+front-desk	server billing	0
+front-desk	short name	0
+front-desk	side gate sensor	0
+front-desk	south warehouse	0
+front-desk	srv app config toml	0
+front-desk	tallar	0
+front-desk	taller	0
+front-desk	v 2	0
+front-desk	v2	0
+front-desk	warehouse	0
+front-desk	warehouse north	0
+front-desk	x1	0
+front-desk	x10	0
+front-desk	x2	0
+front-desk	склад	0
+front-desk	склады	0
+front-desk	かな	0
+front-desk	かなた	0
+front-desk	한글	0
+front-desk	한글날	0
+frontdesk	/srv/app/config.toml	0
+frontdesk	/srv/app/config.yaml	0
+frontdesk	2	0
+frontdesk	22	0
+frontdesk	222	0
+frontdesk	a	0
+frontdesk	a a	0
+frontdesk	aa	0
+frontdesk	aaa	0
+frontdesk	aaaa	0
+frontdesk	ab	0
+frontdesk	abc	0
+frontdesk	abcd	0
+frontdesk	abd	0
+frontdesk	api	0
+frontdesk	api v2	0
+frontdesk	api v3	0
+frontdesk	api-v2	0
+frontdesk	apis	0
+frontdesk	b	0
+frontdesk	ba	0
+frontdesk	biling server	0
+frontdesk	billing	0
+frontdesk	billing server	0
+frontdesk	billing servers	0
+frontdesk	billing service	0
+frontdesk	config.toml	0
+frontdesk	desk front	0.61538464
+frontdesk	flow invoice	0.045454547
+frontdesk	front desk printer	0.3809524
+frontdesk	gate sensor	0
+frontdesk	gateway payment	0
+frontdesk	invoice	0
+frontdesk	invoice flow	0.045454547
+frontdesk	invoice flows	0.04347826
+frontdesk	invoices flow	0.04347826
+frontdesk	long name with five	0.03448276
+frontdesk	long name with five words	0.029411765
+frontdesk	long name with four words	0.029411765
+frontdesk	main gate	0
+frontdesk	main gate sensor	0
+frontdesk	main gate sensors	0
+frontdesk	nandu	0
+frontdesk	node a internal	0
+frontdesk	node-a.internal	0
+frontdesk	node-b.internal	0
+frontdesk	north warehouse	0
+frontdesk	office printer	0
+frontdesk	office printer one	0
+frontdesk	office printer two	0
+frontdesk	paiment gateway	0
+frontdesk	payment gateway	0
+frontdesk	payment gateways	0
+frontdesk	payment gatewey	0
+frontdesk	payments gateway	0
+frontdesk	printer office one	0
+frontdesk	read	0
+frontdesk	red	0
+frontdesk	reed	0
+frontdesk	rod	0
+frontdesk	server billing	0
+frontdesk	short name	0
+frontdesk	side gate sensor	0
+frontdesk	south warehouse	0
+frontdesk	srv app config toml	0
+frontdesk	tallar	0
+frontdesk	taller	0
+frontdesk	v 2	0
+frontdesk	v2	0
+frontdesk	warehouse	0
+frontdesk	warehouse north	0
+frontdesk	x1	0
+frontdesk	x10	0
+frontdesk	x2	0
+frontdesk	склад	0
+frontdesk	склады	0
+frontdesk	かな	0
+frontdesk	かなた	0
+frontdesk	한글	0
+frontdesk	한글날	0
+gate sensor	/srv/app/config.toml	0.032258064
+gate sensor	/srv/app/config.yaml	0.032258064
+gate sensor	2	0
+gate sensor	22	0
+gate sensor	222	0
+gate sensor	a a	0
+gate sensor	aa	0
+gate sensor	aaa	0
+gate sensor	aaaa	0
+gate sensor	config.toml	0
+gate sensor	flow invoice	0
+gate sensor	gateway payment	0.16666667
+gate sensor	invoice	0
+gate sensor	invoice flow	0
+gate sensor	invoice flows	0
+gate sensor	invoices flow	0
+gate sensor	long name with five	0
+gate sensor	long name with five words	0
+gate sensor	long name with four words	0
+gate sensor	nandu	0
+gate sensor	node a internal	0
+gate sensor	node-a.internal	0
+gate sensor	node-b.internal	0
+gate sensor	office printer	0
+gate sensor	office printer one	0
+gate sensor	office printer two	0
+gate sensor	paiment gateway	0.16666667
+gate sensor	payment gateway	0.16666667
+gate sensor	payment gateways	0.16
+gate sensor	payment gatewey	0.16666667
+gate sensor	payments gateway	0.16
+gate sensor	printer office one	0
+gate sensor	read	0
+gate sensor	red	0
+gate sensor	reed	0
+gate sensor	rod	0
+gate sensor	short name	0.045454547
+gate sensor	side gate sensor	0.75
+gate sensor	srv app config toml	0.032258064
+gate sensor	tallar	0
+gate sensor	taller	0
+gate sensor	v 2	0
+gate sensor	v2	0
+gate sensor	склад	0
+gate sensor	склады	0
+gate sensor	かな	0
+gate sensor	かなた	0
+gate sensor	한글	0
+gate sensor	한글날	0
+gateway payment	a a	0
+gateway payment	aa	0
+gateway payment	aaa	0
+gateway payment	aaaa	0
+gateway payment	long name with five	0
+gateway payment	long name with five words	0
+gateway payment	long name with four words	0
+gateway payment	paiment gateway	0.68421054
+gateway payment	short name	0
+invoice	/srv/app/config.toml	0
+invoice	/srv/app/config.yaml	0
+invoice	2	0
+invoice	22	0
+invoice	222	0
+invoice	a a	0
+invoice	aa	0
+invoice	aaa	0
+invoice	aaaa	0
+invoice	config.toml	0
+invoice	gateway payment	0
+invoice	long name with five	0
+invoice	long name with five words	0
+invoice	long name with four words	0
+invoice	nandu	0
+invoice	node a internal	0.09090909
+invoice	node-a.internal	0.09090909
+invoice	node-b.internal	0.09090909
+invoice	office printer	0.0952381
+invoice	office printer one	0.083333336
+invoice	office printer two	0.08
+invoice	paiment gateway	0
+invoice	payment gateway	0
+invoice	payment gateways	0
+invoice	payment gatewey	0
+invoice	payments gateway	0
+invoice	printer office one	0.083333336
+invoice	read	0
+invoice	red	0
+invoice	reed	0
+invoice	rod	0
+invoice	short name	0
+invoice	srv app config toml	0
+invoice	tallar	0
+invoice	taller	0
+invoice	v 2	0
+invoice	v2	0
+invoice	склад	0
+invoice	склады	0
+invoice	かな	0
+invoice	かなた	0
+invoice	한글	0
+invoice	한글날	0
+invoice flow	/srv/app/config.toml	0
+invoice flow	/srv/app/config.yaml	0
+invoice flow	2	0
+invoice flow	22	0
+invoice flow	222	0
+invoice flow	a a	0
+invoice flow	aa	0
+invoice flow	aaa	0
+invoice flow	aaaa	0
+invoice flow	config.toml	0
+invoice flow	flow invoice	1
+invoice flow	gateway payment	0
+invoice flow	invoice	0.61538464
+invoice flow	invoice flows	0.8
+invoice flow	invoices flow	0.8
+invoice flow	long name with five	0.03125
+invoice flow	long name with five words	0.027027028
+invoice flow	long name with four words	0.027027028
+invoice flow	nandu	0
+invoice flow	node a internal	0.074074075
+invoice flow	node-a.internal	0.074074075
+invoice flow	node-b.internal	0.074074075
+invoice flow	office printer	0.07692308
+invoice flow	office printer one	0.06896552
+invoice flow	office printer two	0.06666667
+invoice flow	paiment gateway	0
+invoice flow	payment gateway	0
+invoice flow	payment gateways	0
+invoice flow	payment gatewey	0
+invoice flow	payments gateway	0
+invoice flow	printer office one	0.06896552
+invoice flow	read	0
+invoice flow	red	0
+invoice flow	reed	0
+invoice flow	rod	0
+invoice flow	short name	0
+invoice flow	srv app config toml	0
+invoice flow	tallar	0
+invoice flow	taller	0
+invoice flow	v 2	0
+invoice flow	v2	0
+invoice flow	склад	0
+invoice flow	склады	0
+invoice flow	かな	0
+invoice flow	かなた	0
+invoice flow	한글	0
+invoice flow	한글날	0
+invoice flows	/srv/app/config.toml	0
+invoice flows	/srv/app/config.yaml	0
+invoice flows	2	0
+invoice flows	22	0
+invoice flows	222	0
+invoice flows	a a	0
+invoice flows	aa	0
+invoice flows	aaa	0
+invoice flows	aaaa	0
+invoice flows	config.toml	0
+invoice flows	flow invoice	0.8
+invoice flows	gateway payment	0
+invoice flows	invoice	0.5714286
+invoice flows	long name with five	0.030303031
+invoice flows	long name with five words	0.02631579
+invoice flows	long name with four words	0.02631579
+invoice flows	nandu	0
+invoice flows	node a internal	0.071428575
+invoice flows	node-a.internal	0.071428575
+invoice flows	node-b.internal	0.071428575
+invoice flows	office printer	0.074074075
+invoice flows	office printer one	0.06666667
+invoice flows	office printer two	0.06451613
+invoice flows	paiment gateway	0
+invoice flows	payment gateway	0
+invoice flows	payment gateways	0
+invoice flows	payment gatewey	0
+invoice flows	payments gateway	0
+invoice flows	printer office one	0.06666667
+invoice flows	read	0
+invoice flows	red	0
+invoice flows	reed	0
+invoice flows	rod	0
+invoice flows	short name	0
+invoice flows	srv app config toml	0
+invoice flows	tallar	0
+invoice flows	taller	0
+invoice flows	v 2	0
+invoice flows	v2	0
+invoice flows	склад	0
+invoice flows	склады	0
+invoice flows	かな	0
+invoice flows	かなた	0
+invoice flows	한글	0
+invoice flows	한글날	0
+invoices flow	/srv/app/config.toml	0
+invoices flow	/srv/app/config.yaml	0
+invoices flow	2	0
+invoices flow	22	0
+invoices flow	222	0
+invoices flow	a a	0
+invoices flow	aa	0
+invoices flow	aaa	0
+invoices flow	aaaa	0
+invoices flow	config.toml	0
+invoices flow	flow invoice	0.8
+invoices flow	gateway payment	0
+invoices flow	invoice	0.46666667
+invoices flow	invoice flows	0.64705884
+invoices flow	long name with five	0.030303031
+invoices flow	long name with five words	0.02631579
+invoices flow	long name with four words	0.02631579
+invoices flow	nandu	0
+invoices flow	node a internal	0.071428575
+invoices flow	node-a.internal	0.071428575
+invoices flow	node-b.internal	0.071428575
+invoices flow	office printer	0.035714287
+invoices flow	office printer one	0.032258064
+invoices flow	office printer two	0.03125
+invoices flow	paiment gateway	0
+invoices flow	payment gateway	0
+invoices flow	payment gateways	0
+invoices flow	payment gatewey	0
+invoices flow	payments gateway	0
+invoices flow	printer office one	0.032258064
+invoices flow	read	0
+invoices flow	red	0
+invoices flow	reed	0
+invoices flow	rod	0
+invoices flow	short name	0
+invoices flow	srv app config toml	0
+invoices flow	tallar	0
+invoices flow	taller	0
+invoices flow	v 2	0
+invoices flow	v2	0
+invoices flow	склад	0
+invoices flow	склады	0
+invoices flow	かな	0
+invoices flow	かなた	0
+invoices flow	한글	0
+invoices flow	한글날	0
+kiln	/srv/app/config.toml	0
+kiln	/srv/app/config.yaml	0
+kiln	2	0
+kiln	22	0
+kiln	222	0
+kiln	a	0
+kiln	a a	0
+kiln	aa	0
+kiln	aaa	0
+kiln	aaaa	0
+kiln	ab	0
+kiln	abc	0
+kiln	abcd	0
+kiln	abd	0
+kiln	api	0
+kiln	api v2	0
+kiln	api v3	0
+kiln	api-v2	0
+kiln	apis	0
+kiln	b	0
+kiln	ba	0
+kiln	big kiln	0.5555556
+kiln	biling server	0
+kiln	billing	0
+kiln	billing server	0
+kiln	billing servers	0
+kiln	billing service	0
+kiln	config.toml	0
+kiln	desk front	0
+kiln	flow invoice	0
+kiln	front desk	0
+kiln	front desk printer	0
+kiln	front-desk	0
+kiln	frontdesk	0
+kiln	gate sensor	0
+kiln	gateway payment	0
+kiln	invoice	0
+kiln	invoice flow	0
+kiln	invoice flows	0
+kiln	invoices flow	0
+kiln	kiln 2	0.71428573
+kiln	kiln big	0.5555556
+kiln	kiln-2	0.71428573
+kiln	kiln.2	0.71428573
+kiln	kiln/2	0.71428573
+kiln	kiln_2	0.71428573
+kiln	kilns	0.5714286
+kiln	long name with five	0
+kiln	long name with five words	0
+kiln	long name with four words	0
+kiln	main gate	0
+kiln	main gate sensor	0
+kiln	main gate sensors	0
+kiln	nandu	0
+kiln	nevo	0
+kiln	node a internal	0
+kiln	node-a.internal	0
+kiln	node-b.internal	0
+kiln	north warehouse	0
+kiln	office printer	0
+kiln	office printer one	0
+kiln	office printer two	0
+kiln	oven	0
+kiln	ovens	0
+kiln	owen	0
+kiln	paiment gateway	0
+kiln	payment gateway	0
+kiln	payment gateways	0
+kiln	payment gatewey	0
+kiln	payments gateway	0
+kiln	printer office one	0
+kiln	read	0
+kiln	red	0
+kiln	reed	0
+kiln	rod	0
+kiln	server billing	0
+kiln	short name	0
+kiln	side gate sensor	0
+kiln	south warehouse	0
+kiln	srv app config toml	0
+kiln	tallar	0
+kiln	taller	0
+kiln	the big kiln	0.3846154
+kiln	v 2	0
+kiln	v2	0
+kiln	warehouse	0
+kiln	warehouse north	0
+kiln	x1	0
+kiln	x10	0
+kiln	x2	0
+kiln	склад	0
+kiln	склады	0
+kiln	かな	0
+kiln	かなた	0
+kiln	한글	0
+kiln	한글날	0
+kiln 2	/srv/app/config.toml	0
+kiln 2	/srv/app/config.yaml	0
+kiln 2	2	0.2857143
+kiln 2	22	0.11111111
+kiln 2	222	0.1
+kiln 2	a	0
+kiln 2	a a	0
+kiln 2	aa	0
+kiln 2	aaa	0
+kiln 2	aaaa	0
+kiln 2	ab	0
+kiln 2	abc	0
+kiln 2	abcd	0
+kiln 2	abd	0
+kiln 2	api	0
+kiln 2	api v2	0
+kiln 2	api v3	0
+kiln 2	api-v2	0
+kiln 2	apis	0
+kiln 2	b	0
+kiln 2	ba	0
+kiln 2	big kiln	0.45454547
+kiln 2	biling server	0
+kiln 2	billing	0
+kiln 2	billing server	0
+kiln 2	billing servers	0
+kiln 2	billing service	0
+kiln 2	config.toml	0
+kiln 2	desk front	0
+kiln 2	flow invoice	0
+kiln 2	front desk	0
+kiln 2	front desk printer	0
+kiln 2	front-desk	0
+kiln 2	frontdesk	0
+kiln 2	gate sensor	0
+kiln 2	gateway payment	0
+kiln 2	invoice	0
+kiln 2	invoice flow	0
+kiln 2	invoice flows	0
+kiln 2	invoices flow	0
+kiln 2	kiln big	0.45454547
+kiln 2	kiln-2	1
+kiln 2	kiln.2	1
+kiln 2	kiln/2	1
+kiln 2	kiln_2	1
+kiln 2	long name with five	0
+kiln 2	long name with five words	0
+kiln 2	long name with four words	0
+kiln 2	main gate	0
+kiln 2	main gate sensor	0
+kiln 2	main gate sensors	0
+kiln 2	nandu	0
+kiln 2	nevo	0
+kiln 2	node a internal	0
+kiln 2	node-a.internal	0
+kiln 2	node-b.internal	0
+kiln 2	north warehouse	0
+kiln 2	office printer	0
+kiln 2	office printer one	0
+kiln 2	office printer two	0
+kiln 2	oven	0
+kiln 2	ovens	0
+kiln 2	owen	0
+kiln 2	paiment gateway	0
+kiln 2	payment gateway	0
+kiln 2	payment gateways	0
+kiln 2	payment gatewey	0
+kiln 2	payments gateway	0
+kiln 2	printer office one	0
+kiln 2	read	0
+kiln 2	red	0
+kiln 2	reed	0
+kiln 2	rod	0
+kiln 2	server billing	0
+kiln 2	short name	0
+kiln 2	side gate sensor	0
+kiln 2	south warehouse	0
+kiln 2	srv app config toml	0
+kiln 2	tallar	0
+kiln 2	taller	0
+kiln 2	the big kiln	0.33333334
+kiln 2	v 2	0.22222222
+kiln 2	v2	0
+kiln 2	warehouse	0
+kiln 2	warehouse north	0
+kiln 2	x1	0
+kiln 2	x10	0
+kiln 2	x2	0
+kiln 2	склад	0
+kiln 2	склады	0
+kiln 2	かな	0
+kiln 2	かなた	0
+kiln 2	한글	0
+kiln 2	한글날	0
+kiln big	/srv/app/config.toml	0.035714287
+kiln big	/srv/app/config.yaml	0.035714287
+kiln big	2	0
+kiln big	22	0
+kiln big	222	0
+kiln big	a	0
+kiln big	a a	0
+kiln big	aa	0
+kiln big	aaa	0
+kiln big	aaaa	0
+kiln big	ab	0
+kiln big	abc	0
+kiln big	abcd	0
+kiln big	abd	0
+kiln big	api	0
+kiln big	api v2	0
+kiln big	api v3	0
+kiln big	api-v2	0
+kiln big	apis	0
+kiln big	b	0.1
+kiln big	ba	0.09090909
+kiln big	biling server	0.0952381
+kiln big	billing	0.13333334
+kiln big	billing server	0.09090909
+kiln big	billing servers	0.08695652
+kiln big	billing service	0.08695652
+kiln big	config.toml	0.05
+kiln big	desk front	0
+kiln big	flow invoice	0
+kiln big	front desk	0
+kiln big	front desk printer	0
+kiln big	front-desk	0
+kiln big	frontdesk	0
+kiln big	gate sensor	0
+kiln big	gateway payment	0
+kiln big	invoice	0
+kiln big	invoice flow	0
+kiln big	invoice flows	0
+kiln big	invoices flow	0
+kiln big	long name with five	0
+kiln big	long name with five words	0
+kiln big	long name with four words	0
+kiln big	main gate	0
+kiln big	main gate sensor	0
+kiln big	main gate sensors	0
+kiln big	nandu	0
+kiln big	nevo	0
+kiln big	node a internal	0
+kiln big	node-a.internal	0
+kiln big	node-b.internal	0.041666668
+kiln big	north warehouse	0
+kiln big	office printer	0
+kiln big	office printer one	0
+kiln big	office printer two	0
+kiln big	oven	0
+kiln big	ovens	0
+kiln big	owen	0
+kiln big	paiment gateway	0
+kiln big	payment gateway	0
+kiln big	payment gateways	0
+kiln big	payment gatewey	0
+kiln big	payments gateway	0
+kiln big	printer office one	0
+kiln big	read	0
+kiln big	red	0
+kiln big	reed	0
+kiln big	rod	0
+kiln big	server billing	0.09090909
+kiln big	short name	0
+kiln big	side gate sensor	0
+kiln big	south warehouse	0
+kiln big	srv app config toml	0.035714287
+kiln big	tallar	0
+kiln big	taller	0
+kiln big	v 2	0
+kiln big	v2	0
+kiln big	warehouse	0
+kiln big	warehouse north	0
+kiln big	x1	0
+kiln big	x10	0
+kiln big	x2	0
+kiln big	склад	0
+kiln big	склады	0
+kiln big	かな	0
+kiln big	かなた	0
+kiln big	한글	0
+kiln big	한글날	0
+kiln-2	/srv/app/config.toml	0
+kiln-2	/srv/app/config.yaml	0
+kiln-2	2	0.2857143
+kiln-2	22	0.11111111
+kiln-2	222	0.1
+kiln-2	a	0
+kiln-2	a a	0
+kiln-2	aa	0
+kiln-2	aaa	0
+kiln-2	aaaa	0
+kiln-2	ab	0
+kiln-2	abc	0
+kiln-2	abcd	0
+kiln-2	abd	0
+kiln-2	api	0
+kiln-2	api v2	0
+kiln-2	api v3	0
+kiln-2	api-v2	0
+kiln-2	apis	0
+kiln-2	b	0
+kiln-2	ba	0
+kiln-2	big kiln	0.45454547
+kiln-2	biling server	0
+kiln-2	billing	0
+kiln-2	billing server	0
+kiln-2	billing servers	0
+kiln-2	billing service	0
+kiln-2	config.toml	0
+kiln-2	desk front	0
+kiln-2	flow invoice	0
+kiln-2	front desk	0
+kiln-2	front desk printer	0
+kiln-2	front-desk	0
+kiln-2	frontdesk	0
+kiln-2	gate sensor	0
+kiln-2	gateway payment	0
+kiln-2	invoice	0
+kiln-2	invoice flow	0
+kiln-2	invoice flows	0
+kiln-2	invoices flow	0
+kiln-2	kiln big	0.45454547
+kiln-2	kiln.2	1
+kiln-2	kiln/2	1
+kiln-2	kiln_2	1
+kiln-2	long name with five	0
+kiln-2	long name with five words	0
+kiln-2	long name with four words	0
+kiln-2	main gate	0
+kiln-2	main gate sensor	0
+kiln-2	main gate sensors	0
+kiln-2	nandu	0
+kiln-2	nevo	0
+kiln-2	node a internal	0
+kiln-2	node-a.internal	0
+kiln-2	node-b.internal	0
+kiln-2	north warehouse	0
+kiln-2	office printer	0
+kiln-2	office printer one	0
+kiln-2	office printer two	0
+kiln-2	oven	0
+kiln-2	ovens	0
+kiln-2	owen	0
+kiln-2	paiment gateway	0
+kiln-2	payment gateway	0
+kiln-2	payment gateways	0
+kiln-2	payment gatewey	0
+kiln-2	payments gateway	0
+kiln-2	printer office one	0
+kiln-2	read	0
+kiln-2	red	0
+kiln-2	reed	0
+kiln-2	rod	0
+kiln-2	server billing	0
+kiln-2	short name	0
+kiln-2	side gate sensor	0
+kiln-2	south warehouse	0
+kiln-2	srv app config toml	0
+kiln-2	tallar	0
+kiln-2	taller	0
+kiln-2	the big kiln	0.33333334
+kiln-2	v 2	0.22222222
+kiln-2	v2	0
+kiln-2	warehouse	0
+kiln-2	warehouse north	0
+kiln-2	x1	0
+kiln-2	x10	0
+kiln-2	x2	0
+kiln-2	склад	0
+kiln-2	склады	0
+kiln-2	かな	0
+kiln-2	かなた	0
+kiln-2	한글	0
+kiln-2	한글날	0
+kiln.2	/srv/app/config.toml	0
+kiln.2	/srv/app/config.yaml	0
+kiln.2	2	0.2857143
+kiln.2	22	0.11111111
+kiln.2	222	0.1
+kiln.2	a	0
+kiln.2	a a	0
+kiln.2	aa	0
+kiln.2	aaa	0
+kiln.2	aaaa	0
+kiln.2	ab	0
+kiln.2	abc	0
+kiln.2	abcd	0
+kiln.2	abd	0
+kiln.2	api	0
+kiln.2	api v2	0
+kiln.2	api v3	0
+kiln.2	api-v2	0
+kiln.2	apis	0
+kiln.2	b	0
+kiln.2	ba	0
+kiln.2	big kiln	0.45454547
+kiln.2	biling server	0
+kiln.2	billing	0
+kiln.2	billing server	0
+kiln.2	billing servers	0
+kiln.2	billing service	0
+kiln.2	config.toml	0
+kiln.2	desk front	0
+kiln.2	flow invoice	0
+kiln.2	front desk	0
+kiln.2	front desk printer	0
+kiln.2	front-desk	0
+kiln.2	frontdesk	0
+kiln.2	gate sensor	0
+kiln.2	gateway payment	0
+kiln.2	invoice	0
+kiln.2	invoice flow	0
+kiln.2	invoice flows	0
+kiln.2	invoices flow	0
+kiln.2	kiln big	0.45454547
+kiln.2	kiln/2	1
+kiln.2	long name with five	0
+kiln.2	long name with five words	0
+kiln.2	long name with four words	0
+kiln.2	main gate	0
+kiln.2	main gate sensor	0
+kiln.2	main gate sensors	0
+kiln.2	nandu	0
+kiln.2	nevo	0
+kiln.2	node a internal	0
+kiln.2	node-a.internal	0
+kiln.2	node-b.internal	0
+kiln.2	north warehouse	0
+kiln.2	office printer	0
+kiln.2	office printer one	0
+kiln.2	office printer two	0
+kiln.2	oven	0
+kiln.2	ovens	0
+kiln.2	owen	0
+kiln.2	paiment gateway	0
+kiln.2	payment gateway	0
+kiln.2	payment gateways	0
+kiln.2	payment gatewey	0
+kiln.2	payments gateway	0
+kiln.2	printer office one	0
+kiln.2	read	0
+kiln.2	red	0
+kiln.2	reed	0
+kiln.2	rod	0
+kiln.2	server billing	0
+kiln.2	short name	0
+kiln.2	side gate sensor	0
+kiln.2	south warehouse	0
+kiln.2	srv app config toml	0
+kiln.2	tallar	0
+kiln.2	taller	0
+kiln.2	the big kiln	0.33333334
+kiln.2	v 2	0.22222222
+kiln.2	v2	0
+kiln.2	warehouse	0
+kiln.2	warehouse north	0
+kiln.2	x1	0
+kiln.2	x10	0
+kiln.2	x2	0
+kiln.2	склад	0
+kiln.2	склады	0
+kiln.2	かな	0
+kiln.2	かなた	0
+kiln.2	한글	0
+kiln.2	한글날	0
+kiln/2	/srv/app/config.toml	0
+kiln/2	/srv/app/config.yaml	0
+kiln/2	2	0.2857143
+kiln/2	22	0.11111111
+kiln/2	222	0.1
+kiln/2	a	0
+kiln/2	a a	0
+kiln/2	aa	0
+kiln/2	aaa	0
+kiln/2	aaaa	0
+kiln/2	ab	0
+kiln/2	abc	0
+kiln/2	abcd	0
+kiln/2	abd	0
+kiln/2	api	0
+kiln/2	api v2	0
+kiln/2	api v3	0
+kiln/2	api-v2	0
+kiln/2	apis	0
+kiln/2	b	0
+kiln/2	ba	0
+kiln/2	big kiln	0.45454547
+kiln/2	biling server	0
+kiln/2	billing	0
+kiln/2	billing server	0
+kiln/2	billing servers	0
+kiln/2	billing service	0
+kiln/2	config.toml	0
+kiln/2	desk front	0
+kiln/2	flow invoice	0
+kiln/2	front desk	0
+kiln/2	front desk printer	0
+kiln/2	front-desk	0
+kiln/2	frontdesk	0
+kiln/2	gate sensor	0
+kiln/2	gateway payment	0
+kiln/2	invoice	0
+kiln/2	invoice flow	0
+kiln/2	invoice flows	0
+kiln/2	invoices flow	0
+kiln/2	kiln big	0.45454547
+kiln/2	long name with five	0
+kiln/2	long name with five words	0
+kiln/2	long name with four words	0
+kiln/2	main gate	0
+kiln/2	main gate sensor	0
+kiln/2	main gate sensors	0
+kiln/2	nandu	0
+kiln/2	nevo	0
+kiln/2	node a internal	0
+kiln/2	node-a.internal	0
+kiln/2	node-b.internal	0
+kiln/2	north warehouse	0
+kiln/2	office printer	0
+kiln/2	office printer one	0
+kiln/2	office printer two	0
+kiln/2	oven	0
+kiln/2	ovens	0
+kiln/2	owen	0
+kiln/2	paiment gateway	0
+kiln/2	payment gateway	0
+kiln/2	payment gateways	0
+kiln/2	payment gatewey	0
+kiln/2	payments gateway	0
+kiln/2	printer office one	0
+kiln/2	read	0
+kiln/2	red	0
+kiln/2	reed	0
+kiln/2	rod	0
+kiln/2	server billing	0
+kiln/2	short name	0
+kiln/2	side gate sensor	0
+kiln/2	south warehouse	0
+kiln/2	srv app config toml	0
+kiln/2	tallar	0
+kiln/2	taller	0
+kiln/2	the big kiln	0.33333334
+kiln/2	v 2	0.22222222
+kiln/2	v2	0
+kiln/2	warehouse	0
+kiln/2	warehouse north	0
+kiln/2	x1	0
+kiln/2	x10	0
+kiln/2	x2	0
+kiln/2	склад	0
+kiln/2	склады	0
+kiln/2	かな	0
+kiln/2	かなた	0
+kiln/2	한글	0
+kiln/2	한글날	0
+kiln_2	/srv/app/config.toml	0
+kiln_2	/srv/app/config.yaml	0
+kiln_2	2	0.2857143
+kiln_2	22	0.11111111
+kiln_2	222	0.1
+kiln_2	a	0
+kiln_2	a a	0
+kiln_2	aa	0
+kiln_2	aaa	0
+kiln_2	aaaa	0
+kiln_2	ab	0
+kiln_2	abc	0
+kiln_2	abcd	0
+kiln_2	abd	0
+kiln_2	api	0
+kiln_2	api v2	0
+kiln_2	api v3	0
+kiln_2	api-v2	0
+kiln_2	apis	0
+kiln_2	b	0
+kiln_2	ba	0
+kiln_2	big kiln	0.45454547
+kiln_2	biling server	0
+kiln_2	billing	0
+kiln_2	billing server	0
+kiln_2	billing servers	0
+kiln_2	billing service	0
+kiln_2	config.toml	0
+kiln_2	desk front	0
+kiln_2	flow invoice	0
+kiln_2	front desk	0
+kiln_2	front desk printer	0
+kiln_2	front-desk	0
+kiln_2	frontdesk	0
+kiln_2	gate sensor	0
+kiln_2	gateway payment	0
+kiln_2	invoice	0
+kiln_2	invoice flow	0
+kiln_2	invoice flows	0
+kiln_2	invoices flow	0
+kiln_2	kiln big	0.45454547
+kiln_2	kiln.2	1
+kiln_2	kiln/2	1
+kiln_2	long name with five	0
+kiln_2	long name with five words	0
+kiln_2	long name with four words	0
+kiln_2	main gate	0
+kiln_2	main gate sensor	0
+kiln_2	main gate sensors	0
+kiln_2	nandu	0
+kiln_2	nevo	0
+kiln_2	node a internal	0
+kiln_2	node-a.internal	0
+kiln_2	node-b.internal	0
+kiln_2	north warehouse	0
+kiln_2	office printer	0
+kiln_2	office printer one	0
+kiln_2	office printer two	0
+kiln_2	oven	0
+kiln_2	ovens	0
+kiln_2	owen	0
+kiln_2	paiment gateway	0
+kiln_2	payment gateway	0
+kiln_2	payment gateways	0
+kiln_2	payment gatewey	0
+kiln_2	payments gateway	0
+kiln_2	printer office one	0
+kiln_2	read	0
+kiln_2	red	0
+kiln_2	reed	0
+kiln_2	rod	0
+kiln_2	server billing	0
+kiln_2	short name	0
+kiln_2	side gate sensor	0
+kiln_2	south warehouse	0
+kiln_2	srv app config toml	0
+kiln_2	tallar	0
+kiln_2	taller	0
+kiln_2	the big kiln	0.33333334
+kiln_2	v 2	0.22222222
+kiln_2	v2	0
+kiln_2	warehouse	0
+kiln_2	warehouse north	0
+kiln_2	x1	0
+kiln_2	x10	0
+kiln_2	x2	0
+kiln_2	склад	0
+kiln_2	склады	0
+kiln_2	かな	0
+kiln_2	かなた	0
+kiln_2	한글	0
+kiln_2	한글날	0
+kilns	/srv/app/config.toml	0
+kilns	/srv/app/config.yaml	0
+kilns	2	0
+kilns	22	0
+kilns	222	0
+kilns	a	0
+kilns	a a	0
+kilns	aa	0
+kilns	aaa	0
+kilns	aaaa	0
+kilns	ab	0
+kilns	abc	0
+kilns	abcd	0
+kilns	abd	0
+kilns	api	0
+kilns	api v2	0
+kilns	api v3	0
+kilns	api-v2	0
+kilns	apis	0
+kilns	b	0
+kilns	ba	0
+kilns	big kiln	0.36363637
+kilns	biling server	0
+kilns	billing	0
+kilns	billing server	0
+kilns	billing servers	0
+kilns	billing service	0
+kilns	config.toml	0
+kilns	desk front	0
+kilns	flow invoice	0
+kilns	front desk	0
+kilns	front desk printer	0
+kilns	front-desk	0
+kilns	frontdesk	0
+kilns	gate sensor	0
+kilns	gateway payment	0
+kilns	invoice	0
+kilns	invoice flow	0
+kilns	invoice flows	0
+kilns	invoices flow	0
+kilns	kiln 2	0.44444445
+kilns	kiln big	0.36363637
+kilns	kiln-2	0.44444445
+kilns	kiln.2	0.44444445
+kilns	kiln/2	0.44444445
+kilns	kiln_2	0.44444445
+kilns	long name with five	0
+kilns	long name with five words	0
+kilns	long name with four words	0
+kilns	main gate	0
+kilns	main gate sensor	0
+kilns	main gate sensors	0
+kilns	nandu	0
+kilns	nevo	0
+kilns	node a internal	0
+kilns	node-a.internal	0
+kilns	node-b.internal	0
+kilns	north warehouse	0
+kilns	office printer	0
+kilns	office printer one	0
+kilns	office printer two	0
+kilns	oven	0
+kilns	ovens	0.09090909
+kilns	owen	0
+kilns	paiment gateway	0
+kilns	payment gateway	0
+kilns	payment gateways	0
+kilns	payment gatewey	0
+kilns	payments gateway	0
+kilns	printer office one	0
+kilns	read	0
+kilns	red	0
+kilns	reed	0
+kilns	rod	0
+kilns	server billing	0
+kilns	short name	0
+kilns	side gate sensor	0
+kilns	south warehouse	0
+kilns	srv app config toml	0
+kilns	tallar	0
+kilns	taller	0
+kilns	the big kiln	0.26666668
+kilns	v 2	0
+kilns	v2	0
+kilns	warehouse	0
+kilns	warehouse north	0
+kilns	x1	0
+kilns	x10	0
+kilns	x2	0
+kilns	склад	0
+kilns	склады	0
+kilns	かな	0
+kilns	かなた	0
+kilns	한글	0
+kilns	한글날	0
+long name with five	a a	0
+long name with five	aa	0
+long name with five	aaa	0
+long name with five	aaaa	0
+long name with five	short name	0.1923077
+long name with five words	a a	0
+long name with five words	aa	0
+long name with five words	aaa	0
+long name with five words	aaaa	0
+long name with five words	long name with five	0.8
+long name with five words	long name with four words	0.7241379
+long name with five words	short name	0.16129032
+long name with four words	a a	0
+long name with four words	aa	0
+long name with four words	aaa	0
+long name with four words	aaaa	0
+long name with four words	long name with five	0.55172414
+long name with four words	short name	0.16129032
+main gate	/srv/app/config.toml	0
+main gate	/srv/app/config.yaml	0
+main gate	2	0
+main gate	22	0
+main gate	222	0
+main gate	a a	0
+main gate	aa	0
+main gate	aaa	0
+main gate	aaaa	0
+main gate	config.toml	0
+main gate	flow invoice	0
+main gate	gate sensor	0.29411766
+main gate	gateway payment	0.18181819
+main gate	invoice	0
+main gate	invoice flow	0
+main gate	invoice flows	0
+main gate	invoices flow	0
+main gate	long name with five	0
+main gate	long name with five words	0
+main gate	long name with four words	0
+main gate	nandu	0
+main gate	node a internal	0
+main gate	node-a.internal	0
+main gate	node-b.internal	0
+main gate	office printer	0
+main gate	office printer one	0
+main gate	office printer two	0
+main gate	paiment gateway	0.18181819
+main gate	payment gateway	0.18181819
+main gate	payment gateways	0.17391305
+main gate	payment gatewey	0.18181819
+main gate	payments gateway	0.17391305
+main gate	printer office one	0
+main gate	read	0
+main gate	red	0
+main gate	reed	0
+main gate	rod	0
+main gate	short name	0
+main gate	side gate sensor	0.23809524
+main gate	srv app config toml	0
+main gate	tallar	0
+main gate	taller	0
+main gate	v 2	0
+main gate	v2	0
+main gate	склад	0
+main gate	склады	0
+main gate	かな	0
+main gate	かなた	0
+main gate	한글	0
+main gate	한글날	0
+main gate sensor	/srv/app/config.toml	0.027777778
+main gate sensor	/srv/app/config.yaml	0.027777778
+main gate sensor	2	0
+main gate sensor	22	0
+main gate sensor	222	0
+main gate sensor	a a	0
+main gate sensor	aa	0
+main gate sensor	aaa	0
+main gate sensor	aaaa	0
+main gate sensor	config.toml	0
+main gate sensor	flow invoice	0
+main gate sensor	gate sensor	0.7058824
+main gate sensor	gateway payment	0.13793103
+main gate sensor	invoice	0
+main gate sensor	invoice flow	0
+main gate sensor	invoice flows	0
+main gate sensor	invoices flow	0
+main gate sensor	long name with five	0
+main gate sensor	long name with five words	0
+main gate sensor	long name with four words	0
+main gate sensor	main gate	0.5882353
+main gate sensor	main gate sensors	0.84210527
+main gate sensor	nandu	0
+main gate sensor	node a internal	0
+main gate sensor	node-a.internal	0
+main gate sensor	node-b.internal	0
+main gate sensor	office printer	0
+main gate sensor	office printer one	0
+main gate sensor	office printer two	0
+main gate sensor	paiment gateway	0.13793103
+main gate sensor	payment gateway	0.13793103
+main gate sensor	payment gateways	0.13333334
+main gate sensor	payment gatewey	0.13793103
+main gate sensor	payments gateway	0.13333334
+main gate sensor	printer office one	0
+main gate sensor	read	0
+main gate sensor	red	0
+main gate sensor	reed	0
+main gate sensor	rod	0
+main gate sensor	short name	0.037037037
+main gate sensor	side gate sensor	0.5714286
+main gate sensor	srv app config toml	0.027777778
+main gate sensor	tallar	0
+main gate sensor	taller	0
+main gate sensor	v 2	0
+main gate sensor	v2	0
+main gate sensor	склад	0
+main gate sensor	склады	0
+main gate sensor	かな	0
+main gate sensor	かなた	0
+main gate sensor	한글	0
+main gate sensor	한글날	0
+main gate sensors	/srv/app/config.toml	0.027027028
+main gate sensors	/srv/app/config.yaml	0.027027028
+main gate sensors	2	0
+main gate sensors	22	0
+main gate sensors	222	0
+main gate sensors	a a	0
+main gate sensors	aa	0
+main gate sensors	aaa	0
+main gate sensors	aaaa	0
+main gate sensors	config.toml	0
+main gate sensors	flow invoice	0
+main gate sensors	gate sensor	0.57894737
+main gate sensors	gateway payment	0.13333334
+main gate sensors	invoice	0
+main gate sensors	invoice flow	0
+main gate sensors	invoice flows	0
+main gate sensors	invoices flow	0
+main gate sensors	long name with five	0
+main gate sensors	long name with five words	0
+main gate sensors	long name with four words	0
+main gate sensors	main gate	0.5555556
+main gate sensors	nandu	0
+main gate sensors	node a internal	0
+main gate sensors	node-a.internal	0
+main gate sensors	node-b.internal	0
+main gate sensors	office printer	0
+main gate sensors	office printer one	0
+main gate sensors	office printer two	0
+main gate sensors	paiment gateway	0.13333334
+main gate sensors	payment gateway	0.13333334
+main gate sensors	payment gateways	0.12903225
+main gate sensors	payment gatewey	0.13333334
+main gate sensors	payments gateway	0.12903225
+main gate sensors	printer office one	0
+main gate sensors	read	0
+main gate sensors	red	0
+main gate sensors	reed	0
+main gate sensors	rod	0
+main gate sensors	short name	0.035714287
+main gate sensors	side gate sensor	0.47826087
+main gate sensors	srv app config toml	0.027027028
+main gate sensors	tallar	0
+main gate sensors	taller	0
+main gate sensors	v 2	0
+main gate sensors	v2	0
+main gate sensors	склад	0
+main gate sensors	склады	0
+main gate sensors	かな	0
+main gate sensors	かなた	0
+main gate sensors	한글	0
+main gate sensors	한글날	0
+nandu	a a	0
+nandu	aa	0
+nandu	aaa	0
+nandu	aaaa	0
+nandu	gateway payment	0
+nandu	long name with five	0.083333336
+nandu	long name with five words	0.06896552
+nandu	long name with four words	0.06896552
+nandu	paiment gateway	0
+nandu	payment gateway	0
+nandu	payment gateways	0
+nandu	payment gatewey	0
+nandu	payments gateway	0
+nandu	short name	0.13333334
+nandu	tallar	0
+nandu	taller	0
+nandu	склад	0
+nandu	склады	0
+nandu	かな	0
+nandu	かなた	0
+nandu	한글	0
+nandu	한글날	0
+nevo	/srv/app/config.toml	0
+nevo	/srv/app/config.yaml	0
+nevo	2	0
+nevo	22	0
+nevo	222	0
+nevo	a	0
+nevo	a a	0
+nevo	aa	0
+nevo	aaa	0
+nevo	aaaa	0
+nevo	ab	0
+nevo	abc	0
+nevo	abcd	0
+nevo	abd	0
+nevo	api	0
+nevo	api v2	0
+nevo	api v3	0
+nevo	api-v2	0
+nevo	apis	0
+nevo	b	0
+nevo	ba	0
+nevo	biling server	0
+nevo	billing	0
+nevo	billing server	0
+nevo	billing servers	0
+nevo	billing service	0
+nevo	config.toml	0
+nevo	desk front	0
+nevo	flow invoice	0
+nevo	front desk	0
+nevo	front desk printer	0
+nevo	front-desk	0
+nevo	frontdesk	0
+nevo	gate sensor	0
+nevo	gateway payment	0
+nevo	invoice	0
+nevo	invoice flow	0
+nevo	invoice flows	0
+nevo	invoices flow	0
+nevo	long name with five	0.041666668
+nevo	long name with five words	0.03448276
+nevo	long name with four words	0.03448276
+nevo	main gate	0
+nevo	main gate sensor	0
+nevo	main gate sensors	0
+nevo	nandu	0.1
+nevo	node a internal	0.05
+nevo	node-a.internal	0.05
+nevo	node-b.internal	0.05
+nevo	north warehouse	0.05
+nevo	office printer	0
+nevo	office printer one	0
+nevo	office printer two	0
+nevo	paiment gateway	0
+nevo	payment gateway	0
+nevo	payment gateways	0
+nevo	payment gatewey	0
+nevo	payments gateway	0
+nevo	printer office one	0
+nevo	read	0
+nevo	red	0
+nevo	reed	0
+nevo	rod	0
+nevo	server billing	0
+nevo	short name	0.06666667
+nevo	side gate sensor	0
+nevo	south warehouse	0
+nevo	srv app config toml	0
+nevo	tallar	0
+nevo	taller	0
+nevo	v 2	0
+nevo	v2	0
+nevo	warehouse	0
+nevo	warehouse north	0.05
+nevo	x1	0
+nevo	x10	0
+nevo	x2	0
+nevo	склад	0
+nevo	склады	0
+nevo	かな	0
+nevo	かなた	0
+nevo	한글	0
+nevo	한글날	0
+node a internal	2	0
+node a internal	22	0
+node a internal	222	0
+node a internal	a a	0.125
+node a internal	aa	0.055555556
+node a internal	aaa	0.05263158
+node a internal	aaaa	0.05263158
+node a internal	gateway payment	0
+node a internal	long name with five	0.028571429
+node a internal	long name with five words	0.025
+node a internal	long name with four words	0.025
+node a internal	nandu	0.04761905
+node a internal	paiment gateway	0
+node a internal	payment gateway	0
+node a internal	payment gateways	0
+node a internal	payment gatewey	0
+node a internal	payments gateway	0
+node a internal	short name	0.03846154
+node a internal	tallar	0
+node a internal	taller	0
+node a internal	v 2	0
+node a internal	v2	0
+node a internal	склад	0
+node a internal	склады	0
+node a internal	かな	0
+node a internal	かなた	0
+node a internal	한글	0
+node a internal	한글날	0
+node-a.internal	2	0
+node-a.internal	22	0
+node-a.internal	222	0
+node-a.internal	a a	0.125
+node-a.internal	aa	0.055555556
+node-a.internal	aaa	0.05263158
+node-a.internal	aaaa	0.05263158
+node-a.internal	gateway payment	0
+node-a.internal	long name with five	0.028571429
+node-a.internal	long name with five words	0.025
+node-a.internal	long name with four words	0.025
+node-a.internal	nandu	0.04761905
+node-a.internal	node a internal	1
+node-a.internal	node-b.internal	0.7777778
+node-a.internal	paiment gateway	0
+node-a.internal	payment gateway	0
+node-a.internal	payment gateways	0
+node-a.internal	payment gatewey	0
+node-a.internal	payments gateway	0
+node-a.internal	short name	0.03846154
+node-a.internal	tallar	0
+node-a.internal	taller	0
+node-a.internal	v 2	0
+node-a.internal	v2	0
+node-a.internal	склад	0
+node-a.internal	склады	0
+node-a.internal	かな	0
+node-a.internal	かなた	0
+node-a.internal	한글	0
+node-a.internal	한글날	0
+node-b.internal	2	0
+node-b.internal	22	0
+node-b.internal	222	0
+node-b.internal	a a	0
+node-b.internal	aa	0
+node-b.internal	aaa	0
+node-b.internal	aaaa	0
+node-b.internal	gateway payment	0
+node-b.internal	long name with five	0.028571429
+node-b.internal	long name with five words	0.025
+node-b.internal	long name with four words	0.025
+node-b.internal	nandu	0.04761905
+node-b.internal	node a internal	0.7777778
+node-b.internal	paiment gateway	0
+node-b.internal	payment gateway	0
+node-b.internal	payment gateways	0
+node-b.internal	payment gatewey	0
+node-b.internal	payments gateway	0
+node-b.internal	short name	0.03846154
+node-b.internal	tallar	0
+node-b.internal	taller	0
+node-b.internal	v 2	0
+node-b.internal	v2	0
+node-b.internal	склад	0
+node-b.internal	склады	0
+node-b.internal	かな	0
+node-b.internal	かなた	0
+node-b.internal	한글	0
+node-b.internal	한글날	0
+north warehouse	/srv/app/config.toml	0
+north warehouse	/srv/app/config.yaml	0
+north warehouse	2	0
+north warehouse	22	0
+north warehouse	222	0
+north warehouse	a	0
+north warehouse	a a	0
+north warehouse	aa	0
+north warehouse	aaa	0
+north warehouse	aaaa	0
+north warehouse	ab	0
+north warehouse	abc	0
+north warehouse	abcd	0
+north warehouse	abd	0
+north warehouse	api	0
+north warehouse	api v2	0
+north warehouse	api v3	0
+north warehouse	api-v2	0
+north warehouse	apis	0
+north warehouse	b	0
+north warehouse	ba	0
+north warehouse	config.toml	0
+north warehouse	flow invoice	0
+north warehouse	gate sensor	0
+north warehouse	gateway payment	0
+north warehouse	invoice	0
+north warehouse	invoice flow	0
+north warehouse	invoice flows	0
+north warehouse	invoices flow	0
+north warehouse	long name with five	0.09090909
+north warehouse	long name with five words	0.078947365
+north warehouse	long name with four words	0.078947365
+north warehouse	main gate	0
+north warehouse	main gate sensor	0
+north warehouse	main gate sensors	0
+north warehouse	nandu	0.04761905
+north warehouse	node a internal	0.06666667
+north warehouse	node-a.internal	0.06666667
+north warehouse	node-b.internal	0.06666667
+north warehouse	office printer	0
+north warehouse	office printer one	0
+north warehouse	office printer two	0
+north warehouse	paiment gateway	0
+north warehouse	payment gateway	0
+north warehouse	payment gateways	0
+north warehouse	payment gatewey	0
+north warehouse	payments gateway	0
+north warehouse	printer office one	0
+north warehouse	read	0
+north warehouse	red	0
+north warehouse	reed	0
+north warehouse	rod	0
+north warehouse	short name	0.08
+north warehouse	side gate sensor	0
+north warehouse	south warehouse	0.52380955
+north warehouse	srv app config toml	0
+north warehouse	tallar	0
+north warehouse	taller	0
+north warehouse	v 2	0
+north warehouse	v2	0
+north warehouse	warehouse	0.625
+north warehouse	warehouse north	1
+north warehouse	x1	0
+north warehouse	x10	0
+north warehouse	x2	0
+north warehouse	склад	0
+north warehouse	склады	0
+north warehouse	かな	0
+north warehouse	かなた	0
+north warehouse	한글	0
+north warehouse	한글날	0
+office printer	/srv/app/config.toml	0
+office printer	/srv/app/config.yaml	0
+office printer	2	0
+office printer	22	0
+office printer	222	0
+office printer	a a	0
+office printer	aa	0
+office printer	aaa	0
+office printer	aaaa	0
+office printer	config.toml	0
+office printer	gateway payment	0.033333335
+office printer	long name with five	0
+office printer	long name with five words	0
+office printer	long name with four words	0
+office printer	nandu	0
+office printer	node a internal	0.10714286
+office printer	node-a.internal	0.10714286
+office printer	node-b.internal	0.10714286
+office printer	paiment gateway	0.033333335
+office printer	payment gateway	0.033333335
+office printer	payment gateways	0.032258064
+office printer	payment gatewey	0.033333335
+office printer	payments gateway	0.032258064
+office printer	printer office one	0.8333333
+office printer	short name	0
+office printer	srv app config toml	0
+office printer	tallar	0
+office printer	taller	0.04761905
+office printer	v 2	0
+office printer	v2	0
+office printer	склад	0
+office printer	склады	0
+office printer	かな	0
+office printer	かなた	0
+office printer	한글	0
+office printer	한글날	0
+office printer one	/srv/app/config.toml	0
+office printer one	/srv/app/config.yaml	0
+office printer one	2	0
+office printer one	22	0
+office printer one	222	0
+office printer one	a a	0
+office printer one	aa	0
+office printer one	aaa	0
+office printer one	aaaa	0
+office printer one	config.toml	0
+office printer one	gateway payment	0.030303031
+office printer one	long name with five	0
+office printer one	long name with five words	0
+office printer one	long name with four words	0
+office printer one	nandu	0
+office printer one	node a internal	0.09677419
+office printer one	node-a.internal	0.09677419
+office printer one	node-b.internal	0.09677419
+office printer one	office printer	0.8333333
+office printer one	office printer two	0.6818182
+office printer one	paiment gateway	0.030303031
+office printer one	payment gateway	0.030303031
+office printer one	payment gateways	0.029411765
+office printer one	payment gatewey	0.030303031
+office printer one	payments gateway	0.029411765
+office printer one	printer office one	1
+office printer one	short name	0
+office printer one	srv app config toml	0
+office printer one	tallar	0
+office printer one	taller	0.041666668
+office printer one	v 2	0
+office printer one	v2	0
+office printer one	склад	0
+office printer one	склады	0
+office printer one	かな	0
+office printer one	かなた	0
+office printer one	한글	0
+office printer one	한글날	0
+office printer two	/srv/app/config.toml	0.02631579
+office printer two	/srv/app/config.yaml	0
+office printer two	2	0
+office printer two	22	0
+office printer two	222	0
+office printer two	a a	0
+office printer two	aa	0
+office printer two	aaa	0
+office printer two	aaaa	0
+office printer two	config.toml	0.033333335
+office printer two	gateway payment	0.029411765
+office printer two	long name with five	0
+office printer two	long name with five words	0
+office printer two	long name with four words	0
+office printer two	nandu	0
+office printer two	node a internal	0.09375
+office printer two	node-a.internal	0.09375
+office printer two	node-b.internal	0.09375
+office printer two	office printer	0.7894737
+office printer two	paiment gateway	0.029411765
+office printer two	payment gateway	0.029411765
+office printer two	payment gateways	0.028571429
+office printer two	payment gatewey	0.029411765
+office printer two	payments gateway	0.028571429
+office printer two	printer office one	0.6818182
+office printer two	short name	0
+office printer two	srv app config toml	0.02631579
+office printer two	tallar	0.04
+office printer two	taller	0.083333336
+office printer two	v 2	0
+office printer two	v2	0
+office printer two	склад	0
+office printer two	склады	0
+office printer two	かな	0
+office printer two	かなた	0
+office printer two	한글	0
+office printer two	한글날	0
+oven	/srv/app/config.toml	0
+oven	/srv/app/config.yaml	0
+oven	2	0
+oven	22	0
+oven	222	0
+oven	a	0
+oven	a a	0
+oven	aa	0
+oven	aaa	0
+oven	aaaa	0
+oven	ab	0
+oven	abc	0
+oven	abcd	0
+oven	abd	0
+oven	api	0
+oven	api v2	0
+oven	api v3	0
+oven	api-v2	0
+oven	apis	0
+oven	b	0
+oven	ba	0
+oven	biling server	0
+oven	billing	0
+oven	billing server	0
+oven	billing servers	0
+oven	billing service	0
+oven	config.toml	0
+oven	desk front	0
+oven	flow invoice	0
+oven	front desk	0
+oven	front desk printer	0
+oven	front-desk	0
+oven	frontdesk	0
+oven	gate sensor	0
+oven	gateway payment	0
+oven	invoice	0
+oven	invoice flow	0
+oven	invoice flows	0
+oven	invoices flow	0
+oven	long name with five	0
+oven	long name with five words	0
+oven	long name with four words	0
+oven	main gate	0
+oven	main gate sensor	0
+oven	main gate sensors	0
+oven	nandu	0
+oven	nevo	0
+oven	node a internal	0
+oven	node-a.internal	0
+oven	node-b.internal	0
+oven	north warehouse	0
+oven	office printer	0.05263158
+oven	office printer one	0.045454547
+oven	office printer two	0.04347826
+oven	ovens	0.5714286
+oven	owen	0.25
+oven	paiment gateway	0
+oven	payment gateway	0
+oven	payment gateways	0
+oven	payment gatewey	0
+oven	payments gateway	0
+oven	printer office one	0.045454547
+oven	read	0
+oven	red	0
+oven	reed	0
+oven	rod	0
+oven	server billing	0
+oven	short name	0
+oven	side gate sensor	0
+oven	south warehouse	0
+oven	srv app config toml	0
+oven	tallar	0
+oven	taller	0
+oven	v 2	0
+oven	v2	0
+oven	warehouse	0
+oven	warehouse north	0
+oven	x1	0
+oven	x10	0
+oven	x2	0
+oven	склад	0
+oven	склады	0
+oven	かな	0
+oven	かなた	0
+oven	한글	0
+oven	한글날	0
+ovens	/srv/app/config.toml	0
+ovens	/srv/app/config.yaml	0
+ovens	2	0
+ovens	22	0
+ovens	222	0
+ovens	a	0
+ovens	a a	0
+ovens	aa	0
+ovens	aaa	0
+ovens	aaaa	0
+ovens	ab	0
+ovens	abc	0
+ovens	abcd	0
+ovens	abd	0
+ovens	api	0
+ovens	api v2	0
+ovens	api v3	0
+ovens	api-v2	0
+ovens	apis	0
+ovens	b	0
+ovens	ba	0
+ovens	biling server	0
+ovens	billing	0
+ovens	billing server	0
+ovens	billing servers	0
+ovens	billing service	0
+ovens	config.toml	0
+ovens	desk front	0
+ovens	flow invoice	0
+ovens	front desk	0
+ovens	front desk printer	0
+ovens	front-desk	0
+ovens	frontdesk	0
+ovens	gate sensor	0.05882353
+ovens	gateway payment	0
+ovens	invoice	0
+ovens	invoice flow	0
+ovens	invoice flows	0
+ovens	invoices flow	0
+ovens	long name with five	0
+ovens	long name with five words	0
+ovens	long name with four words	0
+ovens	main gate	0
+ovens	main gate sensor	0.045454547
+ovens	main gate sensors	0.04347826
+ovens	nandu	0
+ovens	nevo	0
+ovens	node a internal	0
+ovens	node-a.internal	0
+ovens	node-b.internal	0
+ovens	north warehouse	0
+ovens	office printer	0.05
+ovens	office printer one	0.04347826
+ovens	office printer two	0.041666668
+ovens	owen	0.1
+ovens	paiment gateway	0
+ovens	payment gateway	0
+ovens	payment gateways	0
+ovens	payment gatewey	0
+ovens	payments gateway	0
+ovens	printer office one	0.04347826
+ovens	read	0
+ovens	red	0
+ovens	reed	0
+ovens	rod	0
+ovens	server billing	0
+ovens	short name	0
+ovens	side gate sensor	0.04761905
+ovens	south warehouse	0
+ovens	srv app config toml	0
+ovens	tallar	0
+ovens	taller	0
+ovens	v 2	0
+ovens	v2	0
+ovens	warehouse	0
+ovens	warehouse north	0
+ovens	x1	0
+ovens	x10	0
+ovens	x2	0
+ovens	склад	0
+ovens	склады	0
+ovens	かな	0
+ovens	かなた	0
+ovens	한글	0
+ovens	한글날	0
+owen	/srv/app/config.toml	0
+owen	/srv/app/config.yaml	0
+owen	2	0
+owen	22	0
+owen	222	0
+owen	a	0
+owen	a a	0
+owen	aa	0
+owen	aaa	0
+owen	aaaa	0
+owen	ab	0
+owen	abc	0
+owen	abcd	0
+owen	abd	0
+owen	api	0
+owen	api v2	0
+owen	api v3	0
+owen	api-v2	0
+owen	apis	0
+owen	b	0
+owen	ba	0
+owen	biling server	0
+owen	billing	0
+owen	billing server	0
+owen	billing servers	0
+owen	billing service	0
+owen	config.toml	0
+owen	desk front	0
+owen	flow invoice	0
+owen	front desk	0
+owen	front desk printer	0
+owen	front-desk	0
+owen	frontdesk	0
+owen	gate sensor	0
+owen	gateway payment	0
+owen	invoice	0
+owen	invoice flow	0
+owen	invoice flows	0
+owen	invoices flow	0
+owen	long name with five	0
+owen	long name with five words	0
+owen	long name with four words	0
+owen	main gate	0
+owen	main gate sensor	0
+owen	main gate sensors	0
+owen	nandu	0
+owen	nevo	0
+owen	node a internal	0
+owen	node-a.internal	0
+owen	node-b.internal	0
+owen	north warehouse	0
+owen	office printer	0.05263158
+owen	office printer one	0.045454547
+owen	office printer two	0.04347826
+owen	paiment gateway	0
+owen	payment gateway	0
+owen	payment gateways	0
+owen	payment gatewey	0
+owen	payments gateway	0
+owen	printer office one	0.045454547
+owen	read	0
+owen	red	0
+owen	reed	0
+owen	rod	0
+owen	server billing	0
+owen	short name	0
+owen	side gate sensor	0
+owen	south warehouse	0
+owen	srv app config toml	0
+owen	tallar	0
+owen	taller	0
+owen	v 2	0
+owen	v2	0
+owen	warehouse	0
+owen	warehouse north	0
+owen	x1	0
+owen	x10	0
+owen	x2	0
+owen	склад	0
+owen	склады	0
+owen	かな	0
+owen	かなた	0
+owen	한글	0
+owen	한글날	0
+paiment gateway	a a	0
+paiment gateway	aa	0
+paiment gateway	aaa	0
+paiment gateway	aaaa	0
+paiment gateway	long name with five	0
+paiment gateway	long name with five words	0
+paiment gateway	long name with four words	0
+paiment gateway	short name	0
+payment gateway	a a	0
+payment gateway	aa	0
+payment gateway	aaa	0
+payment gateway	aaaa	0
+payment gateway	gateway payment	1
+payment gateway	long name with five	0
+payment gateway	long name with five words	0
+payment gateway	long name with four words	0
+payment gateway	paiment gateway	0.68421054
+payment gateway	payment gateways	0.8333333
+payment gateway	payment gatewey	0.68421054
+payment gateway	payments gateway	0.8333333
+payment gateway	short name	0
+payment gateways	a a	0
+payment gateways	aa	0
+payment gateways	aaa	0
+payment gateways	aaaa	0
+payment gateways	gateway payment	0.8333333
+payment gateways	long name with five	0
+payment gateways	long name with five words	0
+payment gateways	long name with four words	0
+payment gateways	paiment gateway	0.5714286
+payment gateways	payment gatewey	0.65
+payment gateways	short name	0
+payment gatewey	a a	0
+payment gatewey	aa	0
+payment gatewey	aaa	0
+payment gatewey	aaaa	0
+payment gatewey	gateway payment	0.68421054
+payment gatewey	long name with five	0
+payment gatewey	long name with five words	0
+payment gatewey	long name with four words	0
+payment gatewey	paiment gateway	0.45454547
+payment gatewey	short name	0
+payments gateway	a a	0
+payments gateway	aa	0
+payments gateway	aaa	0
+payments gateway	aaaa	0
+payments gateway	gateway payment	0.8333333
+payments gateway	long name with five	0
+payments gateway	long name with five words	0
+payments gateway	long name with four words	0
+payments gateway	paiment gateway	0.5714286
+payments gateway	payment gateways	0.7
+payments gateway	payment gatewey	0.5714286
+payments gateway	short name	0
+printer office one	/srv/app/config.toml	0
+printer office one	/srv/app/config.yaml	0
+printer office one	2	0
+printer office one	22	0
+printer office one	222	0
+printer office one	a a	0
+printer office one	aa	0
+printer office one	aaa	0
+printer office one	aaaa	0
+printer office one	config.toml	0
+printer office one	gateway payment	0.030303031
+printer office one	long name with five	0
+printer office one	long name with five words	0
+printer office one	long name with four words	0
+printer office one	nandu	0
+printer office one	node a internal	0.09677419
+printer office one	node-a.internal	0.09677419
+printer office one	node-b.internal	0.09677419
+printer office one	paiment gateway	0.030303031
+printer office one	payment gateway	0.030303031
+printer office one	payment gateways	0.029411765
+printer office one	payment gatewey	0.030303031
+printer office one	payments gateway	0.029411765
+printer office one	short name	0
+printer office one	srv app config toml	0
+printer office one	tallar	0
+printer office one	taller	0.041666668
+printer office one	v 2	0
+printer office one	v2	0
+printer office one	склад	0
+printer office one	склады	0
+printer office one	かな	0
+printer office one	かなた	0
+printer office one	한글	0
+printer office one	한글날	0
+read	/srv/app/config.toml	0
+read	/srv/app/config.yaml	0
+read	2	0
+read	22	0
+read	222	0
+read	a a	0
+read	aa	0
+read	aaa	0
+read	aaaa	0
+read	config.toml	0
+read	gateway payment	0
+read	long name with five	0
+read	long name with five words	0
+read	long name with four words	0
+read	nandu	0
+read	node a internal	0
+read	node-a.internal	0
+read	node-b.internal	0
+read	office printer	0
+read	office printer one	0
+read	office printer two	0
+read	paiment gateway	0
+read	payment gateway	0
+read	payment gateways	0
+read	payment gatewey	0
+read	payments gateway	0
+read	printer office one	0
+read	reed	0.25
+read	rod	0.125
+read	short name	0
+read	srv app config toml	0
+read	tallar	0
+read	taller	0
+read	v 2	0
+read	v2	0
+read	склад	0
+read	склады	0
+read	かな	0
+read	かなた	0
+read	한글	0
+read	한글날	0
+red	/srv/app/config.toml	0
+red	/srv/app/config.yaml	0
+red	2	0
+red	22	0
+red	222	0
+red	a a	0
+red	aa	0
+red	aaa	0
+red	aaaa	0
+red	config.toml	0
+red	gateway payment	0
+red	long name with five	0
+red	long name with five words	0
+red	long name with four words	0
+red	nandu	0
+red	node a internal	0
+red	node-a.internal	0
+red	node-b.internal	0
+red	office printer	0
+red	office printer one	0
+red	office printer two	0
+red	paiment gateway	0
+red	payment gateway	0
+red	payment gateways	0
+red	payment gatewey	0
+red	payments gateway	0
+red	printer office one	0
+red	read	0.2857143
+red	reed	0.5
+red	rod	0.14285715
+red	short name	0
+red	srv app config toml	0
+red	tallar	0
+red	taller	0
+red	v 2	0
+red	v2	0
+red	склад	0
+red	склады	0
+red	かな	0
+red	かなた	0
+red	한글	0
+red	한글날	0
+reed	/srv/app/config.toml	0
+reed	/srv/app/config.yaml	0
+reed	2	0
+reed	22	0
+reed	222	0
+reed	a a	0
+reed	aa	0
+reed	aaa	0
+reed	aaaa	0
+reed	config.toml	0
+reed	gateway payment	0
+reed	long name with five	0
+reed	long name with five words	0
+reed	long name with four words	0
+reed	nandu	0
+reed	node a internal	0
+reed	node-a.internal	0
+reed	node-b.internal	0
+reed	office printer	0
+reed	office printer one	0
+reed	office printer two	0
+reed	paiment gateway	0
+reed	payment gateway	0
+reed	payment gateways	0
+reed	payment gatewey	0
+reed	payments gateway	0
+reed	printer office one	0
+reed	rod	0.125
+reed	short name	0
+reed	srv app config toml	0
+reed	tallar	0
+reed	taller	0
+reed	v 2	0
+reed	v2	0
+reed	склад	0
+reed	склады	0
+reed	かな	0
+reed	かなた	0
+reed	한글	0
+reed	한글날	0
+rod	/srv/app/config.toml	0
+rod	/srv/app/config.yaml	0
+rod	2	0
+rod	22	0
+rod	222	0
+rod	a a	0
+rod	aa	0
+rod	aaa	0
+rod	aaaa	0
+rod	config.toml	0
+rod	gateway payment	0
+rod	long name with five	0
+rod	long name with five words	0
+rod	long name with four words	0
+rod	nandu	0
+rod	node a internal	0
+rod	node-a.internal	0
+rod	node-b.internal	0
+rod	office printer	0
+rod	office printer one	0
+rod	office printer two	0
+rod	paiment gateway	0
+rod	payment gateway	0
+rod	payment gateways	0
+rod	payment gatewey	0
+rod	payments gateway	0
+rod	printer office one	0
+rod	short name	0
+rod	srv app config toml	0
+rod	tallar	0
+rod	taller	0
+rod	v 2	0
+rod	v2	0
+rod	склад	0
+rod	склады	0
+rod	かな	0
+rod	かなた	0
+rod	한글	0
+rod	한글날	0
+server billing	/srv/app/config.toml	0.029411765
+server billing	/srv/app/config.yaml	0.029411765
+server billing	2	0
+server billing	22	0
+server billing	222	0
+server billing	a	0
+server billing	a a	0
+server billing	aa	0
+server billing	aaa	0
+server billing	aaaa	0
+server billing	ab	0
+server billing	abc	0
+server billing	abcd	0
+server billing	abd	0
+server billing	api	0
+server billing	api v2	0
+server billing	api v3	0
+server billing	api-v2	0
+server billing	apis	0
+server billing	b	0.0625
+server billing	ba	0.05882353
+server billing	billing	0.53333336
+server billing	config.toml	0
+server billing	flow invoice	0
+server billing	gate sensor	0.08
+server billing	gateway payment	0
+server billing	invoice	0
+server billing	invoice flow	0
+server billing	invoice flows	0
+server billing	invoices flow	0
+server billing	long name with five	0.029411765
+server billing	long name with five words	0.025641026
+server billing	long name with four words	0.025641026
+server billing	main gate	0
+server billing	main gate sensor	0.06666667
+server billing	main gate sensors	0.06451613
+server billing	nandu	0
+server billing	node a internal	0
+server billing	node-a.internal	0
+server billing	node-b.internal	0.033333335
+server billing	north warehouse	0
+server billing	office printer	0.03448276
+server billing	office printer one	0.03125
+server billing	office printer two	0.030303031
+server billing	paiment gateway	0
+server billing	payment gateway	0
+server billing	payment gateways	0
+server billing	payment gatewey	0
+server billing	payments gateway	0
+server billing	printer office one	0.03125
+server billing	read	0
+server billing	red	0
+server billing	reed	0
+server billing	rod	0
+server billing	short name	0.04
+server billing	side gate sensor	0.06896552
+server billing	south warehouse	0.033333335
+server billing	srv app config toml	0.029411765
+server billing	tallar	0
+server billing	taller	0.04761905
+server billing	v 2	0
+server billing	v2	0
+server billing	warehouse	0
+server billing	warehouse north	0
+server billing	x1	0
+server billing	x10	0
+server billing	x2	0
+server billing	склад	0
+server billing	склады	0
+server billing	かな	0
+server billing	かなた	0
+server billing	한글	0
+server billing	한글날	0
+short name	a a	0
+short name	aa	0
+short name	aaa	0
+short name	aaaa	0
+side gate sensor	/srv/app/config.toml	0.028571429
+side gate sensor	/srv/app/config.yaml	0.028571429
+side gate sensor	2	0
+side gate sensor	22	0
+side gate sensor	222	0
+side gate sensor	a a	0
+side gate sensor	aa	0
+side gate sensor	aaa	0
+side gate sensor	aaaa	0
+side gate sensor	config.toml	0
+side gate sensor	flow invoice	0
+side gate sensor	gateway payment	0.14285715
+side gate sensor	invoice	0
+side gate sensor	invoice flow	0
+side gate sensor	invoice flows	0
+side gate sensor	invoices flow	0
+side gate sensor	long name with five	0
+side gate sensor	long name with five words	0
+side gate sensor	long name with four words	0
+side gate sensor	nandu	0
+side gate sensor	node a internal	0.032258064
+side gate sensor	node-a.internal	0.032258064
+side gate sensor	node-b.internal	0.032258064
+side gate sensor	office printer	0
+side gate sensor	office printer one	0
+side gate sensor	office printer two	0
+side gate sensor	paiment gateway	0.14285715
+side gate sensor	payment gateway	0.14285715
+side gate sensor	payment gateways	0.13793103
+side gate sensor	payment gatewey	0.14285715
+side gate sensor	payments gateway	0.13793103
+side gate sensor	printer office one	0
+side gate sensor	read	0
+side gate sensor	red	0
+side gate sensor	reed	0
+side gate sensor	rod	0
+side gate sensor	short name	0.03846154
+side gate sensor	srv app config toml	0.028571429
+side gate sensor	tallar	0
+side gate sensor	taller	0
+side gate sensor	v 2	0
+side gate sensor	v2	0
+side gate sensor	склад	0
+side gate sensor	склады	0
+side gate sensor	かな	0
+side gate sensor	かなた	0
+side gate sensor	한글	0
+side gate sensor	한글날	0
+south warehouse	/srv/app/config.toml	0.028571429
+south warehouse	/srv/app/config.yaml	0.028571429
+south warehouse	2	0
+south warehouse	22	0
+south warehouse	222	0
+south warehouse	a	0
+south warehouse	a a	0
+south warehouse	aa	0
+south warehouse	aaa	0
+south warehouse	aaaa	0
+south warehouse	ab	0
+south warehouse	abc	0
+south warehouse	abcd	0
+south warehouse	abd	0
+south warehouse	api	0
+south warehouse	api v2	0
+south warehouse	api v3	0
+south warehouse	api-v2	0
+south warehouse	apis	0
+south warehouse	b	0
+south warehouse	ba	0
+south warehouse	config.toml	0
+south warehouse	flow invoice	0
+south warehouse	gate sensor	0.037037037
+south warehouse	gateway payment	0
+south warehouse	invoice	0
+south warehouse	invoice flow	0
+south warehouse	invoice flows	0
+south warehouse	invoices flow	0
+south warehouse	long name with five	0.05882353
+south warehouse	long name with five words	0.051282052
+south warehouse	long name with four words	0.051282052
+south warehouse	main gate	0
+south warehouse	main gate sensor	0.03125
+south warehouse	main gate sensors	0.030303031
+south warehouse	nandu	0
+south warehouse	node a internal	0
+south warehouse	node-a.internal	0
+south warehouse	node-b.internal	0
+south warehouse	office printer	0
+south warehouse	office printer one	0
+south warehouse	office printer two	0
+south warehouse	paiment gateway	0
+south warehouse	payment gateway	0
+south warehouse	payment gateways	0
+south warehouse	payment gatewey	0
+south warehouse	payments gateway	0
+south warehouse	printer office one	0
+south warehouse	read	0
+south warehouse	red	0
+south warehouse	reed	0
+south warehouse	rod	0
+south warehouse	short name	0.03846154
+south warehouse	side gate sensor	0.032258064
+south warehouse	srv app config toml	0.028571429
+south warehouse	tallar	0
+south warehouse	taller	0
+south warehouse	v 2	0
+south warehouse	v2	0
+south warehouse	warehouse	0.625
+south warehouse	warehouse north	0.52380955
+south warehouse	x1	0
+south warehouse	x10	0
+south warehouse	x2	0
+south warehouse	склад	0
+south warehouse	склады	0
+south warehouse	かな	0
+south warehouse	かなた	0
+south warehouse	한글	0
+south warehouse	한글날	0
+srv app config toml	2	0
+srv app config toml	22	0
+srv app config toml	222	0
+srv app config toml	a a	0.04761905
+srv app config toml	aa	0.045454547
+srv app config toml	aaa	0.04347826
+srv app config toml	aaaa	0.04347826
+srv app config toml	config.toml	0.6
+srv app config toml	gateway payment	0
+srv app config toml	long name with five	0
+srv app config toml	long name with five words	0
+srv app config toml	long name with four words	0
+srv app config toml	nandu	0
+srv app config toml	node a internal	0.028571429
+srv app config toml	node-a.internal	0.028571429
+srv app config toml	node-b.internal	0
+srv app config toml	paiment gateway	0
+srv app config toml	payment gateway	0
+srv app config toml	payment gateways	0
+srv app config toml	payment gatewey	0
+srv app config toml	payments gateway	0
+srv app config toml	short name	0.033333335
+srv app config toml	tallar	0.03846154
+srv app config toml	taller	0.03846154
+srv app config toml	v 2	0
+srv app config toml	v2	0
+srv app config toml	склад	0
+srv app config toml	склады	0
+srv app config toml	かな	0
+srv app config toml	かなた	0
+srv app config toml	한글	0
+srv app config toml	한글날	0
+tallar	a a	0
+tallar	aa	0
+tallar	aaa	0
+tallar	aaaa	0
+tallar	gateway payment	0
+tallar	long name with five	0
+tallar	long name with five words	0
+tallar	long name with four words	0
+tallar	paiment gateway	0
+tallar	payment gateway	0
+tallar	payment gateways	0
+tallar	payment gatewey	0
+tallar	payments gateway	0
+tallar	short name	0
+tallar	склад	0
+tallar	склады	0
+tallar	かな	0
+tallar	かなた	0
+tallar	한글	0
+tallar	한글날	0
+taller	a a	0
+taller	aa	0
+taller	aaa	0
+taller	aaaa	0
+taller	gateway payment	0
+taller	long name with five	0
+taller	long name with five words	0
+taller	long name with four words	0
+taller	paiment gateway	0
+taller	payment gateway	0
+taller	payment gateways	0
+taller	payment gatewey	0
+taller	payments gateway	0
+taller	short name	0
+taller	tallar	0.4
+taller	склад	0
+taller	склады	0
+taller	かな	0
+taller	かなた	0
+taller	한글	0
+taller	한글날	0
+the big kiln	/srv/app/config.toml	0.06451613
+the big kiln	/srv/app/config.yaml	0.03125
+the big kiln	2	0
+the big kiln	22	0
+the big kiln	222	0
+the big kiln	a	0
+the big kiln	a a	0
+the big kiln	aa	0
+the big kiln	aaa	0
+the big kiln	aaaa	0
+the big kiln	ab	0
+the big kiln	abc	0
+the big kiln	abcd	0
+the big kiln	abd	0
+the big kiln	api	0
+the big kiln	api v2	0
+the big kiln	api v3	0
+the big kiln	api-v2	0
+the big kiln	apis	0
+the big kiln	b	0.071428575
+the big kiln	ba	0.06666667
+the big kiln	biling server	0.08
+the big kiln	billing	0.10526316
+the big kiln	billing server	0.07692308
+the big kiln	billing servers	0.074074075
+the big kiln	billing service	0.074074075
+the big kiln	config.toml	0.08695652
+the big kiln	desk front	0
+the big kiln	flow invoice	0
+the big kiln	front desk	0
+the big kiln	front desk printer	0
+the big kiln	front-desk	0
+the big kiln	frontdesk	0
+the big kiln	gate sensor	0
+the big kiln	gateway payment	0
+the big kiln	invoice	0
+the big kiln	invoice flow	0
+the big kiln	invoice flows	0
+the big kiln	invoices flow	0
+the big kiln	kiln big	0.6923077
+the big kiln	long name with five	0
+the big kiln	long name with five words	0
+the big kiln	long name with four words	0
+the big kiln	main gate	0
+the big kiln	main gate sensor	0
+the big kiln	main gate sensors	0
+the big kiln	nandu	0
+the big kiln	nevo	0
+the big kiln	node a internal	0
+the big kiln	node-a.internal	0
+the big kiln	node-b.internal	0.035714287
+the big kiln	north warehouse	0
+the big kiln	office printer	0
+the big kiln	office printer one	0
+the big kiln	office printer two	0.032258064
+the big kiln	oven	0
+the big kiln	ovens	0
+the big kiln	owen	0
+the big kiln	paiment gateway	0
+the big kiln	payment gateway	0
+the big kiln	payment gateways	0
+the big kiln	payment gatewey	0
+the big kiln	payments gateway	0
+the big kiln	printer office one	0
+the big kiln	read	0
+the big kiln	red	0
+the big kiln	reed	0
+the big kiln	rod	0
+the big kiln	server billing	0.07692308
+the big kiln	short name	0
+the big kiln	side gate sensor	0
+the big kiln	south warehouse	0
+the big kiln	srv app config toml	0.06451613
+the big kiln	tallar	0.05263158
+the big kiln	taller	0.05263158
+the big kiln	v 2	0
+the big kiln	v2	0
+the big kiln	warehouse	0
+the big kiln	warehouse north	0
+the big kiln	x1	0
+the big kiln	x10	0
+the big kiln	x2	0
+the big kiln	склад	0
+the big kiln	склады	0
+the big kiln	かな	0
+the big kiln	かなた	0
+the big kiln	한글	0
+the big kiln	한글날	0
+v 2	2	0.5
+v 2	22	0.16666667
+v 2	222	0.14285715
+v 2	a a	0
+v 2	aa	0
+v 2	aaa	0
+v 2	aaaa	0
+v 2	gateway payment	0
+v 2	long name with five	0
+v 2	long name with five words	0
+v 2	long name with four words	0
+v 2	nandu	0
+v 2	paiment gateway	0
+v 2	payment gateway	0
+v 2	payment gateways	0
+v 2	payment gatewey	0
+v 2	payments gateway	0
+v 2	short name	0
+v 2	tallar	0
+v 2	taller	0
+v 2	склад	0
+v 2	склады	0
+v 2	かな	0
+v 2	かなた	0
+v 2	한글	0
+v 2	한글날	0
+v2	2	0
+v2	22	0
+v2	222	0
+v2	a a	0
+v2	aa	0
+v2	aaa	0
+v2	aaaa	0
+v2	gateway payment	0
+v2	long name with five	0
+v2	long name with five words	0
+v2	long name with four words	0
+v2	nandu	0
+v2	paiment gateway	0
+v2	payment gateway	0
+v2	payment gateways	0
+v2	payment gatewey	0
+v2	payments gateway	0
+v2	short name	0
+v2	tallar	0
+v2	taller	0
+v2	v 2	0.16666667
+v2	склад	0
+v2	склады	0
+v2	かな	0
+v2	かなた	0
+v2	한글	0
+v2	한글날	0
+warehouse	/srv/app/config.toml	0
+warehouse	/srv/app/config.yaml	0
+warehouse	2	0
+warehouse	22	0
+warehouse	222	0
+warehouse	a	0
+warehouse	a a	0
+warehouse	aa	0
+warehouse	aaa	0
+warehouse	aaaa	0
+warehouse	ab	0
+warehouse	abc	0
+warehouse	abcd	0
+warehouse	abd	0
+warehouse	api	0
+warehouse	api v2	0
+warehouse	api v3	0
+warehouse	api-v2	0
+warehouse	apis	0
+warehouse	b	0
+warehouse	ba	0
+warehouse	config.toml	0
+warehouse	flow invoice	0
+warehouse	gate sensor	0
+warehouse	gateway payment	0
+warehouse	invoice	0
+warehouse	invoice flow	0
+warehouse	invoice flows	0
+warehouse	invoices flow	0
+warehouse	long name with five	0.03448276
+warehouse	long name with five words	0.029411765
+warehouse	long name with four words	0.029411765
+warehouse	main gate	0
+warehouse	main gate sensor	0
+warehouse	main gate sensors	0
+warehouse	nandu	0
+warehouse	node a internal	0
+warehouse	node-a.internal	0
+warehouse	node-b.internal	0
+warehouse	office printer	0
+warehouse	office printer one	0
+warehouse	office printer two	0
+warehouse	paiment gateway	0
+warehouse	payment gateway	0
+warehouse	payment gateways	0
+warehouse	payment gatewey	0
+warehouse	payments gateway	0
+warehouse	printer office one	0
+warehouse	read	0
+warehouse	red	0
+warehouse	reed	0
+warehouse	rod	0
+warehouse	short name	0
+warehouse	side gate sensor	0
+warehouse	srv app config toml	0
+warehouse	tallar	0
+warehouse	taller	0
+warehouse	v 2	0
+warehouse	v2	0
+warehouse	x1	0
+warehouse	x10	0
+warehouse	x2	0
+warehouse	склад	0
+warehouse	склады	0
+warehouse	かな	0
+warehouse	かなた	0
+warehouse	한글	0
+warehouse	한글날	0
+warehouse north	/srv/app/config.toml	0
+warehouse north	/srv/app/config.yaml	0
+warehouse north	2	0
+warehouse north	22	0
+warehouse north	222	0
+warehouse north	a	0
+warehouse north	a a	0
+warehouse north	aa	0
+warehouse north	aaa	0
+warehouse north	aaaa	0
+warehouse north	ab	0
+warehouse north	abc	0
+warehouse north	abcd	0
+warehouse north	abd	0
+warehouse north	api	0
+warehouse north	api v2	0
+warehouse north	api v3	0
+warehouse north	api-v2	0
+warehouse north	apis	0
+warehouse north	b	0
+warehouse north	ba	0
+warehouse north	config.toml	0
+warehouse north	flow invoice	0
+warehouse north	gate sensor	0
+warehouse north	gateway payment	0
+warehouse north	invoice	0
+warehouse north	invoice flow	0
+warehouse north	invoice flows	0
+warehouse north	invoices flow	0
+warehouse north	long name with five	0.09090909
+warehouse north	long name with five words	0.078947365
+warehouse north	long name with four words	0.078947365
+warehouse north	main gate	0
+warehouse north	main gate sensor	0
+warehouse north	main gate sensors	0
+warehouse north	nandu	0.04761905
+warehouse north	node a internal	0.06666667
+warehouse north	node-a.internal	0.06666667
+warehouse north	node-b.internal	0.06666667
+warehouse north	office printer	0
+warehouse north	office printer one	0
+warehouse north	office printer two	0
+warehouse north	paiment gateway	0
+warehouse north	payment gateway	0
+warehouse north	payment gateways	0
+warehouse north	payment gatewey	0
+warehouse north	payments gateway	0
+warehouse north	printer office one	0
+warehouse north	read	0
+warehouse north	red	0
+warehouse north	reed	0
+warehouse north	rod	0
+warehouse north	short name	0.08
+warehouse north	side gate sensor	0
+warehouse north	srv app config toml	0
+warehouse north	tallar	0
+warehouse north	taller	0
+warehouse north	v 2	0
+warehouse north	v2	0
+warehouse north	warehouse	0.625
+warehouse north	x1	0
+warehouse north	x10	0
+warehouse north	x2	0
+warehouse north	склад	0
+warehouse north	склады	0
+warehouse north	かな	0
+warehouse north	かなた	0
+warehouse north	한글	0
+warehouse north	한글날	0
+x1	/srv/app/config.toml	0
+x1	/srv/app/config.yaml	0
+x1	2	0
+x1	22	0
+x1	222	0
+x1	a a	0
+x1	aa	0
+x1	aaa	0
+x1	aaaa	0
+x1	api	0
+x1	api v2	0
+x1	api v3	0
+x1	api-v2	0
+x1	apis	0
+x1	config.toml	0
+x1	flow invoice	0
+x1	gate sensor	0
+x1	gateway payment	0
+x1	invoice	0
+x1	invoice flow	0
+x1	invoice flows	0
+x1	invoices flow	0
+x1	long name with five	0
+x1	long name with five words	0
+x1	long name with four words	0
+x1	main gate	0
+x1	main gate sensor	0
+x1	main gate sensors	0
+x1	nandu	0
+x1	node a internal	0
+x1	node-a.internal	0
+x1	node-b.internal	0
+x1	office printer	0
+x1	office printer one	0
+x1	office printer two	0
+x1	paiment gateway	0
+x1	payment gateway	0
+x1	payment gateways	0
+x1	payment gatewey	0
+x1	payments gateway	0
+x1	printer office one	0
+x1	read	0
+x1	red	0
+x1	reed	0
+x1	rod	0
+x1	short name	0
+x1	side gate sensor	0
+x1	srv app config toml	0
+x1	tallar	0
+x1	taller	0
+x1	v 2	0
+x1	v2	0
+x1	x10	0.4
+x1	x2	0.2
+x1	склад	0
+x1	склады	0
+x1	かな	0
+x1	かなた	0
+x1	한글	0
+x1	한글날	0
+x10	/srv/app/config.toml	0
+x10	/srv/app/config.yaml	0
+x10	2	0
+x10	22	0
+x10	222	0
+x10	a a	0
+x10	aa	0
+x10	aaa	0
+x10	aaaa	0
+x10	api	0
+x10	api v2	0
+x10	api v3	0
+x10	api-v2	0
+x10	apis	0
+x10	config.toml	0
+x10	flow invoice	0
+x10	gate sensor	0
+x10	gateway payment	0
+x10	invoice	0
+x10	invoice flow	0
+x10	invoice flows	0
+x10	invoices flow	0
+x10	long name with five	0
+x10	long name with five words	0
+x10	long name with four words	0
+x10	main gate	0
+x10	main gate sensor	0
+x10	main gate sensors	0
+x10	nandu	0
+x10	node a internal	0
+x10	node-a.internal	0
+x10	node-b.internal	0
+x10	office printer	0
+x10	office printer one	0
+x10	office printer two	0
+x10	paiment gateway	0
+x10	payment gateway	0
+x10	payment gateways	0
+x10	payment gatewey	0
+x10	payments gateway	0
+x10	printer office one	0
+x10	read	0
+x10	red	0
+x10	reed	0
+x10	rod	0
+x10	short name	0
+x10	side gate sensor	0
+x10	srv app config toml	0
+x10	tallar	0
+x10	taller	0
+x10	v 2	0
+x10	v2	0
+x10	склад	0
+x10	склады	0
+x10	かな	0
+x10	かなた	0
+x10	한글	0
+x10	한글날	0
+x2	/srv/app/config.toml	0
+x2	/srv/app/config.yaml	0
+x2	2	0
+x2	22	0
+x2	222	0
+x2	a a	0
+x2	aa	0
+x2	aaa	0
+x2	aaaa	0
+x2	api	0
+x2	api v2	0
+x2	api v3	0
+x2	api-v2	0
+x2	apis	0
+x2	config.toml	0
+x2	flow invoice	0
+x2	gate sensor	0
+x2	gateway payment	0
+x2	invoice	0
+x2	invoice flow	0
+x2	invoice flows	0
+x2	invoices flow	0
+x2	long name with five	0
+x2	long name with five words	0
+x2	long name with four words	0
+x2	main gate	0
+x2	main gate sensor	0
+x2	main gate sensors	0
+x2	nandu	0
+x2	node a internal	0
+x2	node-a.internal	0
+x2	node-b.internal	0
+x2	office printer	0
+x2	office printer one	0
+x2	office printer two	0
+x2	paiment gateway	0
+x2	payment gateway	0
+x2	payment gateways	0
+x2	payment gatewey	0
+x2	payments gateway	0
+x2	printer office one	0
+x2	read	0
+x2	red	0
+x2	reed	0
+x2	rod	0
+x2	short name	0
+x2	side gate sensor	0
+x2	srv app config toml	0
+x2	tallar	0
+x2	taller	0
+x2	v 2	0
+x2	v2	0
+x2	x10	0.16666667
+x2	склад	0
+x2	склады	0
+x2	かな	0
+x2	かなた	0
+x2	한글	0
+x2	한글날	0
+склад	a a	0
+склад	aa	0
+склад	aaa	0
+склад	aaaa	0
+склад	gateway payment	0
+склад	long name with five	0
+склад	long name with five words	0
+склад	long name with four words	0
+склад	paiment gateway	0
+склад	payment gateway	0
+склад	payment gateways	0
+склад	payment gatewey	0
+склад	payments gateway	0
+склад	short name	0
+склад	склады	0.625
+склады	a a	0
+склады	aa	0
+склады	aaa	0
+склады	aaaa	0
+склады	gateway payment	0
+склады	long name with five	0
+склады	long name with five words	0
+склады	long name with four words	0
+склады	paiment gateway	0
+склады	payment gateway	0
+склады	payment gateways	0
+склады	payment gatewey	0
+склады	payments gateway	0
+склады	short name	0
+かな	a a	0
+かな	aa	0
+かな	aaa	0
+かな	aaaa	0
+かな	gateway payment	0
+かな	long name with five	0
+かな	long name with five words	0
+かな	long name with four words	0
+かな	paiment gateway	0
+かな	payment gateway	0
+かな	payment gateways	0
+かな	payment gatewey	0
+かな	payments gateway	0
+かな	short name	0
+かな	склад	0
+かな	склады	0
+かな	かなた	0.4
+かな	한글	0
+かな	한글날	0
+かなた	a a	0
+かなた	aa	0
+かなた	aaa	0
+かなた	aaaa	0
+かなた	gateway payment	0
+かなた	long name with five	0
+かなた	long name with five words	0
+かなた	long name with four words	0
+かなた	paiment gateway	0
+かなた	payment gateway	0
+かなた	payment gateways	0
+かなた	payment gatewey	0
+かなた	payments gateway	0
+かなた	short name	0
+かなた	склад	0
+かなた	склады	0
+かなた	한글	0
+かなた	한글날	0
+한글	a a	0
+한글	aa	0
+한글	aaa	0
+한글	aaaa	0
+한글	gateway payment	0
+한글	long name with five	0
+한글	long name with five words	0
+한글	long name with four words	0
+한글	paiment gateway	0
+한글	payment gateway	0
+한글	payment gateways	0
+한글	payment gatewey	0
+한글	payments gateway	0
+한글	short name	0
+한글	склад	0
+한글	склады	0
+한글	한글날	0.4
+한글날	a a	0
+한글날	aa	0
+한글날	aaa	0
+한글날	aaaa	0
+한글날	gateway payment	0
+한글날	long name with five	0
+한글날	long name with five words	0
+한글날	long name with four words	0
+한글날	paiment gateway	0
+한글날	payment gateway	0
+한글날	payment gateways	0
+한글날	payment gatewey	0
+한글날	payments gateway	0
+한글날	short name	0
+한글날	склад	0
+한글날	склады	0

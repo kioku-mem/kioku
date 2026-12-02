@@ -3,6 +3,7 @@
 //! never the personal one or the internal one.
 
 use crate::error::{Error, Result};
+use crate::map_alike::{Floor, Look, Until, alike_things, listed};
 use crate::map_find::{FoundThing, find_things};
 use crate::map_name::ThingName;
 use crate::map_reach::MapViewer;
@@ -47,6 +48,44 @@ fn elsewhere(
     Ok(drawers)
 }
 
+/// What is added to the refusal of a name that is not found, after a line break: the things that look like it, at least a fifth, or
+/// that none does and where else to look. The things are the ones of the drawers that were looked at, and only the ones that the
+/// caller sees. When the name is in another drawer that the caller sees, that was already said and nothing more is added if no
+/// thing looks like it.
+fn alike_text(
+    conn: &Connection,
+    viewer: &MapViewer<'_>,
+    looking: &Looking,
+    name: &ThingName,
+    elsewhere_known: bool,
+) -> Result<String> {
+    let drawers: Vec<&str> = looking.drawers().collect();
+    let alike = alike_things(
+        conn,
+        viewer,
+        &Look {
+            drawers: &drawers,
+            plain: &name.plain,
+            floor: Floor::Shows,
+            until: Until::ALL,
+            leave_out: None,
+        },
+    )?;
+    if alike.is_empty() {
+        return Ok(match (elsewhere_known, looking.everywhere) {
+            (true, _) => String::new(),
+            (false, true) => "\nnone looks like it".to_owned(),
+            (false, false) => "\nnone looks like it; look in every drawer with --all".to_owned(),
+        });
+    }
+    let mut text = "\nsimilar things, the nearest first:".to_owned();
+    for line in listed(&alike, ("  ", "")) {
+        text.push('\n');
+        text.push_str(&line);
+    }
+    Ok(text)
+}
+
 /// The refusal for a name that no thing answers to: the name as it was written, where it looked and, when the name is in other
 /// drawers that the caller sees, which ones and how to ask for it there.
 ///
@@ -80,6 +119,13 @@ pub(crate) fn nothing(
         )
         .ok();
     }
+    text.push_str(&alike_text(
+        conn,
+        viewer,
+        looking,
+        name,
+        !drawers.is_empty(),
+    )?);
     Ok(Error::Refused(text))
 }
 
