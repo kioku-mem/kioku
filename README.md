@@ -61,7 +61,7 @@ quoted, with control characters escaped.
 | `kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>` | Replaces one or more memories with a new one. |
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
 | `kioku link <number> <number>` | Joins two current memories with "see also". |
-| `kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--alias "<other name> = <thing>"]... [--here]` | Says what a memory talks about: the things it names (made when they do not exist), the other names it gives them, and the mention of each thing. See The map. |
+| `kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--alias "<other name> = <thing>"]... [--cable "<from> \| <cable kind> \| <to> \| <state> \| <phrase>[ \| <second phrase>]"]... [--retire "<from> \| <cable kind> \| <to>"]... [--here]` | Says what a memory talks about: the things it names (made when they do not exist), the other names it gives them, the cables that join them, the cables it no longer holds, and the mention of each thing. Without a number it shows how to write all that, with the lists of cable kinds, states and thing kinds. See The map. |
 | `kioku thing <name>[:<kind>] [--drawer <id> \| --all]` | Shows a thing with its kind, its drawer, its aliases and the memories that talk about it. It only reads. See Seeing a thing. |
 | `kioku history <number>` | Lists the replacements around a memory, with who, when and why. |
 | `kioku pin <number> <paper>` | Says in which paper the rule of a memory lives. Pinning it again changes the paper. |
@@ -180,12 +180,36 @@ for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
   not the memory that gave the alias. An alias that the thing has already, whoever gave it, is `already there`. A personal
   memory gives an alias only to a personal thing: when the thing is found outside what is personal, one thing or several, the
   order is refused with that rule and nothing of outside is named. `--alias` alone records no mention.
-- The answer of `wire` is `wired #<number> | things <t> | cables 0 | retired 0 | aliases <a>`, a line `  thing <name> |
+- `--cable "<from> | <cable kind> | <to> | <state> | <phrase>[ | <second phrase>]"` joins two things. Each side is looked
+  for like a thing named with `--thing` and is never made by the cable: a thing that does not exist comes in a `--thing` of
+  the same order. The kind is one of the cable kinds and the state is `done` (the memory says it exists or happens),
+  `decided` (the owner decided it and it is not done yet) or `trial` (it is being tried); `kioku wire` without a number
+  lists them with what each one means. The phrase is copied as it is from the title or the text of the memory, and it
+  may hold a bar. Each side has to be named in the phrase as a whole word, by its name or by an alias; when the phrase
+  names only one side, a second phrase (also copied as it is, and looked at on its own) names the other. A phrase has at
+  most 2000 letters. A cable is said in the name of the caller, with the day of the memory.
+- Saying a cable that the memory already has (the same union, state, memory and agent) writes nothing and its line says
+  `already there`; another state or another agent is a new cable, and under a cable the answer shows the same union alive
+  in another state (`    other state <state> | <day> | #<memory> | declared by <agent>`) when the caller sees where it is.
+  Saying again adds to what the memory already said and never replaces it.
+- `--retire "<from> | <cable kind> | <to>"` retires the live cables of this memory with that union, of any state and by
+  whoever said them; it takes no phrase, and it never touches a cable of another memory, of a paper, of another kind or
+  the other way round. When there is no live cable to retire it is refused (status 1). In one order the retirements go
+  before the new cables, so retiring and saying the same union writes the new cable.
+- The two sides of a cable are things that the memory talks about: each gets a mention that the cable holds. A mention
+  that is alive keeps who said it. Saying a thing with `--thing` that a cable holds makes that mention said by hand, and
+  it comes back if it was retired. Retiring a cable retires the mentions that only it held, and the answer has a line
+  `  mention retired <thing>` for each; a mention said by hand is never retired.
+- `kioku wire` without a number shows the use, how to write a cable, what to be careful with and the lists of cable
+  kinds, states and thing kinds, each with its meaning and an example; the lists are the ones that the database checks.
+- The answer of `wire` is `wired #<number> | things <t> | cables <c> | retired <r> | aliases <a>`, a line `  thing <name> |
   new|used|adopted | <kind or no kind>` for each thing, once, in the place of its first appearance (a thing
   that is named twice says what the order did to it: `new` if the order made it, `adopted` if it gave it its kind, `used` if
   not; the kind is the one it has when the order ends; its drawer is said when it is not the one of the memory, and the alias by
   which its first appearance found it only when the order neither made it nor adopted it) and a line `  alias <other name> | <thing>` for each alias, with `| already there` when the thing
-  had it. All of an order is written or none: what is refused (status 1) or badly written (status 2) leaves nothing
+  had it. For each retired cable it has a line `  retired <from> | <cable kind> | <to> | <state> | <day> | declared by
+  <agent>` and for each cable `  cable <from> | <cable kind> | <to> | <state> | <day>`, with `| already there` when it
+  was. All of an order is written or none: what is refused (status 1) or badly written (status 2) leaves nothing
   written. A memory that is not seen, that does not exist or that is in the internal drawer gets the same answer.
 - `save --thing` saves the memory as always and then notes its things with the same rules; its answer is the same line.
   A thing that is badly written stops before the memory is saved (status 2). What fails when the thing is looked for

@@ -37,29 +37,32 @@ pub fn drawer_class(conn: &Connection, drawer: &str) -> Result<Option<DrawerClas
     Ok(stored.as_deref().and_then(DrawerClass::from_stored))
 }
 
-/// The alias of a thing with this plain form that the viewer is allowed to know: one that a memory gave must pass the rule of
-/// who sees which rows of the map; one that the owner wrote with no memory passes when its thing does.
-pub(crate) fn alias_seen(
+/// The aliases of a thing, each with its plain form, that the viewer is allowed to know (the ones with this plain form when one
+/// is given): one that a memory gave must pass the rule of who sees which rows of the map; one that the owner wrote with no
+/// memory passes when its thing does.
+pub(crate) fn aliases_seen(
     conn: &Connection,
     viewer: &MapViewer<'_>,
     (id, place): (i64, DrawerPlace<'_>),
-    plain: &str,
-) -> Result<Option<String>> {
+    plain: Option<&str>,
+) -> Result<Vec<(String, String)>> {
     let mut statement = conn.prepare(
-        "SELECT a.alias, m.drawer, d.class FROM thing_alias AS a \
+        "SELECT a.alias, a.plain, m.drawer, d.class FROM thing_alias AS a \
          LEFT JOIN memory AS m ON m.id = a.memory LEFT JOIN drawer AS d ON d.id = m.drawer \
-         WHERE a.thing = ?1 AND a.plain = ?2 ORDER BY a.id",
+         WHERE a.thing = ?1 AND (?2 IS NULL OR a.plain = ?2) ORDER BY a.id",
     )?;
     let rows = statement
         .query_map((id, plain), |row| {
             Ok((
                 row.get::<_, String>(0)?,
-                row.get::<_, Option<String>>(1)?,
+                row.get::<_, String>(1)?,
                 row.get::<_, Option<String>>(2)?,
+                row.get::<_, Option<String>>(3)?,
             ))
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
-    for (alias, drawer, class) in rows {
+    let mut seen = Vec::new();
+    for (alias, own, drawer, class) in rows {
         let memory = match (
             drawer.as_deref(),
             class.as_deref().and_then(DrawerClass::from_stored),
@@ -72,10 +75,23 @@ pub(crate) fn alias_seen(
             memory,
         };
         if map_reach(viewer, &row) {
-            return Ok(Some(alias));
+            seen.push((alias, own));
         }
     }
-    Ok(None)
+    Ok(seen)
+}
+
+/// The alias of a thing with this plain form that the viewer is allowed to know.
+pub(crate) fn alias_seen(
+    conn: &Connection,
+    viewer: &MapViewer<'_>,
+    (id, place): (i64, DrawerPlace<'_>),
+    plain: &str,
+) -> Result<Option<String>> {
+    Ok(aliases_seen(conn, viewer, (id, place), Some(plain))?
+        .into_iter()
+        .next()
+        .map(|(alias, _)| alias))
 }
 
 /// Which things a search counts, by kind. The kind filters before the name: only what passes it competes for the name.

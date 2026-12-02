@@ -5,6 +5,7 @@ use crate::agent::AgentInfo;
 use crate::error::{Error, Result};
 use crate::map_alias::personal_rule;
 use crate::map_find::{FoundThing, Kinds, drawer_class, find_kinds, find_things};
+use crate::map_make::Clash;
 use crate::map_name::{ThingName, ThingRef};
 use crate::map_reach::{DrawerClass, DrawerPlace, MapViewer};
 use crate::map_reject::{drawers_named, several_things, unknown_drawer};
@@ -62,6 +63,9 @@ pub(crate) enum Mode {
     Declare { here: bool },
     /// The thing that an alias is given to: it is looked for the same way, and never made or changed.
     Alias,
+    /// A side of a cable, or of a retirement: it is looked for the same way as a declared name, and never made or changed. A
+    /// kind that is written only filters, so a thing without a kind is not given one.
+    Side,
 }
 
 /// Who searches, from which memory.
@@ -163,12 +167,18 @@ impl Resolver<'_> {
         if class != DrawerClass::Personal && self.personal_alias(mode) && !found.is_empty() {
             return Err(personal_rule());
         }
-        self.pick(thing, found)?.ok_or_else(|| {
-            Error::Refused(format!(
-                "there is no thing '{}' in the drawer {drawer}; a thing named with @ is never made",
-                escape_line(&thing.name)
-            ))
-        })
+        if let Some(one) = self.pick(thing, found)? {
+            return Ok(one);
+        }
+        self.refuse_merged(
+            &[drawer.as_str()],
+            (&thing.plain, Clash::written(thing.kind)),
+            (&thing.name, "used"),
+        )?;
+        Err(Error::Refused(format!(
+            "there is no thing '{}' in the drawer {drawer}; a thing named with @ is never made",
+            escape_line(&thing.name)
+        )))
     }
 
     /// The things of the other drawers that the viewer sees, besides the one of the memory and `home`.
@@ -182,7 +192,7 @@ impl Resolver<'_> {
         self.find(&others, thing, thing.kind)
     }
 
-    fn sees_home(&self) -> bool {
+    pub(crate) fn sees_home(&self) -> bool {
         self.drawer != self.home
             && self.viewer.sees(DrawerPlace {
                 drawer: &self.home,
@@ -240,7 +250,7 @@ impl Resolver<'_> {
             Mode::Declare { here: false } => format!(
                 "'{typed}' is not in this drawer: it is in another ({list}); say the one you mean with <name>@<drawer>, or add --here, with its kind, to make another one here"
             ),
-            Mode::Alias => format!(
+            Mode::Alias | Mode::Side => format!(
                 "'{typed}' is not in this drawer: it is in another ({list}); say the one you mean with <name>@<drawer>"
             ),
         })
@@ -257,6 +267,7 @@ impl Resolver<'_> {
             return Ok(Some(found));
         }
         if let Some(kind) = thing.kind
+            && mode != Mode::Side
             && let Some(found) = self.adopt(thing, kind, mode)?
         {
             return Ok(Some(found));

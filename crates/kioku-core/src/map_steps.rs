@@ -164,20 +164,4 @@ impl Resolver<'_> {
                 row.get(0)
             })?)
     }
-
-    /// Says that the memory talks about the thing, once.
-    pub(crate) fn mention(&self, memory: i64, thing: i64) -> Result<()> {
-        let present = self.conn.query_row(
-            "SELECT EXISTS (SELECT 1 FROM mention WHERE memory = ?1 AND thing = ?2)",
-            (memory, thing),
-            |row| row.get::<_, bool>(0),
-        )?;
-        if !present {
-            self.conn.execute(
-                "INSERT INTO mention (memory, thing, agent) VALUES (?1, ?2, ?3)",
-                (memory, thing, &self.agent.name),
-            )?;
-        }
-        Ok(())
-    }
 }

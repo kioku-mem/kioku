@@ -33,16 +33,11 @@ fn the_number_and_the_thing_are_needed() -> TestResult {
     Ok(())
 }
 
-// the cables and the retirement are not in this order: they are an option that it does not know, and so is what belongs to
-// other orders.
+// what belongs to other orders is an option that this one does not know.
 #[test]
 fn the_options_of_other_pieces_do_not_exist() -> TestResult {
     let map = Map::new()?;
     let memory = map.save("bo", "app", "Kiln schedule")?;
-    for option in ["--cable", "--retire"] {
-        let out = map.refused("bo", memory, &["--thing", "Kiln:machine", option, "x"], 2)?;
-        assert!(out.stderr.contains("unknown option"), "{option}: {out:?}");
-    }
     map.refused("bo", memory, &["--thing", "Kiln:machine", "--new"], 2)?;
     map.refused(
         "bo",

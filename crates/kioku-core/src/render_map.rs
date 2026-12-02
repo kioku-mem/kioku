@@ -26,10 +26,12 @@ fn thing_line(thing: &WiredThing, memory_drawer: &str) -> String {
 #[must_use]
 pub fn wired_report(wired: &Wired) -> String {
     let new_aliases = wired.aliases.iter().filter(|given| !given.already).count();
+    let new_cables = wired.cables.iter().filter(|cable| !cable.already).count();
     let mut text = format!(
-        "wired #{} | things {} | cables 0 | retired 0 | aliases {new_aliases}\n",
+        "wired #{} | things {} | cables {new_cables} | retired {} | aliases {new_aliases}\n",
         wired.memory,
-        wired.things.len()
+        wired.things.len(),
+        wired.retired.len()
     );
     for thing in &wired.things {
         text.push_str(&thing_line(thing, &wired.drawer));
@@ -48,6 +50,46 @@ pub fn wired_report(wired: &Wired) -> String {
             escape_line(&given.thing)
         )
         .ok();
+    }
+    for cable in &wired.retired {
+        writeln!(
+            text,
+            "  retired {} | {} | {} | {} | {} | declared by {}",
+            cable.from,
+            cable.kind,
+            cable.to,
+            escape_line(&cable.state),
+            cable.said_on,
+            escape_line(&cable.agent)
+        )
+        .ok();
+    }
+    for cable in &wired.cables {
+        let tail = if cable.already {
+            " | already there"
+        } else {
+            ""
+        };
+        writeln!(
+            text,
+            "  cable {} | {} | {} | {} | {}{tail}",
+            cable.from, cable.kind, cable.to, cable.state, cable.said_on
+        )
+        .ok();
+        for other in &cable.others {
+            writeln!(
+                text,
+                "    other state {} | {} | {} | declared by {}",
+                escape_line(&other.state),
+                other.said_on,
+                other.origin,
+                escape_line(&other.agent)
+            )
+            .ok();
+        }
+    }
+    for thing in &wired.mentions_retired {
+        writeln!(text, "  mention retired {thing}").ok();
     }
     text
 }

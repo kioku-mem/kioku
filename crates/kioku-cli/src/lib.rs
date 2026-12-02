@@ -76,6 +76,7 @@ mod transcript_forms;
 mod transcript_lines;
 mod way;
 mod wire;
+mod wire_help;
 
 use args::Command;
 use failure::Failure;

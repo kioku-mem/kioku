@@ -7,10 +7,13 @@ use crate::chain;
 use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::map_alias::Given;
+use crate::map_cable::WiredCable;
+use crate::map_cable_text::{CableSpec, RetireSpec};
 use crate::map_find::drawer_class;
 use crate::map_name::{AliasSpec, ThingRef};
 use crate::map_reach::{DrawerClass, MapViewer};
 use crate::map_resolve::{How, Resolver};
+use crate::map_retire::RetiredCable;
 use crate::map_steps as steps;
 use crate::memory;
 use rusqlite::{Connection, TransactionBehavior};
@@ -24,6 +27,10 @@ pub struct WireRequest<'a> {
     pub things: &'a [ThingRef],
     /// The other names it gives to things.
     pub aliases: &'a [AliasSpec],
+    /// The cables it says.
+    pub cables: &'a [CableSpec],
+    /// The unions whose cables it retires.
+    pub retires: &'a [RetireSpec],
     /// Whether a thing that is named with its kind is made in the drawer of the memory even when it exists in `home`.
     pub here: bool,
 }
@@ -54,6 +61,12 @@ pub struct Wired {
     pub things: Vec<WiredThing>,
     /// The aliases, in the order they were given.
     pub aliases: Vec<Given>,
+    /// The cables retired, by union in the order they were written.
+    pub retired: Vec<RetiredCable>,
+    /// The cables said, in the order they were written.
+    pub cables: Vec<WiredCable>,
+    /// The things whose mention was retired because only a cable that was retired held it, as the answers write them.
+    pub mentions_retired: Vec<String>,
 }
 
 /// Whether a name that is not found may be made without a kind.
@@ -114,17 +127,21 @@ fn declare(
     let mut settled = steps::settle(&resolver, request.here, bare, &first)?;
     let aliases = steps::give_aliases(&resolver, request)?;
     settled.extend(steps::settle(&resolver, request.here, bare, &last)?);
-    // The cables of an order go here: after the things and the aliases that they name, before the mentions.
+    let cabling = resolver.cabling(request)?;
     let named = steps::one_each(&resolver, settled)?;
     for (id, _) in &named {
         resolver.mention(request.memory, *id)?;
     }
     let things = named.into_iter().map(|(_, thing)| thing).collect();
+    let cabled = resolver.cabling_mentions(request.memory, cabling)?;
     Ok(Wired {
         memory: request.memory,
         drawer,
         things,
         aliases,
+        retired: cabled.retired,
+        cables: cabled.cables,
+        mentions_retired: cabled.mentions_retired,
     })
 }
 
@@ -154,6 +171,8 @@ impl Store {
             memory,
             things,
             aliases: &[],
+            cables: &[],
+            retires: &[],
             here: false,
         };
         let tx = self

@@ -4,11 +4,27 @@
 use crate::error::{Error, Result};
 use crate::map_find::{FoundThing, Kinds, drawer_class};
 use crate::map_name::ThingName;
-use crate::map_reach::{DrawerClass, DrawerPlace};
+use crate::map_reach::{DrawerPlace, MapRow, map_reach};
 use crate::map_reject::{several_things, thing_label};
 use crate::map_resolve::{How, Mode, Resolved, Resolver, resolved};
 use crate::render::escape_line;
 use rusqlite::OptionalExtension;
+
+/// Which merged things a name clashes with.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Clash<'a> {
+    /// Those with this kind, or with none.
+    Kind(Option<&'a str>),
+    /// Those of any kind.
+    Any,
+}
+
+impl<'a> Clash<'a> {
+    /// What a name that is only looked for clashes with: its kind when it was written, else any kind.
+    pub(crate) fn written(kind: Option<&'a str>) -> Self {
+        kind.map_or(Self::Any, |kind| Self::Kind(Some(kind)))
+    }
+}
 
 /// The columns of a thing that a merge is followed by: its drawer, name, plain form, kind and the thing it was merged into.
 type MergedRow = (String, String, String, Option<String>, Option<i64>);
@@ -31,7 +47,11 @@ impl Resolver<'_> {
         if mode == Mode::Alias {
             return Err(Self::without_kind(thing, kind));
         }
-        self.refuse_merged(&one.drawer, &one.plain, Some(kind), &thing.name)?;
+        self.refuse_merged(
+            &[one.drawer.as_str()],
+            (&one.plain, Clash::Kind(Some(kind))),
+            (&thing.name, "made again"),
+        )?;
         self.refuse_taken_kind(&one, kind, &thing.name)?;
         self.conn.execute(
             "UPDATE thing SET kind = ?1 WHERE id = ?2 AND kind IS NULL",
@@ -80,33 +100,49 @@ impl Resolver<'_> {
         )))
     }
 
-    /// Refuses to make or to give a kind to what clashes with a thing that was merged into another: it keeps its name and kind.
-    fn refuse_merged(
+    /// Refuses a name that clashes with a thing that was merged into another, in any of the drawers: that thing keeps its name and
+    /// its kind, so the name is neither made again nor used, and the answer says the one that stays when the caller sees it.
+    pub(crate) fn refuse_merged(
         &self,
-        drawer: &str,
-        plain: &str,
-        kind: Option<&str>,
-        typed: &str,
+        drawers: &[&str],
+        (plain, clash): (&str, Clash<'_>),
+        (typed, action): (&str, &str),
     ) -> Result<()> {
-        let merged: Option<i64> = self
-            .conn
-            .query_row(
-                "SELECT merged_into FROM thing WHERE drawer = ?1 AND plain = ?2 AND ifnull(kind, '') = ifnull(?3, '') \
-                 AND merged_into IS NOT NULL",
-                (drawer, plain, kind),
-                |row| row.get(0),
-            )
-            .optional()?;
-        let Some(into) = merged else {
-            return Ok(());
+        let (any, kind) = match clash {
+            Clash::Kind(kind) => (false, kind),
+            Clash::Any => (true, None),
         };
-        let stays = self.live_end(into)?.map_or_else(String::new, |found| {
-            format!("; the one that stays is {}", thing_label(&found, None))
-        });
-        Err(Error::Refused(format!(
-            "'{}' was merged into another thing and cannot be made again{stays}",
-            escape_line(typed)
-        )))
+        for drawer in drawers {
+            let merged: Option<i64> = self
+                .conn
+                .query_row(
+                    "SELECT merged_into FROM thing WHERE drawer = ?1 AND plain = ?2 AND merged_into IS NOT NULL \
+                     AND (?3 OR ifnull(kind, '') = ifnull(?4, '')) ORDER BY id LIMIT 1",
+                    (drawer, plain, any, kind),
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let Some(into) = merged else {
+                continue;
+            };
+            let stays = self.live_end(into)?.map_or_else(String::new, |found| {
+                format!("; the one that stays is {}", thing_label(&found, None))
+            });
+            return Err(Error::Refused(format!(
+                "'{}' was merged into another thing and cannot be {action}{stays}",
+                escape_line(typed)
+            )));
+        }
+        Ok(())
+    }
+
+    /// The drawer of the memory and, when the caller sees it, `home`: where a name that is made would clash.
+    pub(crate) fn here_and_home(&self) -> Vec<&str> {
+        let mut places = vec![self.drawer];
+        if self.sees_home() {
+            places.push(self.home.as_str());
+        }
+        places
     }
 
     /// The live thing at the end of a merge, when the viewer sees it and it is not personal.
@@ -142,7 +178,7 @@ impl Resolver<'_> {
                 drawer: &drawer,
                 class,
             };
-            let named = class != DrawerClass::Personal && self.viewer.sees(place);
+            let named = map_reach(&self.viewer, &MapRow::Thing { place });
             return Ok(named.then_some(FoundThing {
                 id,
                 drawer,
@@ -159,7 +195,11 @@ impl Resolver<'_> {
     /// Makes the thing in the drawer of the memory, in the name of whoever declares. A kind is not invented: `kind` is what the
     /// name said.
     pub(crate) fn create(&self, thing: &ThingName) -> Result<Resolved> {
-        self.refuse_merged(self.drawer, &thing.plain, thing.kind, &thing.name)?;
+        self.refuse_merged(
+            &self.here_and_home(),
+            (&thing.plain, Clash::Kind(thing.kind)),
+            (&thing.name, "made again"),
+        )?;
         self.conn.execute(
             "INSERT INTO thing (drawer, name, plain, kind, agent) VALUES (?1, ?2, ?3, ?4, ?5)",
             (

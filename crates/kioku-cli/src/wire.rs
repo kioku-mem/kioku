@@ -1,14 +1,19 @@
-//! The `kioku wire` command: say what a memory talks about.
+//! The `kioku wire` command: say what a memory talks about, the cables that join the things it names, and the cables it no longer
+//! holds.
 
 use crate::args::Command;
 use crate::failure::Failure;
-use crate::hash_hint::exactly_numbered;
+use crate::hash_hint::{exactly_numbered, with_hint};
 use crate::memory_args;
 use crate::notes::say;
 use crate::parsed::Parsed;
 use crate::session::{locate_home, required_agent};
+use crate::wire_help;
 use kioku_core::render_map::wired_report;
-use kioku_core::{AliasSpec, Store, ThingRef, WireRequest, read_alias, read_ref};
+use kioku_core::{
+    AliasSpec, CableSpec, RetireSpec, Store, ThingRef, WireRequest, read_alias, read_cable,
+    read_ref, read_retire,
+};
 use std::io::Write;
 
 /// The things that the `--thing` options of a command name, read before anything is written.
@@ -28,8 +33,30 @@ fn aliases(parsed: &Parsed) -> Result<Vec<AliasSpec>, Failure> {
         .collect()
 }
 
+fn cables(parsed: &Parsed) -> Result<Vec<CableSpec>, Failure> {
+    parsed
+        .values("cable")
+        .iter()
+        .map(|text| read_cable(text).map_err(Failure::from))
+        .collect()
+}
+
+fn retires(parsed: &Parsed) -> Result<Vec<RetireSpec>, Failure> {
+    parsed
+        .values("retire")
+        .iter()
+        .map(|text| read_retire(text).map_err(Failure::from))
+        .collect()
+}
+
 pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&["thing", "alias", "here"], "wire")?;
+    parsed.allow(&["thing", "alias", "cable", "retire", "here"], "wire")?;
+    if parsed.words.len() <= 1 {
+        return Err(with_hint(
+            &Failure::usage(wire_help::text()),
+            "kioku wire 5 --thing <name>:<kind>",
+        ));
+    }
     let [text] = exactly_numbered(
         parsed,
         1,
@@ -38,21 +65,25 @@ pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
     )?
     else {
         return Err(Failure::usage(
-            "usage: kioku wire <number> [--thing <name>[:<kind>]]... [--alias \"<other name> = <thing>\"]... [--here]",
+            "usage: kioku wire <number> [--thing <name>[:<kind>]]... [--cable \"<cable>\"]... [--retire \"<union>\"]... [--alias \"<other name> = <thing>\"]... [--here]",
         ));
     };
     let number = memory_args::number(text)?;
     let things = things(parsed)?;
     let aliases = aliases(parsed)?;
-    if things.is_empty() && aliases.is_empty() {
+    let cables = cables(parsed)?;
+    let retires = retires(parsed)?;
+    if things.is_empty() && aliases.is_empty() && cables.is_empty() && retires.is_empty() {
         return Err(Failure::usage(
-            "nothing to say: give --thing <name>[:<kind>] or --alias \"<other name> = <thing>\"",
+            "nothing to say: give --thing <name>[:<kind>], --cable, --retire or --alias \"<other name> = <thing>\"; `kioku wire` alone shows how to write them",
         ));
     }
     Ok(Command::Wire {
         number,
         things,
         aliases,
+        cables,
+        retires,
         here: parsed.flag("here"),
     })
 }
@@ -62,6 +93,8 @@ pub(crate) fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure>
         number,
         things,
         aliases,
+        cables,
+        retires,
         here,
     } = command
     else {
@@ -71,6 +104,8 @@ pub(crate) fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure>
         memory: *number,
         things,
         aliases,
+        cables,
+        retires,
         here: *here,
     };
     let caller = required_agent()?;

@@ -20,7 +20,7 @@ use crate::task_open_args;
 use crate::task_stuck_args;
 use kioku_core::render::escape_line;
 use kioku_core::search;
-use kioku_core::{AgentKind, AliasSpec, ThingRef};
+use kioku_core::{AgentKind, AliasSpec, CableSpec, RetireSpec, ThingRef};
 use std::ffi::OsString;
 
 /// What the person asked for.
@@ -81,6 +81,8 @@ pub enum Command {
         number: i64,
         things: Vec<ThingRef>,
         aliases: Vec<AliasSpec>,
+        cables: Vec<CableSpec>,
+        retires: Vec<RetireSpec>,
         here: bool,
     },
     /// Show a memory.
