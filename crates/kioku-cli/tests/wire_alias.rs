@@ -304,3 +304,57 @@ fn an_alias_given_by_a_memory_that_the_caller_does_not_see_still_counts() -> Tes
     assert_eq!(map.text("SELECT count(*) FROM thing_alias")?, "1");
     Ok(())
 }
+
+// a thing that was merged into another does not hold its name against an alias, as in the database: giving that name to a live
+// thing of the drawer is done and says nothing of the merged one.
+#[test]
+fn a_merged_thing_does_not_hold_its_name_against_an_alias() -> TestResult {
+    let map = Map::new()?;
+    let memory = map.save("bo", "app", "Kiln schedule")?;
+    map.hand_thing("app", "Old Kiln", "machine", "bo")?;
+    map.hand_thing("app", "New Kiln", "machine", "bo")?;
+    map.hand_thing("app", "Wheel", "machine", "bo")?;
+    let old = map.thing("app", "old kiln", "machine")?;
+    let kept = map.thing("app", "new kiln", "machine")?;
+    map.hand(&format!(
+        "UPDATE thing SET merged_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), merged_by = 'pat', merged_into = {kept} WHERE id = {old}"
+    ))?;
+    let out = map.wired("bo", memory, &["--alias", "old kiln = Wheel"])?;
+    assert!(out.stdout.contains("  alias old kiln | Wheel\n"), "{out:?}");
+    assert!(
+        !out.all().contains("merged") && !out.all().contains("New Kiln"),
+        "{out:?}"
+    );
+    assert_eq!(alias_rows(&map)?, format!("old kiln>old kiln>bo>{memory}"));
+    Ok(())
+}
+
+// the lines of the things come in the order that the things were written, also when one of them waited for an alias that the
+// same order gives.
+#[test]
+fn a_thing_that_waited_for_an_alias_keeps_its_place_in_the_lines() -> TestResult {
+    let map = Map::new()?;
+    let memory = map.save("bo", "app", "Kiln schedule")?;
+    map.hand_thing("app", "Pottery Kiln", "machine", "bo")?;
+    let out = map.wired(
+        "bo",
+        memory,
+        &[
+            "--thing",
+            "Oven",
+            "--thing",
+            "Zeta Unit:machine",
+            "--alias",
+            "Oven = Pottery Kiln",
+        ],
+    )?;
+    let lines: Vec<&str> = out
+        .stdout
+        .lines()
+        .filter(|l| l.starts_with("  thing "))
+        .collect();
+    assert_eq!(lines.len(), 2, "{out:?}");
+    assert!(lines[0].starts_with("  thing Pottery Kiln |"), "{out:?}");
+    assert!(lines[1].starts_with("  thing Zeta Unit |"), "{out:?}");
+    Ok(())
+}

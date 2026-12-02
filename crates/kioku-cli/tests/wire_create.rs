@@ -260,3 +260,30 @@ fn a_name_that_the_database_does_not_hold_is_badly_written() -> TestResult {
     map.refused("bo", memory, &["--alias", &alias_long], 2)?;
     Ok(())
 }
+
+// the lines of the things come in the order that the things were written, not in alphabetical order.
+#[test]
+fn the_lines_of_the_things_come_in_the_order_they_were_written() -> TestResult {
+    let map = Map::new()?;
+    let memory = map.save("bo", "app", "Shed notes")?;
+    let out = map.wired(
+        "bo",
+        memory,
+        &[
+            "--thing",
+            "Zebra Crane:machine",
+            "--thing",
+            "Anvil:machine",
+            "--thing",
+            "Mallet:machine",
+        ],
+    )?;
+    let names: Vec<&str> = out
+        .stdout
+        .lines()
+        .filter_map(|line| line.strip_prefix("  thing "))
+        .filter_map(|rest| rest.split(" |").next())
+        .collect();
+    assert_eq!(names, ["Zebra Crane", "Anvil", "Mallet"], "{out:?}");
+    Ok(())
+}
