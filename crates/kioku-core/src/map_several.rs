@@ -141,7 +141,7 @@ pub(crate) fn alone_in_its_drawer(
 }
 
 /// Whether a name read alone would be split: a colon that is not its first letter opens a kind.
-fn colon_inside(name: &str) -> bool {
+pub(crate) fn colon_inside(name: &str) -> bool {
     name.rfind(':').is_some_and(|at| at > 0)
 }
 
