@@ -214,6 +214,18 @@ fn a_drawer_that_the_caller_does_not_see_is_not_looked_at() -> TestResult {
         map.text("SELECT count(*) FROM thing WHERE drawer = 'app'")?,
         "1"
     );
+    let home = home(&map)?;
+    map.hand_thing(&home, "Hinge", "machine", "pat")?;
+    let at_home = map.refused("tia", memory, &["--thing", "Hinge"], 1)?;
+    assert!(
+        at_home.stderr.contains("kind") && !at_home.stderr.contains(&home),
+        "{at_home:?}"
+    );
+    let own = map.wired("tia", memory, &["--thing", "Hinge:machine"])?;
+    assert!(
+        own.stdout.contains("  thing Hinge | new | machine\n"),
+        "{own:?}"
+    );
     Ok(())
 }
 
