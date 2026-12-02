@@ -2,13 +2,13 @@
 //! other thing has the name, and only a thing that the caller sees is named.
 
 use crate::error::{Error, Result};
-use crate::map_find::{alias_seen, find_things};
+use crate::map_find::{FoundThing, drawer_class};
 use crate::map_name::AliasSpec;
 use crate::map_reach::{DrawerClass, DrawerPlace};
 use crate::map_reject::thing_label;
 use crate::map_resolve::{Mode, Resolver};
 use crate::render::escape_line;
-use rusqlite::ErrorCode;
+use rusqlite::{ErrorCode, OptionalExtension};
 
 /// What giving an alias came to.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -59,13 +59,12 @@ impl Resolver<'_> {
             thing: target.name.clone(),
             already: true,
         };
-        let place = DrawerPlace {
-            drawer: &target.drawer,
-            class: target.class,
-        };
-        if target.plain == spec.plain
-            || alias_seen(self.conn, &self.viewer, (target.id, place), &spec.plain)?.is_some()
-        {
+        let present: bool = self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM thing_alias WHERE thing = ?1 AND plain = ?2)",
+            (target.id, &spec.plain),
+            |row| row.get(0),
+        )?;
+        if target.plain == spec.plain || present {
             return Ok(given);
         }
         self.refuse_taken(&spec.alias, &spec.plain, (target.id, &target.drawer))?;
@@ -80,25 +79,51 @@ impl Resolver<'_> {
         })
     }
 
-    /// Refuses an alias that is already the name, or an alias that counts, of another live thing of the drawer of its thing, of
-    /// the drawer of the memory or of `home` when the caller sees it.
+    /// Refuses an alias that is already the name, or an alias, of another live thing of the drawer of its thing, of the drawer of
+    /// the memory or of `home` when the caller sees it. It looks at the rows as the database does, whoever gave the alias, except
+    /// an alias that a personal memory gave when this memory is not personal; the refusal names the other thing and nothing of the
+    /// alias that it has.
     fn refuse_taken(&self, alias: &str, plain: &str, (thing, drawer): (i64, &str)) -> Result<()> {
         let home = DrawerPlace {
             drawer: &self.home,
             class: DrawerClass::Home,
         };
-        let mut drawers = vec![drawer, self.drawer];
-        if self.viewer.sees(home) {
-            drawers.push(&self.home);
-        }
-        let others = find_things(self.conn, &self.viewer, &drawers, plain, None)?;
-        match others.iter().find(|other| other.id != thing) {
-            Some(other) => Err(Error::Refused(format!(
-                "'{}' is already the name or an alias of {}; if they are the same thing, ask the owner to merge them",
-                escape_line(alias),
-                thing_label(other, None)
-            ))),
-            None => Ok(()),
-        }
+        let at_home = if self.viewer.sees(home) {
+            self.home.as_str()
+        } else {
+            drawer
+        };
+        let personal = self.class == DrawerClass::Personal;
+        let other: Option<(i64, String, Option<String>, String)> = self
+            .conn
+            .query_row(
+                "SELECT t.id, t.name, t.kind, t.drawer FROM thing AS t \
+                 WHERE t.id <> ?1 AND t.merged_into IS NULL AND t.drawer IN (?2, ?3, ?4) \
+                 AND (t.plain = ?5 OR EXISTS (SELECT 1 FROM thing_alias AS x \
+                      LEFT JOIN memory AS xm ON xm.id = x.memory LEFT JOIN drawer AS xd ON xd.id = xm.drawer \
+                      WHERE x.thing = t.id AND x.plain = ?5 AND (xd.class IS NOT 'personal' OR ?6))) \
+                 ORDER BY (t.plain = ?5) DESC, t.id LIMIT 1",
+                (thing, drawer, self.drawer, at_home, plain, personal),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .optional()?;
+        let Some((id, name, kind, other_drawer)) = other else {
+            return Ok(());
+        };
+        let class = drawer_class(self.conn, &other_drawer)?.unwrap_or(DrawerClass::Repo);
+        let found = FoundThing {
+            id,
+            drawer: other_drawer,
+            class,
+            name,
+            plain: plain.to_owned(),
+            kind,
+            via: None,
+        };
+        Err(Error::Refused(format!(
+            "'{}' is already the name or an alias of {}; if they are the same thing, ask the owner to merge them",
+            escape_line(alias),
+            thing_label(&found, None)
+        )))
     }
 }

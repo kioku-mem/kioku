@@ -272,3 +272,35 @@ fn what_is_refused_leaves_nothing_written() -> TestResult {
     assert_eq!(map.text("SELECT count(*) FROM thing")?, "1");
     Ok(())
 }
+
+// the clash and `already there` look at the rows as the database does: an alias that a memory of a drawer that the caller does
+// not see gave counts. The refusal names the other thing and neither the memory nor its drawer, and no error of the database
+// comes out.
+#[test]
+fn an_alias_given_by_a_memory_that_the_caller_does_not_see_still_counts() -> TestResult {
+    let map = Map::new()?;
+    map.hand_thing("app", "Gate", "machine", "bo")?;
+    map.hand_thing("app", "Door", "machine", "bo")?;
+    let from_yard = map.save("bo", "yard", "Yard notes")?;
+    map.wired(
+        "bo",
+        from_yard,
+        &["--alias", &format!("Wicket = {}", at("Gate", "app"))],
+    )?;
+    let mine = map.save("tia", "app", "Gate notes")?;
+    let clash = map.refused("tia", mine, &["--alias", "Wicket = Door"], 1)?;
+    assert!(clash.stderr.contains("Gate"), "{clash:?}");
+    let said = clash.all().to_lowercase();
+    assert!(
+        !said.contains("yard") && !said.contains("constraint") && !said.contains("unique"),
+        "{clash:?}"
+    );
+    let same = map.wired("tia", mine, &["--alias", "wicket = Gate"])?;
+    assert!(
+        same.stdout
+            .contains("  alias wicket | Gate | already there\n"),
+        "{same:?}"
+    );
+    assert_eq!(map.text("SELECT count(*) FROM thing_alias")?, "1");
+    Ok(())
+}

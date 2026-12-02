@@ -393,3 +393,34 @@ fn the_personal_drawer_is_a_name_only_from_a_personal_memory() -> TestResult {
     );
     Ok(())
 }
+
+// a kind is not given to a thing without one when a thing that was merged has that name and that kind: the same refusal as
+// for making it, with the thing that stays, and the thing without a kind is left as it was.
+#[test]
+fn a_kind_is_not_given_when_a_merged_thing_has_that_name_and_kind() -> TestResult {
+    let map = Map::new()?;
+    let memory = map.save("bo", "app", "Kiln schedule")?;
+    map.hand_thing("app", "Old Kiln", "machine", "bo")?;
+    map.hand_thing("app", "New Kiln", "machine", "bo")?;
+    let old = map.thing("app", "old kiln", "machine")?;
+    let new = map.thing("app", "new kiln", "machine")?;
+    merge(&map, &old, &new)?;
+    map.hand_thing("app", "Old Kiln", "", "bo")?;
+    let refused = map.refused("bo", memory, &["--thing", "Old Kiln:machine"], 1)?;
+    assert!(
+        refused.stderr.contains("was merged") && refused.stderr.contains("New Kiln"),
+        "{refused:?}"
+    );
+    assert!(!refused.all().contains("constraint"), "{refused:?}");
+    let bare = map.thing("app", "old kiln", "")?;
+    map.hand(&format!(
+        "INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES ({bare}, 'Furnace', 'furnace', {memory}, 'bo')"
+    ))?;
+    let by_alias = map.refused("bo", memory, &["--thing", "Furnace:machine"], 1)?;
+    assert!(by_alias.stderr.contains("was merged"), "{by_alias:?}");
+    assert_eq!(
+        map.text("SELECT count(*) FROM thing WHERE plain = 'old kiln' AND kind IS NULL")?,
+        "1"
+    );
+    Ok(())
+}

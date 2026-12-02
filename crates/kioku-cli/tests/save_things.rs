@@ -331,3 +331,39 @@ fn a_personal_memory_makes_its_things_in_the_personal_drawer() -> TestResult {
     );
     Ok(())
 }
+
+// a kind for a thing without one that a merged thing keeps is a note, and the memory stays saved.
+#[test]
+fn a_merged_name_is_a_note_when_a_kind_would_be_given() -> TestResult {
+    let map = Map::new()?;
+    map.hand_thing("app", "Old Kiln", "machine", "bo")?;
+    map.hand_thing("app", "New Kiln", "machine", "bo")?;
+    let old = map.thing("app", "old kiln", "machine")?;
+    let new = map.thing("app", "new kiln", "machine")?;
+    map.hand(&format!(
+        "UPDATE thing SET merged_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), merged_by = 'pat', merged_into = {new} WHERE id = {old}"
+    ))?;
+    map.hand_thing("app", "Old Kiln", "", "bo")?;
+    let out = save_with(
+        &map,
+        "bo",
+        &[
+            "--drawer",
+            "app",
+            "--kind",
+            "lesson",
+            "--thing",
+            "Old Kiln:machine",
+        ],
+        "Kiln schedule",
+        "A body",
+    )?;
+    assert_eq!(out.code, 0, "{out:?}");
+    assert!(
+        out.stdout.contains("note: memory #") && out.stdout.contains("was merged"),
+        "{out:?}"
+    );
+    assert!(!out.all().contains("constraint"), "{out:?}");
+    assert_eq!(map.text("SELECT count(*) FROM mention")?, "0");
+    Ok(())
+}
