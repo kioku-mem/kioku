@@ -131,7 +131,7 @@ pub(crate) fn nothing(
 
 /// Whether the name of a thing, typed alone in its drawer, finds that thing and no other: the others that share its name, in any
 /// kind, and the others that have the name as an alias would make the line ask for two.
-fn alone_in_its_drawer(
+pub(crate) fn alone_in_its_drawer(
     conn: &Connection,
     viewer: &MapViewer<'_>,
     found: &FoundThing,
@@ -140,19 +140,23 @@ fn alone_in_its_drawer(
     Ok(same.iter().all(|other| other.id == found.id))
 }
 
+/// The line of a thing with no kind that cannot be asked for by its name, because another thing of its drawer that has a kind is
+/// called the same.
+pub(crate) fn no_kind_line(found: &FoundThing) -> String {
+    format!(
+        "  {} (no kind, drawer {}): cannot be asked for by its name while another thing of that name has a kind in this drawer",
+        escape_line(&found.name),
+        found.drawer
+    )
+}
+
 /// How a thing is asked for, as one line that starts with two spaces and `kioku thing `, or, when it has no form that can be typed,
 /// a line that says so. The kind goes in when the kinds of the things differ, and also when the name alone would not tell the thing
 /// from another one of its drawer.
 fn ask_line(found: &FoundThing, with_kind: bool, explicit: bool, alone: bool) -> String {
     let word = match (&found.kind, with_kind || !alone) {
         (Some(kind), true) => shell_word(&format!("{}:{kind}", found.name)),
-        (None, _) if !alone => {
-            return format!(
-                "  {} (no kind, drawer {}): cannot be asked for by its name while another thing of that name has a kind in this drawer",
-                escape_line(&found.name),
-                found.drawer
-            );
-        }
+        (None, _) if !alone => return no_kind_line(found),
         _ => shell_word(&found.name),
     };
     if explicit {

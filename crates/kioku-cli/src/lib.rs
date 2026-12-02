@@ -4,6 +4,7 @@ mod admin;
 mod admin_args;
 mod admin_hookup;
 mod admin_relocate;
+mod admin_thing;
 mod args;
 mod bounce_keys;
 mod bounce_plan;

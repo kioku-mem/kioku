@@ -2,6 +2,7 @@
 
 use crate::admin_args;
 use crate::admin_relocate::Relocation;
+use crate::admin_thing::ThingOrder;
 use crate::brief;
 use crate::duplicates;
 use crate::failure::Failure;
@@ -18,9 +19,8 @@ use crate::task_list_args;
 use crate::task_move_args;
 use crate::task_open_args;
 use crate::task_stuck_args;
-use kioku_core::render::escape_line;
-use kioku_core::search;
 use kioku_core::{AgentKind, AliasSpec, CableSpec, RetireSpec, ThingRef};
+use kioku_core::{render::escape_line, search};
 use std::ffi::OsString;
 
 /// What the person asked for.
@@ -63,6 +63,8 @@ pub enum Command {
     FolderList { drawer: Option<String> },
     /// Relocate trees of tasks to other drawers, undo a relocation, or list them.
     Relocate(Relocation),
+    /// Merge a thing into another one, or move a thing to another drawer.
+    ThingOrders(ThingOrder),
     /// Report the settings of the connection.
     Doctor,
     /// Save a loose memory.

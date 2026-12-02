@@ -49,7 +49,12 @@ mod map_find;
 mod map_lists;
 mod map_make;
 mod map_mention;
+mod map_merge;
+mod map_merge_steps;
+mod map_move;
 mod map_name;
+mod map_owner;
+mod map_owner_several;
 mod map_plain;
 mod map_reach;
 mod map_reject;
@@ -83,6 +88,7 @@ mod render_duplicates;
 mod render_fit;
 mod render_hanging;
 mod render_idle;
+pub mod render_join;
 mod render_jots;
 pub mod render_ladder;
 pub mod render_map;
@@ -185,6 +191,8 @@ pub use map_cable_text::{CableSpec, MAX_PHRASE_LETTERS, RetireSpec, read_cable, 
 pub use map_declare::{WireRequest, Wired, WiredThing};
 pub use map_find::{FoundThing, drawer_class, find_things};
 pub use map_lists::{CABLE_KINDS, ListEntry, STATES, THING_KINDS};
+pub use map_merge::{Joined, Merged};
+pub use map_move::{MoveAsk, ThingMoved};
 pub use map_name::{
     AliasSpec, MAX_NAME_LETTERS, ThingName, ThingRef, kind_list, read_alias, read_name, read_ref,
     split_drawer,

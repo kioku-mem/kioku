@@ -2,6 +2,7 @@
 
 use crate::admin_hookup;
 use crate::admin_relocate;
+use crate::admin_thing;
 use crate::args::Command;
 use crate::failure::Failure;
 use crate::session::{current_dir, declared_agent, open_store};
@@ -209,6 +210,7 @@ pub fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure> {
         Command::Relocate(relocation) => {
             admin_relocate::run(relocation, caller.as_deref(), &mut store, out)
         }
+        Command::ThingOrders(order) => admin_thing::run(order, caller.as_deref(), &mut store, out),
         Command::Hookup { platform, agent } => {
             admin_hookup::run((platform, agent), &home, &store, out)
         }
