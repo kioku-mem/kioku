@@ -278,7 +278,11 @@ fn a_cable_never_joins_a_thing_with_itself() -> TestResult {
         "Pottery Kiln | uses | pottery kiln | done | Pottery Kiln",
         1,
     )?;
-    assert!(same.stderr.contains("itself"), "{same:?}");
+    assert!(
+        same.stderr.contains("cannot be joined with itself"),
+        "{same:?}"
+    );
+    assert!(!same.stderr.contains("database"), "{same:?}");
     let aliased = map.rejected(
         "bo",
         memory,
@@ -290,7 +294,11 @@ fn a_cable_never_joins_a_thing_with_itself() -> TestResult {
         ],
         1,
     )?;
-    assert!(aliased.stderr.contains("itself"), "{aliased:?}");
+    assert!(
+        aliased.stderr.contains("cannot be joined with itself"),
+        "{aliased:?}"
+    );
+    assert!(!aliased.stderr.contains("database"), "{aliased:?}");
     assert_eq!(map.text("SELECT count(*) FROM thing_alias")?, "0");
     Ok(())
 }

@@ -77,6 +77,9 @@ fn a_side_that_was_merged_in_home_is_refused() -> TestResult {
     assert!(out.stderr.contains("New Printer"), "{out:?}");
     let made = map.rejected("bo", memory, &["--thing", "Old Printer:machine"], 1)?;
     assert!(made.stderr.contains("was merged"), "{made:?}");
+    let tied = map.bad_cable("tia", memory, &cable("Old Printer"), 1)?;
+    assert!(!tied.all().contains("merged"), "{tied:?}");
+    assert!(!tied.all().contains("New Printer"), "{tied:?}");
     Ok(())
 }
 
