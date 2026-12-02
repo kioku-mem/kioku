@@ -44,13 +44,13 @@ fn made_by_the_map() -> Result<Vec<(String, String)>, Box<dyn std::error::Error>
 // the list names every trigger and every unique index of the map, once, and nothing else.
 #[test]
 fn the_list_names_every_trigger_and_unique_index_of_the_map() -> TestResult {
-    assert_eq!(rows().len(), 58, "a row of the list is badly written");
+    assert_eq!(rows().len(), 59, "a row of the list is badly written");
     let mut listed: Vec<(String, String)> = rows()
         .into_iter()
         .map(|(kind, name, _)| (kind.to_owned(), name.to_owned()))
         .collect();
     let mut made = made_by_the_map()?;
-    assert_eq!(made.len(), 58, "55 triggers and 3 unique indexes");
+    assert_eq!(made.len(), 59, "56 triggers and 3 unique indexes");
     listed.sort();
     made.sort();
     assert_eq!(listed, made);

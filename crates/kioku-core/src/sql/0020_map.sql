@@ -321,6 +321,14 @@ BEGIN
     SELECT RAISE(ABORT, 'what is personal does not cross: a personal memory is said by who may write in the personal drawer, and a personal thing takes aliases only from a personal memory');
 END;
 
+CREATE TRIGGER thing_alias_personal_for_personal BEFORE INSERT ON thing_alias
+WHEN NEW.memory IS NOT NULL
+    AND EXISTS (SELECT 1 FROM memory AS m JOIN drawer AS d ON d.id = m.drawer WHERE m.id = NEW.memory AND d.class = 'personal')
+    AND NOT EXISTS (SELECT 1 FROM thing AS t JOIN drawer AS d ON d.id = t.drawer WHERE t.id = NEW.thing AND d.class = 'personal')
+BEGIN
+    SELECT RAISE(ABORT, 'an alias that a personal memory gives is for a personal thing: a personal name does not name what is common');
+END;
+
 CREATE TRIGGER thing_alias_tied_agent BEFORE INSERT ON thing_alias
 WHEN NEW.memory IS NOT NULL
     AND EXISTS (SELECT 1 FROM agent_drawer WHERE agent = NEW.agent)

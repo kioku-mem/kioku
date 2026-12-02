@@ -87,10 +87,10 @@ INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (1, 'Al', 'a
 INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (1, 'Al', 'Al', 1, 'ana');
 -- CASE A03 | fail | personal | a personal memory by an agent without permission, on a thing of home
 INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (7, 'the box', 'the box', 2, 'ana');
--- CASE A04 | ok |  | the same with an agent that has permission
-INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (7, 'the box', 'the box', 2, 'kai');
+-- CASE A04 | ok |  | a personal memory with an agent that has permission, on a personal thing
+INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (8, 'the box', 'the box', 2, 'kai');
 -- CASE A05 | ok |  | an alias given by a personal memory does not hide the same alias for a thing of work
-INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (7, 'the box', 'the box', 2, 'kai');
+INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (8, 'the box', 'the box', 2, 'kai');
 INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (1, 'The Box', 'the box', 1, 'ana');
 -- CASE A06 | fail | already a thing or an alias | an alias that is already the name of another thing of the drawer
 INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (1, 'Beta', 'beta', 1, 'ana');
@@ -118,6 +118,12 @@ UPDATE thing_alias SET alias = 'Bl';
 -- CASE A16 | fail | an alias moves to another thing only | moving an alias by hand with no merge
 INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (1, 'Al', 'al', 1, 'ana');
 UPDATE thing_alias SET thing = 2;
+-- CASE A17 | fail | personal | a personal memory by an agent without permission, on a personal thing
+INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (8, 'the box', 'the box', 2, 'ana');
+-- CASE A18 | fail | is for a personal thing | a personal memory gives an alias to a thing of home
+INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (7, 'the box', 'the box', 2, 'kai');
+-- CASE A19 | fail | is for a personal thing | a personal memory gives an alias to a thing of work
+INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (1, 'the box', 'the box', 2, 'kai');
 -- CASE C01 | ok |  | a plain cable from a current memory
 INSERT INTO cable (from_thing, kind, to_thing, state, memory, phrase, said_on, agent)
 VALUES (1, 'uses', 3, 'done', 1, 'Alpha uses Beta', (SELECT substr(created_at, 1, 10) FROM memory WHERE id = 1), 'ana');

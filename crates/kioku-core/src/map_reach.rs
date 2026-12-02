@@ -116,7 +116,8 @@ impl<'a> MapViewer<'a> {
 ///
 /// - A thing is seen when its drawer is.
 /// - An alias is seen when its thing is and its memory is; one that a personal memory gave is shown only on a personal
-///   thing.
+///   thing. The database already refuses an alias of a personal memory on a thing that is not personal, so this rule
+///   keeps the answer right for a row that came by another way.
 /// - A cable is seen when its two things and its memory are; a cable of a paper has no memory to ask for.
 /// - A mention is seen when its memory and its thing are.
 #[must_use]

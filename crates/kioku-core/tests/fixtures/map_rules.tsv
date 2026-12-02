@@ -17,7 +17,8 @@ trigger	thing_alias_known	A12
 trigger	thing_alias_from_a_memory	A09
 trigger	thing_alias_known_memory	A10
 trigger	thing_alias_known_agent	X04
-trigger	thing_alias_personal	A03
+trigger	thing_alias_personal	A17
+trigger	thing_alias_personal_for_personal	A18
 trigger	thing_alias_tied_agent	A11
 trigger	thing_alias_not_taken	A06
 trigger	thing_alias_dated_by_database	X05
