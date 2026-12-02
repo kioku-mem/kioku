@@ -164,7 +164,8 @@ impl Resolver<'_> {
             return Err(unknown_drawer(self.conn, &self.viewer, typed)?);
         };
         let found = self.find(&[drawer.as_str()], thing, thing.kind)?;
-        if class != DrawerClass::Personal && self.personal_alias(mode) && !found.is_empty() {
+        let outside = class != DrawerClass::Personal && self.personal_alias(mode);
+        if outside && (!found.is_empty() || self.merged_named(&drawer, thing)?) {
             return Err(personal_rule());
         }
         if let Some(one) = self.pick(thing, found)? {
@@ -225,10 +226,20 @@ impl Resolver<'_> {
         if self.personal_alias(mode) {
             return Err(personal_rule());
         }
-        Err(Self::say_places(thing, &places, mode))
+        Err(Self::say_places(
+            thing,
+            &places,
+            mode,
+            self.merged_here(thing)?,
+        ))
     }
 
-    fn say_places(thing: &ThingName, places: &[FoundThing], mode: Mode) -> Error {
+    fn say_places(
+        thing: &ThingName,
+        places: &[FoundThing],
+        mode: Mode,
+        merged_here: bool,
+    ) -> Error {
         let list = places
             .iter()
             .map(|place| {
@@ -246,6 +257,9 @@ impl Resolver<'_> {
         Error::Refused(match mode {
             Mode::Declare { here: true } => format!(
                 "'{typed}' needs a kind with --here: it exists in another drawer ({list}); say it with its kind to make another one here"
+            ),
+            Mode::Declare { here: false } if merged_here => format!(
+                "'{typed}' is not in this drawer: it is in another ({list}); say the one you mean with <name>@<drawer>; a thing with that name and kind was merged in this drawer, so it is not made again here"
             ),
             Mode::Declare { here: false } => format!(
                 "'{typed}' is not in this drawer: it is in another ({list}); say the one you mean with <name>@<drawer>, or add --here, with its kind, to make another one here"

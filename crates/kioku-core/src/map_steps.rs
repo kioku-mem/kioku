@@ -253,7 +253,7 @@ impl Resolver<'_> {
             return Ok(found);
         }
         if thing.thing.kind.is_some() || bare == Bare::Makes {
-            return self.create(&thing.thing);
+            return self.create(&thing.thing, here);
         }
         Err(Error::Refused(format!(
             "'{}' needs a kind: it is not a thing yet, so say it as <name>:<kind> (the kinds are: {})",

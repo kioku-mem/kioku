@@ -100,6 +100,41 @@ impl Resolver<'_> {
         )))
     }
 
+    /// The thing that the first thing merged with this name and kind in a drawer was merged into, when there is one.
+    pub(crate) fn merged_in(
+        &self,
+        drawer: &str,
+        plain: &str,
+        clash: Clash<'_>,
+    ) -> Result<Option<i64>> {
+        let (any, kind) = match clash {
+            Clash::Kind(kind) => (false, kind),
+            Clash::Any => (true, None),
+        };
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT merged_into FROM thing WHERE drawer = ?1 AND plain = ?2 AND merged_into IS NOT NULL \
+                 AND (?3 OR ifnull(kind, '') = ifnull(?4, '')) ORDER BY id LIMIT 1",
+                (drawer, plain, any, kind),
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    /// Whether `drawer` has a thing merged with the name that was written (and its kind, when it was written).
+    pub(crate) fn merged_named(&self, drawer: &str, thing: &ThingName) -> Result<bool> {
+        let clash = Clash::written(thing.kind);
+        Ok(self.merged_in(drawer, &thing.plain, clash)?.is_some())
+    }
+
+    /// Whether the drawer of the memory has a thing merged with the name and the kind of a name that was written with a kind: it is
+    /// not made again here, so no answer may advise to make it.
+    pub(crate) fn merged_here(&self, thing: &ThingName) -> Result<bool> {
+        let clash = Clash::Kind(thing.kind);
+        Ok(thing.kind.is_some() && self.merged_in(self.drawer, &thing.plain, clash)?.is_some())
+    }
+
     /// Refuses a name that clashes with a thing that was merged into another, in any of the drawers: that thing keeps its name and
     /// its kind, so the name is neither made again nor used, and the answer says the one that stays when the caller sees it.
     pub(crate) fn refuse_merged(
@@ -108,20 +143,8 @@ impl Resolver<'_> {
         (plain, clash): (&str, Clash<'_>),
         (typed, action): (&str, &str),
     ) -> Result<()> {
-        let (any, kind) = match clash {
-            Clash::Kind(kind) => (false, kind),
-            Clash::Any => (true, None),
-        };
         for drawer in drawers {
-            let merged: Option<i64> = self
-                .conn
-                .query_row(
-                    "SELECT merged_into FROM thing WHERE drawer = ?1 AND plain = ?2 AND merged_into IS NOT NULL \
-                     AND (?3 OR ifnull(kind, '') = ifnull(?4, '')) ORDER BY id LIMIT 1",
-                    (drawer, plain, any, kind),
-                    |row| row.get(0),
-                )
-                .optional()?;
+            let merged = self.merged_in(drawer, plain, clash)?;
             let Some(into) = merged else {
                 continue;
             };
@@ -193,10 +216,15 @@ impl Resolver<'_> {
     }
 
     /// Makes the thing in the drawer of the memory, in the name of whoever declares. A kind is not invented: `kind` is what the
-    /// name said.
-    pub(crate) fn create(&self, thing: &ThingName) -> Result<Resolved> {
+    /// name said. A thing merged in `home` is not of this drawer, so with `here` only the merges of this drawer clash.
+    pub(crate) fn create(&self, thing: &ThingName, here: bool) -> Result<Resolved> {
+        let places = if here {
+            vec![self.drawer]
+        } else {
+            self.here_and_home()
+        };
         self.refuse_merged(
-            &self.here_and_home(),
+            &places,
             (&thing.plain, Clash::Kind(thing.kind)),
             (&thing.name, "made again"),
         )?;
