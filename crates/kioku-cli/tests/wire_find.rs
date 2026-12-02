@@ -436,3 +436,32 @@ fn a_kind_is_not_given_when_a_merged_thing_has_that_name_and_kind() -> TestResul
     );
     Ok(())
 }
+
+// the kind filters before the name: after `Kiln:machine` was merged into `Oven:machine` (which keeps the alias `Kiln`), naming
+// `Kiln:machine` uses `Oven` by that alias even when a live `Kiln` with no kind is there; nothing is adopted.
+#[test]
+fn the_kind_filters_before_the_name_so_a_merge_alias_is_used_and_nothing_is_adopted() -> TestResult
+{
+    let map = Map::new()?;
+    let memory = map.save("bo", "app", "Kiln schedule")?;
+    map.hand_thing("app", "Kiln", "machine", "bo")?;
+    map.hand_thing("app", "Oven", "machine", "bo")?;
+    let old = map.thing("app", "kiln", "machine")?;
+    let kept = map.thing("app", "oven", "machine")?;
+    merge(&map, &old, &kept)?;
+    map.hand(&format!(
+        "INSERT INTO thing_alias (thing, alias, plain, agent) VALUES ({kept}, 'Kiln', 'kiln', 'pat')"
+    ))?;
+    map.hand_thing("app", "Kiln", "", "bo")?;
+    let out = map.wired("bo", memory, &["--thing", "Kiln:machine"])?;
+    assert!(
+        has_line(&out, "  thing Oven", &["| used", "machine", "alias Kiln"]),
+        "{out:?}"
+    );
+    assert_eq!(
+        map.text("SELECT count(*) FROM thing WHERE plain = 'kiln' AND merged_into IS NULL AND kind IS NULL")?,
+        "1"
+    );
+    assert_eq!(map.mention(memory, &kept)?, "bo|0|-");
+    Ok(())
+}
