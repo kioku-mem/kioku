@@ -166,7 +166,8 @@ for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
   the drawer of the thing, in the drawer of the memory or in `home` (when the caller sees it), whichever memory gave that
   alias, except an alias that a personal memory gave when this memory is not personal; the refusal names the other thing and
   not the memory that gave the alias. An alias that the thing has already, whoever gave it, is `already there`. A personal
-  memory gives an alias only to a personal thing. `--alias` alone records no mention.
+  memory gives an alias only to a personal thing: when the thing is found outside what is personal, one thing or several, the
+  order is refused with that rule and nothing of outside is named. `--alias` alone records no mention.
 - The answer of `wire` is `wired #<number> | things <t> | cables 0 | retired 0 | aliases <a>`, a line `  thing <name> |
   new|used|adopted | <kind or no kind>` for each thing (with its drawer when it is not the one of the memory, and the alias
   by which it was found) and a line `  alias <other name> | <thing>` for each alias, with `| already there` when the thing

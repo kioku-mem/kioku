@@ -139,11 +139,20 @@ impl Resolver<'_> {
         Ok(seen.then_some((id, class)))
     }
 
-    fn in_named_drawer(&self, thing: &ThingName, typed: &str) -> Result<Resolved> {
-        let Some((drawer, _)) = self.named_drawer(typed)? else {
+    /// Whether an alias is being given from a personal memory: it is for a personal thing, so what is found outside the personal
+    /// drawer is answered with the personal rule, one thing or several, and never named.
+    fn personal_alias(&self, mode: Mode) -> bool {
+        mode == Mode::Alias && self.class == DrawerClass::Personal
+    }
+
+    fn in_named_drawer(&self, thing: &ThingName, typed: &str, mode: Mode) -> Result<Resolved> {
+        let Some((drawer, class)) = self.named_drawer(typed)? else {
             return Err(unknown_drawer(self.conn, &self.viewer, typed)?);
         };
         let found = self.find(&[drawer.as_str()], thing, thing.kind)?;
+        if class != DrawerClass::Personal && self.personal_alias(mode) && !found.is_empty() {
+            return Err(personal_rule());
+        }
         self.pick(thing, found)?.ok_or_else(|| {
             Error::Refused(format!(
                 "there is no thing '{}' in the drawer {drawer}; a thing named with @ is never made",
@@ -183,6 +192,9 @@ impl Resolver<'_> {
             Vec::new()
         };
         if !here && !at_home.is_empty() {
+            if self.personal_alias(mode) {
+                return Err(personal_rule());
+            }
             return self.pick(thing, at_home);
         }
         let mut places = at_home;
@@ -190,7 +202,7 @@ impl Resolver<'_> {
         if places.is_empty() {
             return Ok(None);
         }
-        if mode == Mode::Alias && self.class == DrawerClass::Personal {
+        if self.personal_alias(mode) {
             return Err(personal_rule());
         }
         Err(Self::say_places(thing, &places, mode))
@@ -228,7 +240,7 @@ impl Resolver<'_> {
     pub(crate) fn search(&self, target: &ThingRef, mode: Mode) -> Result<Option<Resolved>> {
         let thing = &target.thing;
         if let Some(typed) = &target.drawer {
-            return self.in_named_drawer(thing, typed).map(Some);
+            return self.in_named_drawer(thing, typed, mode).map(Some);
         }
         let here = self.find(&[self.drawer], thing, thing.kind)?;
         if let Some(found) = self.pick(thing, here)? {

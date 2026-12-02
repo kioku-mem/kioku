@@ -358,3 +358,55 @@ fn a_thing_that_waited_for_an_alias_keeps_its_place_in_the_lines() -> TestResult
     assert!(lines[1].starts_with("  thing Zeta Unit |"), "{out:?}");
     Ok(())
 }
+
+// a personal memory that gives an alias to what is outside what is personal is told the personal rule whether one thing or
+// several have the name, in the house, in a drawer or with `@`: it never names a thing of outside or its drawer. A name that is
+// nowhere is "there is no thing", as always.
+#[test]
+fn the_personal_rule_is_told_when_one_or_several_things_are_outside() -> TestResult {
+    let map = Map::new()?;
+    let memory = map.save("ana", "personal", "Diary")?;
+    let home = map.text("SELECT id FROM drawer WHERE class = 'home'")?;
+    map.hand_thing(&home, "Press", "machine", "ana")?;
+    map.hand_thing(&home, "Press", "program", "ana")?;
+    map.hand_thing("yard", "Vise", "machine", "bo")?;
+    map.hand_thing("yard", "Vise", "program", "bo")?;
+    let in_house = map.refused("ana", memory, &["--alias", "Squeezer = Press"], 1)?;
+    assert!(in_house.stderr.contains("personal"), "{in_house:?}");
+    let named = map.refused(
+        "ana",
+        memory,
+        &["--alias", &format!("Clamp = {}", at("Vise", "yard"))],
+        1,
+    )?;
+    assert!(named.stderr.contains("personal"), "{named:?}");
+    for out in [&in_house, &named] {
+        for word in ["Press", "Vise", "yard", "needs a kind", &home] {
+            assert!(!out.stderr.contains(word), "{word}: {out:?}");
+        }
+    }
+    let nowhere = map.refused("ana", memory, &["--alias", "Ghost Name = No Such Thing"], 1)?;
+    assert!(nowhere.stderr.contains("No Such Thing"), "{nowhere:?}");
+    let empty = map.refused(
+        "ana",
+        memory,
+        &["--alias", &format!("Ghost Name = Nothing Here{}yard", '@')],
+        1,
+    )?;
+    assert!(
+        empty.stderr.contains("there is no thing 'Nothing Here'")
+            && !empty.stderr.contains("personal"),
+        "{empty:?}"
+    );
+    map.wired("ana", memory, &["--thing", "Secret Plan:data"])?;
+    let own = map.wired(
+        "ana",
+        memory,
+        &["--alias", &format!("Hidden = Secret Plan{}personal", '@')],
+    )?;
+    assert!(
+        own.stdout.contains("  alias Hidden | Secret Plan\n"),
+        "{own:?}"
+    );
+    Ok(())
+}
