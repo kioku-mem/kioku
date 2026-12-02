@@ -167,6 +167,12 @@ pub enum Command {
     Hook { platform: String, event: String },
     /// Show what to put in the settings of a platform so that it starts the hooks and the program for assistants.
     Hookup { platform: String, agent: String },
+    /// Show a thing with its aliases and the memories that talk about it.
+    Thing {
+        name: kioku_core::ThingName,
+        drawer: Option<String>,
+        all: bool,
+    },
 }
 
 fn show_command(parsed: &Parsed) -> Result<Command, Failure> {
@@ -276,6 +282,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("move") => task_move_args::mv(&parsed),
         Some("ladder") => task_args::ladder(&parsed),
         Some("session") => session_args::session(&parsed),
+        Some("thing") => crate::thing::parse(&parsed),
         Some(other) => Err(Failure::usage(format!(
             "unknown command '{}'",
             escape_line(other)

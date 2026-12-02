@@ -21,7 +21,7 @@ pub struct DrawerInfo {
     pub aliases: Vec<String>,
 }
 
-fn lookup(conn: &Connection, token: &str) -> Result<Option<String>> {
+pub(crate) fn lookup(conn: &Connection, token: &str) -> Result<Option<String>> {
     Ok(conn
         .query_row(
             "SELECT id FROM drawer WHERE class <> 'system' AND (id = ?1 \

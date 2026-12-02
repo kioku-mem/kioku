@@ -70,6 +70,7 @@ mod task_stuck_args;
 mod terminal_reader;
 #[cfg(test)]
 mod test_child;
+mod thing;
 mod transcript;
 mod transcript_forms;
 mod transcript_lines;
@@ -179,6 +180,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Common(common_args::CommonCommand::Read { drawer }) => {
             common_cmds::read(drawer.as_deref(), out)
         }
+        thing @ Command::Thing { .. } => thing::run(&thing, out),
         Command::Hook { platform, event } => hook::run(&platform, &event, out),
         admin_command => admin::run(&admin_command, out),
     }

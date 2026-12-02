@@ -1,0 +1,158 @@
+//! What `kioku thing` answers when no thing has the name and when several do. The answers say only what the caller may know: a
+//! thing is named only when it was found, which means that it is seen, and the other drawers are those that the caller sees,
+//! never the personal one or the internal one.
+
+use crate::error::{Error, Result};
+use crate::map_find::{FoundThing, find_things};
+use crate::map_name::ThingName;
+use crate::map_reach::MapViewer;
+use crate::map_reject::drawers_named;
+use crate::map_scope::Looking;
+use crate::render::{escape_line, shell_word};
+use rusqlite::Connection;
+use std::fmt::Write as _;
+
+/// The name as it was written, with its kind when one was written.
+fn written(name: &ThingName) -> String {
+    match name.kind {
+        Some(kind) => format!("{}:{kind}", name.name),
+        None => name.name.clone(),
+    }
+}
+
+/// The drawers other than the ones that were looked at where the name is: only the ones that the caller sees.
+fn elsewhere(
+    conn: &Connection,
+    viewer: &MapViewer<'_>,
+    looking: &Looking,
+    name: &ThingName,
+) -> Result<Vec<String>> {
+    if looking.everywhere {
+        return Ok(Vec::new());
+    }
+    let looked: Vec<&str> = looking.drawers().collect();
+    let named = drawers_named(conn, viewer)?;
+    let others: Vec<&str> = named
+        .iter()
+        .map(String::as_str)
+        .filter(|id| !looked.contains(id))
+        .collect();
+    let found = find_things(conn, viewer, &others, &name.plain, name.kind)?;
+    let mut drawers: Vec<String> = Vec::new();
+    for thing in found {
+        if !drawers.contains(&thing.drawer) {
+            drawers.push(thing.drawer);
+        }
+    }
+    Ok(drawers)
+}
+
+/// The refusal for a name that no thing answers to: the name as it was written, where it looked and, when the name is in other
+/// drawers that the caller sees, which ones and how to ask for it there.
+///
+/// # Errors
+/// Returns an error when the database cannot be read.
+pub(crate) fn nothing(
+    conn: &Connection,
+    viewer: &MapViewer<'_>,
+    looking: &Looking,
+    name: &ThingName,
+) -> Result<Error> {
+    let mut text = format!("no thing '{}'", escape_line(&name.name));
+    if let Some(kind) = name.kind {
+        text.push_str(" of kind ");
+        text.push_str(kind);
+    }
+    text.push_str(" in ");
+    text.push_str(&looking.said());
+    let drawers = elsewhere(conn, viewer, looking, name)?;
+    if let Some(first) = drawers.first() {
+        let plural = if drawers.len() > 1 {
+            "drawers"
+        } else {
+            "drawer"
+        };
+        write!(
+            text,
+            "; it is in {plural} {}: ask for it with --drawer, for example: kioku thing {} --drawer {first}",
+            drawers.join(", "),
+            shell_word(&written(name))
+        )
+        .ok();
+    }
+    Ok(Error::Refused(text))
+}
+
+/// Whether the name of a thing, typed alone in its drawer, finds that thing and no other: the others that share its name, in any
+/// kind, and the others that have the name as an alias would make the line ask for two.
+fn alone_in_its_drawer(
+    conn: &Connection,
+    viewer: &MapViewer<'_>,
+    found: &FoundThing,
+) -> Result<bool> {
+    let same = find_things(conn, viewer, &[found.drawer.as_str()], &found.plain, None)?;
+    Ok(same.iter().all(|other| other.id == found.id))
+}
+
+/// How a thing is asked for, as one line that starts with two spaces and `kioku thing `, or, when it has no form that can be typed,
+/// a line that says so. The kind goes in when the kinds of the things differ, and also when the name alone would not tell the thing
+/// from another one of its drawer.
+fn ask_line(found: &FoundThing, with_kind: bool, explicit: bool, alone: bool) -> String {
+    let word = match (&found.kind, with_kind || !alone) {
+        (Some(kind), true) => shell_word(&format!("{}:{kind}", found.name)),
+        (None, _) if !alone => {
+            return format!(
+                "  {} (no kind, drawer {}): cannot be asked for by its name while another thing of that name has a kind in this drawer",
+                escape_line(&found.name),
+                found.drawer
+            );
+        }
+        _ => shell_word(&found.name),
+    };
+    if explicit {
+        format!("  kioku thing {word} --drawer {}", found.drawer)
+    } else {
+        format!("  kioku thing {word}")
+    }
+}
+
+/// The refusal for a name that several things answer to. When their kinds differ it asks for the kind and lists each as
+/// `<name>:<kind>`; when they all have the same kind it does not, because the kind does not tell them apart. Each line can be typed
+/// as it is and shows that thing; with `--drawer` or `--all` it carries the drawer, so that it works from any folder.
+///
+/// # Errors
+/// Returns an error when the database cannot be read.
+pub(crate) fn several(
+    conn: &Connection,
+    viewer: &MapViewer<'_>,
+    name: &ThingName,
+    found: &[FoundThing],
+    looking: &Looking,
+) -> Result<Error> {
+    let first = found.first().and_then(|thing| thing.kind.clone());
+    let with_kind = found.iter().any(|thing| thing.kind != first);
+    let place = if looking.everywhere {
+        "every drawer except personal and system".to_owned()
+    } else {
+        format!(
+            "drawer {}",
+            found.first().map_or("", |thing| thing.drawer.as_str())
+        )
+    };
+    let ask = if with_kind {
+        "ask for the one you mean with its kind"
+    } else {
+        "say which one you mean"
+    };
+    let mut text = format!(
+        "'{}' is the name or an alias of {} things in {place}; {ask}:",
+        escape_line(&name.name),
+        found.len()
+    );
+    for thing in found {
+        let alone = alone_in_its_drawer(conn, viewer, thing)?;
+        text.push('\n');
+        text.push_str(&ask_line(thing, with_kind, looking.explicit, alone));
+    }
+    Ok(Error::Refused(text))
+}
