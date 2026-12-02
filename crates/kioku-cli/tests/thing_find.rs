@@ -33,6 +33,29 @@ fn a_thing_that_wire_declared_is_found_by_its_name_and_by_an_alias() -> TestResu
     Ok(())
 }
 
+// the name is read without the spaces at the edges of the whole text and of each of its parts, the name and the kind: a space
+// beside the colon or at either end does not make a kind that is not on the list.
+#[test]
+fn a_name_is_read_without_the_spaces_at_its_edges() -> TestResult {
+    let house = Seeing::new()?;
+    house.thing("app", "Pottery Kiln", "pottery kiln", "machine", "bo")?;
+    for typed in [
+        " Pottery Kiln:machine",
+        "Pottery Kiln:machine ",
+        "  Pottery Kiln : machine  ",
+        "Pottery Kiln: machine",
+        "Pottery Kiln :machine",
+    ] {
+        let out = house.shows("bo", "app", &[typed])?;
+        assert_eq!(
+            head(&out),
+            "thing Pottery Kiln | machine | drawer app",
+            "{typed:?}"
+        );
+    }
+    Ok(())
+}
+
 // capitals, spare spaces and quotes do not count, and a quote counts as a space.
 #[test]
 fn capitals_spaces_and_quotes_do_not_count() -> TestResult {
