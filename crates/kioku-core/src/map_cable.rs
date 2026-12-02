@@ -72,10 +72,10 @@ impl Written {
 
 fn by_database(error: rusqlite::Error) -> Error {
     if error.sqlite_error_code() == Some(ErrorCode::ConstraintViolation) {
-        return Error::Refused(format!(
-            "the database refuses the cable: {}",
-            escape_line(&error.to_string())
-        ));
+        return Error::Refused(
+            "the cable is refused as it is written: check its two things, its kind and its state with kioku thing, and say it again"
+                .to_owned(),
+        );
     }
     Error::from(error)
 }
@@ -280,5 +280,30 @@ impl Resolver<'_> {
             }
         }
         Ok(written)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rusqlite::ffi;
+
+    #[test]
+    fn a_cable_that_the_store_refuses_gets_a_plain_refusal_with_no_raw_text() {
+        let raw = rusqlite::Error::SqliteFailure(
+            ffi::Error {
+                code: ErrorCode::ConstraintViolation,
+                extended_code: ffi::SQLITE_CONSTRAINT,
+            },
+            Some("CHECK constraint failed: cable_x".to_owned()),
+        );
+        match by_database(raw) {
+            Error::Refused(text) => {
+                assert!(!text.to_lowercase().contains("database"), "{text}");
+                assert!(!text.contains("constraint"), "{text}");
+                assert!(text.contains("cable is refused"), "{text}");
+            }
+            other => panic!("not a refusal: {other:?}"),
+        }
     }
 }
