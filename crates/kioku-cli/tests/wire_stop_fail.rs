@@ -146,3 +146,16 @@ fn a_name_with_an_at_sign_is_a_refusal_and_never_a_stop() -> TestResult {
     assert!(!out.stderr.contains("stopped"), "{out:?}");
     Ok(())
 }
+
+// an order with two failures says the first one, as it did before the stop existed: the second is not said.
+#[test]
+fn only_the_first_of_two_failures_is_said() -> TestResult {
+    let house = Seeing::new()?;
+    let memory = house.save("bo", "app", "Notes")?;
+    let first = format!("Zulu Gear:machine{}nowhereone", '@');
+    let second = format!("Alpha Gear:machine{}nowheretwo", '@');
+    let out = house.wire_refused("bo", memory, &["--thing", &first, "--thing", &second], 1)?;
+    assert!(out.stderr.contains("nowhereone"), "{out:?}");
+    assert!(!out.stderr.contains("nowheretwo"), "{out:?}");
+    Ok(())
+}
