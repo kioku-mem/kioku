@@ -8,7 +8,7 @@ mod harness;
 mod wiring;
 
 use harness::TestResult;
-use wiring::Map;
+use wiring::{Map, at, has_line};
 
 // no agent in the environment is a badly written order, and an agent that is not registered is refused with the way out.
 #[test]
@@ -182,5 +182,37 @@ fn a_tied_agent_declares_only_in_its_drawer() -> TestResult {
     map.wired("tia", mine, &["--thing", "Pottery Kiln:machine"])?;
     map.refused("tia", theirs, &["--thing", "Pottery Kiln:machine"], 1)?;
     assert_eq!(map.text("SELECT count(*) FROM mention")?, "1");
+    Ok(())
+}
+
+// the rule of the personal drawer is for an alias only: who writes in a personal memory names with `--thing` what lives in the
+// house, with a drawer said with an at sign, and says the kind when there are several, as from any other memory, and the memory
+// is left talking about each thing.
+#[test]
+fn a_personal_memory_names_things_of_outside_with_no_personal_rule() -> TestResult {
+    let map = Map::new()?;
+    let memory = map.save("ana", "personal", "Diary")?;
+    let home = map.text("SELECT id FROM drawer WHERE class = 'home'")?;
+    map.hand_thing(&home, "Boiler", "machine", "ana")?;
+    map.hand_thing("yard", "Router", "machine", "bo")?;
+    map.hand_thing(&home, "Press", "machine", "ana")?;
+    map.hand_thing(&home, "Press", "program", "ana")?;
+    let house = map.wired("ana", memory, &["--thing", "Boiler"])?;
+    assert!(
+        has_line(&house, "  thing Boiler", &["| used", "machine", &home]),
+        "{house:?}"
+    );
+    let boiler = map.thing(&home, "boiler", "machine")?;
+    assert_eq!(map.mention(memory, &boiler)?, "ana|0|-");
+    let named = map.wired("ana", memory, &["--thing", &at("Router", "yard")])?;
+    assert!(
+        has_line(&named, "  thing Router", &["| used", "machine", "yard"]),
+        "{named:?}"
+    );
+    let router = map.thing("yard", "router", "machine")?;
+    assert_eq!(map.mention(memory, &router)?, "ana|0|-");
+    let several = map.refused("ana", memory, &["--thing", "Press"], 1)?;
+    assert!(several.stderr.contains("needs a kind"), "{several:?}");
+    assert!(!several.stderr.contains("personal"), "{several:?}");
     Ok(())
 }
