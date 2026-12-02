@@ -62,6 +62,7 @@ quoted, with control characters escaped.
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
 | `kioku link <number> <number>` | Joins two current memories with "see also". |
 | `kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--alias "<other name> = <thing>"]... [--here]` | Says what a memory talks about: the things it names (made when they do not exist), the other names it gives them, and the mention of each thing. See The map. |
+| `kioku thing <name>[:<kind>] [--drawer <id> \| --all]` | Shows a thing with its kind, its drawer, its aliases and the memories that talk about it. It only reads. See Seeing a thing. |
 | `kioku history <number>` | Lists the replacements around a memory, with who, when and why. |
 | `kioku pin <number> <paper>` | Says in which paper the rule of a memory lives. Pinning it again changes the paper. |
 | `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots and the tasks that match apart from them. |
@@ -192,6 +193,48 @@ for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
   were not noted and `kioku wire <number> --thing "<name>:<kind>"`; none of the things of that order is noted.
 - The database keeps the names: a drawer does not hold two things with the same name and kind, and an alias is not the name
   or an alias of another thing of its drawer or of `home`.
+
+### Seeing a thing
+
+`kioku thing <name>[:<kind>] [--drawer <id> | --all]` shows one thing and only reads: it writes no row and no event, and it
+asks for `KIOKU_AGENT` as `search` does. An agent, the owner and a `worker` are all let in, and a `worker` sees the same as
+an agent, byte for byte.
+
+```
+$ kioku thing "pottery kiln"
+thing Pottery Kiln | machine | drawer app | fixed
+aliases: Clay Furnace, The Big Oven
+memories (7; newest 5):
+  #41 | 2026-03-02 | drawer app | Kiln schedule
+  #38 | 2026-02-20 | drawer app | Glaze tests
+  #30 | 2026-02-11 | drawer yard | Dock gear | superseded
+```
+
+- The name is read as `wire` reads it: without capitals, accents, quotes or spare spaces, and `<name>:<kind>` narrows the
+  search to that kind. A thing is found by its name or by an alias, and when some thing is called so, only the things that
+  are called so count: the name rules over the alias. A thing that was merged into another does not count. A name with an
+  at sign is a name, not a drawer: the drawer is chosen with `--drawer` or `--all`.
+- Where it looks: with no option, the drawer of the folder and then `home`; with `--drawer <id>` (an id or an alias of a
+  drawer), that drawer and then `home`; with `--all`, every drawer the caller sees at once. The thing of the drawer wins
+  over the one of `home`, and a thing of `home` is shown from any drawer. Outside every drawer, with no option, the order is
+  refused. `--drawer` and `--all` together, no name, two names, a kind that is empty or not in the list, a control character
+  and a name of more than 200 letters are badly written (status 2).
+- The first line is `thing <name> | <kind or no kind> | drawer <id>`, with ` | fixed` at the end when the owner fixed it.
+  The name is the one stored, not what was typed or the alias that found it. A line `aliases:` follows when the thing has
+  aliases the caller sees, by their plain form. Then `memories: none`, or `memories (<n>):` (`memories (<n>; newest 5):`
+  when there are more than five) with a line for each of the newest five: number, day, drawer and title, and `| superseded`
+  or `| archived` when the memory no longer counts. A mention that was retired does not count, and one that entered by a
+  cable counts like any other. What a person wrote comes with its control characters escaped.
+- A thing that is not there is refused (status 1) with its name and where it looked; when it is in other drawers the
+  caller sees, the answer says which and how to ask with `--drawer`. Several things that answer to the name are refused
+  with how many there are, in which drawer, and one line for each that starts with two spaces and `kioku thing ` and can
+  be typed as it is, from any folder: with `--drawer` or `--all` each line carries its drawer. When their kinds differ the
+  answer asks for the kind and each line is `<name>:<kind>`; when they have the same kind it does not.
+- The personal drawer is looked at only with `--drawer personal`, by whoever sees it: `--all` never brings it, no refusal
+  names it and no list of drawers has it. A personal memory or alias never shows on a thing that is not personal, even
+  when the personal drawer was asked for. An agent tied to some drawers sees only those: what is in another drawer is for
+  it a thing that does not exist, and a drawer it does not see is answered as a drawer that does not exist. Every count is
+  of what the caller sees.
 
 ### Drawers
 
