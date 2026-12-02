@@ -247,6 +247,22 @@ mod tests {
     }
 
     #[test]
+    fn a_name_that_starts_or_ends_with_a_symbol_is_not_looked_at_on_that_side() {
+        let glued = ["the", "@", "acme account"].concat();
+        assert!(named_in("@acme", &glued));
+        assert!(named_in("c++", "c++compiler"));
+        assert!(!named_in("@acme", &["the", "@", "acmey account"].concat()));
+        assert!(!named_in("c++", "xc++ here"));
+    }
+
+    #[test]
+    fn the_look_goes_on_after_a_place_inside_a_word() {
+        assert!(named_in("tama", "tamara and tama go"));
+        assert!(named_in("rack", "track, rack_2 and rack"));
+        assert!(!named_in("rack", "track, rack_2 and trackrack"));
+    }
+
+    #[test]
     fn a_cable_is_read_in_five_parts_and_a_retirement_in_three() {
         let cable =
             read_cable("a | uses | b | done | one | two").map(|cable| (cable.kind, cable.phrases));

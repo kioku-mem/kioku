@@ -298,3 +298,31 @@ fn two_retirements_of_one_union_are_counted_once() -> TestResult {
     assert_eq!(lines(&written, "  retired ").len(), 1, "{written:?}");
     Ok(())
 }
+
+// two retirements of the same two things with another kind of cable are two unions: both cables are retired and the first line
+// counts both; the cable of a kind that was not written stays.
+#[test]
+fn two_retirements_of_the_same_things_with_another_kind_retire_both() -> TestResult {
+    let s = seed()?;
+    let map = &s.map;
+    let out = map.wired(
+        "bo",
+        s.lines,
+        &[
+            "--retire",
+            "Alpha Unit | uses | Beta Unit",
+            "--retire",
+            "Alpha Unit | produces | Beta Unit",
+        ],
+    )?;
+    assert_eq!(first_line(&out), counts(s.lines, 0, 3));
+    assert_eq!(lines(&out, "  retired ").len(), 3, "{out:?}");
+    assert!(
+        lines(&out, "  retired ")
+            .iter()
+            .any(|line| line.starts_with("  retired Alpha Unit | produces | Beta Unit | done |")),
+        "{out:?}"
+    );
+    assert_eq!(alive(map)?, "3,5,6,7,8");
+    Ok(())
+}

@@ -9,7 +9,7 @@ mod harness;
 mod wiring;
 
 use harness::TestResult;
-use wiring::Map;
+use wiring::{Map, at};
 
 fn lab() -> Result<Map, Box<dyn std::error::Error>> {
     let map = Map::new()?;
@@ -391,5 +391,68 @@ fn a_personal_alias_names_only_from_a_personal_memory() -> TestResult {
             assert!(!out.all().contains("Vault"), "{agent} {side}: {out:?}");
         }
     }
+    Ok(())
+}
+
+// a name that starts or ends with a symbol is not looked at on that side: a name that starts with the at sign is named when a
+// letter comes before it, and one that ends with a plus is named when a letter comes after it; the side of a letter is still looked
+// at, so a letter before the first letter or after the last one does not name it.
+#[test]
+fn a_name_that_starts_or_ends_with_a_symbol_is_not_looked_at_on_that_side() -> TestResult {
+    let map = lab()?;
+    map.hand_thing("app", "@acme", "site", "bo")?;
+    map.hand_thing("app", "C++", "program", "bo")?;
+    let glued = at("the", "acme");
+    let memory = map.say(
+        "bo",
+        "app",
+        "Glued names",
+        &format!("{glued} account feeds the lathe. The C++compiler feeds the lathe. The x{glued}y account feeds the lathe. And xC++ feed the lathe."),
+    )?;
+    map.cabled(
+        "bo",
+        memory,
+        &[
+            &format!("@acme | uses | Lathe | done | {glued} account feeds the lathe"),
+            "C++ | uses | Lathe | done | The C++compiler feeds the lathe",
+        ],
+    )?;
+    assert_eq!(map.live(memory)?, "2");
+    let before = map.bad_cable(
+        "bo",
+        memory,
+        "C++ | produces | Lathe | done | xC++ feed the lathe",
+        1,
+    )?;
+    assert!(before.stderr.contains("'C++'"), "{before:?}");
+    let after = map.bad_cable(
+        "bo",
+        memory,
+        &format!("@acme | produces | Lathe | done | The x{glued}y account feeds the lathe"),
+        1,
+    )?;
+    assert!(after.stderr.contains("'@acme'"), "{after:?}");
+    Ok(())
+}
+
+// a name that first comes inside another word and then comes as a whole word is named: the look goes on after the first place.
+#[test]
+fn a_name_that_comes_first_inside_a_word_and_then_whole_is_named() -> TestResult {
+    let map = lab()?;
+    let memory = map.say(
+        "bo",
+        "app",
+        "Later names",
+        "The track feeds the lathe, and Rack feeds it too. Tamara and Tama use the lathe.",
+    )?;
+    map.cabled(
+        "bo",
+        memory,
+        &[
+            "Rack | uses | Lathe | done | The track feeds the lathe, and Rack feeds it too",
+            "Tama | uses | Lathe | done | Tamara and Tama use the lathe",
+        ],
+    )?;
+    assert_eq!(map.live(memory)?, "2");
     Ok(())
 }
