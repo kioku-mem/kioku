@@ -53,8 +53,9 @@ fn the_thing_that_goes_is_marked_and_nothing_is_deleted_or_written_outside_the_m
     Ok(())
 }
 
-// a chain of earlier merges, D into C and C into A (D was made before C, so that a single recursive change would write D before C), and
-// a thing merged into A by hand: when A goes into B they all follow B, and none loses its hour or who merged it.
+// a chain of earlier merges, F into D, D into C and C into A (D was made before C, so that a single recursive change would write D before
+// C, and the chain is three hops long, so that one wave of changes is not enough), and a thing merged into A by hand: when A goes into B
+// they all follow B, and none loses its hour or who merged it.
 #[test]
 fn the_things_merged_into_the_one_that_goes_follow_the_one_that_stays() -> TestResult {
     let house = Seeing::new()?;
@@ -63,21 +64,23 @@ fn the_things_merged_into_the_one_that_goes_follow_the_one_that_stays() -> TestR
     let deep = house.thing("app", "Chain D", "chain d", "machine", "bo")?;
     let middle = house.thing("app", "Chain C", "chain c", "machine", "bo")?;
     let side = house.thing("yard", "Chain E", "chain e", "machine", "bo")?;
+    let tail = house.thing("app", "Chain F", "chain f", "machine", "bo")?;
+    house.merge(&tail, &deep)?;
     house.merge(&deep, &middle)?;
     house.merge(&middle, &top)?;
     house.merge(&side, &top)?;
     let marks = house.cell(&format!(
-        "SELECT group_concat(id || merged_at || merged_by, ';') FROM (SELECT * FROM thing WHERE id IN ({middle}, {deep}, {side}) ORDER BY id)"
+        "SELECT group_concat(id || merged_at || merged_by, ';') FROM (SELECT * FROM thing WHERE id IN ({middle}, {deep}, {side}, {tail}) ORDER BY id)"
     ))?;
 
     house.done(&["merge", "Chain A", "--into", "Chain B"])?;
 
-    for thing in [&top, &middle, &deep, &side] {
+    for thing in [&top, &middle, &deep, &side, &tail] {
         assert_eq!(house.merged_into(thing)?, target, "thing {thing}");
     }
     assert_eq!(
         house.cell(&format!(
-            "SELECT group_concat(id || merged_at || merged_by, ';') FROM (SELECT * FROM thing WHERE id IN ({middle}, {deep}, {side}) ORDER BY id)"
+            "SELECT group_concat(id || merged_at || merged_by, ';') FROM (SELECT * FROM thing WHERE id IN ({middle}, {deep}, {side}, {tail}) ORDER BY id)"
         ))?,
         marks,
         "the ones merged before keep their hour and who merged them"

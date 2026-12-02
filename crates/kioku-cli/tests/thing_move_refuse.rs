@@ -104,6 +104,16 @@ fn a_thing_that_is_not_in_the_drawer_it_leaves_is_not_found() -> TestResult {
         )?;
         assert_eq!(out.stderr, format!("kioku: {piece}\n"));
     }
+    house.drawer_alias("app", "workshop")?;
+    let out = refuse(
+        &house,
+        &["move", "Ghost", "--from", "workshop", "--to", "lab"],
+        "no thing 'Ghost' in drawer app",
+    )?;
+    assert_eq!(
+        out.stderr, "kioku: no thing 'Ghost' in drawer app\n",
+        "the drawer is said by its id, not as it was written"
+    );
     Ok(())
 }
 

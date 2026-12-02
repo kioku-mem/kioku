@@ -38,6 +38,16 @@ fn house() -> Res<Seeing> {
     );
     house.merge(&sconce_data, &wall)?;
     house.merge(&sconce_site, &ceiling)?;
+    let (pole_low, pole_high) = (
+        house.thing("yard", "Twin Pole", "twin pole", "machine", "bo")?,
+        house.thing("app", "Twin Pole", "twin pole", "machine", "bo")?,
+    );
+    let (stay_low, stay_high) = (
+        house.thing("yard", "Pole Yard", "pole yard", "machine", "bo")?,
+        house.thing("app", "Pole App", "pole app", "machine", "bo")?,
+    );
+    house.merge(&pole_low, &stay_low)?;
+    house.merge(&pole_high, &stay_high)?;
     Ok(house)
 }
 
@@ -232,6 +242,12 @@ fn what_was_merged_is_refused_saying_which_one_stayed() -> TestResult {
     assert!(
         out.stderr.contains("was merged into 'Wall Light'"),
         "{out:?}"
+    );
+    let out = refused("Twin Pole", "Rail")?;
+    assert_eq!(
+        out.stderr,
+        "kioku: thing 'Twin Pole' was merged into 'Pole Yard' (drawer yard): use that one\n",
+        "the merged thing of the lowest number rules across drawers"
     );
     Ok(())
 }

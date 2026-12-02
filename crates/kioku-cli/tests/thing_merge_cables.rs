@@ -14,7 +14,8 @@ use joining::at;
 use seeing::Seeing;
 
 // the cables of the thing that goes: a live one passes by either end, a retired one passes with its hour, one that joins the two
-// stays where it is (retired when it was live), and the line counts them. The cables keep all else.
+// stays where it is (retired when it was live), and the line counts them; a retired one that has a live twin in the other thing passes
+// as it is and is not retired again. The cables keep all else.
 #[test]
 fn the_cables_pass_and_the_ones_that_would_stay_with_itself_are_retired() -> TestResult {
     let house = Seeing::new()?;
@@ -38,6 +39,7 @@ fn the_cables_pass_and_the_ones_that_would_stay_with_itself_are_retired() -> Tes
     let old = by_memory(&gone, "done_by", &shed, m2)?;
     house.retire_cable(&old, "bo")?;
     let old_hour = house.cell(&format!("SELECT retired_at FROM cable WHERE id = {old}"))?;
+    let _live_twin_of_old = by_memory(&stays, "done_by", &shed, m2)?;
     let old_union = by_memory(&gone, "replaces", &stays, m1)?;
     house.retire_cable(&old_union, "bo")?;
     let by_cable_memory = by_memory(&gone, "notifies", &shed, m1)?;
