@@ -4,7 +4,7 @@
 use crate::agent::AgentInfo;
 use crate::error::{Error, Result};
 use crate::map_alias::personal_rule;
-use crate::map_find::{FoundThing, drawer_class, find_things};
+use crate::map_find::{FoundThing, Kinds, drawer_class, find_kinds, find_things};
 use crate::map_name::{ThingName, ThingRef};
 use crate::map_reach::{DrawerClass, DrawerPlace, MapViewer};
 use crate::map_reject::{drawers_named, several_things, unknown_drawer};
@@ -96,6 +96,16 @@ impl Resolver<'_> {
         kind: Option<&str>,
     ) -> Result<Vec<FoundThing>> {
         find_things(self.conn, &self.viewer, drawers, &thing.plain, kind)
+    }
+
+    /// The same finder for the kinds that are asked for: for adopting, only the things that have no kind.
+    pub(crate) fn find_kinds(
+        &self,
+        drawers: &[&str],
+        thing: &ThingName,
+        kinds: Kinds<'_>,
+    ) -> Result<Vec<FoundThing>> {
+        find_kinds(self.conn, &self.viewer, drawers, &thing.plain, kinds)
     }
 
     /// One thing is the answer, none leaves the search going, and several are refused.

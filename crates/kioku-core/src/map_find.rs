@@ -78,22 +78,38 @@ pub(crate) fn alias_seen(
     Ok(None)
 }
 
-/// The live things of a drawer that are called like this, by name or by an alias, with the kind if one is given.
+/// Which things a search counts, by kind. The kind filters before the name: only what passes it competes for the name.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Kinds<'a> {
+    /// Every thing.
+    Any,
+    /// The things of this kind.
+    Is(&'a str),
+    /// The things that have no kind.
+    Bare,
+}
+
+/// The live things of a drawer that are called like this, by name or by an alias, with the kinds that are asked for.
 fn in_drawer(
     conn: &Connection,
     viewer: &MapViewer<'_>,
     place: DrawerPlace<'_>,
     plain: &str,
-    kind: Option<&str>,
+    kinds: Kinds<'_>,
 ) -> Result<(Vec<FoundThing>, Vec<FoundThing>)> {
     let mut statement = conn.prepare(
         "SELECT t.id, t.name, t.plain, t.kind FROM thing AS t \
-         WHERE t.drawer = ?1 AND t.merged_into IS NULL AND (?3 IS NULL OR t.kind = ?3) \
+         WHERE t.drawer = ?1 AND t.merged_into IS NULL AND (?3 IS NULL OR t.kind = ?3) AND (?4 = 0 OR t.kind IS NULL) \
          AND (t.plain = ?2 OR EXISTS (SELECT 1 FROM thing_alias AS a WHERE a.thing = t.id AND a.plain = ?2)) \
          ORDER BY t.id",
     )?;
+    let (kind, bare) = match kinds {
+        Kinds::Any => (None, 0_i64),
+        Kinds::Is(kind) => (Some(kind), 0),
+        Kinds::Bare => (None, 1),
+    };
     let rows = statement
-        .query_map((place.drawer, plain, kind), |row| {
+        .query_map((place.drawer, plain, kind, bare), |row| {
             Ok((
                 row.get::<_, i64>(0)?,
                 row.get::<_, String>(1)?,
@@ -138,6 +154,23 @@ pub fn find_things(
     plain: &str,
     kind: Option<&str>,
 ) -> Result<Vec<FoundThing>> {
+    find_kinds(
+        conn,
+        viewer,
+        drawers,
+        plain,
+        kind.map_or(Kinds::Any, Kinds::Is),
+    )
+}
+
+/// `find_things` for the kinds that are asked for: the name rules over the alias among the things that pass the kinds.
+pub(crate) fn find_kinds(
+    conn: &Connection,
+    viewer: &MapViewer<'_>,
+    drawers: &[&str],
+    plain: &str,
+    kinds: Kinds<'_>,
+) -> Result<Vec<FoundThing>> {
     let (mut named, mut aliased) = (Vec::new(), Vec::new());
     let mut seen: Vec<&str> = Vec::new();
     for drawer in drawers {
@@ -152,7 +185,7 @@ pub fn find_things(
         if !map_reach(viewer, &MapRow::Thing { place }) {
             continue;
         }
-        let (by_name, by_alias) = in_drawer(conn, viewer, place, plain, kind)?;
+        let (by_name, by_alias) = in_drawer(conn, viewer, place, plain, kinds)?;
         named.extend(by_name);
         aliased.extend(by_alias);
     }

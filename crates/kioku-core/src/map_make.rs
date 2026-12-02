@@ -2,7 +2,7 @@
 //! keeps its name and its kind taken, so what clashes with it is refused with the way forward and never reaches the database.
 
 use crate::error::{Error, Result};
-use crate::map_find::{FoundThing, drawer_class};
+use crate::map_find::{FoundThing, Kinds, drawer_class};
 use crate::map_name::ThingName;
 use crate::map_reach::{DrawerClass, DrawerPlace};
 use crate::map_reject::{several_things, thing_label};
@@ -21,8 +21,7 @@ impl Resolver<'_> {
         kind: &str,
         mode: Mode,
     ) -> Result<Option<Resolved>> {
-        let hits = self.find(&[self.drawer], thing, None)?;
-        let mut bare: Vec<FoundThing> = hits.into_iter().filter(|hit| hit.kind.is_none()).collect();
+        let mut bare = self.find_kinds(&[self.drawer], thing, Kinds::Bare)?;
         if bare.len() > 1 {
             return Err(several_things(&thing.name, &bare, None, Some(self.drawer)));
         }
@@ -30,9 +29,10 @@ impl Resolver<'_> {
             return Ok(None);
         };
         if mode == Mode::Alias {
-            return Ok(Some(resolved(one, How::Used)));
+            return Err(Self::without_kind(thing, kind));
         }
         self.refuse_merged(&one.drawer, &one.plain, Some(kind), &thing.name)?;
+        self.refuse_taken_kind(&one, kind, &thing.name)?;
         self.conn.execute(
             "UPDATE thing SET kind = ?1 WHERE id = ?2 AND kind IS NULL",
             (kind, one.id),
@@ -41,6 +41,43 @@ impl Resolver<'_> {
             kind: Some(kind.to_owned()),
             ..resolved(one, How::Adopted)
         }))
+    }
+
+    /// The refusal for an alias that names with a kind a thing that has none: it is never made or adopted by an alias.
+    fn without_kind(thing: &ThingName, kind: &str) -> Error {
+        let typed = escape_line(&thing.name);
+        Error::Refused(format!(
+            "'{typed}' is a thing with no kind in this drawer, so an alias cannot name it as {typed}:{kind}; name it without a kind, \
+             give it the kind with --thing {typed}:{kind} (that counts in the same order), or say the one of another drawer with <name>@<drawer>"
+        ))
+    }
+
+    /// Refuses to give a kind to a thing without one when another live thing of its drawer has its name and that kind: they would
+    /// be two things with one name, and only the owner says whether they are the same.
+    fn refuse_taken_kind(&self, one: &FoundThing, kind: &str, typed: &str) -> Result<()> {
+        let live: Option<(String, Option<String>)> = self
+            .conn
+            .query_row(
+                "SELECT name, kind FROM thing WHERE drawer = ?1 AND plain = ?2 AND kind = ?3 \
+                 AND merged_into IS NULL AND id <> ?4 LIMIT 1",
+                (&one.drawer, &one.plain, kind, one.id),
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?;
+        let Some((name, other_kind)) = live else {
+            return Ok(());
+        };
+        let other = FoundThing {
+            name,
+            kind: other_kind,
+            ..one.clone()
+        };
+        Err(Error::Refused(format!(
+            "'{}' is a thing with no kind and cannot take the kind {kind}: {} already has that name and kind in this drawer; if they \
+             are the same thing, ask the owner to merge them",
+            escape_line(typed),
+            thing_label(&other, Some(self.drawer))
+        )))
     }
 
     /// Refuses to make or to give a kind to what clashes with a thing that was merged into another: it keeps its name and kind.

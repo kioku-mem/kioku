@@ -158,11 +158,16 @@ for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
   caller does not see get the same answer, which lists the drawers that the caller sees.
 - A thing that does not exist is made in the drawer of the memory when the name comes with a kind; `wire` asks for the
   kind otherwise, and `save --thing` makes it with no kind. A thing with no kind that is named with a kind gets that kind
-  (`adopted`) unless a merged thing keeps that name and kind (refused, with the thing that stays); a thing that has a kind
-  never changes it. `--here` (only in `wire`) makes the thing in the drawer of the
+  (`adopted`) unless a merged thing keeps that name and kind (refused, with the thing that stays) or a live thing of the
+  drawer already has the name of the thing and that kind (refused, with that thing: if they are the same, the owner merges
+  them); only the live things with no kind count for that, and among them the name rules over an alias. A thing that has a
+  kind never changes it. `--here` (only in `wire`) makes the thing in the drawer of the
   memory even when a thing of that name is in `home`, and it asks for a kind.
 - `--alias "<other name> = <thing>"` gives the thing another name, in the name of the caller and from the memory. The thing
-  must exist: `--alias` never makes it. The name is refused when another live thing has it as its name or as an alias in
+  must exist: `--alias` never makes it and never gives it a kind. An alias that names with a kind a thing that has none is
+  refused (`no kind`) with the ways forward: name it without a kind, give it the kind with `--thing` (that counts in the same
+  order), or say the one of another drawer with `@`; the thing with no kind of the drawer is not jumped over to reach one of
+  `home`. The name is refused when another live thing has it as its name or as an alias in
   the drawer of the thing, in the drawer of the memory or in `home` (when the caller sees it), whichever memory gave that
   alias, except an alias that a personal memory gave when this memory is not personal; the refusal names the other thing and
   not the memory that gave the alias. An alias that the thing has already, whoever gave it, is `already there`. A personal
