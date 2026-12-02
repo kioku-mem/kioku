@@ -18,7 +18,7 @@ fn typed_line(
     thing: &FoundThing,
 ) -> Result<String> {
     if thing.kind.is_none() && !alone_in_its_drawer(conn, viewer, thing)? {
-        return Ok(no_kind_line(thing));
+        return Ok(no_kind_line(thing, false));
     }
     let mut line = format!("  {}", shell_word(&thing.name));
     if let Some(kind) = &thing.kind {

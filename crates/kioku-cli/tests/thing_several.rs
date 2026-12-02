@@ -8,7 +8,7 @@ mod harness;
 mod seeing;
 
 use harness::TestResult;
-use seeing::{Seeing, head, typed_lines};
+use seeing::{Seeing, head, typed_lines, words_of};
 
 // two things of one name and different kinds in a drawer ask for the kind, count themselves, name the drawer and list one line for each,
 // and not the thing of `home` that is further away.
@@ -264,5 +264,137 @@ fn a_kind_that_still_leaves_two_lists_them_with_their_drawers() -> TestResult {
     assert!(out.stderr.contains("2 things"), "{out:?}");
     assert!(!out.stderr.contains("data"), "{out:?}");
     assert_eq!(house.ask_each("bo", "outside", &out)?.len(), 2);
+    Ok(())
+}
+
+// a name with a colon inside lists each thing with its kind, so that the colon is not read as the start of a kind, also when the
+// kinds are the same and each thing is alone in its drawer; each line shows exactly the thing it was made for.
+#[test]
+fn a_name_with_a_colon_is_listed_with_its_kind() -> TestResult {
+    let house = Seeing::new()?;
+    let app = house.save("bo", "app", "App note")?;
+    let yard = house.save("bo", "yard", "Yard note")?;
+    house.wire("bo", app, &["--thing", "a:b:machine"])?;
+    house.wire("bo", yard, &["--thing", "a:b:machine", "--here"])?;
+    let out = house.refuses("bo", "app", &["a:b:machine", "--all"], 1)?;
+    assert_eq!(typed_lines(&out).len(), 2, "{out:?}");
+    let mut heads = house.ask_each("bo", "app", &out)?;
+    heads.sort();
+    assert_eq!(
+        heads,
+        vec![
+            "thing a:b | machine | drawer app",
+            "thing a:b | machine | drawer yard"
+        ]
+    );
+    house.wire("bo", app, &["--thing", "a:site:machine"])?;
+    house.wire("bo", yard, &["--thing", "a:site:machine", "--here"])?;
+    house.thing("app", "a", "a", "site", "bo")?;
+    let site = house.refuses("bo", "app", &["a:site:machine", "--all"], 1)?;
+    let mut heads = house.ask_each("bo", "app", &site)?;
+    heads.sort();
+    assert_eq!(
+        heads,
+        vec![
+            "thing a:site | machine | drawer app",
+            "thing a:site | machine | drawer yard"
+        ]
+    );
+    Ok(())
+}
+
+// a thing with no kind and a colon inside its name cannot be typed by its name, and the refusal does not give a line for it.
+#[test]
+fn a_name_with_a_colon_and_no_kind_has_no_line_to_type() -> TestResult {
+    let house = Seeing::new()?;
+    house.thing("app", "p:q", "pq", "", "bo")?;
+    house.thing("yard", "p:q", "pq", "", "bo")?;
+    let out = house.refuses("bo", "app", &["pq", "--all"], 1)?;
+    assert!(typed_lines(&out).is_empty(), "{out:?}");
+    assert!(
+        out.stderr
+            .lines()
+            .any(|line| line.starts_with("  p:q (no kind, drawer app): ")),
+        "{out:?}"
+    );
+    Ok(())
+}
+
+// when the answer fell to `home` from the drawer of the folder, each line carries `--drawer home`: typed from the same folder it
+// shows the thing of `home` and not the one of the same name in the drawer of the folder.
+#[test]
+fn a_fall_to_home_lists_the_drawer_of_each_thing() -> TestResult {
+    let house = Seeing::new()?;
+    house.thing("app", "Pump", "pump", "data", "bo")?;
+    let pump = house.thing(&house.home, "Pump", "pump", "machine", "pat")?;
+    let valve = house.thing(&house.home, "Valve", "valve", "machine", "pat")?;
+    house.alias(&pump, "FlowUnit", "flowunit", None)?;
+    house.alias(&valve, "FlowUnit", "flowunit", None)?;
+    let out = house.refuses("bo", "app", &["flowunit"], 1)?;
+    assert_eq!(typed_lines(&out).len(), 2, "{out:?}");
+    let drawer = format!("--drawer {}", house.home);
+    assert!(
+        typed_lines(&out).iter().all(|line| line.ends_with(&drawer)),
+        "{out:?}"
+    );
+    let mut heads = house.ask_each("bo", "app", &out)?;
+    heads.sort();
+    assert_eq!(
+        heads,
+        vec![
+            format!("thing Pump | machine | drawer {}", house.home),
+            format!("thing Valve | machine | drawer {}", house.home)
+        ]
+    );
+    Ok(())
+}
+
+// a name that starts with a dash is listed after `--`, with the options before it, so that it is not read as an option.
+#[test]
+fn a_name_that_starts_with_a_dash_is_listed_after_two_dashes() -> TestResult {
+    let house = Seeing::new()?;
+    let app = house.save("bo", "app", "App note")?;
+    house.wire("bo", app, &["--thing", "-flag:machine"])?;
+    let number = app.to_string();
+    let stopped = house
+        .sandbox
+        .kioku(&["wire", &number, "--thing", "-flag:program"])
+        .agent("bo")
+        .run()?;
+    assert_eq!(stopped.code, 4, "{stopped:?}");
+    house.wire("bo", app, &["--thing", "-flag:program", "--new"])?;
+    let out = house.refuses("bo", "app", &["--drawer", "app", "--", "-flag"], 1)?;
+    assert_eq!(typed_lines(&out).len(), 2, "{out:?}");
+    let mut heads = house.ask_each("bo", "outside", &out)?;
+    heads.sort();
+    assert_eq!(
+        heads,
+        vec![
+            "thing -flag | machine | drawer app",
+            "thing -flag | program | drawer app"
+        ]
+    );
+    let all = house.refuses("bo", "outside", &["--all", "--", "-flag"], 1)?;
+    assert_eq!(house.ask_each("bo", "outside", &all)?.len(), 2);
+    Ok(())
+}
+
+// the example that a name found in another drawer gives is typed as it is: with a name that starts with a dash it has the option
+// before `--`, and it shows the thing of that drawer.
+#[test]
+fn the_example_of_another_drawer_works_for_a_name_with_a_dash() -> TestResult {
+    let house = Seeing::new()?;
+    let yard = house.save("bo", "yard", "Yard note")?;
+    house.wire("bo", yard, &["--thing", "-solo:machine"])?;
+    let out = house.refuses("bo", "app", &["--", "-solo"], 1)?;
+    let example = out
+        .stderr
+        .lines()
+        .find_map(|line| line.split("for example: kioku thing ").nth(1))
+        .ok_or("no example in the refusal")?;
+    let words = words_of(example);
+    let args: Vec<&str> = words.iter().map(String::as_str).collect();
+    let shown = house.shows("bo", "app", &args)?;
+    assert_eq!(head(&shown), "thing -solo | machine | drawer yard");
     Ok(())
 }

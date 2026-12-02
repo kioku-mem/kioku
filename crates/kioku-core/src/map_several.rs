@@ -113,9 +113,9 @@ pub(crate) fn nothing(
         };
         write!(
             text,
-            "; it is in {plural} {}: ask for it with --drawer, for example: kioku thing {} --drawer {first}",
+            "; it is in {plural} {}: ask for it with --drawer, for example: {}",
             drawers.join(", "),
-            shell_word(&written(name))
+            typed_order(&written(name), Some(first))
         )
         .ok();
     }
@@ -140,30 +140,49 @@ pub(crate) fn alone_in_its_drawer(
     Ok(same.iter().all(|other| other.id == found.id))
 }
 
-/// The line of a thing with no kind that cannot be asked for by its name, because another thing of its drawer that has a kind is
-/// called the same.
-pub(crate) fn no_kind_line(found: &FoundThing) -> String {
+/// Whether a name read alone would be split: a colon that is not its first letter opens a kind.
+fn colon_inside(name: &str) -> bool {
+    name.rfind(':').is_some_and(|at| at > 0)
+}
+
+/// The order that asks for a thing by its text (name, and kind when it has one): the drawer goes in as an option, and a text that
+/// starts with a dash goes after `--` so that it is not read as an option.
+fn typed_order(text: &str, drawer: Option<&str>) -> String {
+    let word = shell_word(text);
+    let dashes = if text.starts_with('-') { "-- " } else { "" };
+    match (drawer, dashes.is_empty()) {
+        (Some(id), true) => format!("kioku thing {word} --drawer {id}"),
+        (Some(id), false) => format!("kioku thing --drawer {id} {dashes}{word}"),
+        (None, _) => format!("kioku thing {dashes}{word}"),
+    }
+}
+
+/// The line of a thing with no kind that cannot be asked for by its name: the name has a colon, which is read as the start of a
+/// kind, or another thing of its drawer that has a kind is called the same.
+pub(crate) fn no_kind_line(found: &FoundThing, colon: bool) -> String {
+    let why = if colon {
+        "cannot be asked for by its name because the name has a colon, which is read as the start of a kind"
+    } else {
+        "cannot be asked for by its name while another thing of that name has a kind in this drawer"
+    };
     format!(
-        "  {} (no kind, drawer {}): cannot be asked for by its name while another thing of that name has a kind in this drawer",
+        "  {} (no kind, drawer {}): {why}",
         escape_line(&found.name),
         found.drawer
     )
 }
 
 /// How a thing is asked for, as one line that starts with two spaces and `kioku thing `, or, when it has no form that can be typed,
-/// a line that says so. The kind goes in when the kinds of the things differ, and also when the name alone would not tell the thing
-/// from another one of its drawer.
-fn ask_line(found: &FoundThing, with_kind: bool, explicit: bool, alone: bool) -> String {
-    let word = match (&found.kind, with_kind || !alone) {
-        (Some(kind), true) => shell_word(&format!("{}:{kind}", found.name)),
-        (None, _) if !alone => return no_kind_line(found),
-        _ => shell_word(&found.name),
+/// a line that says so. The kind goes in when the kinds of the things differ, when the name alone would not tell the thing from
+/// another one of its drawer, and when the name has a colon inside, which the kind keeps from being read as the start of a kind.
+fn ask_line(found: &FoundThing, with_kind: bool, drawer: Option<&str>, alone: bool) -> String {
+    let colon = colon_inside(&found.name);
+    let text = match (&found.kind, with_kind || !alone || colon) {
+        (Some(kind), true) => format!("{}:{kind}", found.name),
+        (None, _) if colon || !alone => return no_kind_line(found, colon),
+        _ => found.name.clone(),
     };
-    if explicit {
-        format!("  kioku thing {word} --drawer {}", found.drawer)
-    } else {
-        format!("  kioku thing {word}")
-    }
+    format!("  {}", typed_order(&text, drawer))
 }
 
 /// The refusal for a name that several things answer to. When their kinds differ it asks for the kind and lists each as
@@ -201,8 +220,13 @@ pub(crate) fn several(
     );
     for thing in found {
         let alone = alone_in_its_drawer(conn, viewer, thing)?;
+        let fell = looking
+            .steps
+            .first()
+            .is_some_and(|step| !step.contains(&thing.drawer));
+        let drawer = (looking.explicit || fell).then_some(thing.drawer.as_str());
         text.push('\n');
-        text.push_str(&ask_line(thing, with_kind, looking.explicit, alone));
+        text.push_str(&ask_line(thing, with_kind, drawer, alone));
     }
     Ok(Error::Refused(text))
 }
