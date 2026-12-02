@@ -56,11 +56,12 @@ quoted, with control characters escaped.
 | `kioku list --drawers` | Lists the drawers with their alive work of the first level. |
 | `kioku describe [--drawer <id>] [<text>]` | Writes the description of a drawer, or shows it. A text of `-` is read from the input. |
 | `kioku admin doctor` | Prints the settings of the connection and the result of the health checks. |
-| `kioku save [--drawer <id> \| --task <task> [--new]] --kind <task\|lesson\|knowledge\|decision> [--origin engram:<number>] <title> <body>` | Saves a memory, loose or in a task. A body of `-` is read from the standard input. Saving in a task stops when a current memory of the drawer is alike (see Tasks); `--new` saves anyway. |
+| `kioku save [--drawer <id> \| --task <task> [--new]] --kind <task\|lesson\|knowledge\|decision> [--origin engram:<number>] [--thing <name>[:<kind>]]... <title> <body>` | Saves a memory, loose or in a task, and with `--thing` says what it talks about (see The map). A body of `-` is read from the standard input. Saving in a task stops when a current memory of the drawer is alike (see Tasks); `--new` saves anyway. |
 | `kioku show <number>` | Shows a memory, what it replaced or what replaced it, where it came from and what it is linked to. |
 | `kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>` | Replaces one or more memories with a new one. |
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
 | `kioku link <number> <number>` | Joins two current memories with "see also". |
+| `kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--alias "<other name> = <thing>"]... [--here]` | Says what a memory talks about: the things it names (made when they do not exist), the other names it gives them, and the mention of each thing. See The map. |
 | `kioku history <number>` | Lists the replacements around a memory, with who, when and why. |
 | `kioku pin <number> <paper>` | Says in which paper the rule of a memory lives. Pinning it again changes the paper. |
 | `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots and the tasks that match apart from them. |
@@ -137,6 +138,43 @@ In every command `--` ends the options: what comes after it is text, even when i
   cycle; a link joins two current memories, smaller number first, once; the state of a memory goes from `current`
   to `superseded` only when its supersession is born; the origin of a memory is checked when it is written and
   never changes. Each supersession and each link leaves an event.
+
+### The map
+
+The map says which things the memories talk about: a machine, a program, a person, a company. A thing has a name, a kind
+and a drawer, and it can have other names (aliases). `kioku wire <number>` and `kioku save --thing` write it; both ask
+for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
+
+- `--thing <name>[:<kind>]` names a thing. The name is read without capitals, accents or quotes, so `Pottery Kiln`
+  and `pottery kiln` are the same name. The kind is the word after the last `:` when it is one of the kinds of the list; a
+  kind that is not in the list is badly written (status 2) and the answer prints the list. A name has at most 200 letters.
+- Where a thing is looked for, in this order: the drawer of the memory; `home`, when the caller sees it; the other drawers
+  that the caller sees. The first place that has it gives it. Several things in the last place, or the same alias on two
+  things, are refused with the things named: say the kind (`<name>:<kind>`), or the drawer.
+- `<name>@<drawer>` looks only in that drawer and never makes a thing there. A drawer that does not exist and one that the
+  caller does not see get the same answer, which lists the drawers that the caller sees.
+- A thing that does not exist is made in the drawer of the memory when the name comes with a kind; `wire` asks for the
+  kind otherwise, and `save --thing` makes it with no kind. A thing with no kind that is named with a kind gets that kind
+  (`adopted`) unless a merged thing keeps that name and kind (refused, with the thing that stays); a thing that has a kind
+  never changes it. `--here` (only in `wire`) makes the thing in the drawer of the
+  memory even when a thing of that name is in `home`, and it asks for a kind.
+- `--alias "<other name> = <thing>"` gives the thing another name, in the name of the caller and from the memory. The thing
+  must exist: `--alias` never makes it. The name is refused when another live thing has it as its name or as an alias in
+  the drawer of the thing, in the drawer of the memory or in `home` (when the caller sees it), whichever memory gave that
+  alias, except an alias that a personal memory gave when this memory is not personal; the refusal names the other thing and
+  not the memory that gave the alias. An alias that the thing has already, whoever gave it, is `already there`. A personal
+  memory gives an alias only to a personal thing. `--alias` alone records no mention.
+- The answer of `wire` is `wired #<number> | things <t> | cables 0 | retired 0 | aliases <a>`, a line `  thing <name> |
+  new|used|adopted | <kind or no kind>` for each thing (with its drawer when it is not the one of the memory, and the alias
+  by which it was found) and a line `  alias <other name> | <thing>` for each alias, with `| already there` when the thing
+  had it. All of an order is written or none: what is refused (status 1) or badly written (status 2) leaves nothing
+  written. A memory that is not seen, that does not exist or that is in the internal drawer gets the same answer.
+- `save --thing` saves the memory as always and then notes its things with the same rules; its answer is the same line.
+  A thing that is badly written stops before the memory is saved (status 2). What fails when the thing is looked for
+  leaves the memory saved, status 0, and a line that starts with `note:` says that the memory is saved, why the things
+  were not noted and `kioku wire <number> --thing "<name>:<kind>"`; none of the things of that order is noted.
+- The database keeps the names: a drawer does not hold two things with the same name and kind, and an alias is not the name
+  or an alias of another thing of its drawer or of `home`.
 
 ### Drawers
 
@@ -303,7 +341,7 @@ In every command `--` ends the options: what comes after it is text, even when i
 
 ### Workers and jots
 
-- A worker reads what an agent reads and writes nothing but jots. `save`, `supersede`, `adopt` and `link` are
+- A worker reads what an agent reads and writes nothing but jots. `save`, `supersede`, `adopt`, `link` and `wire` are
   refused with status 1; the message names `kioku jot` and says to put the note in the report. The database refuses
   a memory, a replacement or a link in the name of a worker even when it is written to without the program.
 - `kioku jot` is open to every agent. The answer is one line,
@@ -1372,7 +1410,7 @@ approved as it is. Order of work: first the veto, then the rewrite.
   `-`, or a backtick, in its own words that are unquoted or between double quotes, in the body of its heredoc when the
   delimiter has no quotes, in its here-string that is not between single quotes, and in whatever feeds it through a pipe.
   The orders are `save`, `supersede`, `jot`, `note`, `open`, `edit`, `describe`, `close`, `park`, `reopen`, `move`, `stuck`,
-  `dispute`, `session agree` and `session pending`. Between single quotes, in `$'...'`, after a backslash, in the body of a
+  `dispute`, `wire`, `session agree` and `session pending`. Between single quotes, in `$'...'`, after a backslash, in the body of a
   quoted heredoc, in a comment, in another command of the line, in the word of a `<` redirection, in an order that reads and
   in any command that is not an order of Kioku nothing is vetoed. The reason says to pass the text between `single quotes`
   or through the input with `-` and `<<'END'`. The veto only reads the commands of the first level.
