@@ -15,6 +15,7 @@ use crate::map_reach::{DrawerClass, MapViewer};
 use crate::map_resolve::{How, Resolver};
 use crate::map_retire::RetiredCable;
 use crate::map_steps as steps;
+use crate::map_stop as stop;
 use crate::memory;
 use rusqlite::{Connection, TransactionBehavior};
 
@@ -33,6 +34,8 @@ pub struct WireRequest<'a> {
     pub retires: &'a [RetireSpec],
     /// Whether a thing that is named with its kind is made in the drawer of the memory even when it exists in `home`.
     pub here: bool,
+    /// Whether the order is repeated after it stopped for similar things: the things are made anyway.
+    pub new: bool,
 }
 
 /// A thing that was named.
@@ -123,11 +126,21 @@ fn declare(
         class,
         home,
     };
-    let (first, last) = steps::split(request);
-    let mut settled = steps::settle(&resolver, request.here, bare, &first)?;
-    let aliases = steps::give_aliases(&resolver, request)?;
-    settled.extend(steps::settle(&resolver, request.here, bare, &last)?);
-    let cabling = resolver.cabling(request)?;
+    let until = stop::before(conn)?;
+    let steps::Resolution {
+        settled,
+        aliases,
+        cabling,
+        failures,
+    } = steps::resolve(&resolver, request, bare)?;
+    let blocks = if bare == Bare::Asks {
+        resolver.alike_to_new(request.here, until, &settled)?
+    } else {
+        Vec::new()
+    };
+    stop::decide(request.memory, request.new, failures.first(), &blocks)?;
+    let cabling = cabling
+        .ok_or_else(|| Error::Storage("an order that was refused was not stopped".to_owned()))?;
     let named = steps::one_each(&resolver, settled)?;
     for (id, _) in &named {
         resolver.mention(request.memory, *id)?;
@@ -174,6 +187,7 @@ impl Store {
             cables: &[],
             retires: &[],
             here: false,
+            new: false,
         };
         let tx = self
             .conn

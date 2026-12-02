@@ -5,7 +5,7 @@
 use crate::error::Result;
 use crate::map_find::{FoundThing, drawer_class};
 use crate::map_reach::{DrawerClass, DrawerPlace, MapRow, MapViewer, map_reach};
-use crate::map_similar::{Overlap, more_alike, overlap, shown_when_missing};
+use crate::map_similar::{Overlap, more_alike, overlap, shown_when_missing, stops_creation};
 use crate::render::escape_line;
 use rusqlite::Connection;
 use std::cmp::Ordering;
@@ -17,6 +17,8 @@ pub(crate) const LISTED: usize = 5;
 /// The floor that a name has to reach to count as alike.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Floor {
+    /// 9 of 20: what stops the creation of a thing.
+    Stops,
     /// 1 of 5: what is shown when a name is not found.
     Shows,
 }
@@ -24,6 +26,7 @@ pub(crate) enum Floor {
 impl Floor {
     fn reached(self, count: Overlap) -> bool {
         match self {
+            Self::Stops => stops_creation(count),
             Self::Shows => shown_when_missing(count),
         }
     }

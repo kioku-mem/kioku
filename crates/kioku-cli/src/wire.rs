@@ -50,7 +50,10 @@ fn retires(parsed: &Parsed) -> Result<Vec<RetireSpec>, Failure> {
 }
 
 pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&["thing", "alias", "cable", "retire", "here"], "wire")?;
+    parsed.allow(
+        &["thing", "alias", "cable", "retire", "here", "new"],
+        "wire",
+    )?;
     if parsed.words.len() <= 1 {
         return Err(with_hint(
             &Failure::usage(wire_help::text()),
@@ -65,7 +68,7 @@ pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
     )?
     else {
         return Err(Failure::usage(
-            "usage: kioku wire <number> [--thing <name>[:<kind>]]... [--cable \"<cable>\"]... [--retire \"<union>\"]... [--alias \"<other name> = <thing>\"]... [--here]",
+            "usage: kioku wire <number> [--thing <name>[:<kind>]]... [--cable \"<cable>\"]... [--retire \"<union>\"]... [--alias \"<other name> = <thing>\"]... [--here] [--new]",
         ));
     };
     let number = memory_args::number(text)?;
@@ -85,6 +88,7 @@ pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
         cables,
         retires,
         here: parsed.flag("here"),
+        new: parsed.flag("new"),
     })
 }
 
@@ -96,6 +100,7 @@ pub(crate) fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure>
         cables,
         retires,
         here,
+        new,
     } = command
     else {
         return Ok(());
@@ -107,6 +112,7 @@ pub(crate) fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure>
         cables,
         retires,
         here: *here,
+        new: *new,
     };
     let caller = required_agent()?;
     let home = locate_home()?;

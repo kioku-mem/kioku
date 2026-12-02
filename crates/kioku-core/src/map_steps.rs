@@ -5,6 +5,7 @@
 
 use crate::error::{Error, Result};
 use crate::map_alias::Given;
+use crate::map_cabling::Cabling;
 use crate::map_declare::{Bare, WireRequest, WiredThing};
 use crate::map_name::{AliasSpec, ThingRef, kind_list};
 use crate::map_resolve::{How, Mode, Resolved, Resolver};
@@ -25,21 +26,97 @@ pub(crate) fn split<'a>(request: &'a WireRequest<'_>) -> (Vec<Placed<'a>>, Vec<P
     })
 }
 
-/// The things that these names stand for, in the order they are given, each with the place where it was written.
+/// The first refusal that an order met while it was resolved. The order goes on after a refusal, so that the things it would make
+/// are known and the alike things can be said next to the refusal; only the first refusal is said.
+#[derive(Default)]
+pub(crate) struct Failures {
+    first: Option<Error>,
+}
+
+impl Failures {
+    /// The value of a result that was not refused; a refusal is kept when it is the first one, and any other error goes on.
+    pub(crate) fn keep<T>(&mut self, result: Result<T>) -> Result<Option<T>> {
+        match result {
+            Ok(value) => Ok(Some(value)),
+            Err(Error::Refused(text)) => {
+                if self.first.is_none() {
+                    self.first = Some(Error::Refused(text));
+                }
+                Ok(None)
+            }
+            Err(other) => Err(other),
+        }
+    }
+
+    /// Whether the order was refused.
+    pub(crate) fn any(&self) -> bool {
+        self.first.is_some()
+    }
+
+    /// The first refusal, if there was one.
+    pub(crate) fn first(self) -> Option<Error> {
+        self.first
+    }
+}
+
+/// The things that these names stand for, in the order they are given, each with the place where it was written. A name that is
+/// refused is left out and its refusal is kept.
 pub(crate) fn settle(
     resolver: &Resolver<'_>,
-    here: bool,
-    bare: Bare,
+    (here, bare): (bool, Bare),
     things: &[Placed<'_>],
+    failures: &mut Failures,
 ) -> Result<Vec<(usize, Resolved)>> {
-    things
-        .iter()
-        .map(|(index, thing)| {
-            resolver
-                .settle(thing, here, bare)
-                .map(|found| (*index, found))
-        })
-        .collect()
+    let mut settled = Vec::new();
+    for (index, thing) in things {
+        if let Some(found) = failures.keep(resolver.settle(thing, here, bare))? {
+            settled.push((*index, found));
+        }
+    }
+    Ok(settled)
+}
+
+/// What an order resolved before it decides what to do: the things, the aliases, the cables, and the first refusal.
+pub(crate) struct Resolution {
+    /// The things that the names stood for, each with the place where it was written.
+    pub(crate) settled: Vec<(usize, Resolved)>,
+    /// The aliases that were given.
+    pub(crate) aliases: Vec<Given>,
+    /// The cables, when the order was not refused before them.
+    pub(crate) cabling: Option<Cabling>,
+    /// The first refusal.
+    pub(crate) failures: Failures,
+}
+
+/// Resolves the whole order in its three steps and the cables, writing inside the transaction and going on after a refusal.
+pub(crate) fn resolve(
+    resolver: &Resolver<'_>,
+    request: &WireRequest<'_>,
+    bare: Bare,
+) -> Result<Resolution> {
+    let mut failures = Failures::default();
+    let (first, last) = split(request);
+    let mut settled = settle(resolver, (request.here, bare), &first, &mut failures)?;
+    let aliases = failures
+        .keep(give_aliases(resolver, request))?
+        .unwrap_or_default();
+    settled.extend(settle(
+        resolver,
+        (request.here, bare),
+        &last,
+        &mut failures,
+    )?);
+    let cabling = if failures.any() {
+        None
+    } else {
+        failures.keep(resolver.cabling(request))?
+    };
+    Ok(Resolution {
+        settled,
+        aliases,
+        cabling,
+        failures,
+    })
 }
 
 /// Whether the alias at `index` names a thing by the name that another alias of the order, not given yet, is going to give.

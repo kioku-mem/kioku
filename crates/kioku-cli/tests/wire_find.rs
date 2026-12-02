@@ -251,7 +251,10 @@ fn a_thing_without_a_kind_is_adopted() -> TestResult {
         has_line(&again, "  thing Pottery Kiln", &["| used", "machine"]),
         "{again:?}"
     );
-    let other = map.wired("bo", memory, &["--thing", "pottery kiln:data"])?;
+    // the same name with another kind looks alike, so the order stops for it unless it is told that it is another thing
+    let stopped = map.wire("bo", memory, &["--thing", "pottery kiln:data"])?;
+    assert_eq!(stopped.code, 4, "{stopped:?}");
+    let other = map.wired("bo", memory, &["--thing", "pottery kiln:data", "--new"])?;
     assert!(
         has_line(&other, "  thing pottery kiln", &["| new", "data"]),
         "{other:?}"

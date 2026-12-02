@@ -38,7 +38,6 @@ fn the_number_and_the_thing_are_needed() -> TestResult {
 fn the_options_of_other_pieces_do_not_exist() -> TestResult {
     let map = Map::new()?;
     let memory = map.save("bo", "app", "Kiln schedule")?;
-    map.refused("bo", memory, &["--thing", "Kiln:machine", "--new"], 2)?;
     map.refused(
         "bo",
         memory,

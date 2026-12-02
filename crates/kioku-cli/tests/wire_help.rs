@@ -205,3 +205,31 @@ fn the_help_needs_no_caller_and_writes_nothing() -> TestResult {
     assert!(anonymous.is_ascii());
     Ok(())
 }
+
+// the help names `--new` in its first line, and says in a sentence that, before a thing with a kind is made, the similar things of the
+// drawer of the memory and of `home` are looked at, that the order stops with code 4 and writes nothing when there is one, and that
+// `--new` makes it anyway.
+#[test]
+fn the_help_says_the_stop_and_new() -> TestResult {
+    let map = Map::new()?;
+    let help = the_help(&map)?;
+    let first = help.lines().next().unwrap_or_default();
+    assert!(
+        first.starts_with("kioku: usage: kioku wire <number> "),
+        "{first}"
+    );
+    assert!(first.contains("--new"), "{first}");
+    assert!(first.contains("--here"), "{first}");
+    for word in ["--new", "--here", "similar", "code 4"] {
+        assert!(help.contains(word), "{word}");
+    }
+    let sentence = help
+        .lines()
+        .find(|line| line.contains("similar"))
+        .ok_or("no line with similar")?;
+    assert!(sentence.contains("home"), "{sentence}");
+    assert!(sentence.contains("code 4"), "{sentence}");
+    assert!(sentence.contains("writes nothing"), "{sentence}");
+    assert!(sentence.contains("--new"), "{sentence}");
+    Ok(())
+}

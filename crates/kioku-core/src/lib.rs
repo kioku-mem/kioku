@@ -59,6 +59,7 @@ mod map_scope;
 mod map_several;
 mod map_similar;
 mod map_steps;
+mod map_stop;
 mod map_view;
 pub mod memory;
 pub mod migrate;

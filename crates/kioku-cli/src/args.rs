@@ -84,6 +84,7 @@ pub enum Command {
         cables: Vec<CableSpec>,
         retires: Vec<RetireSpec>,
         here: bool,
+        new: bool,
     },
     /// Show a memory.
     Show { number: i64 },

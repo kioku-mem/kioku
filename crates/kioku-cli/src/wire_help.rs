@@ -5,7 +5,7 @@
 use kioku_core::{CABLE_KINDS, ListEntry, STATES, THING_KINDS};
 use std::fmt::Write as _;
 
-const USAGE: &str = "usage: kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--cable \"<from> | <cable kind> | <to> | <state> | <phrase>[ | <second phrase>]\"]... [--retire \"<from> | <cable kind> | <to>\"]... [--alias \"<other name> = <thing>\"]... [--here]";
+const USAGE: &str = "usage: kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--cable \"<from> | <cable kind> | <to> | <state> | <phrase>[ | <second phrase>]\"]... [--retire \"<from> | <cable kind> | <to>\"]... [--alias \"<other name> = <thing>\"]... [--here] [--new]";
 
 const OPTIONS: &str = "\
 Say what memory <number> talks about. Give at least one of --thing, --cable, --retire and --alias; the whole order is written or nothing is.
@@ -15,6 +15,9 @@ Say what memory <number> talks about. Give at least one of --thing, --cable, --r
 --retire \"<from> | <cable kind> | <to>\" retires the live cables of this memory with that union, whatever their state; it takes no phrase.
 --alias \"<other name> = <thing>\" gives the thing the name that the memory calls it by.
 --here makes a thing that is named with its kind in the drawer of the memory even when it exists in home.
+--new repeats an order that stopped and makes the things that it showed, when they are other things.
+
+Before it makes a thing that has a kind, the command looks for similar things in the drawer of the memory and in home. When it finds one, it stops with code 4 and writes nothing: it says the similar things, and three ways out (name the thing with its kind, give the name as an alias, or repeat the same command with --new, which makes the thing anyway). A command that would not stop does not take --new.
 
 How to write a cable:
 - The phrase is copied as it is from the title or the text of the memory, capitals and accents included. It may hold a bar.
