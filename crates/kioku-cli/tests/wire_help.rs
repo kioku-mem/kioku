@@ -233,3 +233,27 @@ fn the_help_says_the_stop_and_new() -> TestResult {
     assert!(sentence.contains("--new"), "{sentence}");
     Ok(())
 }
+
+// the help says how a memory denies a cable that another memory said: the form with a phrase on one line, what it retires and
+// who denies it in the same sentence, and that it takes no state.
+#[test]
+fn the_help_says_how_a_memory_denies_a_cable_of_another_memory() -> TestResult {
+    let map = Map::new()?;
+    let help = the_help(&map)?.to_lowercase();
+    assert!(
+        help.lines()
+            .any(|line| line.contains("--retire") && line.contains("<phrase>")),
+        "no line has --retire and <phrase>"
+    );
+    assert!(
+        help.split(['.', ':'])
+            .any(|sentence| sentence.contains("another memory") && sentence.contains("denies")),
+        "no sentence has another memory and denies"
+    );
+    assert!(help.contains("takes no state"), "it does not say the state");
+    assert!(
+        help.contains("without a phrase it retires only the cables of this memory"),
+        "it does not say what a retirement with no phrase retires"
+    );
+    Ok(())
+}

@@ -116,7 +116,7 @@ fn declare(
     let agent = agent::load(conn, caller)?
         .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
     let (drawer, class) = memory_drawer(conn, &agent, request.memory)?;
-    check_phrases(conn, request.memory, request.cables)?;
+    check_phrases(conn, request.memory, (request.cables, request.retires))?;
     let home: String = conn.query_row("SELECT id FROM drawer WHERE class = 'home'", [], |row| {
         row.get(0)
     })?;

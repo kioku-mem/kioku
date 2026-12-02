@@ -85,25 +85,27 @@ fn a_kind_or_a_state_outside_the_list_is_answered_with_the_list() -> TestResult 
     Ok(())
 }
 
-// a retirement has three parts: with two, with four (a phrase) or with an empty one it is badly written, and the answer says that
-// it has no phrase.
+// a retirement has three parts and may have a phrase after them: with fewer than three, with an empty phrase, with a state as the
+// fourth part or with an empty one of the three, it is badly written, and the answer says what a retirement takes.
 #[test]
-fn a_retirement_has_three_parts_and_no_phrase() -> TestResult {
+fn a_retirement_has_three_parts_and_may_have_a_phrase() -> TestResult {
     let map = Map::new()?;
     let memory = map.say("bo", "app", "Line notes", "Alpha Unit feeds Beta Unit")?;
     for union in [
         "",
         "Alpha Unit",
         "Alpha Unit | uses",
-        "Alpha Unit | uses | Beta Unit | Alpha Unit feeds no more",
         "Alpha Unit | uses | Beta Unit |",
+        "Alpha Unit | uses | Beta Unit |   ",
+        "Alpha Unit | uses | Beta Unit | done",
+        "Alpha Unit | uses | Beta Unit | trial | Alpha Unit feeds no more",
         "| uses | Beta Unit",
         "Alpha Unit | | Beta Unit",
         "Alpha Unit | uses |",
     ] {
         let out = map.bad_retire("bo", memory, union, 2)?;
         assert!(out.stderr.contains("three parts"), "{union:?}: {out:?}");
-        assert!(out.stderr.contains("no phrase"), "{union:?}: {out:?}");
+        assert!(out.stderr.contains("takes no state"), "{union:?}: {out:?}");
         map.bad_retire("bo", 99_999, union, 2)?;
     }
     Ok(())

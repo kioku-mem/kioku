@@ -5,14 +5,15 @@
 use kioku_core::{CABLE_KINDS, ListEntry, STATES, THING_KINDS};
 use std::fmt::Write as _;
 
-const USAGE: &str = "usage: kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--cable \"<from> | <cable kind> | <to> | <state> | <phrase>[ | <second phrase>]\"]... [--retire \"<from> | <cable kind> | <to>\"]... [--alias \"<other name> = <thing>\"]... [--here] [--new]";
+const USAGE: &str = "usage: kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--cable \"<from> | <cable kind> | <to> | <state> | <phrase>[ | <second phrase>]\"]... [--retire \"<from> | <cable kind> | <to>[ | <phrase>[ | <second phrase>]]\"]... [--alias \"<other name> = <thing>\"]... [--here] [--new]";
 
 const OPTIONS: &str = "\
 Say what memory <number> talks about. Give at least one of --thing, --cable, --retire and --alias; the whole order is written or nothing is.
 
 --thing \"<name>[:<kind>][@<drawer>]\" says that the memory talks about a thing and makes it when it does not exist (it then needs its kind).
 --cable \"<from> | <cable kind> | <to> | <state> | <phrase>\" joins two things that exist, or that come in a --thing of the same order.
---retire \"<from> | <cable kind> | <to>\" retires the live cables of this memory with that union, whatever their state; it takes no phrase.
+--retire \"<from> | <cable kind> | <to>\" retires the live cables of this memory with that union, whatever their state; without a phrase it retires only the cables of this memory.
+--retire \"<from> | <cable kind> | <to> | <phrase>[ | <second phrase>]\" retires a cable that another memory said, when this memory denies it: the phrase is copied as it is from this memory, names both sides like the phrase of a cable, and may be followed by a second phrase. It retires the live cables of the union that any memory said and that you may write, in the same world as this memory, notes which memory denies them and with what phrase, and takes no state. A cable of a paper is retired by no memory: ask the owner.
 --alias \"<other name> = <thing>\" gives the thing the name that the memory calls it by.
 --here makes a thing that is named with its kind in the drawer of the memory even when it exists in home.
 --new repeats an order that stopped and makes the things that it showed, when they are other things.

@@ -63,7 +63,7 @@ quoted, with control characters escaped.
 | `kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>` | Replaces one or more memories with a new one. |
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
 | `kioku link <number> <number>` | Joins two current memories with "see also". |
-| `kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--alias "<other name> = <thing>"]... [--cable "<from> \| <cable kind> \| <to> \| <state> \| <phrase>[ \| <second phrase>]"]... [--retire "<from> \| <cable kind> \| <to>"]... [--here] [--new]` | Says what a memory talks about: the things it names (made when they do not exist), the other names it gives them, the cables that join them, the cables it no longer holds, and the mention of each thing. It stops, with status 4 and nothing written, when a thing it would make looks like one that exists; `--new` makes it anyway. Without a number it shows how to write all that, with the lists of cable kinds, states and thing kinds. See The map. |
+| `kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--alias "<other name> = <thing>"]... [--cable "<from> \| <cable kind> \| <to> \| <state> \| <phrase>[ \| <second phrase>]"]... [--retire "<from> \| <cable kind> \| <to>[ \| <phrase>[ \| <second phrase>]]"]... [--here] [--new]` | Says what a memory talks about: the things it names (made when they do not exist), the other names it gives them, the cables that join them, the cables it no longer holds, and the mention of each thing. It stops, with status 4 and nothing written, when a thing it would make looks like one that exists; `--new` makes it anyway. Without a number it shows how to write all that, with the lists of cable kinds, states and thing kinds. See The map. |
 | `kioku thing <name>[:<kind>] [--drawer <id> \| --all]` | Shows a thing with its kind, its drawer, its aliases and the memories that talk about it. It only reads. See Seeing a thing. |
 | `kioku history <number>` | Lists the replacements around a memory, with who, when and why. |
 | `kioku pin <number> <paper>` | Says in which paper the rule of a memory lives. Pinning it again changes the paper. |
@@ -224,9 +224,24 @@ for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
   in another state (`    other state <state> | <day> | #<memory> | declared by <agent>`) when the caller sees where it is.
   Saying again adds to what the memory already said and never replaces it.
 - `--retire "<from> | <cable kind> | <to>"` retires the live cables of this memory with that union, of any state and by
-  whoever said them; it takes no phrase, and it never touches a cable of another memory, of a paper, of another kind or
+  whoever said them; with no phrase it never touches a cable of another memory, of a paper, of another kind or
   the other way round. When there is no live cable to retire it is refused (status 1). In one order the retirements go
   before the new cables, so retiring and saying the same union writes the new cable.
+- `--retire "<from> | <cable kind> | <to> | <phrase>[ | <second phrase>]"` is how a memory denies a cable that another
+  memory said: with a phrase of its own, copied as it is from its title or its text, that names both sides like the phrase
+  of a cable (a second phrase may name the other side). It retires the live cables of that union, of any state, that any
+  memory said (current or superseded) and that the caller may write, in the same world as the memory of the order: a
+  memory that is not personal retires no cable of a personal memory and a personal one retires none of another, and an agent
+  tied to some drawers retires only cables of memories of its drawers. Each retired cable keeps the memory that denies it
+  and the phrase, and a cable of a `paper` is retired by no order, only by the owner (`kioku admin`). It takes no state: a
+  fourth part that is exactly `done`, `decided` or `trial` is badly written (status 2), and so is an empty one; a phrase
+  longer than 2000 letters is too, once the memory exists and the phrase is in it. When the union has nothing that a
+  memory can retire the order is refused (status 1), and says that a cable of a paper is retired by the owner only when
+  the union has one. A retirement with a phrase wins over one with none of the same union, whatever their order. The
+  answer has a line `  retired <from> | <cable kind> | <to> | <state> | <day> | declared by <agent> | from #<memory>`
+  with the memory of the cable, and the mention that a cable held is retired in the memory of that cable, when no other
+  live cable of it touches the thing and it was not said by hand (`  mention retired <thing> | #<memory>` when that memory
+  is not the one of the order).
 - The two sides of a cable are things that the memory talks about: each gets a mention that the cable holds. A mention
   that is alive keeps who said it. Saying a thing with `--thing` that a cable holds makes that mention said by hand, and
   it comes back if it was retired. Retiring a cable retires the mentions that only it held, and the answer has a line

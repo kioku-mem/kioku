@@ -52,9 +52,12 @@ pub fn wired_report(wired: &Wired) -> String {
         .ok();
     }
     for cable in &wired.retired {
+        let origin = cable
+            .denied_in
+            .map_or_else(String::new, |memory| format!(" | from #{memory}"));
         writeln!(
             text,
-            "  retired {} | {} | {} | {} | {} | declared by {}",
+            "  retired {} | {} | {} | {} | {} | declared by {}{origin}",
             cable.from,
             cable.kind,
             cable.to,

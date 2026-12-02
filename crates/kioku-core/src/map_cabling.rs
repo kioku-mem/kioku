@@ -30,11 +30,11 @@ impl Resolver<'_> {
     /// Retires and then says the cables of the order. The sides are looked for like the sides of a thing named by hand, so this
     /// goes after the things and the aliases of the order are settled.
     pub(crate) fn cabling(&self, request: &WireRequest<'_>) -> Result<Cabling> {
-        let retired = self.retire(request.memory, request.retires)?;
+        let memory = MemoryText::read(self.conn, request.memory)?;
+        let retired = self.retire(&memory, request.retires)?;
         let written = if request.cables.is_empty() {
             Written::none()
         } else {
-            let memory = MemoryText::read(self.conn, request.memory)?;
             self.write_cables(&memory, request.cables)?
         };
         Ok(Cabling { retired, written })

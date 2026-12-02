@@ -34,10 +34,12 @@ pub struct RetireSpec {
     pub kind: &'static str,
     /// The side they go to.
     pub to: ThingRef,
+    /// What follows the three parts, when the memory denies the cables: a phrase, or two phrases that the memory tells apart.
+    pub phrases: Option<String>,
 }
 
 const CABLE_USAGE: &str = "a cable is written \"<from> | <cable kind> | <to> | <state> | <phrase>[ | <second phrase>]\", with its five parts and none of them empty";
-const RETIRE_USAGE: &str = "a --retire is written \"<from> | <cable kind> | <to>\": it goes in three parts and has no phrase";
+const RETIRE_USAGE: &str = "a --retire is written \"<from> | <cable kind> | <to>[ | <phrase>[ | <second phrase>]]\": its first three parts are not empty, it takes no state, and a phrase that follows is not empty";
 
 fn values(list: &[ListEntry]) -> String {
     list.iter()
@@ -99,22 +101,35 @@ pub fn read_cable(text: &str) -> Result<CableSpec> {
 /// Reads `--retire`.
 ///
 /// # Errors
-/// Returns a usage error when it does not have exactly three parts, when one is empty or when the kind is not in the list, and
-/// the errors of `read_ref` for each side.
+/// Returns a usage error when it has fewer than three parts, when one of the first three is empty, when the kind is not in the
+/// list, when what follows them is empty or starts with a state (a `--retire` takes no state), and the errors of `read_ref` for
+/// each side.
 pub fn read_retire(text: &str) -> Result<RetireSpec> {
-    let parts: Vec<&str> = text.split('|').collect();
-    let [from, kind, to] = parts.as_slice() else {
-        return Err(Error::Usage(RETIRE_USAGE.to_owned()));
+    let parts: Vec<&str> = text.splitn(4, '|').collect();
+    let (from, kind, to, rest) = match parts.as_slice() {
+        [from, kind, to] => (from, kind, to, None),
+        [from, kind, to, rest] => (from, kind, to, Some(rest.trim())),
+        _ => return Err(Error::Usage(RETIRE_USAGE.to_owned())),
     };
     let (from, kind) = (edge_free(from, "thing")?, edge_free(kind, "cable kind")?);
     let to = edge_free(to, "thing")?;
-    if [from, kind, to].iter().any(|part| part.is_empty()) {
+    if [from, kind, to].iter().any(|part| part.is_empty()) || rest.is_some_and(str::is_empty) {
         return Err(Error::Usage(RETIRE_USAGE.to_owned()));
+    }
+    let is_state = rest
+        .and_then(|rest| rest.split('|').next())
+        .is_some_and(|first| STATES.iter().any(|state| state.value == first.trim()));
+    if is_state {
+        return Err(Error::Usage(format!(
+            "a --retire takes no state: what follows its three parts is a phrase of this memory, not one of {}",
+            values(&STATES)
+        )));
     }
     Ok(RetireSpec {
         from: read_ref(from)?,
         kind: listed(&CABLE_KINDS, kind, ("a kind of cable", "kinds of cable"))?,
         to: read_ref(to)?,
+        phrases: rest.map(str::to_owned),
     })
 }
 
@@ -278,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn a_cable_is_read_in_five_parts_and_a_retirement_in_three() {
+    fn a_cable_is_read_in_five_parts_and_a_retirement_in_three_or_four() {
         let cable =
             read_cable("a | uses | b | done | one | two").map(|cable| (cable.kind, cable.phrases));
         assert_eq!(cable.ok(), Some(("uses", "one | two".to_owned())));
@@ -291,8 +306,21 @@ mod tests {
         ] {
             assert!(read_cable(bad).is_err(), "{bad}");
         }
-        assert!(read_retire("a | uses | b").is_ok());
-        for bad in ["a | uses", "a | uses | b | x", "a | feeds | b", "a |  | b"] {
+        assert_eq!(
+            read_retire("a | uses | b").map(|spec| spec.phrases).ok(),
+            Some(None)
+        );
+        let with = read_retire("a | uses | b | done and dusted | y").map(|spec| spec.phrases);
+        assert_eq!(with.ok(), Some(Some("done and dusted | y".to_owned())));
+        for bad in [
+            "a | uses",
+            "a | uses | b |",
+            "a | uses | b |  ",
+            "a | uses | b | done",
+            "a | uses | b | trial | x",
+            "a | feeds | b",
+            "a |  | b",
+        ] {
             assert!(read_retire(bad).is_err(), "{bad}");
         }
     }

@@ -4,6 +4,7 @@
 use crate::error::Result;
 use crate::map_resolve::Resolver;
 use rusqlite::OptionalExtension;
+use std::fmt::Write as _;
 
 impl Resolver<'_> {
     /// The row of the mention of a thing by a memory, if there is one: whether it is only of a cable and whether it was retired.
@@ -66,28 +67,29 @@ impl Resolver<'_> {
         Ok(())
     }
 
-    /// Retires, in the name of the caller, the mentions of these things that only a cable held and that no live cable of the
-    /// memory holds now, and says each as the answers write a thing.
+    /// Retires, in the name of the caller, the mentions that only a cable held and that no live cable of their memory holds now.
+    /// `held` has the memory and the thing of each mention to look at. Each is said as the answers write a thing, and, when its
+    /// memory is not `memory` (the memory of the order), with that memory after a bar.
     pub(crate) fn retire_unheld_mentions(
         &self,
         memory: i64,
-        things: &[i64],
+        held: &[(i64, i64)],
     ) -> Result<Vec<String>> {
         let mut retired = Vec::new();
-        for thing in things {
-            let held: bool = self.conn.query_row(
+        for (origin, thing) in held {
+            let alive: bool = self.conn.query_row(
                 "SELECT EXISTS (SELECT 1 FROM cable WHERE memory = ?1 AND retired_at IS NULL \
                  AND (from_thing = ?2 OR to_thing = ?2))",
-                (memory, thing),
+                (origin, thing),
                 |row| row.get(0),
             )?;
-            if held {
+            if alive {
                 continue;
             }
             let changed = self.conn.execute(
                 "UPDATE mention SET retired_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), retired_by = ?3 \
                  WHERE memory = ?1 AND thing = ?2 AND by_cable = 1 AND retired_at IS NULL",
-                (memory, thing, &self.agent.name),
+                (origin, thing, &self.agent.name),
             )?;
             if changed == 0 {
                 continue;
@@ -97,7 +99,11 @@ impl Resolver<'_> {
                 [thing],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )?;
-            retired.push(self.label(&name, &drawer));
+            let mut said = self.label(&name, &drawer);
+            if *origin != memory {
+                write!(said, " | #{origin}").ok();
+            }
+            retired.push(said);
         }
         Ok(retired)
     }

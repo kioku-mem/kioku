@@ -4,7 +4,7 @@
 
 use crate::error::{Error, Result};
 use crate::map_cable_other::OtherState;
-use crate::map_cable_text::{CableSpec, Missing, named_in, split_phrases};
+use crate::map_cable_text::{CableSpec, Missing, Phrases, named_in, split_phrases};
 use crate::map_find::aliases_seen;
 use crate::map_make::Clash;
 use crate::map_name::{ThingRef, kind_list};
@@ -91,14 +91,15 @@ fn missing_line(missing: &Missing, memory: i64) -> String {
     )
 }
 
-/// The phrase and the second phrase of each cable, found in the memory. One that is not in the memory is refused, and the refusal
-/// names each phrase that fails once and none of the good ones. The length was looked at before the order was resolved.
-fn phrases(specs: &[CableSpec], memory: &MemoryText) -> Result<Vec<(String, Option<String>)>> {
+/// The phrase and the second phrase of each text that follows a state or the three parts of a retirement, found in the memory. One
+/// that is not in the memory is refused, and the refusal names each phrase that fails once and none of the good ones. The length
+/// was looked at before the order was resolved.
+pub(crate) fn found_phrases(texts: &[&str], memory: &MemoryText) -> Result<Vec<Phrases>> {
     let mut found = Vec::new();
     let mut lines: Vec<String> = Vec::new();
-    for spec in specs {
-        match split_phrases(&spec.phrases, &memory.text) {
-            Ok(texts) => found.push(texts),
+    for text in texts {
+        match split_phrases(text, &memory.text) {
+            Ok(phrases) => found.push(phrases),
             Err(missing) => {
                 let line = missing_line(&missing, memory.id);
                 if !lines.contains(&line) {
@@ -163,16 +164,16 @@ impl Resolver<'_> {
     }
 
     /// Refuses a cable whose phrases do not name each of its sides as a whole word, each phrase looked at on its own.
-    fn name_the_sides(
+    pub(crate) fn name_the_sides(
         &self,
         (from, to): (&Resolved, &Resolved),
-        spec: &CableSpec,
-        (first, second): &(String, Option<String>),
+        (typed_from, typed_to): (&ThingRef, &ThingRef),
+        (first, second): &Phrases,
     ) -> Result<()> {
         let mut texts = vec![plain(first)];
         texts.extend(second.as_deref().map(plain));
         let mut failing = Vec::new();
-        for (side, typed) in [(from, &spec.from), (to, &spec.to)] {
+        for (side, typed) in [(from, typed_from), (to, typed_to)] {
             let called = self.names_of(side)?;
             let spoken = texts
                 .iter()
@@ -204,7 +205,7 @@ impl Resolver<'_> {
         memory: &MemoryText,
         spec: &CableSpec,
         (from, to): (&Resolved, &Resolved),
-        (first, second): &(String, Option<String>),
+        (first, second): &Phrases,
     ) -> Result<WiredCable> {
         let there: bool = self.conn.query_row(
             "SELECT EXISTS (SELECT 1 FROM cable WHERE from_thing = ?1 AND kind = ?2 AND to_thing = ?3 AND state = ?4 \
@@ -245,7 +246,8 @@ impl Resolver<'_> {
     /// Says the cables of the order: finds the phrases, then the sides of each cable, and writes the ones that were not said by
     /// the same agent from the same memory.
     pub(crate) fn write_cables(&self, memory: &MemoryText, specs: &[CableSpec]) -> Result<Written> {
-        let said = phrases(specs, memory)?;
+        let after_state: Vec<&str> = specs.iter().map(|spec| spec.phrases.as_str()).collect();
+        let said = found_phrases(&after_state, memory)?;
         let mut written = Written::none();
         for (spec, texts) in specs.iter().zip(&said) {
             let from = self.side(&spec.from)?;
@@ -253,7 +255,7 @@ impl Resolver<'_> {
             if from.id == to.id {
                 return Err(Error::Refused(itself(&from)));
             }
-            self.name_the_sides((&from, &to), spec, texts)?;
+            self.name_the_sides((&from, &to), (&spec.from, &spec.to), texts)?;
             written
                 .cables
                 .push(self.put_cable(memory, spec, (&from, &to), texts)?);
