@@ -64,7 +64,7 @@ quoted, with control characters escaped.
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
 | `kioku link <number> <number>` | Joins two current memories with "see also". |
 | `kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--alias "<other name> = <thing>"]... [--cable "<from> \| <cable kind> \| <to> \| <state> \| <phrase>[ \| <second phrase>]"]... [--retire "<from> \| <cable kind> \| <to>[ \| <phrase>[ \| <second phrase>]]"]... [--here] [--new]` | Says what a memory talks about: the things it names (made when they do not exist), the other names it gives them, the cables that join them, the cables it no longer holds, and the mention of each thing. It stops, with status 4 and nothing written, when a thing it would make looks like one that exists; `--new` makes it anyway. Without a number it shows how to write all that, with the lists of cable kinds, states and thing kinds. See The map. |
-| `kioku thing <name>[:<kind>] [--drawer <id> \| --all]` | Shows a thing with its kind, its drawer, its aliases and the memories that talk about it. It only reads. See Seeing a thing. |
+| `kioku thing <name>[:<kind>] [--drawer <id> \| --all] [--all-cables]` | Shows a thing with its kind, its drawer, its aliases, its cables (twenty live lines at most, and the retired ones only counted; `--all-cables` shows all of them) and the memories that talk about it. It only reads. See Seeing a thing. |
 | `kioku history <number>` | Lists the replacements around a memory, with who, when and why. |
 | `kioku pin <number> <paper>` | Says in which paper the rule of a memory lives. Pinning it again changes the paper. |
 | `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots and the tasks that match apart from them. |
@@ -266,7 +266,7 @@ for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
 
 ### Seeing a thing
 
-`kioku thing <name>[:<kind>] [--drawer <id> | --all]` shows one thing and only reads: it writes no row and no event, and it
+`kioku thing <name>[:<kind>] [--drawer <id> | --all] [--all-cables]` shows one thing and only reads: it writes no row and no event, and it
 asks for `KIOKU_AGENT` as `search` does. An agent, the owner and a `worker` are all let in, and a `worker` sees the same as
 an agent, byte for byte.
 
@@ -274,6 +274,12 @@ an agent, byte for byte.
 $ kioku thing "pottery kiln"
 thing Pottery Kiln | machine | drawer app | fixed
 aliases: Clay Furnace, The Big Oven
+cables (2):
+  uses Pottery Kiln:
+    Dock Crane (machine) | done | 2026-03-02 | #41 (and 1 more origin)
+  Pottery Kiln produces:
+    Glaze Batch (data) | decided | 2026-02-11 | paper plan.md
+retired cables: 1; kioku thing 'Pottery Kiln:machine' --drawer app --all-cables shows them
 memories (7; newest 5):
   #41 | 2026-03-02 | drawer app | Kiln schedule
   #38 | 2026-02-20 | drawer app | Glaze tests
@@ -295,6 +301,22 @@ memories (7; newest 5):
   when there are more than five) with a line for each of the newest five: number, day, drawer and title, and `| superseded`
   or `| archived` when the memory no longer counts. A mention that was retired does not count, and one that entered by a
   cable counts like any other. What a person wrote comes with its control characters escaped.
+- The cables of the thing come between the aliases and the memories: `cables: none`, or `cables (<n>):` with one header
+  for each kind and way (`<kind> <thing>:` when the cable goes to the thing, `<thing> <kind>:` when it leaves from it)
+  and under it one line for each union, state and way of ending: `<other thing> (<kind or no kind>) | <state> | <day> |
+  <origin>`. The origin is `#<memory>` (with `(superseded)` or `(archived)` when that memory no longer counts) or
+  `paper <path>`; the newest cable of the union gives the line and `(and <k> more origins)` counts the rest, a paper
+  being one more origin. A union written the other way round, or in another state, is another line. A cable shows only
+  when the caller sees both things and, for a cable of a memory, that memory, by the same rule as everything else, and
+  every count is of what the caller sees. The lines go first for the things of kind `flow`, `paper`, `channel`,
+  `person` and `agent`, then the rest, then `program` and `data`; inside, the union with the newest cable first.
+  At most twenty live lines show: with more, the header says `cables (<n>; first 20 shown):` and a last line says how
+  many more cables there are and gives the order that shows them all (`kioku thing '<name>' --drawer <id>
+  --all-cables`), written to be typed as it is. The retired cables do not show: a line `retired cables: <n>; <order>
+  shows them` counts them. With `--all-cables` all the cables show, with no limit, the header is `cables (<l> live, <r>
+  retired):` when some were retired, and each retired line ends in `| retired <day> by <agent>` and, when a memory that
+  denies it retired it (`wire --retire` with a phrase) and the caller sees that memory, in `from #<memory>`. The option
+  goes anywhere among the options and changes nothing else.
 - A thing that is not there is refused (status 1) with its name and where it looked; when it is in other drawers the
   caller sees, the answer says which and how to ask with `--drawer`.
   When it is not there anywhere the caller looks, the answer goes on with `similar things, the nearest first:` and one

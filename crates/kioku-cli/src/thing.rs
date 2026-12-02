@@ -1,4 +1,4 @@
-//! The `kioku thing` command: show a thing with its aliases and the memories that talk about it.
+//! The `kioku thing` command: show a thing with its aliases, its cables and the memories that talk about it.
 
 use crate::args::Command;
 use crate::failure::Failure;
@@ -10,10 +10,10 @@ use kioku_core::search::Scope;
 use kioku_core::{Store, ThingAsk, context, read_name};
 use std::io::Write;
 
-const USAGE: &str = "thing <name>[:<kind>] [--drawer <id> | --all]";
+const USAGE: &str = "thing <name>[:<kind>] [--drawer <id> | --all] [--all-cables]";
 
 pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&["drawer", "all"], "thing")?;
+    parsed.allow(&["drawer", "all", "all-cables"], "thing")?;
     let [text] = parsed.exactly(1, USAGE)? else {
         return Err(Failure::usage(format!("usage: kioku {USAGE}")));
     };
@@ -28,11 +28,18 @@ pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
         name: read_name(text)?,
         drawer,
         all,
+        all_cables: parsed.flag("all-cables"),
     })
 }
 
 pub(crate) fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure> {
-    let Command::Thing { name, drawer, all } = command else {
+    let Command::Thing {
+        name,
+        drawer,
+        all,
+        all_cables,
+    } = command
+    else {
         return Ok(());
     };
     let caller = required_agent()?;
@@ -48,6 +55,11 @@ pub(crate) fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure>
         (false, Some(token)) => Scope::Drawer(token),
         (false, None) => Scope::Here(folder.as_deref()),
     };
-    let view = store.thing(&caller, &ThingAsk { name, scope })?;
+    let ask = ThingAsk {
+        name,
+        scope,
+        all_cables: *all_cables,
+    };
+    let view = store.thing(&caller, &ask)?;
     say(out, &thing_report(&view))
 }

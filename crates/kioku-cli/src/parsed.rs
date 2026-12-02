@@ -49,7 +49,7 @@ const WITH_VALUE: [&str; 39] = [
     "retire",
     "into",
 ];
-const FLAGS: [&str; 32] = [
+const FLAGS: [&str; 33] = [
     "personal",
     "version",
     "all",
@@ -82,6 +82,7 @@ const FLAGS: [&str; 32] = [
     "yes",
     "remove",
     "here",
+    "all-cables",
 ];
 
 /// The words and options found on the command line.

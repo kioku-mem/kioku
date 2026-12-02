@@ -5,11 +5,12 @@
 use crate::agent::AgentInfo;
 use crate::connection::Store;
 use crate::error::Result;
+use crate::map_cables::{Cables, cables_of};
 use crate::map_find::{FoundThing, find_things};
 use crate::map_name::ThingName;
 use crate::map_reach::{DrawerClass, DrawerPlace, MapRow, MapViewer, map_reach};
 use crate::map_scope::{Looking, locate};
-use crate::map_several::{nothing, several};
+use crate::map_several::{all_cables_order, nothing, several};
 use crate::search::Scope;
 use rusqlite::Connection;
 
@@ -23,6 +24,8 @@ pub struct ThingAsk<'a> {
     pub name: &'a ThingName,
     /// Where to look.
     pub scope: Scope<'a>,
+    /// Whether to show all the cables of the thing, the retired ones too and with no limit.
+    pub all_cables: bool,
 }
 
 /// A memory that talks about a thing.
@@ -53,6 +56,10 @@ pub struct ThingView {
     pub fixed: bool,
     /// The aliases that the caller sees, by their plain form.
     pub aliases: Vec<String>,
+    /// The cables that the caller sees.
+    pub cables: Cables,
+    /// The order that shows all of its cables, when it can be typed as it is.
+    pub cables_order: Option<String>,
     /// How many memories talk about it that the caller sees.
     pub memories_seen: usize,
     /// The newest of them, at most `MEMORIES_SHOWN`.
@@ -143,7 +150,12 @@ fn memories_of(
     Ok((total, seen.into_iter().take(MEMORIES_SHOWN).collect()))
 }
 
-fn view_of(conn: &Connection, agent: &AgentInfo, found: &FoundThing) -> Result<ThingView> {
+fn view_of(
+    conn: &Connection,
+    agent: &AgentInfo,
+    found: &FoundThing,
+    all_cables: bool,
+) -> Result<ThingView> {
     let viewer = MapViewer::new(agent, found.class == DrawerClass::Personal);
     let place = DrawerPlace {
         drawer: &found.drawer,
@@ -154,6 +166,8 @@ fn view_of(conn: &Connection, agent: &AgentInfo, found: &FoundThing) -> Result<T
             row.get(0)
         })?;
     let aliases = aliases_of(conn, &viewer, (found.id, place))?;
+    let cables = cables_of(conn, &viewer, found, all_cables)?;
+    let cables_order = all_cables_order(conn, &viewer, found)?;
     let (memories_seen, memories) = memories_of(conn, &viewer, (found.id, place))?;
     Ok(ThingView {
         name: found.name.clone(),
@@ -161,6 +175,8 @@ fn view_of(conn: &Connection, agent: &AgentInfo, found: &FoundThing) -> Result<T
         drawer: found.drawer.clone(),
         fixed,
         aliases,
+        cables,
+        cables_order,
         memories_seen,
         memories,
     })
@@ -200,7 +216,7 @@ impl Store {
         let found = search(&self.conn, &viewer, &looking, ask.name)?;
         match found.as_slice() {
             [] => Err(nothing(&self.conn, &viewer, &looking, ask.name)?),
-            [one] => view_of(&self.conn, &agent, one),
+            [one] => view_of(&self.conn, &agent, one, ask.all_cables),
             _ => Err(several(&self.conn, &viewer, ask.name, &found, &looking)?),
         }
     }

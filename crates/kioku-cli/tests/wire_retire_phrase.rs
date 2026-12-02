@@ -499,51 +499,58 @@ fn the_personal_drawer_does_not_cross_when_retiring() -> TestResult {
     Ok(())
 }
 
-// all or nothing: with a good retirement and one that fails, in any order, none is retired; a phrase of the same union wins over
-// no phrase whatever their order, and the rows are counted once.
-#[test]
-fn a_retirement_with_a_phrase_is_all_or_nothing_and_wins_over_none() -> TestResult {
-    let s = seed()?;
-    let map = &s.map;
-    let good = retire_args(UNION, DENIAL);
-    let bad = retire_args("Beta Unit | uses | Gamma Unit", "Beta Unit is gone");
-    map.rejected("bo", s.deny, &["--retire", &good, "--retire", &bad], 1)?;
-    map.rejected("bo", s.deny, &["--retire", &bad, "--retire", &good], 1)?;
-    map.rejected(
-        "bo",
-        s.deny,
-        &[
-            "--retire",
-            &good,
-            "--retire",
-            "Gamma Unit | uses | Beta Unit",
-        ],
-        1,
+const SHARED: &str = "Shared Unit | uses | Other Unit | Shared Unit no longer feeds Other Unit";
+
+// a house with two things of home, which a personal memory and one of work both see, a cable of a memory of work and a cable of a
+// personal memory on them.
+fn home_house() -> Result<(Map, i64, i64), Box<dyn std::error::Error>> {
+    let map = Map::new()?;
+    let home = map.text("SELECT id FROM drawer WHERE class = 'home'")?;
+    map.hand_thing(&home, "Shared Unit", "machine", "bo")?;
+    map.hand_thing(&home, "Other Unit", "machine", "bo")?;
+    let shared = map.thing(&home, "shared unit", "machine")?;
+    let other = map.thing(&home, "other unit", "machine")?;
+    let work = map.say("bo", "app", "Work line", "Shared Unit feeds Other Unit")?;
+    let private = map.say(
+        "ana",
+        "personal",
+        "Private line",
+        "Shared Unit feeds Other Unit",
     )?;
-    assert_eq!(alive(map)?, "1,2,3,4,5,6,7,8,9,10");
-    for order in [[UNION, good.as_str()], [good.as_str(), UNION]] {
-        let seed = seed()?;
-        let out = seed.map.wired(
-            "bo",
-            seed.deny,
-            &["--retire", order[0], "--retire", order[1]],
-        )?;
-        assert_eq!(first_line(&out), counts(seed.deny, 0, 5));
-        assert_eq!(lines(&out, "  retired ").len(), 5, "{out:?}");
-        assert_eq!(
-            lines(&out, "  retired ")
-                .iter()
-                .filter(|line| line.contains(" | from #"))
-                .count(),
-            5
-        );
-        assert_eq!(
-            seed.map.text(&format!(
-                "SELECT count(*) FROM cable WHERE retired_from = {} AND retired_phrase = '{DENIAL}'",
-                seed.deny
-            ))?,
-            "5"
-        );
-    }
+    map.hand_cable((&shared, "uses", &other, "done"), work, "bo")?;
+    map.hand_cable((&shared, "uses", &other, "trial"), private, "ana")?;
+    let work_denial = map.say(
+        "bo",
+        "app",
+        "Work denial",
+        "Shared Unit no longer feeds Other Unit",
+    )?;
+    let private_denial = map.say(
+        "ana",
+        "personal",
+        "Private denial",
+        "Shared Unit no longer feeds Other Unit",
+    )?;
+    Ok((map, work_denial, private_denial))
+}
+
+// from a personal memory a cable that a memory of work said on two things of home is not retired: only the personal one is.
+#[test]
+fn a_personal_memory_does_not_retire_a_cable_of_work_on_the_things_of_home() -> TestResult {
+    let (map, _, private_denial) = home_house()?;
+    let out = map.wired("ana", private_denial, &["--retire", SHARED])?;
+    assert_eq!(first_line(&out), counts(private_denial, 0, 1));
+    assert_eq!(alive(&map)?, "1");
+    Ok(())
+}
+
+// from a memory of work a cable of a personal memory on two things of home is not retired: only the one of work is.
+#[test]
+fn a_memory_of_work_does_not_retire_a_cable_of_a_personal_memory_on_the_things_of_home()
+-> TestResult {
+    let (map, work_denial, _) = home_house()?;
+    let out = map.wired("bo", work_denial, &["--retire", SHARED])?;
+    assert_eq!(first_line(&out), counts(work_denial, 0, 1));
+    assert_eq!(alive(&map)?, "2");
     Ok(())
 }

@@ -222,7 +222,7 @@ fn a_title_with_control_characters_comes_escaped() -> TestResult {
             Some(format!(" | drawer app | {written}").as_str())
         );
     }
-    assert_eq!(out.stdout.lines().count(), 5, "{out:?}");
+    assert_eq!(out.stdout.lines().count(), 6, "{out:?}");
     Ok(())
 }
 

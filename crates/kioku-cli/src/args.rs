@@ -172,11 +172,12 @@ pub enum Command {
     Hook { platform: String, event: String },
     /// Show what to put in the settings of a platform so that it starts the hooks and the program for assistants.
     Hookup { platform: String, agent: String },
-    /// Show a thing with its aliases and the memories that talk about it.
+    /// Show a thing with its aliases, its cables and the memories that talk about it.
     Thing {
         name: kioku_core::ThingName,
         drawer: Option<String>,
         all: bool,
+        all_cables: bool,
     },
 }
 

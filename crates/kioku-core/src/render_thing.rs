@@ -2,10 +2,11 @@
 
 use crate::map_view::{MEMORIES_SHOWN, ThingView};
 use crate::render::escape_line;
+use crate::render_cables::cables_section;
 use std::fmt::Write as _;
 
 /// The answer of `kioku thing`: the first line with the name, the kind, the drawer and whether it is fixed; a line with the aliases,
-/// when there are; and either `memories: none` or a header with the count and one line for each memory shown, the newest first.
+/// when there are; the cables; and either `memories: none` or a header with the count and one line for each memory shown, the newest first.
 /// What a person wrote comes escaped.
 #[must_use]
 pub fn thing_report(view: &ThingView) -> String {
@@ -27,6 +28,11 @@ pub fn thing_report(view: &ThingView) -> String {
             .collect();
         writeln!(text, "aliases: {}", aliases.join(", ")).ok();
     }
+    text.push_str(&cables_section(
+        &view.cables,
+        &view.name,
+        view.cables_order.as_deref(),
+    ));
     if view.memories.is_empty() {
         text.push_str("memories: none\n");
         return text;
@@ -84,6 +90,8 @@ mod tests {
             drawer: "app".to_owned(),
             fixed: false,
             aliases: Vec::new(),
+            cables: crate::map_cables::Cables::default(),
+            cables_order: None,
             memories_seen: 3,
             memories: vec![
                 memory(3, "current"),

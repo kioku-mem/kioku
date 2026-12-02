@@ -245,8 +245,12 @@ fn a_badly_written_order_is_refused_with_status_2() -> TestResult {
     house.refuses("bo", "app", &[], 2)?;
     house.refuses("bo", "app", &["Pottery Kiln", "Rivet Gun"], 2)?;
     house.refuses("bo", "app", &["--nonsense", "Pottery Kiln"], 2)?;
-    let cables = house.refuses("bo", "app", &["--all-cables", "Pottery Kiln"], 2)?;
-    assert!(cables.stderr.contains("all-cables"), "{cables:?}");
+    house.refuses(
+        "bo",
+        "app",
+        &["Pottery Kiln", "--all-cables", "--all", "--drawer", "app"],
+        2,
+    )?;
     house.refuses("bo", "app", &["Pottery Kiln", "--drawer"], 2)?;
     house.refuses(
         "bo",

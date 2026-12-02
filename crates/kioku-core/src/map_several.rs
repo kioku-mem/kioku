@@ -115,7 +115,7 @@ pub(crate) fn nothing(
             text,
             "; it is in {plural} {}: ask for it with --drawer, for example: {}",
             drawers.join(", "),
-            typed_order(&written(name), Some(first))
+            typed_order(&written(name), Some(first), None)
         )
         .ok();
     }
@@ -145,16 +145,61 @@ fn colon_inside(name: &str) -> bool {
     name.rfind(':').is_some_and(|at| at > 0)
 }
 
-/// The order that asks for a thing by its text (name, and kind when it has one): the drawer goes in as an option, and a text that
-/// starts with a dash goes after `--` so that it is not read as an option.
-fn typed_order(text: &str, drawer: Option<&str>) -> String {
+/// The order that asks for a thing by its text (name, and kind when it has one): the drawer and the flag go in as options, and a
+/// text that starts with a dash goes after `--` so that it is not read as an option.
+fn typed_order(text: &str, drawer: Option<&str>, flag: Option<&str>) -> String {
     let word = shell_word(text);
-    let dashes = if text.starts_with('-') { "-- " } else { "" };
-    match (drawer, dashes.is_empty()) {
-        (Some(id), true) => format!("kioku thing {word} --drawer {id}"),
-        (Some(id), false) => format!("kioku thing --drawer {id} {dashes}{word}"),
-        (None, _) => format!("kioku thing {dashes}{word}"),
+    let dashed = text.starts_with('-');
+    let mut order = "kioku thing".to_owned();
+    if !dashed {
+        write!(order, " {word}").ok();
     }
+    for option in [
+        drawer.map(|id| format!("--drawer {id}")),
+        flag.map(str::to_owned),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        write!(order, " {option}").ok();
+    }
+    if dashed {
+        write!(order, " -- {word}").ok();
+    }
+    order
+}
+
+/// The order that shows all the cables of a thing, written to be typed as it is, or `None` when the thing has no form that
+/// finds it and no other: a name with a colon inside and no kind, a name that another thing of its drawer shares, or a kind with
+/// another thing of the same name and kind.
+///
+/// # Errors
+/// Returns an error when the database cannot be read.
+pub(crate) fn all_cables_order(
+    conn: &Connection,
+    viewer: &MapViewer<'_>,
+    found: &FoundThing,
+) -> Result<Option<String>> {
+    let text = match &found.kind {
+        Some(kind) => format!("{}:{kind}", found.name),
+        None if colon_inside(&found.name) => return Ok(None),
+        None => found.name.clone(),
+    };
+    let same = find_things(
+        conn,
+        viewer,
+        &[found.drawer.as_str()],
+        &found.plain,
+        found.kind.as_deref(),
+    )?;
+    if !same.iter().all(|other| other.id == found.id) {
+        return Ok(None);
+    }
+    Ok(Some(typed_order(
+        &text,
+        Some(&found.drawer),
+        Some("--all-cables"),
+    )))
 }
 
 /// The line of a thing with no kind that cannot be asked for by its name: the name has a colon, which is read as the start of a
@@ -182,7 +227,7 @@ fn ask_line(found: &FoundThing, with_kind: bool, drawer: Option<&str>, alone: bo
         (None, _) if colon || !alone => return no_kind_line(found, colon),
         _ => found.name.clone(),
     };
-    format!("  {}", typed_order(&text, drawer))
+    format!("  {}", typed_order(&text, drawer, None))
 }
 
 /// The refusal for a name that several things answer to. When their kinds differ it asks for the kind and lists each as
