@@ -124,6 +124,40 @@ fn a_thing_in_two_other_drawers_names_both() -> TestResult {
     Ok(())
 }
 
+// a drawer of others that holds two things with the name (of two kinds) is named once in the refusal, not once for each thing.
+#[test]
+fn a_drawer_with_two_things_of_the_name_is_named_once() -> TestResult {
+    let house = Seeing::new()?;
+    house.thing("yard", "Hoist", "hoist", "machine", "bo")?;
+    house.thing("yard", "Hoist", "hoist", "data", "bo")?;
+    let out = house.refuses("bo", "app", &["Hoist"], 1)?;
+    assert!(
+        out.stderr
+            .contains("; it is in drawer yard: ask for it with --drawer"),
+        "{out:?}"
+    );
+    assert_eq!(out.stderr.matches("yard").count(), 2, "{out:?}");
+    Ok(())
+}
+
+// one drawer of others is told with `drawer`, several with `drawers`.
+#[test]
+fn one_other_drawer_is_said_in_the_singular_and_two_in_the_plural() -> TestResult {
+    let house = Seeing::new()?;
+    house.thing("yard", "Hoist", "hoist", "machine", "bo")?;
+    let one = house.refuses("bo", "app", &["Hoist"], 1)?;
+    assert!(one.stderr.contains("; it is in drawer yard:"), "{one:?}");
+    house.thing("lab", "Hoist", "hoist", "machine", "bo")?;
+    let two = house.refuses("bo", "app", &["Hoist"], 1)?;
+    let line = two.stderr.lines().next().unwrap_or_default();
+    assert!(line.contains("; it is in drawers "), "{two:?}");
+    assert!(
+        line.contains("yard") && line.contains("lab") && !line.contains("it is in drawer "),
+        "{two:?}"
+    );
+    Ok(())
+}
+
 // the refusal of a thing that is not there says where it looked: the drawer, and `home` when it looked there too.
 #[test]
 fn the_refusal_says_where_it_looked() -> TestResult {
