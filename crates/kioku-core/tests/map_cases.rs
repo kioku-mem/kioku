@@ -9,15 +9,15 @@ mod map;
 
 use map::{TestResult, cases, run_group};
 
-// the cases are a hundred and seventeen, each with its own id, and none is left out of a group.
+// the cases are a hundred and twenty-two, each with its own id, and none is left out of a group.
 #[test]
 fn every_case_is_listed_once_and_belongs_to_a_group() {
     let all = cases();
-    assert_eq!(all.len(), 117);
+    assert_eq!(all.len(), 122);
     let mut ids: Vec<&str> = all.iter().map(|case| case.id).collect();
     ids.sort_unstable();
     ids.dedup();
-    assert_eq!(ids.len(), 117, "an id is repeated");
+    assert_eq!(ids.len(), 122, "an id is repeated");
     for case in &all {
         assert!(
             ["T", "V", "A", "C", "M", "G", "D"]
@@ -46,7 +46,7 @@ fn the_cases_about_moves_give_what_the_rules_say() -> TestResult {
 // an alias: where it comes from, who gives it, what it may be called and that it is not changed.
 #[test]
 fn the_cases_about_aliases_give_what_the_rules_say() -> TestResult {
-    run_group("A", 19)
+    run_group("A", 24)
 }
 
 // a cable: its origin, its phrase and day, who declares it, what it joins and how it is retired.

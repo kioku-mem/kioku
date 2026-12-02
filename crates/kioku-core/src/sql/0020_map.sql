@@ -348,14 +348,18 @@ WHEN NEW.memory IS NOT NULL AND (
         WHERE t.id <> NEW.thing AND t.merged_into IS NULL AND t.plain = NEW.plain
             AND (t.drawer = (SELECT drawer FROM thing WHERE id = NEW.thing)
                  OR t.drawer = (SELECT drawer FROM memory WHERE id = NEW.memory)
-                 OR t.drawer = (SELECT id FROM drawer WHERE class = 'home')))
+                 OR (t.drawer = (SELECT id FROM drawer WHERE class = 'home')
+                     AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = NEW.agent)
+                          OR EXISTS (SELECT 1 FROM agent_drawer AS ad WHERE ad.agent = NEW.agent AND ad.drawer = t.drawer)))))
     OR EXISTS (
         SELECT 1 FROM thing_alias AS x
         JOIN thing AS t ON t.id = x.thing AND t.merged_into IS NULL
         WHERE x.plain = NEW.plain AND x.thing <> NEW.thing
             AND (t.drawer = (SELECT drawer FROM thing WHERE id = NEW.thing)
                  OR t.drawer = (SELECT drawer FROM memory WHERE id = NEW.memory)
-                 OR t.drawer = (SELECT id FROM drawer WHERE class = 'home'))
+                 OR (t.drawer = (SELECT id FROM drawer WHERE class = 'home')
+                     AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = NEW.agent)
+                          OR EXISTS (SELECT 1 FROM agent_drawer AS ad WHERE ad.agent = NEW.agent AND ad.drawer = t.drawer))))
             AND (x.memory IS NULL
                  OR NOT EXISTS (SELECT 1 FROM memory AS xm JOIN drawer AS xd ON xd.id = xm.drawer WHERE xm.id = x.memory AND xd.class = 'personal')
                  OR EXISTS (SELECT 1 FROM memory AS nm JOIN drawer AS nd ON nd.id = nm.drawer WHERE nm.id = NEW.memory AND nd.class = 'personal')))

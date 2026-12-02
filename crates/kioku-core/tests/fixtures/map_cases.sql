@@ -124,6 +124,22 @@ INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (8, 'the box
 INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (7, 'the box', 'the box', 2, 'kai');
 -- CASE A19 | fail | is for a personal thing | a personal memory gives an alias to a thing of work
 INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (1, 'the box', 'the box', 2, 'kai');
+-- CASE A20 | ok |  | an agent tied to work gives an alias that is the name of a thing of home
+INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (1, 'Nimbus', 'nimbus', 1, 'tia');
+-- CASE A21 | fail | already a thing or an alias | an agent that is not tied gives an alias that is the name of a thing of home
+INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (1, 'Nimbus', 'nimbus', 1, 'ana');
+-- CASE A22 | fail | already a thing or an alias | an agent tied to work and to home gives an alias that is the name of a thing of home
+INSERT INTO agent (name, kind, personal) VALUES ('tom', 'agent', 0);
+INSERT INTO agent_drawer (agent, drawer) VALUES ('tom', 'work'), ('tom', 'home');
+INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (1, 'Nimbus', 'nimbus', 1, 'tom');
+-- CASE A23 | ok |  | an agent tied to work gives an alias that is already an alias of a thing of home
+INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (7, 'k', 'k', 5, 'pat');
+INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (1, 'K', 'k', 1, 'tia');
+-- CASE A24 | fail | already a thing or an alias | an agent tied to work and to home gives an alias that is already an alias of a thing of home
+INSERT INTO agent (name, kind, personal) VALUES ('tom', 'agent', 0);
+INSERT INTO agent_drawer (agent, drawer) VALUES ('tom', 'work'), ('tom', 'home');
+INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (7, 'k', 'k', 5, 'pat');
+INSERT INTO thing_alias (thing, alias, plain, memory, agent) VALUES (1, 'K', 'k', 1, 'tom');
 -- CASE C01 | ok |  | a plain cable from a current memory
 INSERT INTO cable (from_thing, kind, to_thing, state, memory, phrase, said_on, agent)
 VALUES (1, 'uses', 3, 'done', 1, 'Alpha uses Beta', (SELECT substr(created_at, 1, 10) FROM memory WHERE id = 1), 'ana');
