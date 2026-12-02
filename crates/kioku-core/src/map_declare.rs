@@ -9,6 +9,7 @@ use crate::error::{Error, Result};
 use crate::map_alias::Given;
 use crate::map_cable::WiredCable;
 use crate::map_cable_text::{CableSpec, RetireSpec};
+use crate::map_cap::check_phrases;
 use crate::map_find::drawer_class;
 use crate::map_name::{AliasSpec, ThingRef};
 use crate::map_reach::{DrawerClass, MapViewer};
@@ -115,6 +116,7 @@ fn declare(
     let agent = agent::load(conn, caller)?
         .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
     let (drawer, class) = memory_drawer(conn, &agent, request.memory)?;
+    check_phrases(conn, request.memory, request.cables)?;
     let home: String = conn.query_row("SELECT id FROM drawer WHERE class = 'home'", [], |row| {
         row.get(0)
     })?;

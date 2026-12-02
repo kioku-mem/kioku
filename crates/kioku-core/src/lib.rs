@@ -44,6 +44,7 @@ mod map_cable;
 mod map_cable_other;
 mod map_cable_text;
 mod map_cabling;
+mod map_cap;
 mod map_declare;
 mod map_find;
 mod map_lists;

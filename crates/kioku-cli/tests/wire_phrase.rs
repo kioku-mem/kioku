@@ -321,3 +321,47 @@ fn a_failure_that_comes_by_two_ways_is_told_once() -> TestResult {
     assert_eq!(twice.stderr.matches("nowhere text").count(), 1, "{twice:?}");
     Ok(())
 }
+
+// a phrase of more than 2000 letters is badly written whatever else the order does: a thing that needs a kind, an alias for a thing
+// that does not exist and a retirement with nothing to retire do not turn it into a refusal, and nothing is written.
+#[test]
+fn a_long_phrase_is_badly_written_before_the_rest_of_the_order_is_looked_at() -> TestResult {
+    let map = plant()?;
+    map.hand_things("machine", &[("app", "Alpha Unit"), ("app", "Beta Unit")])?;
+    let body = format!("Alpha Unit feeds Beta Unit {}", "x".repeat(3000));
+    let memory = map.say("bo", "app", "Long line", &body)?;
+    let long: String = body.chars().take(2001).collect();
+    let cable = format!("Alpha Unit | uses | Beta Unit | done | {long}");
+    let others: [&[&str]; 3] = [
+        &["--thing", "Ghost Without Kind"],
+        &["--alias", "Bad Name = Ghost Thing"],
+        &["--retire", "Alpha Unit | uses | Beta Unit"],
+    ];
+    for other in others {
+        let mut args = other.to_vec();
+        args.extend(["--cable", cable.as_str()]);
+        let out = map.rejected("bo", memory, &args, 2)?;
+        assert!(out.stderr.contains("2000"), "{other:?}: {out:?}");
+    }
+    let mut both = vec!["--cable", cable.as_str(), "--thing", "Ghost Without Kind"];
+    both.extend(["--alias", "Bad Name = Ghost Thing"]);
+    let first = map.rejected("bo", memory, &both, 2)?;
+    assert!(first.stderr.contains("2000"), "{first:?}");
+    Ok(())
+}
+
+// a phrase that is not in the memory is refused as not in the memory, however long it is, and a memory that does not exist is
+// said first: the length is looked at only for a phrase that is in the memory.
+#[test]
+fn a_long_phrase_that_is_not_in_the_memory_is_refused_for_that() -> TestResult {
+    let map = plant()?;
+    map.hand_things("machine", &[("app", "Alpha Unit"), ("app", "Beta Unit")])?;
+    let memory = map.say("bo", "app", "Short line", "Alpha Unit feeds Beta Unit")?;
+    let long = format!("Alpha Unit feeds Beta Unit {}", "y".repeat(2500));
+    let cable = format!("Alpha Unit | uses | Beta Unit | done | {long}");
+    let out = map.bad_cable("bo", memory, &cable, 1)?;
+    assert!(out.stderr.contains("is not in memory"), "{out:?}");
+    let missing = map.bad_cable("bo", 99_999, &cable, 1)?;
+    assert!(missing.stderr.contains("no memory #99999"), "{missing:?}");
+    Ok(())
+}

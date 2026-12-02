@@ -4,7 +4,7 @@
 
 use crate::error::{Error, Result};
 use crate::map_cable_other::OtherState;
-use crate::map_cable_text::{CableSpec, MAX_PHRASE_LETTERS, Missing, named_in, split_phrases};
+use crate::map_cable_text::{CableSpec, Missing, named_in, split_phrases};
 use crate::map_find::aliases_seen;
 use crate::map_make::Clash;
 use crate::map_name::{ThingRef, kind_list};
@@ -91,25 +91,14 @@ fn missing_line(missing: &Missing, memory: i64) -> String {
     )
 }
 
-/// The phrase and the second phrase of each cable, found in the memory. A phrase that is too long is badly written; one that is
-/// not in the memory is refused, and the refusal names each phrase that fails once and none of the good ones.
+/// The phrase and the second phrase of each cable, found in the memory. One that is not in the memory is refused, and the refusal
+/// names each phrase that fails once and none of the good ones. The length was looked at before the order was resolved.
 fn phrases(specs: &[CableSpec], memory: &MemoryText) -> Result<Vec<(String, Option<String>)>> {
     let mut found = Vec::new();
     let mut lines: Vec<String> = Vec::new();
-    let mut too_long = None;
     for spec in specs {
         match split_phrases(&spec.phrases, &memory.text) {
-            Ok((first, second)) => {
-                if first.chars().count() > MAX_PHRASE_LETTERS {
-                    too_long.get_or_insert("phrase");
-                } else if second
-                    .as_ref()
-                    .is_some_and(|text| text.chars().count() > MAX_PHRASE_LETTERS)
-                {
-                    too_long.get_or_insert("second phrase");
-                }
-                found.push((first, second));
-            }
+            Ok(texts) => found.push(texts),
             Err(missing) => {
                 let line = missing_line(&missing, memory.id);
                 if !lines.contains(&line) {
@@ -117,11 +106,6 @@ fn phrases(specs: &[CableSpec], memory: &MemoryText) -> Result<Vec<(String, Opti
                 }
             }
         }
-    }
-    if let Some(which) = too_long {
-        return Err(Error::Usage(format!(
-            "the {which} of a cable has at most {MAX_PHRASE_LETTERS} letters"
-        )));
     }
     if lines.is_empty() {
         Ok(found)
