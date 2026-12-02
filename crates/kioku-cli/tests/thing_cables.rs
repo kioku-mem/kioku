@@ -441,3 +441,44 @@ fn a_retired_cable_gives_its_day_to_the_order_only_with_all_cables() -> TestResu
     assert_eq!(names(&all), ["Beta", "Beta", "Gamma"], "{all}");
     Ok(())
 }
+
+// the same union, state and day: a live line comes before a retired one, and among the retired ones the line with no memory that
+// denied it comes first and then the lines by the number of the memory that denied them, the smallest first, whatever the order in
+// which the cables were written.
+#[test]
+fn live_lines_come_before_retired_ones_and_those_by_the_memory_that_denied_them() -> TestResult {
+    let house = Seeing::new()?;
+    let a = house.thing("app", "Alpha Unit", "alpha unit", "machine", "bo")?;
+    let b = house.thing("app", "Beta Unit", "beta unit", "machine", "bo")?;
+    let said = house.save("bo", "app", "Line notes")?;
+    let first = house.save("bo", "app", "First denial")?;
+    let second = house.save("bo", "app", "Second denial")?;
+    cable(&house, (&a, "uses", &b, "done"), said, "bo")?;
+    deny(&house, 1, second)?;
+    cable(&house, (&a, "uses", &b, "done"), said, "bo")?;
+    deny(&house, 2, first)?;
+    cable(&house, (&a, "uses", &b, "done"), said, "bo")?;
+    retire(&house, 3)?;
+    cable(&house, (&a, "uses", &b, "done"), said, "bo")?;
+    let day = day_of(&house, said)?;
+    let all = out_of(
+        &house,
+        "bo",
+        &["Alpha Unit", "--drawer", "app", "--all-cables"],
+    )?;
+    let lines: Vec<&str> = all
+        .lines()
+        .filter(|line| line.starts_with("    Beta Unit"))
+        .collect();
+    let ends = [
+        format!("| #{said}"),
+        format!("| retired {day} by bo"),
+        format!("| retired {day} by bo from #{first}"),
+        format!("| retired {day} by bo from #{second}"),
+    ];
+    assert_eq!(lines.len(), ends.len(), "{all}");
+    for (line, end) in lines.iter().zip(&ends) {
+        assert!(line.ends_with(end.as_str()), "{end}: {all}");
+    }
+    Ok(())
+}
