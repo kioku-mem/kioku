@@ -80,7 +80,12 @@ pub fn hook_line(event: &str, content: &Value) -> Value {
 
 /// The line that the watch itself leaves when it speaks, in the event `event`.
 pub fn own_line(event: &str) -> Value {
-    hook_line(event, &json!([format!("{START} (3 messages of the owner of the house since then).")]))
+    hook_line(
+        event,
+        &json!([format!(
+            "{START} (3 messages of the owner of the house since then)."
+        )]),
+    )
 }
 
 /// Marks a line as one of a subagent.

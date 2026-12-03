@@ -25,8 +25,15 @@ pub(crate) fn units(text: &str) -> usize {
 /// and the characters from 0x80 to 0x9f written as `\u{<hex>}`, the quote and the backslash escaped with a backslash,
 /// and quotes around it.
 pub(crate) fn name(raw: &str) -> String {
+    quote(raw, NAME_LETTERS)
+}
+
+/// Text that a person wrote, for the model: its first `letters` letters, with every control character, the separators of
+/// line of Unicode and the characters from 0x80 to 0x9f written as `\u{<hex>}`, the quote and the backslash escaped with
+/// a backslash, and quotes around it.
+pub(crate) fn quote(raw: &str, letters: usize) -> String {
     let mut out = String::from("\"");
-    for c in raw.chars().take(NAME_LETTERS) {
+    for c in raw.chars().take(letters) {
         match c {
             '"' | '\\' => {
                 out.push('\\');

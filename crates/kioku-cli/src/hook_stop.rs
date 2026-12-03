@@ -11,7 +11,7 @@ use crate::hook_stop_drawers::Roots;
 use crate::hook_stop_text::notice;
 use crate::session::{current_dir, declared_agent, open_store};
 use crate::transcript::read_span;
-use kioku_core::AgentKind;
+use kioku_core::{AgentInfo, AgentKind, Store};
 use serde_json::{Map, Value};
 use std::path::PathBuf;
 
@@ -51,6 +51,14 @@ fn of_a_subagent(kept: &Map<String, Value>) -> bool {
     matches!(kept.get("agent_id"), Some(Value::String(id)) if !id.is_empty())
 }
 
+/// The agent that writes in Kioku: the one that is registered in the house and is not a worker, with the open database.
+/// `None` when the database cannot be opened, the agent is not registered or it is a worker.
+pub(crate) fn writer(name: &str) -> Option<(Store, AgentInfo)> {
+    let (_, store) = open_store().ok()?;
+    let agent = store.agent(name).ok()?;
+    (agent.kind != AgentKind::Worker).then_some((store, agent))
+}
+
 /// The text of the notice, or `None` when there is nothing to bounce. The cheap things are asked first, and the
 /// database is opened only when the record shows work that could count.
 fn decide(fields: &Fields) -> Option<String> {
@@ -66,11 +74,7 @@ fn decide(fields: &Fields) -> Option<String> {
     if span.commits.is_empty() && span.writes.len() < 2 {
         return None;
     }
-    let (_, store) = open_store().ok()?;
-    let agent = store.agent(&name).ok()?;
-    if agent.kind == AgentKind::Worker {
-        return None;
-    }
+    let (store, agent) = writer(&name)?;
     let roots = Roots::load(&store, &agent).ok()?;
     let found = plan(changes(&span, &roots), &span.bounced)?;
     Some(notice(&found))

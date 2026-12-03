@@ -1,7 +1,7 @@
 //! The forms of the lines of a record that the reading of the turn tells apart: which are worth parsing, which come from
 //! the person, and which call the plug-in of Kioku.
 
-use crate::terminal_reader::{Order, classify};
+use crate::terminal_reader::{Order, classify, saves};
 use serde_json::{Map, Value};
 
 /// Whether a line is worth parsing when it is not of the turn: it can only matter if it is a compact, a notice of the
@@ -58,9 +58,23 @@ pub(crate) fn is_person(object: &Map<String, Value>) -> bool {
 /// The order of Kioku that a call to the tool of the plug-in holds: a tool called `mcp__<server>__kioku` whose
 /// `args` start with the word of the order.
 pub(crate) fn plug_in_order(name: &str, input: Option<&Value>) -> Option<Order> {
+    let first = plug_in_words(name, input)?.first()?.as_str()?;
+    Some(classify(first))
+}
+
+/// Whether a call to the tool of the plug-in holds an order of Kioku that saves something.
+pub(crate) fn plug_in_saves(name: &str, input: Option<&Value>) -> bool {
+    let Some(words) = plug_in_words(name, input) else {
+        return false;
+    };
+    let word = |at: usize| words.get(at).and_then(Value::as_str);
+    word(0).is_some_and(|first| saves(first, word(1)))
+}
+
+/// The words of the order that a call to the tool of the plug-in holds.
+fn plug_in_words<'a>(name: &str, input: Option<&'a Value>) -> Option<&'a Vec<Value>> {
     if !(name.starts_with("mcp__") && name.ends_with("__kioku")) {
         return None;
     }
-    let first = input?.get("args")?.as_array()?.first()?.as_str()?;
-    Some(classify(first))
+    input?.get("args")?.as_array()
 }

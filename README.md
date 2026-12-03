@@ -1155,8 +1155,8 @@ process itself and not an input that a caller of the library hands over, so it o
 | `claude-code` | `session-start-compact` | `SessionStart`, with the matcher `compact` | 1 MiB | 20 s | 30 s | one JSON object in one line |
 | `claude-code` | `session-end` | `SessionEnd` | 1 MiB | 3 s | 5 s | `{}` always |
 | `claude-code` | `stop` | `Stop` | 8 MiB | 5 s | 10 s | `{}` or the bounce, one JSON object in one line |
-| `claude-code` | `user-prompt-submit` | `UserPromptSubmit` | 32 MiB | 5 s | 10 s | `{}` or the warning of a full window, one JSON object in one line |
-| `claude-code` | `post-tool-batch` | `PostToolBatch` | 32 MiB | 5 s | 10 s | `{}` or the warning of a full window, one JSON object in one line |
+| `claude-code` | `user-prompt-submit` | `UserPromptSubmit` | 32 MiB | 5 s | 10 s | `{}` or the warning of a full window and the line of the watch, one JSON object in one line |
+| `claude-code` | `post-tool-batch` | `PostToolBatch` | 32 MiB | 5 s | 10 s | `{}` or the warning of a full window and the line of the watch, one JSON object in one line |
 | `antigravity` | `session-start` | `SessionStart` | 8 MiB | 20 s | 30 s | one JSON object in one line |
 | `antigravity` | `pre-invocation` | `PreInvocation` | 8 MiB | 6 s | 10 s | `{}` or one JSON object in one line |
 | `antigravity` | `pre-tool-use` | `PreToolUse` | 8 MiB | 5 s | 10 s | one JSON object in one line with `decision` |
@@ -1551,6 +1551,86 @@ Little room is left before the context compacts. What is not written in the note
   in a subagent, which sees the same identifier as the session that launches it.
 - **What is not measured here**: that the variables put in the block `env` of the settings are seen (they are not), that
   the record is written late as the documentation says, and what a quiet conversation leaves in a compact.
+
+### The watch over what is not saved
+
+The same two moments, `user-prompt-submit` and `post-tool-batch`, keep watch over what the owner of the house says. When
+the owner says something that sounds like a correction and the agent saves nothing in Kioku, or when many messages of the
+owner pass with nothing saved, the answer carries one line that only the model reads. It stops nothing, opens no turn and
+says nothing to the person. There is no moment, command, option, dependency or migration for it: the table of moments, the
+limits of the input, the deadline and the `timeout` are the ones of the warning of a full window. A message that the
+owner sends while the agent works does not run `UserPromptSubmit`, which is why `post-tool-batch` looks too.
+
+- **Who is watched.** The main session (the input has no `agent_id` that is a text with something in it) of an agent that
+  is registered and is not a worker: the same rule as `Who is bounced` in the moment `stop`, with the same code. Anyone
+  else gets nothing from the watch.
+- **The answer.** The one of the warning of a full window: `{}` or `hookSpecificOutput` with `hookEventName` and
+  `additionalContext`, and no other field. When the warning and the line are due together, `additionalContext` is the
+  warning, a line break and the line of the watch. They are independent: the watch neither spends nor looks at the mark of
+  the warning, it needs no session, and a failure of one does not silence the other.
+- **What is a message of the owner**, in the record of the conversation (`transcript_path`), read from its end with the
+  reader and the limits of the warning: a `user` line that the moment `stop` takes for a line of the person (the same rule
+  and the same code), or an `attachment` line whose attachment has `type` equal to `queued_command` (the way a message sent
+  in the middle of a turn is kept), a `prompt` that is a text, `commandMode` absent or equal to `prompt`, and `origin`
+  absent or with `kind` equal to `human` (the notices of tasks have `kind` equal to `task-notification` and do not count).
+  Nothing with `isSidechain` true counts. **The text is cleaned**: when it begins with `<pasted_content` that opening
+  tag is taken away (up to its `>`) and, when it ends with a tag `</pasted_content...>`, that one too, and what is inside
+  counts; any other text that begins with `<` is not the owner talking (a local command, a notice of the system); a blank
+  text does not count. **A message counts only when a line of the agent that is not a subagent's is already behind it in
+  the record**: the agent has had its chance to save. The `prompt` of the input of `user-prompt-submit` is never judged.
+- **How far back it looks**, up to the first of: a compact (`compact_boundary`); an order that saves (below), from which
+  back everything is covered; a line of the watch itself (an attachment `hook_additional_context` of the event
+  `UserPromptSubmit` or `PostToolBatch` whose `content`, a text or a list of texts, holds the fixed beginning of the line);
+  or 40 messages counted. A line of the record of more than 2 MiB is skipped (it is not parsed and cannot be a message
+  that counts), so that the look stays inside the deadline of the moment on a record with huge lines.
+- **What saving is.** One of these orders of Kioku: `save`, `supersede`, `open`, `pin`, `note` and `session agree`. It is
+  seen as the moment `stop` sees the orders that move the ladder, with the same reader: by the terminal and by the plug-in,
+  and an order of a call that ended with an error did not happen. Reading (`show`, `search`, `brief`...), `take`, `jot`,
+  `session pending` and the rest do not save. In `post-tool-batch` the calls of the batch of the input (`tool_calls`) count
+  too, because the record may be late. Each call of the batch has `tool_name`, `tool_input`, `tool_use_id` and
+  `tool_response`; `tool_response` is the serialized content that the model receives and has no field that says whether the
+  call failed. The watch uses `tool_name`, `tool_input` and `tool_use_id`: a call of the batch that saves covers
+  everything, unless the record already holds its result as failed under the same id. A call with no id, an element that is
+  not an object and a `tool_calls` that is not a list are skipped.
+- **When it speaks.** With the messages counted from that point: a message is **suspect** when its first 1500 letters hold
+  a phrase of the file of phrases (below). It speaks when there is at least one suspect, or when 15 or more messages are
+  counted. **It rests**: when the look stopped at a line of the watch itself and fewer than 5 messages have been counted
+  since then, it says nothing.
+- **The line** has a fixed beginning that the look back finds, `Nothing was saved in Kioku since your last note`. It says
+  facts and not orders: no `must`, no `required`, no `mandatory`, no sentence that begins with an imperative, no path, no
+  proper name. The quotes are only there when there are suspects: up to 2, from the most recent suspect messages, the older
+  first. **A quote is data that a person wrote**: at most 100 letters, beginning at most 30 letters before the phrase that
+  matched, with the blanks in a row made one, between double quotes, and escaped as the moment `stop` escapes the name of a
+  file (control characters, the separators of line of Unicode and the characters from 0x80 to 0x9f as `\u{<hex>}`, the
+  quote and the backslash with a backslash). The count is `message` when it is one. The whole `additionalContext` fits in 10000
+  units of UTF-16.
+
+```
+Nothing was saved in Kioku since your last note (<n> messages of the owner of the house since then). These may hold a correction: "<quote>"; "<quote>". A rule, a decision or something left to do that is not saved is lost when this session ends, and the owner of the house has to say it again. What holds one is saved in this turn with `kioku save`, in the owner's words and without comment, or with `kioku session agree` when it is how you work together now; what is only talk needs nothing.
+```
+
+```
+Nothing was saved in Kioku since your last note (<n> messages of the owner of the house since then). A rule, a decision or something left to do that is not saved is lost when this session ends, and the owner of the house has to say it again. What holds one is saved in this turn with `kioku save`, in the owner's words and without comment, or with `kioku session agree` when it is how you work together now; what is only talk needs nothing.
+```
+
+- **The file of phrases** is `<house>/.kioku/watch/corrections`: UTF-8 text, one phrase on each line. The owner writes it by
+  hand and no command makes or changes it; it is read in each call. **The program carries no phrase of any language.** A
+  blank line, or one that begins with `#` once the blanks at the sides are taken away, is not a phrase; the blanks at the
+  sides go and the ones inside, in a row, are one. A message is compared in lowercase (the lowercase of Unicode, accents
+  untouched) and with its blanks in a row made one, and the phrase has to fall in whole words: what is right before and
+  right after the part that matches is not a letter or a digit (or is the edge of the text). There are no regular
+  expressions. Limits: the file may be 64 KiB, a phrase 80 letters (measured once the blanks are taken away and made one)
+  and the list 200 phrases (the 201st and the following are not read; blank lines, comments and phrases that are too long
+  are not counted); a longer line is skipped; a file that is larger, does not exist, cannot be read, is not a file or is
+  not UTF-8 is a house with no phrases. **With no phrases the watch goes on**: only the rule of 15 messages holds.
+- **Failures and the deadline.** Every failure of the watch is silence: its part of the answer is not given, with no
+  house, no agent (or one that is not registered, or a worker), no record, a record that is broken, a database that does not
+  answer, a deadline that ran out or the hook itself failing (a panic inside the watch does not silence the warning). It
+  never changes the status or writes on the errors. It shares the deadline of the moment and **writes nothing**: no mark,
+  no database row, no file.
+- **What is not measured here.** A line of the record as Claude Code leaves it in a real session, with
+  `queued_command` and `<pasted_content>` as the platform leaves them; the cost of reading the record in a very long
+  session; and which words of which language a house puts in its file (the program has none).
 
 ### The platform `antigravity`
 

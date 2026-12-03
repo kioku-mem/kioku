@@ -40,6 +40,25 @@ pub(crate) fn classify(word: &str) -> Order {
     }
 }
 
+/// The orders of Kioku that save something, besides `session agree`, which is two words.
+const SAVING: [&str; 5] = ["save", "supersede", "open", "pin", "note"];
+
+/// Whether an order of Kioku, given by its first word and the one after it, saves something: one of the five orders that
+/// write a memory or a task, or `session agree`, which writes a note of the session. Reading, `take`, `jot` and
+/// `session pending` do not save.
+pub(crate) fn saves(first: &str, second: Option<&str>) -> bool {
+    SAVING.contains(&first) || (first == "session" && second == Some("agree"))
+}
+
+/// Whether the command whose word is at `at` is an order of Kioku that saves.
+pub(super) fn saves_at(words: &[Word], at: usize) -> bool {
+    let Some(name) = words.get(at).and_then(base_name) else {
+        return false;
+    };
+    let word = |ahead: usize| words.get(at.saturating_add(ahead)).and_then(Word::text);
+    name == "kioku" && word(1).is_some_and(|first| saves(&first, word(2).as_deref()))
+}
+
 /// The last part of the path that a word names, when the word can be read.
 pub(super) fn base_name(word: &Word) -> Option<String> {
     let text = word.text()?;

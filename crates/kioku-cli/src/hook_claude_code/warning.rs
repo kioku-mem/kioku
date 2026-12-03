@@ -5,7 +5,7 @@
 use super::figures::{PERCENT_WHOLE, WARN_PERCENT};
 use super::settings::load;
 use super::threshold::{Seen, compact_threshold};
-use super::{mark, tail};
+use super::{mark, tail, watch};
 use crate::hook::{Moment, Outcome};
 use crate::hook_input::Fields;
 use crate::hook_own::Work;
@@ -42,20 +42,41 @@ pub(super) fn batch_work(given: &Work<'_>) -> Outcome {
     work(given, Kind::Batch)
 }
 
+/// What the moments say: the warning of the window, which leaves its mark, and the line of the watch, which leaves
+/// nothing. They are independent: each one fails alone, and what one has to say does not depend on the other. When both
+/// speak, the context is the warning, a line break and the line of the watch.
 fn work(given: &Work<'_>, kind: Kind) -> Outcome {
-    match decide(given, kind) {
-        Some((text, record)) => Outcome::Recorded { text, record },
-        None => Outcome::Made(Value::Object(Map::new())),
+    let watched = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| watch::line(given)))
+        .ok()
+        .flatten();
+    match (decide(given, kind), watched) {
+        (Some((text, record)), Some(line)) => Outcome::Recorded {
+            text: format!("{text}\n{line}"),
+            record,
+        },
+        (Some((text, record)), None) => Outcome::Recorded { text, record },
+        (None, Some(line)) => Outcome::Made(serde_json::json!({
+            "hookSpecificOutput": { "additionalContext": line }
+        })),
+        (None, None) => Outcome::Made(Value::Object(Map::new())),
     }
 }
 
-/// The answer of the moments: only the event and the context when there is a warning, and an empty object otherwise.
+/// The answer of the moments: only the event and the context when there is something to say, and an empty object
+/// otherwise.
 pub(super) fn answer(moment: &Moment, outcome: &Outcome) -> Value {
-    match outcome {
-        Outcome::Recorded { text, .. } => serde_json::json!({
+    let said = match outcome {
+        Outcome::Recorded { text, .. } => Some(text.as_str()),
+        Outcome::Made(value) => value
+            .pointer("/hookSpecificOutput/additionalContext")
+            .and_then(Value::as_str),
+        _ => None,
+    };
+    match said {
+        Some(text) => serde_json::json!({
             "hookSpecificOutput": { "hookEventName": moment.event, "additionalContext": text }
         }),
-        _ => Value::Object(Map::new()),
+        None => Value::Object(Map::new()),
     }
 }
 

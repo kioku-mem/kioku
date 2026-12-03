@@ -2,7 +2,8 @@
 //! opening of the memory in the head of the model when a session begins; `session-start-compact` gives back its ladder
 //! and the notes of its session after a compact; `session-end` files the notes of the session away; `stop` looks at the
 //! turn that just closed and bounces once when work was written and nothing moved the ladder; `user-prompt-submit` and
-//! `post-tool-batch` warn once for each session that the context is about to compact.
+//! `post-tool-batch` warn once for each session that the context is about to compact, and keep watch over what the owner
+//! of the house says that is not saved in Kioku.
 
 mod estimate;
 mod figures;
@@ -11,6 +12,10 @@ mod settings;
 mod tail;
 mod threshold;
 mod warning;
+mod watch;
+mod watch_message;
+mod watch_phrases;
+mod watch_record;
 
 pub(crate) use mark::{rearm_here, with_notice};
 

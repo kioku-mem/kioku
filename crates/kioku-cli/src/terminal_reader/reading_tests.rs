@@ -494,4 +494,45 @@ mod tests {
             assert_eq!(orders(text), (false, false), "{text}");
         }
     }
+
+    // the orders that save are `save`, `supersede`, `open`, `pin`, `note` and `session agree`, seen in the same places
+    // as the orders that move the ladder; reading, `take`, `jot` and `session pending` do not save.
+    #[test]
+    fn six_orders_save_and_the_rest_do_not() {
+        for words in [
+            "save x",
+            "supersede 1 a b",
+            "open t",
+            "pin 3",
+            "note a",
+            "session agree k v",
+        ] {
+            for text in [
+                format!("kioku {words}"),
+                format!("/usr/local/bin/kioku {words}"),
+                format!("cd /a && kioku {words}"),
+                format!("echo $(kioku {words})"),
+                format!("bash -c \"kioku {words}\""),
+                format!("uv run kioku {words}"),
+                format!("echo a | kioku {words}"),
+            ] {
+                assert!(go(&text).saves, "{text}");
+            }
+        }
+        for text in [
+            "kioku show 1",
+            "kioku take x",
+            "kioku jot a",
+            "kioku session pending k v",
+            "kioku session show",
+            "kioku session",
+            "kioku close x",
+            "kioku edit x",
+            "echo kioku save x",
+            "ssh host kioku save x",
+            "kioku",
+        ] {
+            assert!(!go(text).saves, "{text}");
+        }
+    }
 }

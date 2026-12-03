@@ -52,3 +52,38 @@ pub(super) const USAGE_FIELDS: [&str; 4] = [
     "cache_read_input_tokens",
     "output_tokens",
 ];
+/// The messages of the owner counted since the last order that saves that make the watch speak with no phrase at all.
+pub(super) const WATCH_EVERY: usize = 15;
+/// The messages counted after a line of the watch below which the watch rests and says nothing.
+pub(super) const WATCH_REST: usize = 5;
+/// The most messages of the owner that the watch counts looking back.
+pub(super) const WATCH_REACH: usize = 40;
+/// The most bytes of a line of the record that the watch reads: a longer line is skipped, so that the look back stays
+/// inside the deadline of the moment on a record with huge lines.
+pub(super) const WATCH_LINE: usize = 2_097_152;
+/// The most quotes that a line of the watch carries.
+pub(super) const WATCH_QUOTES: usize = 2;
+/// The most letters of a quote.
+pub(super) const QUOTE_LETTERS: usize = 100;
+/// The most letters that a quote begins before the phrase that matched.
+pub(super) const QUOTE_BEFORE: usize = 30;
+/// The letters of a message that are looked at for a phrase.
+pub(super) const MESSAGE_LETTERS: usize = 1_500;
+/// The most bytes of the file of phrases.
+pub(super) const PHRASES_BYTES: u64 = 65_536;
+/// The most letters of a phrase.
+pub(super) const PHRASE_LETTERS: usize = 80;
+/// The most phrases that are read.
+pub(super) const PHRASES_MAX: usize = 200;
+/// Where the file of phrases lives, inside the folder `.kioku` of the house.
+pub(super) const PHRASES_PATH: [&str; 2] = ["watch", "corrections"];
+/// The events of the platform whose lines in the record are lines of the watch.
+pub(super) const WATCH_EVENTS: [&str; 2] = ["UserPromptSubmit", "PostToolBatch"];
+/// The kind of attachment that a message queued in the middle of a turn is.
+pub(super) const QUEUED_KIND: &str = "queued_command";
+/// The kind of attachment that a line of a hook is.
+pub(super) const HOOK_KIND: &str = "hook_additional_context";
+/// How the tag of a block of pasted text begins.
+pub(super) const PASTED_OPEN: &str = "<pasted_content";
+/// How the tag that closes a block of pasted text begins.
+pub(super) const PASTED_CLOSE: &str = "</pasted_content";

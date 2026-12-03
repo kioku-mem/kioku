@@ -32,7 +32,7 @@ pub(crate) use calls::{
 };
 pub(crate) use commands::parse;
 pub(crate) use commands::{Command, Heredoc, Redirect, RedirectOp};
-pub(crate) use kioku_orders::{MOVING, Order, classify};
+pub(crate) use kioku_orders::{MOVING, Order, classify, saves};
 pub(crate) use scope::clean;
 pub(crate) use words::{Part, Quoting, Word};
 
@@ -57,6 +57,9 @@ pub(crate) struct Reading {
     pub(crate) moves: bool,
     /// Whether it holds `kioku take`.
     pub(crate) takes: bool,
+    /// Whether it holds an order of Kioku that saves something (`save`, `supersede`, `open`, `pin`, `note` or
+    /// `session agree`).
+    pub(crate) saves: bool,
 }
 
 /// Reads a line of commands that runs in `dir` (`None` when it is not known). `lookup` gives the variables of the
@@ -109,6 +112,9 @@ impl Walk<'_> {
             Some(Order::Moves) => self.reading.moves = true,
             Some(Order::Takes) => self.reading.takes = true,
             Some(Order::Other) | None => {}
+        }
+        if kioku_orders::saves_at(&command.words, at) {
+            self.reading.saves = true;
         }
         let Some(script) = kioku_orders::shell_string(&command.words, at) else {
             return;
