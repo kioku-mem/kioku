@@ -344,6 +344,27 @@ mod tests {
         assert!(started.elapsed() < std::time::Duration::from_secs(20));
     }
 
+    // what is under the cap of the size and nests very deep is still cut by the guard of the levels.
+    #[test]
+    fn fifteen_thousand_levels_are_not_read_and_do_not_fall() {
+        for text in [
+            format!(
+                "{}echo a > one.rs{}",
+                "( ".repeat(15_000),
+                " )".repeat(15_000)
+            ),
+            format!(
+                "echo {}kioku close x{}",
+                "$(".repeat(15_000),
+                ")".repeat(15_000)
+            ),
+            format!("echo {}kioku close x", "`".repeat(30_000)),
+        ] {
+            assert!(text.len() < 65_536);
+            assert_eq!(go(&text), Reading::default());
+        }
+    }
+
     // commits: git with its options, the exact word `commit`, no dry run, and the folder of the commit.
     #[test]
     fn a_commit_is_git_commit_without_a_dry_run() {
@@ -534,6 +555,73 @@ mod tests {
         ] {
             assert!(!go(text).saves, "{text}");
         }
+    }
+
+    // a command of 64 KiB is read and one byte more is not read at all, whatever it holds: no write, no commit, no order.
+    #[test]
+    fn a_command_of_sixty_four_kib_is_read_and_one_byte_more_is_not() {
+        let head = "kioku save a ";
+        for (len, read_it) in [(65_535, true), (65_536, true), (65_537, false)] {
+            let text = format!("{head}{}", "x".repeat(len - head.len()));
+            assert_eq!(text.len(), len);
+            assert_eq!(go(&text).saves, read_it, "{len}");
+        }
+        let pad = |head: &str, len: usize| format!("{head}; {}", "x".repeat(len - head.len() - 2));
+        for (len, read_it) in [(65_536, true), (65_537, false)] {
+            assert_eq!(
+                written(&pad("echo a > one.rs", len)).len(),
+                usize::from(read_it)
+            );
+            assert_eq!(
+                committed(&pad("git commit -m x", len)).len(),
+                usize::from(read_it)
+            );
+            assert_eq!(go(&pad("kioku close x", len)).moves, read_it);
+            assert_eq!(go(&pad("kioku take x", len)).takes, read_it);
+            assert_eq!(go(&pad("kioku jot x", len)).jots, usize::from(read_it));
+        }
+        assert_eq!(go(&"x".repeat(2_000_000)), Reading::default());
+    }
+
+    // a shell that only checks the syntax (`-n`, alone or glued to `-c`) runs nothing, and a declaration holds names and
+    // values and no command; a shell that runs, and a declaration followed by a command of its own, are read as before.
+    #[test]
+    fn a_shell_that_only_checks_and_a_declaration_hold_no_order() {
+        for text in [
+            "bash -nc 'kioku save a b'",
+            "bash -n -c 'kioku save a b'",
+            "sh -n -c 'kioku save a b'",
+            "sh -nc 'kioku save a b'",
+            "bash -cn 'kioku save a b'",
+            "bash -n -c \"kioku save a b\"",
+            "bash -e -n -c 'kioku save a b'",
+            "bash -nec 'kioku close x'",
+            "export kioku save",
+            "declare kioku save a",
+            "local kioku save",
+            "readonly kioku save",
+            "typeset kioku save",
+            "export -x kioku save a",
+            "export S=/s kioku save a",
+        ] {
+            let reading = go(text);
+            assert!(!reading.saves && !reading.moves, "{text}");
+        }
+        for text in [
+            "bash -c 'kioku save a b'",
+            "bash -lc 'kioku save a b'",
+            "bash -e -c 'kioku save a b'",
+            "sh -c 'kioku save a b'",
+            "export A=1 && kioku save a b",
+            "export A=1; kioku save a b",
+            "bash -c 'kioku save a b' -n",
+        ] {
+            assert!(go(text).saves, "{text}");
+        }
+        assert_eq!(
+            written("export S=/s && echo a > ${S}/one.rs"),
+            ["/s/one.rs"]
+        );
     }
 
     // `jot` is seen in the same places as the orders that save, and it is not one of them; nothing else is a jot.

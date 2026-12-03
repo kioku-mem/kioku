@@ -407,9 +407,10 @@ fn walk(dir: &std::path::Path) -> Res<Vec<String>> {
 #[test]
 fn a_slow_watch_does_not_cost_the_warning() -> Res<()> {
     let win = house()?;
+    // each line has the word that makes the watch parse it, and a long list of numbers that is slow to parse
     let pad = format!(
-        "{{\"type\":\"system\",\"subtype\":\"info\",\"pad\":\"{}\"}}",
-        "z".repeat(1_900_000)
+        "{{\"type\":\"user\",\"subtype\":\"info\",\"x\":[{}0]}}",
+        "0,".repeat(999_000)
     );
     let mut record = window::Record::default();
     for _ in 0..8 {

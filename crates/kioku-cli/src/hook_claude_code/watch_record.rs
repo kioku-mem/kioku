@@ -33,6 +33,12 @@ const NEEDLES: [&[u8]; 5] = [
     b"hook_additional_context",
 ];
 
+/// How a line of the agent says what it is, and that it is a subagent's, and how a result names its call, in the bytes of
+/// a line that is not parsed.
+const ASSISTANT: &str = "\"type\":\"assistant\"";
+const SIDE: &str = "\"isSidechain\":true";
+const RESULT_OF: &str = "\"tool_use_id\":\"";
+
 /// Whether a call of a tool is an order of Kioku that saves, by the name of the tool and its input: a command of the
 /// terminal that holds one, or a call to the tool of the plug-in with one.
 pub(super) fn saves(name: &str, input: Option<&Value>) -> bool {
@@ -50,18 +56,21 @@ pub(super) fn saves(name: &str, input: Option<&Value>) -> bool {
     }
 }
 
-/// Reads the record at `path` from its end. `batch` holds the ids (empty when a call has none) of the calls that save in
-/// the batch of the input. `None` when the record cannot be opened or when `until` comes before the look is over.
+/// Reads the record at `path` from its end. `batch` holds the ids of the calls that save in the batch of the input. `None`
+/// when the record cannot be opened or when `until` comes before the look is over.
 pub(super) fn look(path: &Path, batch: &[String], until: Instant) -> Option<Looked> {
     let mut scan = Scan::default();
     for bytes in LinesFromEnd::open(path)? {
         if Instant::now() >= until {
             return None;
         }
-        if bytes.len() > WATCH_LINE
-            || !NEEDLES
-                .iter()
-                .any(|needle| bytes.windows(needle.len()).any(|window| window == *needle))
+        if bytes.len() > WATCH_LINE {
+            scan.skipped(&bytes);
+            continue;
+        }
+        if !NEEDLES
+            .iter()
+            .any(|needle| bytes.windows(needle.len()).any(|window| window == *needle))
         {
             continue;
         }
@@ -72,9 +81,7 @@ pub(super) fn look(path: &Path, batch: &[String], until: Instant) -> Option<Look
             break;
         }
     }
-    let covered = batch
-        .iter()
-        .any(|id| id.is_empty() || !scan.failed.contains(id));
+    let covered = batch.iter().any(|id| !scan.failed.contains(id));
     Some(Looked {
         messages: scan.messages,
         rested: scan.rested,
@@ -93,6 +100,25 @@ struct Scan {
 }
 
 impl Scan {
+    /// Takes in a line that is too long to read, without reading it: it is not loaded into a value. The results that it
+    /// holds are taken as failed, because what they say is not known (the safe side is the line of the watch), and a line
+    /// of the agent that is not a subagent's is an answer.
+    fn skipped(&mut self, bytes: &[u8]) {
+        let text = String::from_utf8_lossy(bytes);
+        if text.contains(ASSISTANT) && !text.contains(SIDE) {
+            self.answered = true;
+        }
+        for (at, _) in text.match_indices(RESULT_OF) {
+            let rest = text
+                .get(at.saturating_add(RESULT_OF.len())..)
+                .unwrap_or_default();
+            if let Some(end) = rest.find('"') {
+                self.failed
+                    .insert(rest.get(..end).unwrap_or_default().to_owned());
+            }
+        }
+    }
+
     /// Reads one line; `true` when the look back stops here.
     fn line(&mut self, object: &Map<String, Value>) -> bool {
         if object.get("isSidechain") == Some(&Value::Bool(true)) {

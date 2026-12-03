@@ -43,13 +43,17 @@ pub(super) fn batch_work(given: &Work<'_>) -> Outcome {
 }
 
 /// What the moments say: the warning of the window, which leaves its mark, and the line of the watch, which leaves
-/// nothing. They are independent: each one fails alone, and what one has to say does not depend on the other. When both
-/// speak, the context is the warning, a line break and the line of the watch.
+/// nothing. They are independent: the warning is decided first, each one in its own `catch_unwind`, so that one that
+/// fails does not silence the other and what one has to say does not depend on the other. When both speak, the context
+/// is the warning, a line break and the line of the watch.
 fn work(given: &Work<'_>, kind: Kind) -> Outcome {
+    let warned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| decide(given, kind)))
+        .ok()
+        .flatten();
     let watched = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| watch::line(given)))
         .ok()
         .flatten();
-    match (decide(given, kind), watched) {
+    match (warned, watched) {
         (Some((text, record)), Some(line)) => Outcome::Recorded {
             text: format!("{text}\n{line}"),
             record,

@@ -373,9 +373,10 @@ fn a_record_that_does_not_open_is_cut_at_the_deadline() -> Res<()> {
 #[test]
 fn a_slow_watch_does_not_cost_the_opening() -> Res<()> {
     let (sandbox, app) = house()?;
+    // each step has the word that makes the watch parse it, and a long list of numbers that is slow to parse
     let pad = format!(
-        "{{\"type\":\"EPHEMERAL_MESSAGE\",\"content\":\"{}\"}}",
-        "z".repeat(1_900_000)
+        "{{\"type\":\"EPHEMERAL_MESSAGE\",\"content\":\"USER_INPUT\",\"x\":[{}0]}}",
+        "0,".repeat(999_000)
     );
     let mut text = String::new();
     for _ in 0..8 {

@@ -145,12 +145,7 @@ fn each_order_that_saves_says_nothing() -> Res<()> {
         "cd /tmp && kioku save --kind decision -- a b",
         "echo x | kioku jot a",
     ] {
-        let steps = [
-            owner("we charge 300 a month"),
-            order(command),
-            say(),
-            owner("Perfect, thanks"),
-        ];
+        let steps = [owner(&long("a")), order(command), say(), owner(&long("b"))];
         assert_eq!(says(&steps)?, None, "{command}");
     }
     Ok(())
@@ -180,6 +175,13 @@ fn reading_and_the_rest_do_not_save() -> Res<()> {
         owner(&long("b")),
     ];
     assert!(says(&other)?.is_some());
+    // the name of the tool is read, not only the word in the step: a step that carries `run_command` somewhere else is not
+    // a command of the terminal
+    let named_elsewhere = json!({"type": "PLANNER_RESPONSE", "tool_calls": [
+        {"name": "view_file", "args": {"CommandLine": "kioku save x", "toolSummary": "run_command"}}
+    ]});
+    let steps = [owner(&long("a")), named_elsewhere, say(), owner(&long("b"))];
+    assert!(says(&steps)?.is_some());
     // only a step of the model holds calls that save: the same calls in a step of another type are not orders
     let not_the_model = json!({"type": "USER_INPUT", "content": "ok", "tool_calls": [
         {"name": "run_command", "args": {"CommandLine": "kioku save x"}}
@@ -226,7 +228,10 @@ fn only_its_own_line_rests() -> Res<()> {
     // the content may be a list of texts instead of a text: its own line is found in it too
     let listed = json!({"type": "SYSTEM_MESSAGE", "content": [format!("{START} (3 messages)")]});
     assert_eq!(after(listed)?, None);
+    let beginning_elsewhere =
+        json!({"type": "SYSTEM_MESSAGE", "content": "nothing here", "note": START});
     for not_its_own in [
+        beginning_elsewhere,
         injected("Something else was injected here."),
         injected("Nothing was saved in Kioku since your last note (3 messages)."),
         owner(&format!("{START} and more words to make it a long one")),

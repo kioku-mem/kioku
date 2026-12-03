@@ -70,6 +70,8 @@ pub(super) fn line(given: &Work<'_>) -> Option<String> {
     if of_a_subagent(fields) {
         return None;
     }
+    let name = declared_agent().ok()??;
+    writer(&name)?;
     let record = record_path(fields.own.get("transcript_path")?)?;
     let home = locate_home().ok()?;
     Folder::of(&home).ok()?;
@@ -78,8 +80,6 @@ pub(super) fn line(given: &Work<'_>) -> Option<String> {
         return None;
     }
     let said = speaks(&looked, &load(&home, CORRECTIONS))?;
-    let name = declared_agent().ok()??;
-    writer(&name)?;
     if given.is_late() {
         return None;
     }
@@ -91,22 +91,21 @@ fn of_a_subagent(fields: &Fields) -> bool {
     matches!(fields.own.get("agent_id"), Some(Value::String(id)) if !id.is_empty())
 }
 
-/// The ids, empty when a call has none, of the calls of the batch of the input that save.
+/// The ids of the calls of the batch of the input that save. A call with no id, or with an empty one, is not counted: a
+/// result cannot say whether it failed.
 fn saving_calls(own: &serde_json::Map<String, Value>) -> Vec<String> {
     let calls = own.get("tool_calls").and_then(Value::as_array);
     calls
         .into_iter()
         .flatten()
         .filter_map(Value::as_object)
-        .filter(|call| {
-            let name = call.get("tool_name").and_then(Value::as_str);
-            name.is_some_and(|name| saves(name, call.get("tool_input")))
-        })
-        .map(|call| {
-            call.get("tool_use_id")
+        .filter_map(|call| {
+            let id = call
+                .get("tool_use_id")
                 .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_owned()
+                .filter(|id| !id.is_empty())?;
+            let name = call.get("tool_name").and_then(Value::as_str)?;
+            saves(name, call.get("tool_input")).then(|| id.to_owned())
         })
         .collect()
 }

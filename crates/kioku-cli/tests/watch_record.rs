@@ -288,6 +288,9 @@ fn a_line_of_the_watch_ends_the_look_back() -> Res<()> {
             &json!("Little room is left before the context compacts."),
         ),
         hook_line("UserPromptSubmit", &json!(5)),
+        hook_line("UserPromptSubmit", &json!(["a", "b"])),
+        // a line of another kind of attachment, which the first look at its words lets through because it says "user"
+        json!({"type": "attachment", "note": "user", "attachment": {"type": "hook_success", "hookEvent": "UserPromptSubmit", "content": [START]}}),
         json!({"type": "attachment", "attachment": {"type": "hook_success", "hookEvent": "UserPromptSubmit", "content": START}}),
         sidechain(own_line("UserPromptSubmit")),
     ] {
@@ -381,7 +384,6 @@ fn an_order_in_the_batch_of_the_input_covers_the_correction() -> Res<()> {
         json!([{"tool_name": "Read", "tool_input": {}, "tool_use_id": "t8", "tool_response": "x"},
                {"tool_name": "Bash", "tool_input": {"command": "cd /tmp && kioku note a b"}, "tool_use_id": "t9", "tool_response": "ok"}]),
         json!([{"tool_name": "mcp__house__kioku", "tool_input": {"args": ["supersede", "1", "a", "b"]}, "tool_use_id": "t9", "tool_response": "ok"}]),
-        json!([{"tool_name": "Bash", "tool_input": {"command": "kioku save a b"}, "tool_response": "ok"}]),
     ] {
         let mut batch = win.call(BATCH, &path);
         batch.extra = json!({"tool_calls": calls});

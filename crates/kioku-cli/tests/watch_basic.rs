@@ -133,6 +133,19 @@ fn reading_and_the_rest_do_not_save() -> Res<()> {
         ];
         assert!(both_say(&win, &lines)?.is_some(), "{words:?}");
     }
+    // only a tool called `mcp__<server>__kioku` is the plug-in of Kioku
+    for name in [
+        "mcp__house__other",
+        "mcp__house__kioku_x",
+        "kioku",
+        "house__kioku",
+    ] {
+        let call = json!({"type": "assistant", "isSidechain": false, "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "p1", "name": name, "input": {"args": ["save", "a"]}}
+        ]}});
+        let lines = [owner("do not rush ahead"), call, done("p1"), say()];
+        assert!(both_say(&win, &lines)?.is_some(), "{name}");
+    }
     Ok(())
 }
 

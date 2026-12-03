@@ -12,8 +12,8 @@ const SKIPPED: [&str; 13] = [
     "if", "then", "else", "elif", "do", "while", "until", "!", "{", "}", "time", "nohup", "command",
 ];
 
-/// The place of the word that names the command: after the assignments, the declarations (`export`, `local`,
-/// `declare`, `readonly`, `typeset`), the words of blocks and conditions, and the wrappers `time`, `nohup`, `command`,
+/// The place of the word that names the command: after the assignments, the words of blocks and conditions, and the
+/// wrappers `time`, `nohup`, `command`,
 /// `exec`, `env`, `sudo`, `nice` and `uv run`, with the options of those that take them. With any other word in front,
 /// that word is the command. When `record` is set the assignments are given to the scope.
 pub(super) fn command_index(words: &[Word], scope: &mut Scope<'_>, record: bool) -> usize {
@@ -36,7 +36,7 @@ pub(super) fn command_index(words: &[Word], scope: &mut Scope<'_>, record: bool)
         let after = at.saturating_add(1);
         at = match text.as_str() {
             "export" | "local" | "declare" | "readonly" | "typeset" => {
-                skip_options(words, after, &[])
+                return declared(words, skip_options(words, after, &[]), scope, record);
             }
             "exec" => after,
             "env" => skip_options(words, after, &ENV_VALUES),
@@ -49,6 +49,18 @@ pub(super) fn command_index(words: &[Word], scope: &mut Scope<'_>, record: bool)
             _ => return at,
         };
     }
+}
+
+/// The place after a declaration: it names variables, with a value or without, and runs no command, so no word of it
+/// names one. The assignments in it are given to the scope when `record` is set.
+fn declared(words: &[Word], from: usize, scope: &mut Scope<'_>, record: bool) -> usize {
+    for word in words.iter().skip(from) {
+        if let (true, Some((name, value))) = (record, word.assignment()) {
+            let known = scope.expand(&value);
+            scope.assign(&name, known);
+        }
+    }
+    words.len()
 }
 
 /// Skips the options that start at `at`; those in `with_value` take the word after them as their value.

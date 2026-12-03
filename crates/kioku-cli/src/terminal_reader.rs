@@ -42,6 +42,10 @@ use std::path::PathBuf;
 /// The deepest a text may nest: parentheses, `$( )`, backticks and strings of commands (`bash -c`) each add a level.
 pub(crate) const MAX_DEPTH: usize = 100;
 
+/// The longest command that is read, in bytes: 64 KiB. A longer one is not read at all, because what the reader costs
+/// grows with the size of the text many times over.
+pub(crate) const MAX_COMMAND: usize = 65_536;
+
 /// A text that nests more than `MAX_DEPTH` levels, which is not read.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct TooDeep;
@@ -66,12 +70,16 @@ pub(crate) struct Reading {
 }
 
 /// Reads a line of commands that runs in `dir` (`None` when it is not known). `lookup` gives the variables of the
-/// environment. A text that cannot be read, because it nests too deep, gives nothing.
+/// environment. A text that cannot be read, because it nests too deep or is longer than `MAX_COMMAND` bytes, gives
+/// nothing.
 pub(crate) fn read(
     text: &str,
     dir: Option<PathBuf>,
     lookup: &dyn Fn(&str) -> Option<String>,
 ) -> Reading {
+    if text.len() > MAX_COMMAND {
+        return Reading::default();
+    }
     let Ok(commands) = parse(text, 0) else {
         return Reading::default();
     };

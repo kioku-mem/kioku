@@ -58,14 +58,14 @@ pub(crate) fn line(given: &Work<'_>) -> Option<String> {
     if !first_call(fields) {
         return None;
     }
+    let name = declared_agent().ok()??;
+    writer(&name)?;
     let record = record_path(fields.own.get("transcriptPath")?)?;
     let home = locate_home().ok()?;
     Folder::of(&home).ok()?;
     let phrases = load(&home, CORRECTIONS).with(load(&home, DECISIONS));
     let looked = look(&record, &phrases, cutoff(given))?;
     let (count, quotes) = speaks(&looked)?;
-    let name = declared_agent().ok()??;
-    writer(&name)?;
     if given.is_late() {
         return None;
     }

@@ -47,10 +47,13 @@ fn read_file(home: &Path, file: &str) -> Option<String> {
 }
 
 /// The phrases of a text: one for each line that is not blank and does not begin with `#`, with the blanks at the sides
-/// taken away and the ones inside made one. A phrase of more than 80 letters is skipped, and only the first 200 are kept.
+/// taken away and the ones inside made one. A mark of order of UTF-8 at the beginning of the text is taken away, and a
+/// line ends with `\n`, `\r\n` or `\r`. A phrase of more than 80 letters is skipped, and only the first 200 are kept.
 fn parse(text: &str) -> Phrases {
     let list = text
-        .lines()
+        .strip_prefix('\u{feff}')
+        .unwrap_or(text)
+        .split(['\n', '\r'])
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))

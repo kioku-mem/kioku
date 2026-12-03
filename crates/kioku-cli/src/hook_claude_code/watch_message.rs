@@ -2,32 +2,34 @@
 //! text that is left of them once it is cleaned.
 
 use super::figures::{PASTED_CLOSE, PASTED_OPEN, QUEUED_KIND};
-use crate::transcript_forms::{is_person, kind};
+use crate::transcript_forms::{flag, is_person, kind};
 use serde_json::{Map, Value};
 
 /// The text of a line of the record when the line is a message of the owner, cleaned; `None` when it is not one or the
 /// text is blank. A line is a message of the owner when the close of a turn takes it for one (a `user` line), or when it
-/// is a message queued in the middle of a turn that came from a person.
+/// is a message queued in the middle of a turn that came from a person and is not meta.
 pub(super) fn text_of(object: &Map<String, Value>) -> Option<String> {
     match kind(object)? {
-        "user" if is_person(object) => clean(&user_text(object)?),
-        "attachment" => clean(queued_prompt(object)?),
+        "user" if is_person(object) => user_text(object),
+        "attachment" if !flag(object, "isMeta") => clean(queued_prompt(object)?),
         _ => None,
     }
 }
 
-/// The text of a `user` line: the text itself, or the text blocks of a list joined with a blank.
+/// The text of a `user` line: the text itself, or the text blocks of a list, each one cleaned and judged alone and the
+/// ones that are the owner's joined with a blank. A block that is not the owner's is dropped, not the whole message.
 fn user_text(object: &Map<String, Value>) -> Option<String> {
     match object.get("message")?.get("content")? {
-        Value::String(text) => Some(text.clone()),
-        Value::Array(blocks) => Some(
-            blocks
+        Value::String(text) => clean(text),
+        Value::Array(blocks) => {
+            let kept: Vec<String> = blocks
                 .iter()
                 .filter(|block| block.get("type").and_then(Value::as_str) == Some("text"))
                 .filter_map(|block| block.get("text").and_then(Value::as_str))
-                .collect::<Vec<_>>()
-                .join(" "),
-        ),
+                .filter_map(clean)
+                .collect();
+            (!kept.is_empty()).then(|| kept.join(" "))
+        }
         _ => None,
     }
 }

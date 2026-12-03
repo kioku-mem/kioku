@@ -1572,29 +1572,40 @@ owner sends while the agent works does not run `UserPromptSubmit`, which is why 
   reader and the limits of the warning: a `user` line that the moment `stop` takes for a line of the person (the same rule
   and the same code), or an `attachment` line whose attachment has `type` equal to `queued_command` (the way a message sent
   in the middle of a turn is kept), a `prompt` that is a text, `commandMode` absent or equal to `prompt`, and `origin`
-  absent or with `kind` equal to `human` (the notices of tasks have `kind` equal to `task-notification` and do not count).
-  Nothing with `isSidechain` true counts. **The text is cleaned**: when it begins with `<pasted_content` that opening
+  absent or with `kind` equal to `human` (the notices of tasks have `kind` equal to `task-notification` and do not count),
+  and a line that does not say `isMeta` true. Nothing with `isSidechain` true counts. **The text is cleaned**: when it begins with `<pasted_content` that opening
   tag is taken away (up to its `>`) and, when it ends with a tag `</pasted_content...>`, that one too, and what is inside
   counts; any other text that begins with `<` is not the owner talking (a local command, a notice of the system); a blank
-  text does not count. **A message counts only when a line of the agent that is not a subagent's is already behind it in
+  text does not count. **A `user` line with a list of blocks is judged block by block**: each block of type `text` is
+  cleaned alone, a block that is not the owner talking is dropped (not the whole message), and the message is what is left
+  of the blocks of the owner, joined with a blank. **A message counts only when a line of the agent that is not a subagent's is already behind it in
   the record**: the agent has had its chance to save. The `prompt` of the input of `user-prompt-submit` is never judged.
 - **How far back it looks**, up to the first of: a compact (`compact_boundary`); an order that saves (below), from which
   back everything is covered; a line of the watch itself (an attachment `hook_additional_context` of the event
   `UserPromptSubmit` or `PostToolBatch` whose `content`, a text or a list of texts, holds the fixed beginning of the line);
   or 40 messages counted. A line of the record of more than 2 MiB is skipped (it is not parsed and cannot be a message
-  that counts), so that the look stays inside the deadline of the moment on a record with huge lines. The look may use the
+  that counts), so that the look stays inside the deadline of the moment on a record with huge lines. It is not loaded
+  into a value either, and what it holds is taken on the safe side, by its bytes: every result that it names
+  (`"tool_use_id":"<id>"`) is taken as failed, so an order that saves whose result is in it does not count, and a line of
+  the agent in it (`"type":"assistant"`, with no `"isSidechain":true`) is an answer of the agent. The look may use the
   first 60 percent of the deadline of the moment; if it is not over by then the watch says nothing, so that a long record
   never costs the moment its answer (the warning of the window comes first). The same holds for the watch of
   Antigravity.
 - **What saving is.** One of these orders of Kioku: `save`, `supersede`, `open`, `pin`, `note` and `session agree`. It is
   seen as the moment `stop` sees the orders that move the ladder, with the same reader: by the terminal and by the plug-in,
   and an order of a call that ended with an error did not happen. Reading (`show`, `search`, `brief`...), `take`, `jot`,
-  `session pending` and the rest do not save. In `post-tool-batch` the calls of the batch of the input (`tool_calls`) count
+  `session pending` and the rest do not save. **The reader is static**: it does not know whether an order ran, so
+  `kioku save ... || true` counts as saving. What only looks like an order does not count: a shell with the option `n`
+  (`bash -n`, `sh -n`, alone or glued as `-nc`) runs nothing, and `export`, `local`, `declare`, `readonly` and `typeset`
+  name variables and run no command (`export kioku save` is not an order). **A command of more than 64 KiB (65536 bytes)
+  is not read at all**: it is not an order that saves (what the reader costs grows many times faster than the size of
+  the text). In `post-tool-batch` the calls of the batch of the input (`tool_calls`) count
   too, because the record may be late. Each call of the batch has `tool_name`, `tool_input`, `tool_use_id` and
   `tool_response`; `tool_response` is the serialized content that the model receives and has no field that says whether the
   call failed. The watch uses `tool_name`, `tool_input` and `tool_use_id`: a call of the batch that saves covers
-  everything, unless the record already holds its result as failed under the same id. A call with no id, an element that is
-  not an object and a `tool_calls` that is not a list are skipped.
+  everything, unless the record already holds its result as failed under the same id. A call with no id or with an empty
+  one does not count as saving (its result cannot say that it failed), and neither does an element that is not an
+  object; a `tool_calls` that is not a list is skipped.
 - **When it speaks.** With the messages counted from that point: a message is **suspect** when its first 1500 letters hold
   a phrase of the file of phrases (below). It speaks when there is at least one suspect, or when 15 or more messages are
   counted. **It rests**: when the look stopped at a line of the watch itself and fewer than 5 messages have been counted
@@ -1622,7 +1633,10 @@ Nothing was saved in Kioku since your last note (<n> messages of the owner of th
   sides go and the ones inside, in a row, are one. A message is compared in lowercase (the lowercase of Unicode, accents
   untouched) and with its blanks in a row made one, and the phrase has to fall in whole words: what is right before and
   right after the part that matches is not a letter or a digit (or is the edge of the text). There are no regular
-  expressions. Limits: the file may be 64 KiB, a phrase 80 letters (measured once the blanks are taken away and made one)
+  expressions. A mark of order of UTF-8 at the beginning of the file is taken away, and a line ends with `\n`, `\r\n` or
+  `\r` and with no other character. The file and the message are compared as they are written, with no normalization of
+  Unicode: the phrases are written with the accented letters in one piece, and a message with the accent as a separate
+  character does not match. Limits: the file may be 64 KiB, a phrase 80 letters (measured once the blanks are taken away and made one)
   and the list 200 phrases (the 201st and the following are not read; blank lines, comments and phrases that are too long
   are not counted); a longer line is skipped; a file that is larger, does not exist, cannot be read, is not a file or is
   not UTF-8 is a house with no phrases. **With no phrases the watch goes on**: only the rule of 15 messages holds.
@@ -1710,10 +1724,11 @@ failure is silence, it writes nothing, and it shares the deadline of the moment.
 - **Which messages count.** A suspect, or a message of at least eight words (separated by blanks) that is not a loose
   question: a question is a text with `?` in it and fewer than twenty words.
 - **Orders that save** are the six of `claude-code` and `jot`, in a step of type `PLANNER_RESPONSE` whose `tool_calls` hold a
-  call named `run_command` with a text in `args.CommandLine`, seen by the same reader. The record has no result for a call,
-  so a call that failed counts as saving. Calls to any other tool are not commands.
+  call named `run_command` with a text in `args.CommandLine`, seen by the same reader (with its limits: see What saving
+  is). The record has no result for a call, so a call that failed counts as saving. Calls to any other tool are not
+  commands.
 - **How far back it looks**, up to the first of: an order that saves; or forty messages (any message, counted or not). A
-  step of more than 2 MiB is skipped. A step of type `SYSTEM_MESSAGE` whose `content` holds the fixed beginning of the line
+  step of more than 2 MiB is skipped, and an order that saves inside it does not count. A step of type `SYSTEM_MESSAGE` whose `content` holds the fixed beginning of the line
   is a line of the watch itself: from there back, the messages do not count towards the next line.
 - **When it speaks**: the newest message is a suspect, or two messages that count are newer than the last line of the
   watch (or there is no line of the watch in the look). Nothing else makes it speak: there is no rule of fifteen.

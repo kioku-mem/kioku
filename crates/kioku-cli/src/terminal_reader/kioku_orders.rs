@@ -85,20 +85,32 @@ pub(super) fn order_at(words: &[Word], at: usize) -> Option<Order> {
     Some(classify(&next))
 }
 
+/// The letters of a word that is a group of options (`-` and lowercase letters), when it is one.
+fn option_letters(word: &Word) -> Option<String> {
+    let text = word.text()?;
+    let letters = text.strip_prefix('-')?;
+    (!letters.is_empty() && letters.chars().all(|c| c.is_ascii_lowercase()))
+        .then(|| letters.to_owned())
+}
+
 /// The string that `bash -c` or `sh -c` runs, when the word at `at` is one of them. The option is any group of
-/// letters that holds a `c`.
+/// letters that holds a `c`. A shell with the option `n` (alone or in a group, before the string) only checks the
+/// syntax and runs nothing, so it gives no string.
 pub(super) fn shell_string(words: &[Word], at: usize) -> Option<String> {
     let name = base_name(words.get(at)?)?;
     if name != "bash" && name != "sh" {
         return None;
     }
     let rest = words.get(at.saturating_add(1)..)?;
-    let flag = rest.iter().position(|word| {
-        word.text().is_some_and(|text| {
-            text.strip_prefix('-').is_some_and(|letters| {
-                letters.contains('c') && letters.chars().all(|c| c.is_ascii_lowercase())
-            })
-        })
-    })?;
+    let flag = rest
+        .iter()
+        .position(|word| option_letters(word).is_some_and(|letters| letters.contains('c')))?;
+    let checks_only = rest
+        .iter()
+        .take(flag.saturating_add(1))
+        .any(|word| option_letters(word).is_some_and(|letters| letters.contains('n')));
+    if checks_only {
+        return None;
+    }
     rest.get(flag.saturating_add(1))?.text()
 }
