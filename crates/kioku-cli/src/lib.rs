@@ -21,6 +21,7 @@ mod hook;
 mod hook_agy_record;
 mod hook_agy_start;
 mod hook_agy_tool;
+mod hook_agy_watch;
 mod hook_antigravity;
 mod hook_args;
 mod hook_claude_code;

@@ -59,6 +59,15 @@ pub(super) fn saves_at(words: &[Word], at: usize) -> bool {
     name == "kioku" && word(1).is_some_and(|first| saves(&first, word(2).as_deref()))
 }
 
+/// Whether the command whose word is at `at` is `kioku jot`.
+pub(super) fn jots_at(words: &[Word], at: usize) -> bool {
+    let Some(name) = words.get(at).and_then(base_name) else {
+        return false;
+    };
+    let first = words.get(at.saturating_add(1)).and_then(Word::text);
+    name == "kioku" && first.as_deref() == Some("jot")
+}
+
 /// The last part of the path that a word names, when the word can be read.
 pub(super) fn base_name(word: &Word) -> Option<String> {
     let text = word.text()?;

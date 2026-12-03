@@ -2,7 +2,7 @@
 //! is compared with them, and the quote that the line of the watch carries. The program carries no phrase of any language.
 
 use super::figures::{
-    MESSAGE_LETTERS, PHRASE_LETTERS, PHRASES_BYTES, PHRASES_MAX, PHRASES_PATH, QUOTE_BEFORE,
+    MESSAGE_LETTERS, PHRASE_LETTERS, PHRASES_BYTES, PHRASES_DIR, PHRASES_MAX, QUOTE_BEFORE,
     QUOTE_LETTERS,
 };
 use crate::hook_stop_text::quote;
@@ -22,15 +22,15 @@ struct Lowered {
     origin: Vec<usize>,
 }
 
-/// The phrases of the house `home`: the file `watch/corrections` of its folder `.kioku`. A file that does not exist, cannot
-/// be read, is a folder, is longer than the most it may be or is not UTF-8 gives no phrases.
-pub(super) fn load(home: &Path) -> Phrases {
-    read_file(home).map_or_else(Phrases::default, |text| parse(&text))
+/// The phrases of the house `home` that the file `watch/<file>` of its folder `.kioku` holds. A file that does not exist,
+/// cannot be read, is a folder, is longer than the most it may be or is not UTF-8 gives no phrases.
+pub(super) fn load(home: &Path, file: &str) -> Phrases {
+    read_file(home, file).map_or_else(Phrases::default, |text| parse(&text))
 }
 
-fn read_file(home: &Path) -> Option<String> {
+fn read_file(home: &Path, file: &str) -> Option<String> {
     let mut path = home.join(kioku_core::home::MARK_DIR);
-    path.extend(PHRASES_PATH);
+    path.extend([PHRASES_DIR, file]);
     if !std::fs::metadata(&path).ok()?.is_file() {
         return None;
     }
@@ -110,6 +110,12 @@ fn find(letters: &[char], phrase: &[char]) -> Option<usize> {
 }
 
 impl Phrases {
+    /// The phrases of both, each one as it was read.
+    pub(super) fn with(mut self, other: Self) -> Self {
+        self.list.extend(other.list);
+        self
+    }
+
     /// The quote of a message that has a phrase of the house in the first 1500 letters of its text, or `None` when it has
     /// none. The quote is the text where the first phrase that falls stands, from at most 30 letters before it and for at
     /// most 100 letters, as data that a person wrote.

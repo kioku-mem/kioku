@@ -402,6 +402,33 @@ fn walk(dir: &std::path::Path) -> Res<Vec<String>> {
     Ok(found)
 }
 
+// the watch never costs the warning its time: with 15 MiB of old lines behind a fresh usage the warning is found at once,
+// and the watch, which has to read all of them to know that nothing is there, gives up in time and the warning comes.
+#[test]
+fn a_slow_watch_does_not_cost_the_warning() -> Res<()> {
+    let win = house()?;
+    let pad = format!(
+        "{{\"type\":\"system\",\"subtype\":\"info\",\"pad\":\"{}\"}}",
+        "z".repeat(1_900_000)
+    );
+    let mut record = window::Record::default();
+    for _ in 0..8 {
+        record = record.raw(&pad);
+    }
+    let record = record.with(&said(380_000));
+    for moment in [PROMPT, BATCH] {
+        let path = win.record(&record)?;
+        let mut call = win.call(moment, &path);
+        call.env = vec![("KIOKU_HOOK_DEADLINE".to_owned(), "2".to_owned())];
+        let started = Instant::now();
+        let answer = win.answer(&call)?;
+        let took = started.elapsed();
+        assert!(answer.warned(), "{moment}: {took:?}");
+        assert!(took < Duration::from_millis(2_500), "{moment}: {took:?}");
+    }
+    Ok(())
+}
+
 // the deadline of the moment covers the watch: a database that another writer holds makes the answer empty at the
 // deadline, and the next call speaks once the writer lets go.
 #[test]

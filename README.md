@@ -106,7 +106,7 @@ quoted, with control characters escaped.
 | `kioku admin common [<area> (--folder <path>\|--drawer <drawer>) [--remove]]` | Marks an area as common to the drawers under a folder, or to one drawer; with `--remove` takes that mark away; with no arguments lists the marked areas (see Common areas). |
 | `kioku common [--drawer <id>]` | Says which areas are common to a drawer, each with its memories (see Common areas). |
 | `kioku hook <platform> <event>` | What a platform starts by itself at a moment of a session, answered with what the commands of a person say: `kioku hook claude-code session-start`, which puts the opening in the head of the model, `session-start-compact`, which gives back the ladder and the notes of the session after a compact, `session-end`, which files the notes away, `stop`, which at the close of a turn asks once whether the work done moved the ladder, and `user-prompt-submit` and `post-tool-batch`, which warn once for each session that little room is left before the context compacts. It reads the input of the process and only works from the executable (see Hooks). |
-| `kioku hook antigravity session-start`, `pre-invocation`, `pre-tool-use` | What Antigravity starts by itself: at the start of a chat the drawers, what the caller carries and the opening of the drawer of the folder; before a call to the model, after the chat was summarized, the same with the notes of the session; before a terminal command, the session of the chat put into an order of the session and a veto of an order that the shell would change. See Hooks, the platform `antigravity`. |
+| `kioku hook antigravity session-start`, `pre-invocation`, `pre-tool-use` | What Antigravity starts by itself: at the start of a chat the drawers, what the caller carries and the opening of the drawer of the folder; before a call to the model, after the chat was summarized, the same with the notes of the session, and on the first call of a turn one line about what is not saved; before a terminal command, the session of the chat put into an order of the session and a veto of an order that the shell would change. See Hooks, the platform `antigravity`. |
 | `kioku hook opencode session-start` | What the plugin of OpenCode starts once for each session: the opening of the folder of its input, in `additionalContext`. See Hooks, the platform `opencode`. |
 | `kioku admin hookup <platform> --agent <name>` | Shows, without writing any file, what to put in the settings of `claude-code`, `antigravity` or `opencode` so that the platform starts the hooks and the program for assistants as that agent. See Hookup. |
 
@@ -1582,7 +1582,10 @@ owner sends while the agent works does not run `UserPromptSubmit`, which is why 
   back everything is covered; a line of the watch itself (an attachment `hook_additional_context` of the event
   `UserPromptSubmit` or `PostToolBatch` whose `content`, a text or a list of texts, holds the fixed beginning of the line);
   or 40 messages counted. A line of the record of more than 2 MiB is skipped (it is not parsed and cannot be a message
-  that counts), so that the look stays inside the deadline of the moment on a record with huge lines.
+  that counts), so that the look stays inside the deadline of the moment on a record with huge lines. The look may use the
+  first 60 percent of the deadline of the moment; if it is not over by then the watch says nothing, so that a long record
+  never costs the moment its answer (the warning of the window comes first). The same holds for the watch of
+  Antigravity.
 - **What saving is.** One of these orders of Kioku: `save`, `supersede`, `open`, `pin`, `note` and `session agree`. It is
   seen as the moment `stop` sees the orders that move the ladder, with the same reader: by the terminal and by the plug-in,
   and an order of a call that ended with an error did not happen. Reading (`show`, `search`, `brief`...), `take`, `jot`,
@@ -1690,6 +1693,46 @@ it.)` takes its place and the notice names `kioku session show`. The failures ar
 summary, because the text that says them is a mark in the record. A failure of the hook itself answers `{}` and writes one
 fixed line on the errors, `kioku hook: the hook failed inside and answered the safe way`: the person has no other place to
 see it.
+
+##### The watch in `pre-invocation`
+
+On the first call of each turn (`invocationNum` is 0, is null or is not in the input; any other number is silence) the
+hook also keeps the watch over what is not saved that `claude-code` keeps (see The watch over what is not saved), with the
+rules of the first version of Kioku for this platform. It uses the same code for who is watched (a registered agent that
+is not a worker), for the file of phrases and its limits, for the comparison, for the quote and for the failures: every
+failure is silence, it writes nothing, and it shares the deadline of the moment. What changes:
+
+- **The messages of the owner** are the steps of type `USER_INPUT` whose `content` is a text; what the owner wrote is what
+  is inside `<USER_REQUEST>` and `</USER_REQUEST>`, or all of the content when the tags are not there; a blank text is
+  not a message. The message that has just arrived counts: it has no answer of the model behind it yet.
+- **Two files of phrases**, `<house>/.kioku/watch/corrections` and `<house>/.kioku/watch/decisions`, with the same form
+  and the same limits. A message is a suspect when it holds a phrase of either. The program carries no phrase.
+- **Which messages count.** A suspect, or a message of at least eight words (separated by blanks) that is not a loose
+  question: a question is a text with `?` in it and fewer than twenty words.
+- **Orders that save** are the six of `claude-code` and `jot`, in a step of type `PLANNER_RESPONSE` whose `tool_calls` hold a
+  call named `run_command` with a text in `args.CommandLine`, seen by the same reader. The record has no result for a call,
+  so a call that failed counts as saving. Calls to any other tool are not commands.
+- **How far back it looks**, up to the first of: an order that saves; or forty messages (any message, counted or not). A
+  step of more than 2 MiB is skipped. A step of type `SYSTEM_MESSAGE` whose `content` holds the fixed beginning of the line
+  is a line of the watch itself: from there back, the messages do not count towards the next line.
+- **When it speaks**: the newest message is a suspect, or two messages that count are newer than the last line of the
+  watch (or there is no line of the watch in the look). Nothing else makes it speak: there is no rule of fifteen.
+- **The answer.** The line is joined to what the moment already answers: after a summary, the opening; the text of the
+  injected step is the opening, a blank line and the line, and the notice stays as it was. With nothing else to say the
+  answer is one injected step with the line alone. A failure of the moment is not changed.
+- **The text** has the shape of the one of `claude-code` and a fixed beginning of its own, which is how the record finds
+  its own line. The quotes are of suspects only (up to two, the older first), and the count is of the messages that count.
+
+```
+Nothing was saved in Kioku since the last note of this chat (<n> messages of the owner of the house since then). These may hold a correction or a decision: "<quote>"; "<quote>". A rule, a decision or something left to do that is not saved is lost when this session ends, and the owner of the house has to say it again. What holds one is saved in this turn with `kioku save`, in the owner's words and without comment, or with `kioku session agree` when it is how you work together now; what is only talk needs nothing.
+```
+
+```
+Nothing was saved in Kioku since the last note of this chat (<n> messages of the owner of the house since then). A rule, a decision or something left to do that is not saved is lost when this session ends, and the owner of the house has to say it again. What holds one is saved in this turn with `kioku save`, in the owner's words and without comment, or with `kioku session agree` when it is how you work together now; what is only talk needs nothing.
+```
+
+What is not measured here: a record of Antigravity in a real chat, the number of the call as the platform really counts
+it, and the words that a house puts in its two files.
 
 #### `pre-tool-use`
 

@@ -75,8 +75,23 @@ pub(super) const PHRASES_BYTES: u64 = 65_536;
 pub(super) const PHRASE_LETTERS: usize = 80;
 /// The most phrases that are read.
 pub(super) const PHRASES_MAX: usize = 200;
-/// Where the file of phrases lives, inside the folder `.kioku` of the house.
-pub(super) const PHRASES_PATH: [&str; 2] = ["watch", "corrections"];
+/// The folder of the files of phrases, inside the folder `.kioku` of the house.
+pub(super) const PHRASES_DIR: &str = "watch";
+/// The file with the phrases that sound like a correction.
+pub(super) const CORRECTIONS: &str = "corrections";
+/// The file with the phrases that sound like a decision, which only the watch of Antigravity reads.
+pub(super) const DECISIONS: &str = "decisions";
+/// The messages that count, newer than the last line of the watch of Antigravity, that make it speak again.
+pub(super) const AGY_EVERY: usize = 2;
+/// A message of fewer words than this does not count, unless it holds a phrase.
+pub(super) const AGY_WORDS: usize = 8;
+/// A message with a question mark and fewer words than this does not count either, unless it holds a phrase.
+pub(super) const AGY_QUESTION: usize = 20;
+/// The kinds of step of the record of Antigravity that the watch reads: a message of the owner, the calls of the model
+/// and what a hook injected.
+pub(super) const AGY_INPUT: &str = "USER_INPUT";
+pub(super) const AGY_PLAN: &str = "PLANNER_RESPONSE";
+pub(super) const AGY_SYSTEM: &str = "SYSTEM_MESSAGE";
 /// The events of the platform whose lines in the record are lines of the watch.
 pub(super) const WATCH_EVENTS: [&str; 2] = ["UserPromptSubmit", "PostToolBatch"];
 /// The kind of attachment that a message queued in the middle of a turn is.

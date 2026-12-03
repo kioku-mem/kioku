@@ -11,6 +11,7 @@ use crate::transcript_lines::LinesFromEnd;
 use serde_json::{Map, Value};
 use std::collections::HashSet;
 use std::path::Path;
+use std::time::Instant;
 
 /// What the look back found.
 #[derive(Debug, Default)]
@@ -50,10 +51,13 @@ pub(super) fn saves(name: &str, input: Option<&Value>) -> bool {
 }
 
 /// Reads the record at `path` from its end. `batch` holds the ids (empty when a call has none) of the calls that save in
-/// the batch of the input. `None` when the record cannot be opened.
-pub(super) fn look(path: &Path, batch: &[String]) -> Option<Looked> {
+/// the batch of the input. `None` when the record cannot be opened or when `until` comes before the look is over.
+pub(super) fn look(path: &Path, batch: &[String], until: Instant) -> Option<Looked> {
     let mut scan = Scan::default();
     for bytes in LinesFromEnd::open(path)? {
+        if Instant::now() >= until {
+            return None;
+        }
         if bytes.len() > WATCH_LINE
             || !NEEDLES
                 .iter()

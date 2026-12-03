@@ -237,6 +237,26 @@ fn a_file_that_cannot_be_used_is_a_house_with_no_phrases() -> Res<()> {
     Ok(())
 }
 
+// a pipe with nobody on the other side in the place of the file is not opened (opening it would wait for ever): the watch
+// goes on with no phrases and speaks by the rule of fifteen messages, well before the deadline.
+#[test]
+fn a_pipe_in_place_of_the_file_is_not_opened() -> Res<()> {
+    let win = Window::new()?;
+    let folder = win.sandbox.house().join(".kioku").join("watch");
+    std::fs::create_dir_all(&folder)?;
+    let pipe = folder.join("corrections");
+    assert!(
+        std::process::Command::new("mkfifo")
+            .arg(&pipe)
+            .status()?
+            .success()
+    );
+    let started = std::time::Instant::now();
+    assert!(both_say(&win, &pairs(15, "chat"))?.is_some());
+    assert!(started.elapsed() < std::time::Duration::from_secs(4));
+    Ok(())
+}
+
 fn quoted(text: &str) -> Vec<String> {
     let key = "correction: ";
     let from = text.find(key).map_or(0, |at| at.saturating_add(key.len()));

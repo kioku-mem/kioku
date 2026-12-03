@@ -48,8 +48,9 @@ const SESSION_START: Moment = Moment {
 };
 
 /// Before every call to the model: after the chat was summarized, the start of the chat comes back once, with the notes
-/// of the session. The event is `PreInvocation`; the hook takes 6 seconds and the platform waits for it 10. It reads the
-/// field that says where the record of the chat is.
+/// of the session; and on the first call of a turn the watch may add one line about what is not saved. The event is
+/// `PreInvocation`; the hook takes 6 seconds and the platform waits for it 10. It reads the field that says where the
+/// record of the chat is and the one with the number of the call inside the turn.
 const PRE_INVOCATION: Moment = Moment {
     name: "pre-invocation",
     event: "PreInvocation",
@@ -59,7 +60,7 @@ const PRE_INVOCATION: Moment = Moment {
     hook_timeout: 10,
     answer: invocation_answer,
     own: Some(Own {
-        fields: &["transcriptPath"],
+        fields: &["transcriptPath", "invocationNum"],
         work: invocation_work,
     }),
 };

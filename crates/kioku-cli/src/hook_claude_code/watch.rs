@@ -3,7 +3,7 @@
 //! one that runs after a batch of tools carries one line, for the model alone. It does not stop anything, it opens no turn
 //! and it says nothing to the person. It writes nothing, and every failure of it is silence.
 
-use super::figures::{WATCH_EVERY, WATCH_QUOTES, WATCH_REST};
+use super::figures::{CORRECTIONS, WATCH_EVERY, WATCH_QUOTES, WATCH_REST};
 use super::watch_phrases::{Phrases, load};
 use super::watch_record::{Looked, look, saves};
 use crate::hook_input::Fields;
@@ -12,28 +12,32 @@ use crate::hook_stop::{record_path, writer};
 use crate::nucleus_disk::Folder;
 use crate::session::{declared_agent, locate_home};
 use serde_json::Value;
+use std::time::{Duration, Instant};
 
 /// How every line of the watch begins: the look back in the record finds a line of the watch by it.
 pub(super) const START: &str = "Nothing was saved in Kioku since your last note";
 /// What the line says after the count and the quotes.
 const TAIL: &str = " A rule, a decision or something left to do that is not saved is lost when this session ends, and the owner of the house has to say it again. What holds one is saved in this turn with `kioku save`, in the owner's words and without comment, or with `kioku session agree` when it is how you work together now; what is only talk needs nothing.";
-/// The sentence that goes before the quotes.
+/// The sentence that goes before the quotes in Claude Code, where only corrections are looked for.
 const QUOTES_HEAD: &str = " These may hold a correction: ";
 
-/// The line of the watch for `count` messages and these quotes (already between quotes and escaped, the older first).
-fn compose(count: &str, quotes: &str) -> String {
+/// The line of the watch that begins with `start`, for `count` messages and these quotes (already between quotes and
+/// escaped, the older first), with `head` before them.
+fn compose(start: &str, head: &str, count: &str, quotes: &str) -> String {
     let said = if quotes.is_empty() {
         String::new()
     } else {
-        format!("{QUOTES_HEAD}{quotes}.")
+        format!("{head}{quotes}.")
     };
-    format!("{START} ({count} of the owner of the house since then).{said}{TAIL}")
+    format!("{start} ({count} of the owner of the house since then).{said}{TAIL}")
 }
 
-/// The line of the watch as the README shows it: with the count and the quotes as places to fill.
+/// The line of a watch as the README shows it: with the count and the quotes as places to fill.
 #[cfg(test)]
-fn template(with_quotes: bool) -> String {
+pub(super) fn template(start: &str, head: &str, with_quotes: bool) -> String {
     compose(
+        start,
+        head,
         "<n> messages",
         if with_quotes {
             "\"<quote>\"; \"<quote>\""
@@ -44,8 +48,20 @@ fn template(with_quotes: bool) -> String {
 }
 
 fn text(count: usize, quotes: &[String]) -> String {
+    text_with(START, QUOTES_HEAD, count, quotes)
+}
+
+/// The line of a watch that begins with `start` and has `head` before its quotes, for `count` messages and these quotes.
+pub(super) fn text_with(start: &str, head: &str, count: usize, quotes: &[String]) -> String {
     let noun = if count == 1 { "message" } else { "messages" };
-    compose(&format!("{count} {noun}"), &quotes.join("; "))
+    compose(start, head, &format!("{count} {noun}"), &quotes.join("; "))
+}
+
+/// When the look back in the record must stop: the first sixty percent of the deadline of the moment are the most it may
+/// take, so that a long record never costs the moment its answer (the warning of the window comes first).
+pub(super) fn cutoff(given: &Work<'_>) -> Instant {
+    let rest = Duration::from_millis(given.seconds.saturating_mul(400));
+    given.ends.checked_sub(rest).unwrap_or(given.ends)
 }
 
 /// The line of the watch for the moment that is working, or `None` when the watch has nothing to say or cannot work.
@@ -57,11 +73,11 @@ pub(super) fn line(given: &Work<'_>) -> Option<String> {
     let record = record_path(fields.own.get("transcript_path")?)?;
     let home = locate_home().ok()?;
     Folder::of(&home).ok()?;
-    let looked = look(&record, &saving_calls(&fields.own))?;
+    let looked = look(&record, &saving_calls(&fields.own), cutoff(given))?;
     if looked.covered {
         return None;
     }
-    let said = speaks(&looked, &load(&home))?;
+    let said = speaks(&looked, &load(&home, CORRECTIONS))?;
     let name = declared_agent().ok()??;
     writer(&name)?;
     if given.is_late() {
@@ -124,7 +140,10 @@ mod tests {
     // is the fixed one.
     #[test]
     fn the_line_says_facts() {
-        for text in [template(true), template(false)] {
+        for text in [
+            template(START, QUOTES_HEAD, true),
+            template(START, QUOTES_HEAD, false),
+        ] {
             assert!(text.starts_with(START));
             let lower = text.to_lowercase();
             for word in ["mandatory", "required", "obligatory", "must"] {
@@ -155,8 +174,8 @@ mod tests {
     #[test]
     fn the_readme_carries_the_two_forms_of_the_line() {
         let readme = include_str!("../../../../README.md");
-        assert!(readme.contains(&template(true)));
-        assert!(readme.contains(&template(false)));
+        assert!(readme.contains(&template(START, QUOTES_HEAD, true)));
+        assert!(readme.contains(&template(START, QUOTES_HEAD, false)));
     }
 
     // a count of one is a message, more are messages, and the quotes are joined with a semicolon.

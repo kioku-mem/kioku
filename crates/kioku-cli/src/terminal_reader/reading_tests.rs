@@ -535,4 +535,33 @@ mod tests {
             assert!(!go(text).saves, "{text}");
         }
     }
+
+    // `jot` is seen in the same places as the orders that save, and it is not one of them; nothing else is a jot.
+    #[test]
+    fn jot_is_read_and_does_not_save() {
+        for text in [
+            "kioku jot a",
+            "/usr/local/bin/kioku jot a",
+            "cd /a && kioku jot a",
+            "echo $(kioku jot a)",
+            "bash -c \"kioku jot a\"",
+            "uv run kioku jot a",
+            "echo a | kioku jot a",
+        ] {
+            let reading = go(text);
+            assert!(reading.jots == 1 && !reading.saves, "{text}");
+        }
+        for text in [
+            "kioku save x",
+            "kioku show 1",
+            "echo kioku jot a",
+            "ssh host kioku jot a",
+            "kioku",
+            "jot a",
+            "ls jot",
+            "git jot a",
+        ] {
+            assert_eq!(go(text).jots, 0, "{text}");
+        }
+    }
 }
