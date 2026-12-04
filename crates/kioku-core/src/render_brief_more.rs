@@ -5,7 +5,7 @@ use crate::brief_extra::{Areas, Pick, Picks, Quiet, Tail};
 use crate::idle::DEFAULT_DAYS;
 use crate::render::escape_line;
 use crate::render_brief::place_options;
-use crate::render_fit::{Piece, fit};
+use crate::render_fit::{NOTE_UNITS, Piece, fit};
 use crate::search::Scope;
 
 /// The head of a line: two spaces, the drawer in brackets when the whole house is shown, and the id.
@@ -77,9 +77,9 @@ pub(crate) fn oks(
         };
         out.push(fit(&[
             Piece::fixed(head(pick, every)),
-            Piece::free(&pick.title, 1),
+            Piece::free(&pick.title, 2),
             Piece::fixed(format!(" | closed by {who} | ok: ")),
-            Piece::free(&pick.text, 2),
+            Piece::free(&pick.text, 1).keeping(NOTE_UNITS),
         ]));
     }
     rest(out, picks.more, "kioku list --closed", scope);

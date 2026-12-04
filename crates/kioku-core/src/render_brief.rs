@@ -5,7 +5,7 @@ use crate::brief::{Brief, BriefRow, Commit, DrawerCard, Place, Rows};
 use crate::health::Fault;
 use crate::render::{escape_line, shell_word};
 use crate::render_brief_more as more;
-use crate::render_fit::{Piece, fit};
+use crate::render_fit::{NOTE_UNITS, Piece, fit};
 use crate::search::Scope;
 use std::fmt::Write as _;
 
@@ -104,9 +104,9 @@ fn active_row(row: &BriefRow, every: bool, caller: &str) -> String {
 fn parked_row(row: &BriefRow, every: bool) -> String {
     fit(&[
         Piece::fixed(head(row, every)),
-        Piece::free(&row.title, 1),
+        Piece::free(&row.title, 2),
         Piece::fixed(" | left: "),
-        Piece::free(row.left.as_deref().unwrap_or_default(), 2),
+        Piece::free(row.left.as_deref().unwrap_or_default(), 1).keeping(NOTE_UNITS),
     ])
 }
 

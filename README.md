@@ -1166,7 +1166,12 @@ without writing or waiting for the turn.
 - `decisions that changed:` has up to 3 alive tasks pinned to a memory that was replaced (`decision #<n> now #<m>`),
   is current but copied by another agent (`decision #<n> copied by <agent>`) or is archived (`decision #<n> in the
   archive`), and `and <n> more | kioku list --stale-decision`.
-- A row that does not fit is cut in the title first, and then in the note, with dots; what a person wrote is escaped.
+- A line has at most 160 units (UTF-16). A row that carries a title and a note and does not fit is cut in the note
+  first, with dots, and the note keeps at least 48 units, its dots included; a note shorter than that comes out whole.
+  If it still does not fit, the title is cut to what is left, with dots, and it is never only dots while 8 letters of it
+  fit in the row. The rows that carry a note are the ones of `parked, with where it was left:` (the note after `left:`)
+  and the ones of `ok from the owner, last 24 hours:` (the phrase after `ok:`); every other row has no note and is cut in
+  its title, as it always was. What a person wrote is escaped.
 - The last line, the foot, names the commands to go on with: `kioku search <words> | kioku list --saved | kioku show
   <number> | the rules live in the papers`.
 

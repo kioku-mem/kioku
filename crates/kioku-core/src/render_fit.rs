@@ -6,11 +6,17 @@ use crate::render::escape_line;
 
 const DOTS: &str = "...";
 
+/// The units a note of a row keeps at the least when the row is too long: the note gives way first, down to these
+/// units with its dots, and the title gives way after that.
+pub(crate) const NOTE_UNITS: usize = 48;
+
 /// A piece of a line.
 pub(crate) struct Piece {
     text: String,
     rank: Option<u8>,
     raw: bool,
+    /// The least units the piece keeps when it is cut, its dots included; `0` for no least.
+    least: usize,
 }
 
 impl Piece {
@@ -20,6 +26,7 @@ impl Piece {
             text: text.into(),
             rank: None,
             raw: false,
+            least: 0,
         }
     }
 
@@ -29,6 +36,7 @@ impl Piece {
             text: text.to_owned(),
             rank: Some(rank),
             raw: true,
+            least: 0,
         }
     }
 
@@ -38,7 +46,15 @@ impl Piece {
             text: text.into(),
             rank: Some(rank),
             raw: false,
+            least: 0,
         }
+    }
+
+    /// The piece keeps at least `units` units when it is cut, its dots included: a text that is shorter than that is
+    /// never cut, and a longer one is cut to those units at the least, even when the line then does not fit.
+    pub(crate) fn keeping(mut self, units: usize) -> Self {
+        self.least = units;
+        self
     }
 
     fn whole(&self) -> String {
@@ -49,7 +65,7 @@ impl Piece {
         }
     }
 
-    /// The text cut to take `keep` units besides the dots.
+    /// The text cut to take `keep` units besides the dots, or the units that the piece has to keep, if they are more.
     fn cut(&self, keep: usize) -> String {
         let mut used = 0_usize;
         let mut out = String::new();
@@ -62,7 +78,8 @@ impl Piece {
                 said.to_owned()
             };
             let next = used.saturating_add(units(&shown));
-            if next > keep {
+            let enough = used.saturating_add(units(DOTS)) >= self.least;
+            if next > keep && enough {
                 break;
             }
             used = next;
@@ -94,8 +111,8 @@ fn head(text: &str, keep: usize) -> String {
 }
 
 /// Puts the pieces together in one line of at most `LINE_UNITS` units. What does not fit is taken from the pieces
-/// that may be cut, the lowest rank first, each one down to its dots; when that is not enough the end of the line
-/// is cut.
+/// that may be cut, the lowest rank first, each one down to its dots, or down to the units it has to keep when it
+/// keeps some; when that is not enough the end of the line is cut.
 pub(crate) fn fit(pieces: &[Piece]) -> String {
     let mut shown: Vec<String> = pieces.iter().map(Piece::whole).collect();
     let mut order: Vec<(u8, usize)> = pieces
@@ -174,6 +191,43 @@ mod tests {
         assert!(units(&bell_line) <= LINE_UNITS);
         let body = bell_line.trim_start_matches("> ").trim_end_matches("...");
         assert!(body.split("\\u{1b}").all(str::is_empty), "{bell_line}");
+    }
+
+    #[test]
+    fn a_piece_that_keeps_units_is_cut_to_them_and_the_other_gives_way_after() {
+        let long = "x".repeat(300);
+        let line = fit(&[
+            Piece::fixed("id | "),
+            Piece::free(&long, 2),
+            Piece::fixed(" | left: "),
+            Piece::free(&long, 1).keeping(NOTE_UNITS),
+        ]);
+        assert_eq!(units(&line), LINE_UNITS);
+        assert!(
+            line.ends_with(&format!(" | left: {}...", "x".repeat(45))),
+            "{line}"
+        );
+        let whole = fit(&[
+            Piece::fixed("id | "),
+            Piece::free(&long, 2),
+            Piece::fixed(" | left: "),
+            Piece::free(&"y".repeat(48), 1).keeping(NOTE_UNITS),
+        ]);
+        assert!(
+            whole.ends_with(&format!(" | left: {}", "y".repeat(48))),
+            "{whole}"
+        );
+        let wide = fit(&[
+            Piece::fixed("id | "),
+            Piece::free(&long, 2),
+            Piece::fixed(" | left: "),
+            Piece::free(&"\u{1f600}".repeat(100), 1).keeping(NOTE_UNITS),
+        ]);
+        let note = wide.rsplit(" | left: ").next().unwrap_or_default();
+        assert!(
+            units(note) >= NOTE_UNITS && units(note) <= NOTE_UNITS + 1,
+            "{wide}"
+        );
     }
 
     #[test]
