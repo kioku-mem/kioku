@@ -90,6 +90,7 @@ quoted, with control characters escaped.
 | `kioku list --for-owner\|--no-live-children\|--stale-decision [--drawer <id>\|--all] [--limit <n>]` | Lists what the brief counts in one of its sections: the alive tasks that wait for the owner, the alive tasks whose parts are all closed, or the alive tasks that come from a memory that was replaced, copied by another agent or archived. Each goes alone. |
 | `kioku list --ideas [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>]` | Lists the ideas, and only the ideas, with the same filters. |
 | `kioku list --today [--drawer <id>\|--all] [--limit <n>]` | Lists the tasks touched today, with their state and the closed ones last. |
+| `kioku list --saved [--since <YYYY-MM-DD>] [--drawer <id>\|--all] [--limit <n>]` | Lists memories, not tasks: the current ones, the newest first by the day they were saved. |
 | `kioku list --areas [--closed] [--drawer <id>\|--all]` | Lists the alive areas of a drawer, or the closed ones, each with its short name, its memories and the tasks under it that are held, ready or waiting. |
 | `kioku idle [--days <n>] [--no-mark] [--drawer <id>\|--all] [--limit <n>]` | Lists the live tasks that did not move for more than `n` days (14 by default) and asks once about each one that it shows. |
 | `kioku duplicates [--tasks] [--by words] [--drawer <id>\|--all] [--limit <n>]` | Lists the pairs of current memories of a drawer that say the same, or with `--tasks` the pairs of live tasks whose titles are alike, and says how to put them right. It only reads. |
@@ -914,6 +915,30 @@ the ideas are left out. It goes alone or with `--drawer`, `--all` and `--limit`;
 Today is the day of the clock in UTC, whatever the time zone of the process. When nothing was touched it says
 `none touched today`.
 
+`kioku list --saved` lists memories, not tasks, and answers "where did we leave off": the current memories of a place,
+the newest first by the day they were saved and, on the same day, the greater number first. A replaced or archived
+memory is not listed. The place is the one of `kioku search`: the drawer of the folder where it runs, the one named
+with `--drawer`, or every drawer but `personal` and `system` with `--all`; `personal` comes out only with
+`--drawer personal` and for who may read it; outside a drawer and with no option it exits with 1 and names `--drawer`
+and `--all`. A memory that the caller may not see, because the caller is tied to other drawers, is neither listed nor
+counted. `--since <YYYY-MM-DD>` keeps the memories saved on that day or later; the day is the one of the clock in UTC,
+as in `--today`. A day that is not written as four digits, two and two, or is not a day of the calendar, exits with 2
+and gives an example; a day that has not come yet answers `none`.
+
+- The first line says what is listed and where, `drawer <id>: current memories, newest first` (or `every drawer except
+  personal and system: ...`), and with `--since` the day, `current memories saved since <day>, newest first`.
+- Each memory is one line in the form of the line of a memory in `kioku search` (`#<number> | <type> | <whose> | <day> |
+  drawer <id> | task <id> | <title>`, the task only when the memory lives in one) and nothing of its body. The title is
+  escaped as in `kioku search`. When there is none the second line is `none; look in every drawer with --all` (`none`
+  with `--all`).
+- Thirty memories come by default, as in the other lists, and `--limit` changes it as it does there. When there are
+  more, the last line says how many and gives the order that shows them, with the options it was asked with:
+  `<n> more; show more with: kioku list --saved --drawer <id> [--since <day>] --limit <total>` (`--all` in place of
+  `--drawer <id>` when every drawer was listed).
+- It goes alone or with `--since`, `--drawer`, `--all` and `--limit`; any other filter of `kioku list` exits with 2 and
+  says so, and `--since` without `--saved` exits with 2. It writes nothing, and a worker may run it. The foot of
+  `kioku brief` names it.
+
 ### Pinning a memory to its paper
 
 - `kioku pin <number> <paper>` says in which paper the rule that a memory holds lives. The paper is one argument of
@@ -1142,6 +1167,8 @@ without writing or waiting for the turn.
   is current but copied by another agent (`decision #<n> copied by <agent>`) or is archived (`decision #<n> in the
   archive`), and `and <n> more | kioku list --stale-decision`.
 - A row that does not fit is cut in the title first, and then in the note, with dots; what a person wrote is escaped.
+- The last line, the foot, names the commands to go on with: `kioku search <words> | kioku list --saved | kioku show
+  <number> | the rules live in the papers`.
 
 ### Health
 

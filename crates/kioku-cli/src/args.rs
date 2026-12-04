@@ -153,6 +153,8 @@ pub enum Command {
     },
     /// List the drawers with their alive work.
     ListDrawers,
+    /// List the current memories of a place, the newest first.
+    ListSaved(crate::list_saved::Saved),
     /// Write or show the description of a drawer.
     Describe {
         drawer: Option<String>,
@@ -283,6 +285,7 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("edit") => task_edit_args::edit(&parsed),
         Some("describe") => describe_command(&parsed),
         Some("list") if parsed.flag("drawers") => task_list_args::drawers(&parsed),
+        Some("list") if crate::list_saved::asked(&parsed) => crate::list_saved::parse(&parsed),
         Some("list") => task_list_args::list(&parsed),
         Some("stuck") => task_stuck_args::stuck(&parsed),
         Some("move") => task_move_args::mv(&parsed),

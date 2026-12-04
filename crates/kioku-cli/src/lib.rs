@@ -41,6 +41,7 @@ mod idle;
 mod jot;
 mod ladder_cmd;
 mod list_drawers;
+mod list_saved;
 mod memory_args;
 mod notes;
 mod nucleus;
@@ -162,6 +163,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Brief { drawer, all } => brief::run(drawer.as_deref(), all, out),
         Command::Task(task) => task_cmds::run(&task, out),
         Command::ListDrawers => list_drawers::run(out),
+        Command::ListSaved(saved) => list_saved::run(&saved, out),
         Command::Describe { drawer, text } => describe::run(drawer.as_deref(), text, input, out),
         Command::Session(session) => nucleus_cmds::run(&session, out),
         Command::Search {
