@@ -559,3 +559,84 @@ fn with_the_trigram_splitter_a_group_is_looked_for_word_by_word_as_before() -> R
     assert_eq!(c.search(&["3-dec"])?, c.of(&["dash", "space", "slash"]));
     Ok(())
 }
+
+// with the splitter of three letters a group of words of three letters or more is still looked for word by word: a group
+// is not a phrase there, so `printer-red` finds both orders.
+#[test]
+fn with_the_trigram_splitter_the_words_of_a_group_come_in_any_order() -> Res<()> {
+    let c = corpus()?;
+    assert!(c.search(&["printer-red"])?.is_empty());
+    owner(
+        &c.world.sandbox,
+        &["admin", "search", "tokenizer", "trigram"],
+    )?;
+    let found = c.search(&["printer-red"])?;
+    assert!(found.contains(&c.of(&["printer"])[0]), "{found:?}");
+    assert!(found.contains(&c.of(&["printers"])[0]), "{found:?}");
+    Ok(())
+}
+
+// the limit of 32 words counts the words of every group, and a group that does not fit is cut to the words that do,
+// and the answer says that some were left out.
+#[test]
+fn the_limit_of_words_counts_the_words_of_every_group() -> Res<()> {
+    let c = corpus()?;
+    let mut fillers: Vec<String> = (1..=31).map(|n| format!("zq{n}")).collect();
+    fillers.push("noon-room-zzzz".to_owned());
+    let mut args = vec!["search", "--limit", "50", "--"];
+    args.extend(fillers.iter().map(String::as_str));
+    let out = c.ask(&args)?;
+    assert!(out.stdout.contains("left out"), "{out:?}");
+    assert!(
+        first_line(&out).ends_with("or \"noon\" in drawer motos; use --all to search every drawer"),
+        "{out:?}"
+    );
+    let mut found = numbers(&out);
+    found.sort_unstable();
+    assert_eq!(
+        found,
+        c.of(&["dash", "space", "slash", "reversed", "only3", "onlydec"])
+    );
+    let pairs: Vec<String> = (1..=20).map(|n| format!("a{n:02}-b{n:02}")).collect();
+    let mut args = vec!["search", "--"];
+    args.extend(pairs.iter().map(String::as_str));
+    let many = c.ask(&args)?;
+    assert!(many.stdout.contains("\"a16-b16\""), "{many:?}");
+    assert!(!many.stdout.contains("\"a17-b17\""), "{many:?}");
+    assert!(many.stdout.contains("left out"), "{many:?}");
+    Ok(())
+}
+
+// what lies between the words of a group is shown as typed, except what could act on a terminal, which is a hyphen;
+// the signs around a group are not part of it; a word is cut at 100 letters; a mark that stands alone is a sign.
+#[test]
+fn the_group_is_shown_clean_and_a_word_is_cut_at_a_hundred_letters() -> Res<()> {
+    let c = corpus()?;
+    let controlled = c.ask(&["search", "--", "3\u{1b}dec"])?;
+    assert_eq!(
+        first_line(&controlled),
+        "search for \"3-dec\" in drawer motos; use --all to search every drawer"
+    );
+    let wrapped = c.ask(&["search", "--", "(3-dec)"])?;
+    assert_eq!(
+        first_line(&wrapped),
+        "search for \"3-dec\" in drawer motos; use --all to search every drawer"
+    );
+    let long = "x".repeat(101);
+    let cut = c.ask(&["search", "--", &long])?;
+    assert!(
+        cut.stdout.contains(&format!("\"{}\"", "x".repeat(100))),
+        "{cut:?}"
+    );
+    assert!(cut.stdout.contains("left out"), "{cut:?}");
+    assert_eq!(
+        c.search(&["3-\u{301}-dec"])?,
+        c.of(&["dash", "space", "slash"])
+    );
+    let alone = c.ask(&["search", "--", "dec", "\u{301}"])?;
+    assert_eq!(
+        first_line(&alone),
+        "search for \"dec\" in drawer motos; use --all to search every drawer"
+    );
+    Ok(())
+}
