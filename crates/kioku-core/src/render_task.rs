@@ -14,6 +14,7 @@ use crate::task_history::TaskHistory;
 use crate::task_line::TaskLine;
 use crate::task_open::Opened;
 use crate::task_show::TaskView;
+use crate::task_took::PARKED_BY_A_TAKE;
 use std::fmt::Write as _;
 
 /// The most letters of a line of a list.
@@ -98,7 +99,9 @@ fn newest(line: &TaskLine) -> Option<String> {
         let reason = line.close_reason.as_deref()?;
         return Some(format!("reason: {}", escape_line(reason)));
     }
-    let (author, text) = line.note.as_ref()?;
+    let Some((author, text)) = line.note.as_ref() else {
+        return line.by_take.then(|| PARKED_BY_A_TAKE.to_owned());
+    };
     let whose = if line.holder.as_deref() == Some(author.as_str()) {
         "note".to_owned()
     } else {

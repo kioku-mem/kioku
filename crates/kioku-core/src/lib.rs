@@ -166,6 +166,7 @@ mod task_rod;
 pub mod task_session;
 mod task_show;
 mod task_stuck;
+mod task_took;
 pub mod task_words;
 pub mod tokenizer;
 

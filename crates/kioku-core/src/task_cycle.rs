@@ -6,6 +6,7 @@ use crate::render::{escape_line, shell_word};
 use crate::task::{self, MAX_NOTE_BYTES, Step};
 use crate::task_contents::{self, TakeContents};
 use crate::task_session::{self, SessionTake};
+use crate::task_took::{is_took, took_form, took_note};
 use rusqlite::{Connection, OptionalExtension};
 
 /// What taking a task did.
@@ -23,14 +24,52 @@ pub struct Taken {
     pub parking_note: Option<(String, String)>,
     /// The note somebody left after the one that parked it, as `(author, text)`.
     pub later_note: Option<(String, String)>,
+    /// Whether another take parked it and nobody wrote a note on it: there is no note that says where it was left.
+    pub by_take: bool,
     /// The tasks of the caller in the same drawer that were parked to make room.
     pub parked: Vec<String>,
     /// What the task holds that is worth knowing when starting.
     pub contents: TakeContents,
 }
 
-/// The note that parked the task and, when somebody left another note after it, that one.
-type Notes = (Option<(String, String)>, Option<(String, String)>);
+/// What a task that is taken again says about where it was left: the note that parked it and, when somebody left
+/// another note after it, that one. A note that a take wrote does not count: the newest note a person wrote comes
+/// in its place, and when there is none the task says that a take parked it.
+#[derive(Default)]
+struct Notes {
+    parking: Option<(String, String)>,
+    later: Option<(String, String)>,
+    by_take: bool,
+}
+
+/// What a task parked by a take says: the newest note that a person wrote, of any time, as the note that parked it when
+/// it was a parking note and as a later note when it was not; or nothing, and then that a take parked it.
+fn left_by_a_take(conn: &Connection, id: &str) -> Result<Notes> {
+    let found: Option<(bool, String, String)> = conn
+        .query_row(
+            &format!(
+                "SELECT parking, author, text FROM task_note WHERE task = ?1 AND NOT {} ORDER BY id DESC LIMIT 1",
+                took_form("text")
+            ),
+            [id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?;
+    Ok(match found {
+        None => Notes {
+            by_take: true,
+            ..Notes::default()
+        },
+        Some((true, author, text)) => Notes {
+            parking: Some((author, text)),
+            ..Notes::default()
+        },
+        Some((false, author, text)) => Notes {
+            later: Some((author, text)),
+            ..Notes::default()
+        },
+    })
+}
 
 fn parking_notes(conn: &Connection, id: &str, floor: i64) -> Result<Notes> {
     let parking: Option<(i64, String, String)> = conn
@@ -41,16 +80,26 @@ fn parking_notes(conn: &Connection, id: &str, floor: i64) -> Result<Notes> {
         )
         .optional()?;
     let Some((note, author, text)) = parking else {
-        return Ok((None, None));
+        return Ok(Notes::default());
     };
+    if is_took(&text) {
+        return left_by_a_take(conn, id);
+    }
     let later = conn
         .query_row(
-            "SELECT author, text FROM task_note WHERE task = ?1 AND parking = 0 AND id > ?2 ORDER BY id DESC LIMIT 1",
+            &format!(
+                "SELECT author, text FROM task_note WHERE task = ?1 AND parking = 0 AND id > ?2 AND NOT {} ORDER BY id DESC LIMIT 1",
+                took_form("text")
+            ),
             (id, note),
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?;
-    Ok((Some((author, text)), later))
+    Ok(Notes {
+        parking: Some((author, text)),
+        later,
+        by_take: false,
+    })
 }
 
 impl Store {
@@ -96,6 +145,7 @@ impl Store {
             relayed: false,
             parking_note: None,
             later_note: None,
+            by_take: false,
             parked: Vec::new(),
             contents: TakeContents::default(),
         };
@@ -113,11 +163,13 @@ impl Store {
             return Ok(out);
         }
         if row.state == "parked" {
-            (out.parking_note, out.later_note) = parking_notes(&tx, &row.id, row.note_floor)?;
+            let notes = parking_notes(&tx, &row.id, row.note_floor)?;
+            (out.parking_note, out.later_note, out.by_take) =
+                (notes.parking, notes.later, notes.by_take);
         }
         out.contents = task_contents::read_for_take(&tx, &row.id, false)?;
         let others = task_session::to_park(&tx, caller, &row, take)?;
-        let why = format!("took {}", row.id);
+        let why = took_note(&row.id);
         for other in others {
             Step {
                 note: Some(&why),

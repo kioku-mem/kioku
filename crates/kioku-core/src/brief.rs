@@ -29,6 +29,8 @@ pub struct BriefRow {
     pub since: String,
     /// The note a parked task was left with.
     pub left: Option<String>,
+    /// Whether a take parked it and nobody wrote a note on it: it has no note that says where it was left.
+    pub by_take: bool,
 }
 
 /// The rows of one section and how many more the section had no room for.

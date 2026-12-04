@@ -661,6 +661,14 @@ records what its parent left owing.
   comparison in the same write. Two that open the same task at once leave
   one.
 - An agent holds one active task in each drawer: taking another parks the previous one with the note `took <id>`.
+  The program writes that note, so it does not say where the task was left. Where a note is shown as the place a parked
+  task was left (the `left:` of the parked rows of `kioku brief`, the `note:` of the lines of every form of `kioku list`
+  and of `kioku list --drawers`, the tasks that `kioku search` finds, and what `kioku take` says when it takes the task
+  again) a note that is exactly `took ` and the id of a task is left out: the newest note that a person wrote in the task,
+  a `kioku note` or the note of a `kioku park`, of any time, comes in its place, and when there is none the place says
+  `parked by a take` (in a row, without `left:` or `note:` before it). The form is the only mark, so a note that somebody
+  typed by hand in that same form is treated the same. `kioku show` and `kioku history` still tell everything, that note
+  included.
   The task another agent holds is not taken, parked or closed by anyone else; leave a note or open a task under it.
 - Parking needs a note. A note is signed by who writes it. A worker reads (`list`, `show`, `history`) and writes
   nothing here; it leaves a jot.

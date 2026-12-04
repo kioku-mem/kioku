@@ -9,6 +9,7 @@ use crate::search::Hit;
 use crate::task_contents::TaskContents;
 use crate::task_cycle::Taken;
 use crate::task_show::TaskView;
+use crate::task_took::{PARKED_BY_A_TAKE, took_note};
 use std::fmt::Write as _;
 
 /// The most letters of a title in an index; a longer one is cut and ends in three dots.
@@ -112,7 +113,7 @@ pub fn taken_report(taken: &Taken, viewer: &str) -> String {
         format!("taken {}: {}\n", taken.id, escape_line(&taken.title))
     };
     for parked in &taken.parked {
-        writeln!(text, "parked {parked}: took {}", taken.id).ok();
+        writeln!(text, "parked {parked}: {}", took_note(&taken.id)).ok();
     }
     if let Some((author, note)) = &taken.later_note {
         writeln!(
@@ -130,6 +131,8 @@ pub fn taken_report(taken: &Taken, viewer: &str) -> String {
             escape_line(note)
         )
         .ok();
+    } else if taken.by_take {
+        writeln!(text, "{PARKED_BY_A_TAKE}").ok();
     }
     let contents = &taken.contents;
     if !contents.decisions.is_empty() {

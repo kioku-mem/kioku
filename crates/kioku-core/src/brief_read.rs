@@ -5,6 +5,7 @@ use crate::brief::{BriefRow, Rows};
 use crate::brief_areas::{HUNG, UP};
 use crate::brief_extra::{Pick, Picks};
 use crate::error::Result;
+use crate::task_took::took_form;
 use rusqlite::{Connection, Row};
 
 /// The three kinds of work the brief shows.
@@ -51,25 +52,45 @@ const MOVED: &str = "max(t.created_at, \
      coalesce((SELECT max(e.at) FROM event AS e WHERE e.task = t.id AND e.action <> 'asked'), t.created_at), \
      coalesce((SELECT max(m.created_at) FROM memory AS m WHERE m.task = t.id), t.created_at))";
 
-/// The note a parked task was left with: the newest one that parked it.
-const LEFT: &str = "(SELECT substr(n.text, 1, 800) FROM task_note AS n WHERE n.task = t.id AND n.parking = 1 \
-     ORDER BY n.id DESC LIMIT 1)";
+/// The newest note that parked a task.
+const PARKING: &str = "SELECT n.text FROM task_note AS n WHERE n.task = t.id AND n.parking = 1 ORDER BY n.id DESC LIMIT 1";
+
+/// The note a parked task was left with: the newest one that parked it. A note that a take wrote does not count: in its
+/// place comes the newest note that a person wrote, of any time.
+fn left() -> String {
+    format!(
+        "(CASE WHEN {} THEN (SELECT substr(n.text, 1, 800) FROM task_note AS n WHERE n.task = t.id AND NOT {} \
+         ORDER BY n.id DESC LIMIT 1) ELSE ({}) END)",
+        took_form(&format!("({PARKING})")),
+        took_form("n.text"),
+        PARKING.replace("n.text", "substr(n.text, 1, 800)")
+    )
+}
+
+/// Whether a take parked the task and nobody wrote a note on it.
+fn by_take() -> String {
+    format!(
+        "coalesce({} AND NOT EXISTS (SELECT 1 FROM task_note AS n WHERE n.task = t.id AND NOT {}), 0)",
+        took_form(&format!("({PARKING})")),
+        took_form("n.text")
+    )
+}
 
 fn query(kind: Kind) -> String {
     let (since, left, order) = match kind {
         Kind::Active => (
             format!("substr({MOVED}, 1, 10)"),
-            "NULL".to_owned(),
+            "NULL, 0".to_owned(),
             format!("{MOVED} DESC, t.rowid DESC"),
         ),
         Kind::Parked => (
             format!("substr({MOVED}, 1, 10)"),
-            LEFT.to_owned(),
+            format!("{}, {}", left(), by_take()),
             format!("{MOVED} DESC, t.rowid DESC"),
         ),
         Kind::Open => (
             "''".to_owned(),
-            "NULL".to_owned(),
+            "NULL, 0".to_owned(),
             "t.created_at DESC, t.rowid DESC".to_owned(),
         ),
     };
@@ -92,6 +113,7 @@ pub(crate) fn rows(conn: &Connection, look: Look<'_>, kind: Kind, limit: usize) 
                 holder: row.get(3)?,
                 since: row.get(4)?,
                 left: row.get(5)?,
+                by_take: row.get(6)?,
             })
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
