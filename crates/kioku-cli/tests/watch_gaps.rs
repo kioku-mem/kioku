@@ -126,6 +126,18 @@ fn the_blocks_of_the_owner_are_joined_with_a_blank() -> Res<()> {
     Ok(())
 }
 
+// gap 1: only the blocks of type `text` are the owner's words: a block of another type that happens to carry a `text` is not.
+#[test]
+fn only_the_blocks_of_text_are_the_words_of_the_owner() -> Res<()> {
+    let win = house()?;
+    let line = json!({"type": "user", "message": {"role": "user", "content": [
+        {"type": "image", "text": "do not rush ahead"},
+        {"type": "text", "text": "fine, go on"}
+    ]}});
+    assert_eq!(both_say(&win, &[owner("hi"), say(), line, say()])?, None);
+    Ok(())
+}
+
 // gap 2: a result that failed and sits in a line of more than 2 MiB is still a failure: the order did not happen. A result
 // that sits in such a line is never taken as a good one (the safe side is the line), and a big line that holds no result
 // of the order does not take its cover away.
