@@ -276,6 +276,11 @@ fn the_last_line_repeats_the_search_so_that_it_looks_for_the_same() -> Res<()> {
         shown.sort_unstable();
         shown
     });
+    let accents = c.ask(&["search", "--limit", "1", "--", "log", "caf\u{e9}"])?;
+    assert!(
+        last_line(&accents).ends_with("-- log caf\u{e9}"),
+        "{accents:?}"
+    );
     Ok(())
 }
 
