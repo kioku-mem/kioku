@@ -36,7 +36,8 @@ pub enum Scope<'a> {
 /// A search to run.
 #[derive(Clone, Copy, Debug)]
 pub struct Search<'a> {
-    /// The words to look for, as `terms` returns them.
+    /// The groups to look for, as `terms` returns them: a word, or words joined by signs, which are looked for as a
+    /// phrase.
     pub terms: &'a [String],
     /// Where to look.
     pub scope: Scope<'a>,
@@ -225,7 +226,7 @@ impl Store {
         let agent = self.agent(caller)?;
         let searched = self.search_target(&agent, request.scope, request.task)?;
         let (one, drawer_id) = searched.bind();
-        let expression = expression(request.terms);
+        let expression = expression(request.terms, self.search_tokenizer()?);
         let limit = i64::try_from(request.limit).unwrap_or(i64::MAX);
         let letters = i64::try_from(BODY_LETTERS).unwrap_or(i64::MAX);
         let mut statement = self.conn.prepare(concat!(

@@ -148,9 +148,15 @@ fn text_that_looks_like_index_syntax_is_only_text() -> TestResult {
         );
         assert!(!text.contains("database error"), "{raw:?}: {out:?}");
     }
+    // `col:printer` is a group of two words, looked for as a phrase, so it is not the same as `printer`
+    let group = sandbox
+        .kioku(&["search", "--", "col:printer"])
+        .agent("ana")
+        .run()?;
+    assert_eq!(group.code, 0, "{group:?}");
+    assert!(group.stdout.contains("nothing found"), "{group:?}");
     for same in [
         "-printer",
-        "col:printer",
         "^printer",
         "printer*",
         "\"printer",

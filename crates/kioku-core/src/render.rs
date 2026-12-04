@@ -14,7 +14,7 @@ pub use crate::render_hanging::replaced_report;
 use crate::supersede::{Adopted, Replaced};
 use std::fmt::Write;
 
-fn needs_escape(c: char) -> bool {
+pub(crate) fn needs_escape(c: char) -> bool {
     c.is_control()
         || matches!(
             c,

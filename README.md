@@ -571,16 +571,29 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
 
 ### Searching
 
-- The words are joined with OR, so one more word never empties the answer. Capitals do not matter, and neither do
-  accents with the default splitter. What is typed is only text: quotes, brackets, `*`, `:`, `AND`, `OR` and
-  `NEAR` are searched as letters or left out. A search with no word in it exits with 2.
+- The words are joined with OR, so one more word never empties the answer. A group is two or more words that only
+  signs lie between, with no blank: `3-dec`, `2031-02-07`, `house-0abc`, `docs/notes.md`. A group is looked for as
+  a phrase, its words one after the other and in that order, whatever the signs between them are in the text: `3-dec`
+  finds a text that says `3-dec`, `3 dec` or `3/dec`, and does not find `dec 3`, a lone `3` or a lone `dec`. A blank
+  ends a group, also inside one argument between quotes (`"3-dec 2031-02-07"` is two groups), and two arguments are
+  always two groups. A word alone is a group of one. Groups and loose words are joined with OR, so `kioku search
+  3-dec printer` finds what says the phrase and what says the word. A group typed twice with the same words is looked
+  for once. Capitals do not matter, and neither do accents with the default splitter. What is typed is only text:
+  quotes, brackets, `*`, `:`, `AND`, `OR` and `NEAR` are searched as letters or left out, or are signs inside a group.
+  A search with no word in it exits with 2. The limit of 32 words and of 100 letters counts words, in all the groups
+  together; a group that does not fit is cut to the words that do, and the answer says so.
 - A word of more than 7 letters is looked for by its first 7 letters, and a word of 7 letters or fewer is looked
   for whole: `relocating` finds `relocated` and `relocation`, and `printer` does not find `printers` while
-  `printers` finds `printer`. Digits and the letters of any alphabet count one each; a combining accent written
-  as a separate mark is not a letter and stays with the letter it follows. The cut is the same for the memories,
-  the common areas, the tasks, the jots and the count of the personal drawer, and with both splitters. Two words
-  that start the same weigh as one word. The first line of the answer shows the words as they were typed, not
-  their first letters.
+  `printers` finds `printer`. Inside a group the same rule holds for every word, wherever it stands in the group, at
+  the start, in the middle or at the end: `relocating-printers` finds `relocation printers`, `stock-relocating` finds
+  `stock relocated`, and `red-printer` does not find `red printers` (the index lets each word of a phrase be asked by
+  its start, so no word of a group is looked for whole against this rule). Digits and the letters of
+  any alphabet count one each; a combining accent written as a separate mark is not a letter and stays with the letter
+  it follows. The cut is the same for the memories, the common areas, the tasks, the jots and the count of the personal
+  drawer, and with both splitters. Two words that start the same weigh as one word. The first line of the answer
+  shows each group as it was typed, in lower case and with its signs (`search for "3-dec"`), not its words one by one
+  and not their first letters; a character that could act on a terminal inside the signs of a group is shown as a
+  hyphen.
 - Without options a search looks in the drawer of the folder where it runs, and the answer says which drawer and
   how to cross to the others. Outside a drawer it exits with 1 and names `--drawer` and `--all`. `--all` looks in
   every drawer but `personal` and `system`; `personal` comes out only with `--drawer personal`; `system` never.
@@ -588,7 +601,8 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
   its number and says its type, whose it is (`yours` or the name of the agent), its date and its title, with the
   start of its body quoted underneath. A long body is cut and `kioku show <number>` reads it whole.
 - Five memories come by default. When there are more, the last line says how many and gives the command with
-  `--limit` that shows them.
+  `--limit` that shows them; a group goes between quotes in it (`-- '3-dec'`), so that typed as it stands it looks for
+  the same.
 - The unverified jots that match come after the memories, in a block headed `unverified jots, not memories`. Each is
   a line `jot #<number> | <author> | <day> | drawer <id>`, with ` | job <name>` when it has one, and under it its
   whole text, every line quoted with `> ` and control characters escaped. The jot of whoever searches says `yours`.
@@ -613,8 +627,9 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
   index existed gets it, built from its memories, the first time the program opens it.
 - The splitter is a setting of the house. `unicode61` is the default: words, with capitals and accents ignored.
   `trigram` cuts text into pieces of three letters, ignores accents too and also finds a language that has no
-  spaces; a piece shorter than three letters finds nothing. Only the owner changes it, and the whole index is
-  rebuilt in one transaction.
+  spaces; a piece shorter than three letters finds nothing. With `trigram` a group is not a phrase: its words are
+  looked for one by one and joined with OR, as they were before groups existed. Only the owner changes it, and the
+  whole index is rebuilt in one transaction.
 
 ### Tasks
 

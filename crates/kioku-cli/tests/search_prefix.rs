@@ -261,7 +261,9 @@ fn text_that_looks_like_index_syntax_is_only_text_around_a_long_word() -> TestRe
         }
         assert_eq!(numbers(&apart), [1], "{raw:?}: {apart:?}");
         assert_eq!(numbers(&joined), [1], "{raw:?}: {joined:?}");
-        if raw.contains("relocating") {
+        // a group such as `NEAR(relocating` is a phrase of two words; only a word on its own finds by itself
+        let groups = kioku_core::search::terms(&[(*raw).to_owned()]).words;
+        if groups.iter().any(|group| group == "relocating") {
             assert_eq!(numbers(&alone), [1], "{raw:?}: {alone:?}");
         }
     }

@@ -191,8 +191,14 @@ fn only_the_bare_form_is_a_search_by_origin() -> TestResult {
         .kioku(&["search", "engram:5199", "note"])
         .agent("bo")
         .run()?;
-    assert_eq!(numbers(&words).len(), 2, "{words:?}");
+    // `engram:5199` is a group of two words, looked for as a phrase: the body that says `5199 and engram` is not it
+    assert_eq!(numbers(&words), [1], "{words:?}");
     assert!(!words.stdout.contains("origin"), "{words:?}");
+    let apart = sandbox
+        .kioku(&["search", "engram", "5199", "note"])
+        .agent("bo")
+        .run()?;
+    assert_eq!(numbers(&apart).len(), 2, "{apart:?}");
     let long = sandbox
         .kioku(&["search", "engram:1234567890123456789"])
         .agent("bo")

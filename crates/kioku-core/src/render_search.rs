@@ -6,6 +6,7 @@ use crate::render_jots::write_jots;
 use crate::render_search_common::write_block;
 use crate::render_task::task_line;
 use crate::search::{Found, Hit, MAX_LIMIT, Searched};
+use crate::search_terms::is_plain_word;
 use std::fmt::Write;
 
 /// How many letters of a body a search shows.
@@ -123,6 +124,22 @@ pub(crate) fn write_hops(out: &mut String, hit: &Hit) {
     }
 }
 
+/// The groups of a search as they are typed on a command line: a word with no sign as it is, a group between quotes,
+/// so that typed again they are the same groups.
+fn typed_words(words: &[String]) -> String {
+    words
+        .iter()
+        .map(|word| {
+            if is_plain_word(word) {
+                word.clone()
+            } else {
+                shell_word(word)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// The answer to a search as shown to `viewer`: what was searched and where, then each memory, then how many
 /// more there are. `words` are the words that were looked for.
 #[must_use]
@@ -174,7 +191,7 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
     for hit in &found.hits {
         write_hit(&mut out, hit, viewer);
     }
-    write_more(&mut out, found, &words.join(" "));
+    write_more(&mut out, found, &typed_words(words));
     write_block(&mut out, &found.common, viewer);
     write_jots(&mut out, found, words, viewer);
     write_tasks(&mut out, found, words);
