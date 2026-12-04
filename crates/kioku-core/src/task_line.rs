@@ -34,6 +34,8 @@ pub struct TaskLine {
     pub for_owner: bool,
     /// Whether it is parked by a take and nobody wrote a note on it: it has no note that says where it was left.
     pub by_take: bool,
+    /// The id of its parent, when it has one.
+    pub parent: Option<String>,
 }
 
 /// The newest note of a task the way a line tells it: a note, or a parking note that came after the task was taken last.
@@ -52,12 +54,14 @@ fn written(column: &str) -> String {
     )
 }
 
-/// The columns that `line_from_row` reads, from a `task` table called `t`: the last one says whether a take parked
-/// the task in its last parking, which is what a parked task without a note says.
+/// The columns that `line_from_row` reads, from a `task` table called `t`: the one before the last says whether a
+/// take parked the task in its last parking, which is what a parked task without a note says, and the last is its
+/// parent.
 fn line_columns() -> String {
     format!(
         "t.id, t.drawer, t.title, t.state, t.result, t.holder, t.debt, t.close_reason, {}, {}, t.name, t.for_owner, \
-         EXISTS (SELECT 1 FROM task_note AS n WHERE n.task = t.id AND n.parking = 1 AND n.id > t.note_floor AND {})",
+         EXISTS (SELECT 1 FROM task_note AS n WHERE n.task = t.id AND n.parking = 1 AND n.id > t.note_floor AND {}), \
+         t.parent",
         written("n.author"),
         written(&format!("substr(n.text, 1, {NOTE_BYTES})")),
         took_form("n.text")
@@ -89,6 +93,7 @@ pub(crate) fn line_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<TaskLin
         note,
         name: row.get(10)?,
         for_owner: row.get(11)?,
+        parent: row.get(13)?,
     })
 }
 

@@ -29,6 +29,7 @@ pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
             "for-owner",
             "no-live-children",
             "stale-decision",
+            "parents",
         ],
         "list",
     )?;
@@ -71,6 +72,7 @@ pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
         limit: parsed.limit(kioku_core::DEFAULT_LIST_LIMIT)?,
         old_decision: parsed.flag("old-decision"),
         only,
+        parents: parsed.flag("parents"),
     }))
 }
 

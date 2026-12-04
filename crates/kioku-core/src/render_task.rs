@@ -115,8 +115,22 @@ fn newest(line: &TaskLine) -> Option<String> {
 /// A line has at most 300 letters.
 #[must_use]
 pub fn task_line(line: &TaskLine, mark: Option<&str>, with_drawer: bool) -> String {
+    line_text(line, mark, with_drawer, false)
+}
+
+/// A task of a list as one line, like `task_line`; with `parents`, a task that has a parent says `child of <id>` right
+/// after its state.
+#[must_use]
+pub fn listed_line(line: &TaskLine, with_drawer: bool, parents: bool) -> String {
+    line_text(line, None, with_drawer, parents)
+}
+
+fn line_text(line: &TaskLine, mark: Option<&str>, with_drawer: bool, parents: bool) -> String {
     let mut parts = vec![line.id.clone(), line.state.clone()];
     parts.extend(mark.map(str::to_owned));
+    if parents {
+        parts.extend(line.parent.as_ref().map(|id| format!("child of {id}")));
+    }
     parts.push(escape_line(&line.title));
     parts.extend(
         line.name

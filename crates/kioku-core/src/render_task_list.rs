@@ -1,10 +1,9 @@
 //! Showing a list of tasks: the header that says what is shown and how to see the rest, and a line for each task.
 
 use crate::render::escape_line;
-use crate::render_task::task_line;
+use crate::render_task::listed_line;
 use crate::render_task_order::ready_report;
 use crate::task_list::{ListTasks, Listed, Looking, Only};
-use std::fmt::Write as _;
 
 fn offered(list: &ListTasks<'_>, scoped: bool) -> String {
     let mut flags: Vec<&str> = ["open", "active", "parked", "closed"]
@@ -75,6 +74,19 @@ fn nothing_listed(list: &ListTasks<'_>, listed: &Listed) -> &'static str {
     }
 }
 
+/// The line that counts the tasks that did not fit and gives the command to see them, which repeats `--parents`;
+/// nothing when all fit.
+pub(crate) fn more_line(list: &ListTasks<'_>, listed: &Listed) -> String {
+    if listed.more == 0 {
+        return String::new();
+    }
+    let parents = if list.parents { "--parents " } else { "" };
+    format!(
+        "{} more; show more with {parents}--limit <n>\n",
+        listed.more
+    )
+}
+
 /// A list of tasks: a header that says what is shown and how to see the rest, a line for each task, and what
 /// did not fit.
 #[must_use]
@@ -109,12 +121,10 @@ pub fn list_report(list: &ListTasks<'_>, listed: &Listed) -> String {
         text.push_str(nothing_listed(list, listed));
     }
     for line in &listed.lines {
-        text.push_str(&task_line(line, None, listed.drawer.is_none()));
+        text.push_str(&listed_line(line, listed.drawer.is_none(), list.parents));
         text.push('\n');
     }
-    if listed.more > 0 {
-        writeln!(text, "{} more; show more with --limit <n>", listed.more).ok();
-    }
+    text.push_str(&more_line(list, listed));
     text.push_str(&crate::render_task_areas::areas_line(&listed.areas));
     text
 }

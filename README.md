@@ -85,11 +85,11 @@ quoted, with control characters escaped.
 | `kioku open [--drawer <id>] [--why <why>] --idea <text>` | Writes down an idea in passing: it is born parked with the note `idea`, held by who wrote it. |
 | `kioku open --area "<title>" --name <name> --why <why> [--drawer <id>] [--description <text>] [--new]` | Opens an area: a topic of a drawer, at the first level, with its short name, held by nobody. It goes with no other option that makes a task something else. |
 | `kioku edit <task> --area [--name <name>] --reason <why>` | Makes an area of a task: it rises to the first level with what hangs from it, comes back open with nobody holding it, and the answer says which parent it left. |
-| `kioku list [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>] [--old-decision]` | Lists the live tasks of a drawer; `--old-decision` keeps those that come from a memory that no longer counts. |
-| `kioku list --ready [--drawer <id>\|--all] [--limit <n>] [--old-decision]` | Lists the open tasks of work that wait for nothing. |
-| `kioku list --for-owner\|--no-live-children\|--stale-decision [--drawer <id>\|--all] [--limit <n>]` | Lists what the brief counts in one of its sections: the alive tasks that wait for the owner, the alive tasks whose parts are all closed, or the alive tasks that come from a memory that was replaced, copied by another agent or archived. Each goes alone. |
-| `kioku list --ideas [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>]` | Lists the ideas, and only the ideas, with the same filters. |
-| `kioku list --today [--drawer <id>\|--all] [--limit <n>]` | Lists the tasks touched today, with their state and the closed ones last. |
+| `kioku list [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>] [--old-decision] [--parents]` | Lists the live tasks of a drawer; `--old-decision` keeps those that come from a memory that no longer counts; `--parents` adds `child of <id>` to the line of each task that has a parent. |
+| `kioku list --ready [--drawer <id>\|--all] [--limit <n>] [--old-decision] [--parents]` | Lists the open tasks of work that wait for nothing. |
+| `kioku list --for-owner\|--no-live-children\|--stale-decision [--drawer <id>\|--all] [--limit <n>] [--parents]` | Lists what the brief counts in one of its sections: the alive tasks that wait for the owner, the alive tasks whose parts are all closed, or the alive tasks that come from a memory that was replaced, copied by another agent or archived. Each goes alone. |
+| `kioku list --ideas [--open\|--active\|--parked\|--closed] [--by <agent>] [--drawer <id>\|--all] [--limit <n>] [--parents]` | Lists the ideas, and only the ideas, with the same filters. |
+| `kioku list --today [--drawer <id>\|--all] [--limit <n>] [--parents]` | Lists the tasks touched today, with their state and the closed ones last. |
 | `kioku list --saved [--since <YYYY-MM-DD>] [--drawer <id>\|--all] [--limit <n>]` | Lists memories, not tasks: the current ones, the newest first by the day they were saved. |
 | `kioku list --areas [--closed] [--drawer <id>\|--all]` | Lists the alive areas of a drawer, or the closed ones, each with its short name, its memories and the tasks under it that are held, ready or waiting. |
 | `kioku idle [--days <n>] [--no-mark] [--drawer <id>\|--all] [--limit <n>]` | Lists the live tasks that did not move for more than `n` days (14 by default) and asks once about each one that it shows. |
@@ -919,9 +919,25 @@ without `--why`, its reason. The answer is the line `opened <id> | drawer <drawe
 the one named with `--drawer`), under the line `drawer <id>: tasks touched today`. A task is touched today when it
 has a fact of today (opened, taken, parked, noted, closed, reopened or moved) or a memory saved in it today. Jots,
 `show` and `history` do not count. Each line says its state, the closed ones come last, and ideas and the parent of
-the ideas are left out. It goes alone or with `--drawer`, `--all` and `--limit`; any other filter exits with 2.
+the ideas are left out. It goes alone or with `--drawer`, `--all`, `--limit` and `--parents`; any other filter exits
+with 2.
 Today is the day of the clock in UTC, whatever the time zone of the process. When nothing was touched it says
 `none touched today`.
+
+`kioku list --parents` says the parent of each task of a list, so that a reader can draw the tree from one command.
+It adds to the line of each task that has a parent the field `child of <id>`, with the id of its direct parent; the
+line of a task with no parent has no such field. The field is always the third of the line, right after the state
+(`<id> | <state> | child of <parent id> | <title> | ...`), in every form that lists tasks. The parent is told
+whatever its state, its drawer or its kind: a closed task, a task of another drawer and an area are parents like any
+other, and an idea says the parent of the ideas of its drawer, which no list shows. It is the parent that
+`kioku show <task>` tells in its `parent:` line to the same caller, and a task that the caller may not see is not
+listed. It goes with every form of `kioku list` that lists tasks (the plain list, `--open`, `--active`, `--parked`,
+`--closed`, `--by`, `--ready`, `--ideas`, `--today`, `--for-owner`, `--no-live-children`, `--stale-decision` and
+`--old-decision`), with `--drawer`, `--all` and `--limit`, and in any place among the other options. With `--saved`,
+`--areas` or `--drawers` it exits with 2 and says so. No other command takes it: with any of them it exits with 2.
+Without the option the output is what it was. The line that counts the tasks that did not fit repeats it in the
+command it gives: `<n> more; show more with --parents --limit <n>`. It writes nothing, and a worker may run it. The
+program for assistants runs it as any other command: `{"args": ["list", "--parents"]}`.
 
 `kioku list --saved` lists memories, not tasks, and answers "where did we leave off": the current memories of a place,
 the newest first by the day they were saved and, on the same day, the greater number first. A replaced or archived
@@ -943,8 +959,8 @@ and gives an example; a day that has not come yet answers `none`.
   more, the last line says how many and gives the order that shows them, with the options it was asked with:
   `<n> more; show more with: kioku list --saved --drawer <id> [--since <day>] --limit <total>` (`--all` in place of
   `--drawer <id>` when every drawer was listed).
-- It goes alone or with `--since`, `--drawer`, `--all` and `--limit`; any other filter of `kioku list` exits with 2 and
-  says so, and `--since` without `--saved` exits with 2. It writes nothing, and a worker may run it. The foot of
+- It goes alone or with `--since`, `--drawer`, `--all` and `--limit`; any other filter of `kioku list`, `--parents`
+  included, exits with 2 and says so, and `--since` without `--saved` exits with 2. It writes nothing, and a worker may run it. The foot of
   `kioku brief` names it.
 
 ### Pinning a memory to its paper

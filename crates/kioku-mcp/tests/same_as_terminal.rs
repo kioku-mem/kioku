@@ -128,6 +128,49 @@ fn a_read_by_the_server_says_what_the_terminal_does() -> TestResult {
     Ok(())
 }
 
+// the lists with `--parents` say the same by the server and by the terminal: the parent in the line of a child, and the
+// line of what did not fit repeats the option.
+#[test]
+fn the_list_with_parents_by_the_server_says_what_the_terminal_does() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.full_house()?;
+    let mother = sandbox
+        .ok("bo", &["open", "--why", "The gate sags", "Mend the gate"])?
+        .task_id();
+    sandbox.ok(
+        "bo",
+        &[
+            "open",
+            "--parent",
+            &mother,
+            "--why",
+            "The hinge squeaks",
+            "Oil the hinge",
+        ],
+    )?;
+    for args in [
+        &["list", "--parents"][..],
+        &["list", "--all", "--parents"],
+        &["list", "--ready", "--parents", "--limit", "1"],
+    ] {
+        let both = run_both(&sandbox, Some("bo"), None, args, None, None)?;
+        assert_eq!(both.server.status(), Some(0), "{args:?}");
+        let text = both.server.text();
+        if args.contains(&"--limit") {
+            assert!(
+                text.contains("1 more; show more with --parents --limit <n>"),
+                "{text}"
+            );
+        } else {
+            assert!(
+                text.contains(&format!(" | child of {mother} | Oil the hinge")),
+                "{text}"
+            );
+        }
+    }
+    Ok(())
+}
+
 // a refusal is status 1, a command badly written is 2, no words at all is 2, a stop that asks is 4: each is marked as an error.
 #[test]
 fn a_refusal_a_bad_command_and_a_stop_keep_their_own_status() -> TestResult {

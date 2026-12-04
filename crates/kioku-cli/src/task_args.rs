@@ -100,6 +100,7 @@ pub enum TaskCommand {
         limit: usize,
         old_decision: bool,
         only: kioku_core::Only,
+        parents: bool,
     },
     /// Show a task, with the memories that no longer count when `all`.
     Show { task: String, all: bool },

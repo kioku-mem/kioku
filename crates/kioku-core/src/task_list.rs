@@ -67,6 +67,8 @@ pub struct ListTasks<'a> {
     pub old_decision: bool,
     /// A filter that goes alone.
     pub only: Only,
+    /// Whether each line says the parent of its task.
+    pub parents: bool,
 }
 
 /// The tasks a list found.

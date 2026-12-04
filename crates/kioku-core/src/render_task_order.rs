@@ -2,7 +2,8 @@
 //! What people wrote comes out with its control characters escaped.
 
 use crate::render::escape_line;
-use crate::render_task::{cut_line, task_line};
+use crate::render_task::{cut_line, listed_line};
+use crate::render_task_list::more_line;
 use crate::task_list::{ListTasks, Listed};
 use crate::task_order::{OrderView, Waits};
 use std::fmt::Write as _;
@@ -73,11 +74,13 @@ pub fn ready_report(list: &ListTasks<'_>, listed: &Listed) -> String {
         return text;
     }
     for line in &listed.lines {
-        text.push_str(&cut_line(&task_line(line, None, listed.drawer.is_none())));
+        text.push_str(&cut_line(&listed_line(
+            line,
+            listed.drawer.is_none(),
+            list.parents,
+        )));
         text.push('\n');
     }
-    if listed.more > 0 {
-        writeln!(text, "{} more; show more with --limit <n>", listed.more).ok();
-    }
+    text.push_str(&more_line(list, listed));
     text
 }
