@@ -57,7 +57,7 @@ quoted, with control characters escaped.
 | `kioku admin thing move <name> --from <drawer> --to <drawer>` | Moves a thing to another drawer with all that is its own. |
 | `kioku list --drawers` | Lists the drawers with their alive work of the first level. |
 | `kioku describe [--drawer <id>] [<text>]` | Writes the description of a drawer, or shows it. A text of `-` is read from the input. |
-| `kioku admin doctor` | Prints the settings of the connection and the result of the health checks. |
+| `kioku admin doctor` | Prints the settings of the connection and the result of the health checks. It always runs the quick check of the whole file (see The check of the whole file). |
 | `kioku save [--drawer <id> \| --task <task> [--new]] --kind <task\|lesson\|knowledge\|decision> [--origin engram:<number>] [--thing <name>[:<kind>]]... <title> <body>` | Saves a memory, loose or in a task, and with `--thing` says what it talks about (see The map). A body of `-` is read from the standard input. Saving in a task stops when a current memory of the drawer is alike (see Tasks); `--new` saves anyway. |
 | `kioku show <number>` | Shows a memory, what it replaced or what replaced it, where it came from and what it is linked to. |
 | `kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>` | Replaces one or more memories with a new one. |
@@ -1212,6 +1212,35 @@ words and undoes it all in a transaction that is never committed, so no row, eve
   The cause is the one of before and may carry ` | ` itself when it names a path, so read the line by its first part and
   its last. The last part is always the same text: it says to look at `KIOKU_HOME` and, if that does not help, to tell
   the owner of the house. `kioku brief` says the same line through the same function, and nothing is written.
+
+### The check of the whole file
+
+When a command opens the database it checks that the file is a Kioku database (the `application_id` of the file), the
+file and its folder (a plain file, no link, one hard link, a local disk) and the settings of the connection, and it turns
+on `cell_size_check`. Those run on every command. What does not run on every command is the quick check of SQLite
+(`PRAGMA quick_check`) over the whole file, which costs time in proportion to the size of the database.
+
+- The quick check runs when there is no record of one that passed, or when the last one that passed is more than 10
+  minutes old. When the record is there and is not older, the command does not run it. The 10 minutes are one constant
+  of the program: no option and no environment variable changes it.
+- The record is the file `.kioku/last-check` of the house: one line, `kioku-check 1 <seconds> <disk> <number> <born>
+  <house>`, where `<seconds>` is the time the check passed (seconds since 1970, UTC) and the rest says which database
+  file it was: the disk and the number of the file, when the system says when it was born (`-` when it does not) and
+  the id of the house written in the database. It is written only after a check passes, in a temporary file that is then
+  renamed over the record, so it is never half written and two commands at once cannot break it. It is private
+  (permission 600, or less when the database has less).
+- It does not count, and the check runs, when the record is missing; is a link, a folder, or a file with more than one
+  hard link; is more open than the database file; cannot be read; has another form (anything but that one line, ended by
+  a line break); is dated after the moment the command runs; or speaks of another database file: a file that replaced the
+  database, a copy moved over it, or the database of another house written into it. What it does not recognise is a copy
+  of the same house written over the same file in place (the same disk and number, and the same id of the house): that
+  database is believed for the rest of the 10 minutes.
+- A damage that comes inside the 10 minutes is found when the record is older than that, or when `kioku admin doctor` runs.
+- A record that cannot be written is not a failure: the command answers and the next one checks again.
+- A check that fails says what it always said (`the database file failed its health check; restore it from a copy`, with
+  the same status 3), leaves no record and takes the old record away, so every later command checks and fails the same.
+- `kioku admin doctor` always runs the check, whatever the record says, and so does every command that has a migration
+  to run when it opens the database. A check that passes there leaves a record like any other.
 
 ### Hooks
 

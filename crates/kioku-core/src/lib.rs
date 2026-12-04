@@ -11,6 +11,7 @@ mod brief_owner;
 mod brief_quiet;
 mod brief_read;
 mod chain;
+mod check_record;
 mod common_area;
 mod common_memories;
 mod common_read;

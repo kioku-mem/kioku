@@ -230,6 +230,8 @@ fn a_database_that_fails_its_review_keeps_its_cause_and_gets_the_way() -> TestRe
         }
         raw.execute_batch("PRAGMA ignore_check_constraints = ON; UPDATE memory SET kind = 'zzz'")?;
     }
+    // the check of the whole file runs when there is no record of one that passed: the saving left one
+    std::fs::remove_file(sandbox.house().join(".kioku").join("last-check"))?;
     let broken = Broken {
         home: Some(sandbox.house().display().to_string()),
         dir: sandbox.house(),

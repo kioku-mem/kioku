@@ -2,7 +2,7 @@
 
 use crate::error::{Error, Result};
 use crate::home::{DB_FILE, MARK_DIR, database_path};
-use crate::{fscheck, guard, migrate};
+use crate::{check_record, fscheck, guard, migrate};
 use rusqlite::config::DbConfig;
 use rusqlite::limits::Limit;
 use rusqlite::{Connection, OpenFlags};
@@ -99,12 +99,16 @@ fn open_connection(path: &Path, options: &Options) -> Result<Connection> {
     Ok(conn)
 }
 
-fn check_health(conn: &Connection) -> Result<()> {
-    let verdict: String = conn.pragma_query_value(None, "quick_check", |row| row.get(0))?;
-    if verdict != "ok" {
-        return Err(Error::Storage(
-            "the database file failed its health check; restore it from a copy".to_owned(),
-        ));
+/// Checks that the file is a Kioku database and, when `whole_file` is set, that the whole file passes the quick check
+/// of SQLite.
+fn check_health(conn: &Connection, whole_file: bool) -> Result<()> {
+    if whole_file {
+        let verdict: String = conn.pragma_query_value(None, "quick_check", |row| row.get(0))?;
+        if verdict != "ok" {
+            return Err(Error::Storage(
+                "the database file failed its health check; restore it from a copy".to_owned(),
+            ));
+        }
     }
     let mark: i32 = conn.pragma_query_value(None, "application_id", |row| row.get(0))?;
     if mark != APPLICATION_ID {
@@ -116,7 +120,8 @@ fn check_health(conn: &Connection) -> Result<()> {
 }
 
 impl Store {
-    /// Opens the database of an existing house.
+    /// Opens the database of an existing house. The check of the whole file runs when there is no record of one that
+    /// passed in the last ten minutes, and always when the database has a migration to run.
     ///
     /// # Errors
     /// Returns an error when there is no database, it is unsafe or damaged, or it is newer than this program.
@@ -124,11 +129,23 @@ impl Store {
         Self::open_with(home, Options::default())
     }
 
+    /// Opens the database of an existing house and always runs the check of the whole file, whatever the record says.
+    ///
+    /// # Errors
+    /// Returns an error when there is no database, it is unsafe or damaged, or it is newer than this program.
+    pub fn open_checked(home: &Path) -> Result<Self> {
+        Self::open_as(home, Options::default(), true)
+    }
+
     /// Opens the database of an existing house with the given waiting options.
     ///
     /// # Errors
     /// Returns an error when there is no database, it is unsafe or damaged, or it is newer than this program.
     pub fn open_with(home: &Path, options: Options) -> Result<Self> {
+        Self::open_as(home, options, false)
+    }
+
+    fn open_as(home: &Path, options: Options, always_check: bool) -> Result<Self> {
         let path = database_path(home);
         if std::fs::symlink_metadata(&path).is_err() {
             return Err(Error::NoHome(format!(
@@ -138,7 +155,17 @@ impl Store {
         }
         fscheck::check_file(&path)?;
         let mut conn = open_connection(&path, &options)?;
-        check_health(&conn)?;
+        let skip = !always_check
+            && check_record::is_fresh(home, &conn)
+            && migrate::stored_version(&conn).is_ok_and(|stored| stored >= migrate::latest());
+        let health = check_health(&conn, !skip);
+        if health.is_err() {
+            check_record::forget(home);
+        }
+        health?;
+        if !skip {
+            check_record::record(home, &conn);
+        }
         let stored = migrate::stored_version(&conn)?;
         migrate::refuse_newer(stored)?;
         if stored < migrate::latest() {

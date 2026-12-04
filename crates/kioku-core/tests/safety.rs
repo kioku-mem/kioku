@@ -236,6 +236,8 @@ fn a_file_with_a_broken_page_fails_its_health_check() -> TestResult {
         *byte = 0xff;
     }
     std::fs::write(temp.database(), bytes)?;
+    // the check of the whole file runs when there is no record of one that passed: the opens left one
+    std::fs::remove_file(temp.path().join(".kioku").join("last-check"))?;
     assert!(Store::open(temp.path()).is_err());
     Ok(())
 }

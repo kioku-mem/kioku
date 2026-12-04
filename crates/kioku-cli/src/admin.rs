@@ -5,7 +5,7 @@ use crate::admin_relocate;
 use crate::admin_thing;
 use crate::args::Command;
 use crate::failure::Failure;
-use crate::session::{current_dir, declared_agent, open_store};
+use crate::session::{current_dir, declared_agent, locate_home, open_store};
 use kioku_core::render::escape_line;
 use kioku_core::{AgentInfo, AgentKind, DrawerInfo, Language, Store, Tokenizer, home};
 use std::io::Write;
@@ -204,7 +204,13 @@ pub fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure> {
         return init(owner, out);
     }
     let caller = declared_agent()?;
-    let (home, mut store) = open_store()?;
+    let (home, mut store) = if matches!(command, Command::Doctor) {
+        let home = locate_home()?;
+        let store = Store::open_checked(&home)?;
+        (home, store)
+    } else {
+        open_store()?
+    };
     store.require_owner(caller.as_deref())?;
     match command {
         Command::Relocate(relocation) => {
