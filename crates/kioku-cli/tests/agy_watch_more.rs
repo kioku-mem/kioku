@@ -376,7 +376,7 @@ fn a_slow_watch_does_not_cost_the_opening() -> Res<()> {
     // each step has the word that makes the watch parse it, and a long list of numbers that is slow to parse
     let pad = format!(
         "{{\"type\":\"EPHEMERAL_MESSAGE\",\"content\":\"USER_INPUT\",\"x\":[{}0]}}",
-        "0,".repeat(999_000)
+        "[0],".repeat(500_000)
     );
     let mut text = String::new();
     for _ in 0..8 {
@@ -395,13 +395,13 @@ fn a_slow_watch_does_not_cost_the_opening() -> Res<()> {
         .kioku(&["hook", "antigravity", "pre-invocation"])
         .dir(&app)
         .agent("bo")
-        .env("KIOKU_HOOK_DEADLINE", "2")
+        .env("KIOKU_HOOK_DEADLINE", "1")
         .stdin(input.as_bytes())
         .run()?;
     let took = started.elapsed();
     let (opening, _) = agy::injected(&out)?;
     assert!(opening.starts_with(HEAD), "{opening}");
-    assert!(took < Duration::from_millis(2_500), "{took:?}");
+    assert!(took < Duration::from_millis(1_500), "{took:?}");
     Ok(())
 }
 

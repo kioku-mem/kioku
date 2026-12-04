@@ -410,7 +410,7 @@ fn a_slow_watch_does_not_cost_the_warning() -> Res<()> {
     // each line has the word that makes the watch parse it, and a long list of numbers that is slow to parse
     let pad = format!(
         "{{\"type\":\"user\",\"subtype\":\"info\",\"x\":[{}0]}}",
-        "0,".repeat(999_000)
+        "[0],".repeat(500_000)
     );
     let mut record = window::Record::default();
     for _ in 0..8 {
@@ -420,12 +420,12 @@ fn a_slow_watch_does_not_cost_the_warning() -> Res<()> {
     for moment in [PROMPT, BATCH] {
         let path = win.record(&record)?;
         let mut call = win.call(moment, &path);
-        call.env = vec![("KIOKU_HOOK_DEADLINE".to_owned(), "2".to_owned())];
+        call.env = vec![("KIOKU_HOOK_DEADLINE".to_owned(), "1".to_owned())];
         let started = Instant::now();
         let answer = win.answer(&call)?;
         let took = started.elapsed();
         assert!(answer.warned(), "{moment}: {took:?}");
-        assert!(took < Duration::from_millis(2_500), "{moment}: {took:?}");
+        assert!(took < Duration::from_millis(1_500), "{moment}: {took:?}");
     }
     Ok(())
 }
