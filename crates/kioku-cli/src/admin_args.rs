@@ -55,8 +55,13 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
         (Some("language"), _) => language(parsed),
         (Some("common"), _) => crate::common_args::admin(parsed),
         (Some("hookup"), _) => hookup(parsed),
+        (Some("detect"), _) => {
+            parsed.allow(&[], "admin detect")?;
+            parsed.exactly(0, "admin detect")?;
+            Ok(Command::Detect)
+        }
         _ => Err(Failure::usage(
-            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | thing merge|move | search tokenizer | language | common | hookup",
+            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | thing merge|move | search tokenizer | language | common | detect | hookup",
         )),
     }
 }

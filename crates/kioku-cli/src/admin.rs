@@ -1,5 +1,6 @@
 //! The `kioku admin` commands: opening a house, the list of agents and the list of drawers.
 
+use crate::admin_detect;
 use crate::admin_hookup;
 use crate::admin_relocate;
 use crate::admin_thing;
@@ -202,6 +203,9 @@ fn owned(command: &Command, store: &mut Store, out: &mut dyn Write) -> Result<()
 pub fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure> {
     if let Command::Init { owner } = command {
         return init(owner, out);
+    }
+    if matches!(command, Command::Detect) {
+        return admin_detect::run(out);
     }
     let caller = declared_agent()?;
     let (home, mut store) = if matches!(command, Command::Doctor) {

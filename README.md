@@ -110,6 +110,7 @@ quoted, with control characters escaped.
 | `kioku hook antigravity session-start`, `pre-invocation`, `pre-tool-use` | What Antigravity starts by itself: at the start of a chat the drawers, what the caller carries and the opening of the drawer of the folder; before a call to the model, after the chat was summarized, the same with the notes of the session, and on the first call of a turn one line about what is not saved; before a terminal command, the session of the chat put into an order of the session and a veto of an order that the shell would change. See Hooks, the platform `antigravity`. |
 | `kioku hook opencode session-start` | What the plugin of OpenCode starts once for each session: the opening of the folder of its input, in `additionalContext`. See Hooks, the platform `opencode`. |
 | `kioku admin hookup <platform> --agent <name>` | Shows, without writing any file, what to put in the settings of `claude-code`, `antigravity` or `opencode` so that the platform starts the hooks and the program for assistants as that agent. See Hookup. |
+| `kioku admin detect` | Says, without writing anything, which of Claude Code, Antigravity and OpenCode are on the machine, each as `found`, `config-only` or `absent`, with the path that is the evidence. See Detect. |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
 database does not answer, 4 a command stopped to ask before it wrote anything: `kioku close` and `kioku save --task` (its answer is on the standard output). `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
@@ -2213,6 +2214,41 @@ platform and its version; what is said as not measured was not run.
   `.mcp.json` on a screen (a session without a screen asks none); that Claude Code reads the block `settings` from the
   `.claude/settings.json` of the project (it was given on the command line); and that the `timeout` of 5 s of `SessionEnd`
   lengthens the wait of 1.5 s, because a slow hook was not tried.
+
+### Detect
+
+`kioku admin detect` says which of the three platforms are on the machine. **It only reads**: it looks at the names of files
+and folders, starts no tool, writes no file and needs no house. It takes no argument and no option. It is the first step of
+the installer described in `docs/INSTALL-DESIGN.md`, and today it is the only one built.
+
+```
+detect | 3 platforms | 1 found
+claude-code | found | program /srv/user/.local/bin/claude | config /srv/user/.claude
+antigravity | config-only | config /srv/user/.gemini/config
+opencode | absent
+```
+
+The first line says how many platforms there are and how many are `found`. Then comes one line per platform, in the order
+`claude-code`, `antigravity`, `opencode`, with one status and the path that is the evidence; the paths are absolute.
+
+- `found`: the program is there. The line has `program <path>` and, when the configuration folder exists, `config <path>`.
+- `config-only`: there is no program, only a configuration folder. It is weaker evidence: installing a tool does not create
+  its folder, and a folder can be left over from a tool that was removed. It does not count in the first line.
+- `absent`: neither.
+
+The program is a file called `claude`, `agy` or `opencode`, with a permission to run (links are followed), in a folder of
+`PATH` or in the default place of the platform (`~/.local/bin/claude`, `~/.local/bin/agy`; OpenCode has none). The order
+is `PATH`, then the default place, then the configuration folder; the first program found is the one shown. A folder of
+`PATH` that is not an absolute path is skipped. The configuration folder is `CLAUDE_CONFIG_DIR` for Claude Code when it is
+set and not empty (a relative path is taken from the folder where the command runs; if that folder does not exist there is
+no evidence, and `~/.claude` is not looked at), and `~/.claude` otherwise; for Antigravity `~/.gemini/config` or else
+`~/.gemini/antigravity-cli`; for OpenCode `~/.config/opencode`. A wrapper that sets `CLAUDE_CONFIG_DIR` only for the tool
+cannot be seen from here.
+
+The places are the ones of Linux. The paths of macOS and Windows are not built. The command exits 0 whatever it finds.
+Only the owner runs it, as every `admin` command: a registered agent that is not the owner, inside a house, is refused with
+status 1 and `kioku: only the owner can do this; ask the owner`; with no `KIOKU_AGENT`, or with no house to say who the owner
+is, it goes on and does not open any house.
 
 ### What a refusal says
 

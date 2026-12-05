@@ -2,6 +2,7 @@
 
 mod admin;
 mod admin_args;
+mod admin_detect;
 mod admin_hookup;
 mod admin_relocate;
 mod admin_thing;

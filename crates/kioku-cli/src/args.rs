@@ -13,12 +13,10 @@ use crate::parsed::{Parsed, scan};
 use crate::review;
 use crate::session_args::{self, SessionCommand};
 use crate::task_args::{self, TaskCommand};
-use crate::task_close_args;
-use crate::task_edit_args;
-use crate::task_list_args;
-use crate::task_move_args;
-use crate::task_open_args;
-use crate::task_stuck_args;
+use crate::{
+    task_close_args, task_edit_args, task_list_args, task_move_args, task_open_args,
+    task_stuck_args,
+};
 use kioku_core::{AgentKind, AliasSpec, CableSpec, RetireSpec, ThingRef};
 use kioku_core::{render::escape_line, search};
 use std::ffi::OsString;
@@ -174,6 +172,8 @@ pub enum Command {
     Hook { platform: String, event: String },
     /// Show what to put in the settings of a platform so that it starts the hooks and the program for assistants.
     Hookup { platform: String, agent: String },
+    /// Say which of the platforms are on the machine, reading only.
+    Detect,
     /// Show a thing with its aliases, its cables and the memories that talk about it.
     Thing {
         name: kioku_core::ThingName,

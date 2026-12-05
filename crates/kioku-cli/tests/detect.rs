@@ -1,0 +1,277 @@
+//! `kioku admin detect` says which of Claude Code, Antigravity and `OpenCode` are on the machine, with the path that is the
+//! evidence. It only reads: it starts no tool, writes nothing, needs no house and is run by the owner. Each test starts the
+//! executable with a throwaway `HOME` and a `PATH` that holds only programs the test makes; none of them is ever started.
+
+#[path = "support/harness.rs"]
+mod harness;
+
+use harness::{Out, Run, Sandbox, TestResult};
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+
+/// What a program of the test does if it is ever started: it leaves a mark in the home of the user.
+const STARTS: &str = "#!/bin/sh\necho started > \"$HOME/started\"\n";
+
+fn make(path: &Path, mode: u32) -> TestResult {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, STARTS)?;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))?;
+    Ok(())
+}
+
+fn stub(path: &Path) -> TestResult {
+    make(path, 0o755)
+}
+
+fn folder(path: &Path) -> TestResult {
+    std::fs::create_dir_all(path)?;
+    Ok(())
+}
+
+fn text(path: &Path) -> String {
+    path.display().to_string()
+}
+
+/// `kioku admin detect` from a folder with no house, with no `KIOKU_HOME` and the given `PATH`.
+fn detect<'a>(sandbox: &'a Sandbox, path: &str) -> Run<'a> {
+    sandbox
+        .kioku(&["admin", "detect"])
+        .dir(&sandbox.outside())
+        .no_home()
+        .env_path(path)
+}
+
+/// The lines of an answer that succeeded with nothing on the errors.
+fn lines(out: &Out) -> Vec<String> {
+    assert_eq!(out.code, 0, "{out:?}");
+    assert!(out.stderr.is_empty(), "{out:?}");
+    out.stdout.lines().map(str::to_owned).collect()
+}
+
+/// The line of one platform.
+fn line_of(out: &Out, platform: &str) -> String {
+    lines(out)
+        .into_iter()
+        .find(|line| line.starts_with(&format!("{platform} | ")))
+        .unwrap_or_default()
+}
+
+/// Everything under `dir`: each path with its kind, mode, size and content (or the target of a link).
+fn snapshot(dir: &Path, found: &mut Vec<String>) -> TestResult {
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        let meta = std::fs::symlink_metadata(&path)?;
+        let mode = meta.permissions().mode();
+        if meta.is_dir() {
+            found.push(format!("{} dir {mode:o}", text(&path)));
+            snapshot(&path, found)?;
+        } else if meta.is_symlink() {
+            found.push(format!(
+                "{} link {}",
+                text(&path),
+                text(&std::fs::read_link(&path)?)
+            ));
+        } else {
+            let content = std::fs::read(&path)?;
+            found.push(format!("{} file {mode:o} {content:?}", text(&path)));
+        }
+    }
+    Ok(())
+}
+
+// the answer is a header and one line per platform, with absolute paths; a program in PATH wins over the default place, and
+// only a file that can run counts: a file without the permission to run and a folder with the name do not.
+#[test]
+fn a_program_in_path_wins_over_the_default_place_and_only_a_file_that_runs_counts() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let user = sandbox.user_home();
+    let bin = sandbox.root().join("bin");
+    stub(&bin.join("claude"))?;
+    stub(&user.join(".local/bin/claude"))?;
+    make(&bin.join("agy"), 0o644)?;
+    folder(&bin.join("opencode"))?;
+    folder(&user.join(".claude"))?;
+    let out = detect(&sandbox, &text(&bin)).run()?;
+    assert_eq!(
+        lines(&out),
+        vec![
+            "detect | 3 platforms | 1 found".to_owned(),
+            format!(
+                "claude-code | found | program {} | config {}",
+                text(&bin.join("claude")),
+                text(&user.join(".claude"))
+            ),
+            "antigravity | absent".to_owned(),
+            "opencode | absent".to_owned(),
+        ]
+    );
+    Ok(())
+}
+
+// a program in the default place of the platform is found even when PATH is empty (also as a link, as the installer of
+// Claude Code leaves it), and a configuration folder alone is config-only and does not count as found.
+#[test]
+fn the_default_place_finds_the_program_and_a_folder_alone_is_config_only() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let user = sandbox.user_home();
+    let version = user.join(".local/share/claude/versions/9.9.9");
+    stub(&version)?;
+    folder(&user.join(".local/bin"))?;
+    std::os::unix::fs::symlink(&version, user.join(".local/bin/claude"))?;
+    stub(&user.join(".local/bin/agy"))?;
+    folder(&user.join(".gemini/config"))?;
+    let out = detect(&sandbox, "").run()?;
+    assert_eq!(
+        lines(&out),
+        vec![
+            "detect | 3 platforms | 2 found".to_owned(),
+            format!(
+                "claude-code | found | program {}",
+                text(&user.join(".local/bin/claude"))
+            ),
+            format!(
+                "antigravity | found | program {} | config {}",
+                text(&user.join(".local/bin/agy")),
+                text(&user.join(".gemini/config"))
+            ),
+            "opencode | absent".to_owned(),
+        ]
+    );
+
+    let sandbox = Sandbox::new()?;
+    let user = sandbox.user_home();
+    folder(&user.join(".claude"))?;
+    folder(&user.join(".gemini/antigravity-cli"))?;
+    folder(&user.join(".config/opencode"))?;
+    let out = detect(&sandbox, "").run()?;
+    assert_eq!(
+        lines(&out),
+        vec![
+            "detect | 3 platforms | 0 found".to_owned(),
+            format!(
+                "claude-code | config-only | config {}",
+                text(&user.join(".claude"))
+            ),
+            format!(
+                "antigravity | config-only | config {}",
+                text(&user.join(".gemini/antigravity-cli"))
+            ),
+            format!(
+                "opencode | config-only | config {}",
+                text(&user.join(".config/opencode"))
+            ),
+        ]
+    );
+    Ok(())
+}
+
+// when `CLAUDE_CONFIG_DIR` is set and not empty it is the folder of Claude Code: it is not mixed with `~/.claude`, a folder
+// that does not exist is no evidence, and a relative one is made absolute from the folder where the command runs.
+#[test]
+fn the_variable_of_the_claude_code_folder_is_the_folder() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let user = sandbox.user_home();
+    let bin = sandbox.root().join("bin");
+    let elsewhere = sandbox.root().join("elsewhere").join("claude-config");
+    stub(&bin.join("claude"))?;
+    folder(&user.join(".claude"))?;
+    folder(&elsewhere)?;
+    folder(&sandbox.outside().join("relative-config"))?;
+
+    let out = detect(&sandbox, &text(&bin))
+        .env("CLAUDE_CONFIG_DIR", &text(&elsewhere))
+        .run()?;
+    assert_eq!(
+        line_of(&out, "claude-code"),
+        format!(
+            "claude-code | found | program {} | config {}",
+            text(&bin.join("claude")),
+            text(&elsewhere)
+        )
+    );
+
+    let missing = text(&sandbox.root().join("missing"));
+    let out = detect(&sandbox, "")
+        .env("CLAUDE_CONFIG_DIR", &missing)
+        .run()?;
+    assert_eq!(line_of(&out, "claude-code"), "claude-code | absent");
+
+    let out = detect(&sandbox, "")
+        .env("CLAUDE_CONFIG_DIR", "relative-config")
+        .run()?;
+    assert_eq!(
+        line_of(&out, "claude-code"),
+        format!(
+            "claude-code | config-only | config {}",
+            text(&sandbox.outside().join("relative-config"))
+        )
+    );
+
+    let out = detect(&sandbox, "").env("CLAUDE_CONFIG_DIR", "").run()?;
+    assert_eq!(
+        line_of(&out, "claude-code"),
+        format!(
+            "claude-code | config-only | config {}",
+            text(&user.join(".claude"))
+        )
+    );
+    Ok(())
+}
+
+// it writes nothing, needs no house, starts no tool and exits 0 whatever it finds: the whole sandbox is the same before and
+// after, and the programs that would leave a mark when started left none.
+#[test]
+fn it_writes_nothing_starts_nothing_and_needs_no_house() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let user = sandbox.user_home();
+    let bin = sandbox.root().join("bin");
+    stub(&bin.join("claude"))?;
+    stub(&user.join(".local/bin/agy"))?;
+    stub(&bin.join("opencode"))?;
+    folder(&user.join(".claude"))?;
+    folder(&user.join(".gemini/config"))?;
+    let mut before = Vec::new();
+    snapshot(sandbox.root(), &mut before)?;
+    let out = detect(&sandbox, &text(&bin)).run()?;
+    assert_eq!(lines(&out).len(), 4, "{out:?}");
+    assert!(lines(&out)[0].ends_with("3 found"), "{out:?}");
+    let mut after = Vec::new();
+    snapshot(sandbox.root(), &mut after)?;
+    assert_eq!(after, before);
+    assert!(!user.join("started").exists());
+    Ok(())
+}
+
+// the owner runs it, as for every `admin` command: the owner of a house and a caller that says nothing go on, a registered
+// agent that is not the owner is refused in the words of the other commands, and with no house there is nobody to refuse.
+#[test]
+fn the_owner_runs_it_and_another_agent_is_refused() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &["bo"])?;
+    let ask = |agent: Option<&str>| -> Result<Out, Box<dyn std::error::Error>> {
+        let run = sandbox.kioku(&["admin", "detect"]).env_path("");
+        match agent {
+            Some(name) => run.agent(name).run(),
+            None => run.run(),
+        }
+    };
+    for agent in [None, Some("pat")] {
+        let out = ask(agent)?;
+        assert!(
+            lines(&out)[0].starts_with("detect | 3 platforms | "),
+            "{out:?}"
+        );
+    }
+    let refused = ask(Some("bo"))?;
+    assert_eq!(refused.code, 1, "{refused:?}");
+    assert!(refused.stdout.is_empty(), "{refused:?}");
+    assert_eq!(
+        refused.stderr.lines().next(),
+        Some("kioku: only the owner can do this; ask the owner")
+    );
+    let no_house = detect(&sandbox, "").agent("bo").run()?;
+    assert_eq!(lines(&no_house).len(), 4, "{no_house:?}");
+    Ok(())
+}
