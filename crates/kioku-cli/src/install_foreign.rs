@@ -65,6 +65,13 @@ pub(crate) fn is_hook_command(command: &str) -> bool {
         }
 }
 
+/// Whether an entry of a list holds hooks of Kioku and nothing else.
+pub(crate) fn only_hooks(item: &Value) -> bool {
+    let mut all = Vec::new();
+    commands(item, &mut all);
+    !all.is_empty() && all.iter().all(|command| is_hook_command(command))
+}
+
 /// What the installer wants to find in the file, and what the manifest has of it.
 struct Ctx<'a> {
     known: &'a [String],

@@ -64,6 +64,7 @@ mod install_refusal;
 mod install_report;
 mod install_rows;
 mod install_sha;
+mod install_stale;
 mod install_state;
 mod install_write;
 mod install_yes;

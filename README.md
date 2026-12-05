@@ -2400,8 +2400,11 @@ how to go on (`run again with --only <platforms> to leave the others out`, and t
 - the file has hooks of a Kioku that this installer did not put (the number of commands is said, not the commands) and `--adopt`
   was not given, or it has an entry that holds such a hook together with other commands (see "A Kioku that the installer did not
   put" below);
-- the file has a key of the installer with another value (`env.KIOKU_AGENT`), or a file that is all of the installer (the plugin of
-  OpenCode) exists and is not the same;
+- the file has entries of an earlier install of this installer, still as it wrote them, and what the install would write now is
+  another thing (another program, another house): the number of entries is said and the cause names `kioku admin sync`, which
+  brings them up to date; `--adopt` is not the way out (see "An install of its own" below);
+- the file has a key of the installer with another value (`env.KIOKU_AGENT`) that the manifest does not have, or a file that is all
+  of the installer (the plugin of OpenCode) exists and is not the same;
 - the file or its folder cannot be written, the file is a folder, or it cannot be read;
 - `opencode.json` and `opencode.jsonc` both exist (OpenCode merges them and the owner says which one to edit); when only one
   exists it is that one, and when none exists the plan creates `opencode.jsonc`;
@@ -2477,14 +2480,25 @@ a hook (`kioku brief`), a hook of a platform that Kioku does not have, and the e
   that they are ours too.
 - The manifest records the file as written more than once (`"rewritten": true`), because its copy already had a Kioku, and all its
   entries as ours. `kioku admin uninstall` takes it entry by entry and never brings the copy back, so it leaves no hook of Kioku,
-  adopted ones included, and leaves everything the user had. The lists and objects that the copy had stay, empty, as for any list
-  that the copy had.
+  adopted ones included, and leaves everything the user had. A list or an object that held only a Kioku in the copy goes with it;
+  a list that held something of the user, or that the user already had empty, stays.
 - `--adopt` in a file that has no foreign entries does nothing, and `--adopt` together with `--mode` over an install is refused: a
   change of mode does not adopt.
 - It only looks at hooks. A server `mcpServers.kioku` that exists with another value, or a plugin of OpenCode of another build, is
   treated as always: the file is refused with `exists and is not from this installer`.
 - A hook that this installer wrote and that the user edited is not in the manifest as it is, so it counts as foreign; `kioku admin
   sync` is the command for a hook that the installer wrote.
+
+#### An install of its own
+
+When the manifest has entries that the installer wrote in a file and they are still in it as they were written, `install` does not
+write its set beside them if what it would write now is different, as when the program moved or the house is another: the second
+set would call Kioku twice at each moment. The file is refused, with one tool and with three, with or without `--yes` and with or
+without `--adopt`, and nothing is written. The cause is `has entries of an earlier install of this installer that are not the
+ones it would write now: <n> found; ...` and it names the command `kioku admin sync`. It says how many entries there are, never
+what they hold. What `install` did before does not change: the same command said again with the
+same program is `unchanged`, an entry of its own that is missing is written again as it was, `--only` with a tool that was left out
+adds it, and a change of mode rewrites.
 
 #### Modes
 

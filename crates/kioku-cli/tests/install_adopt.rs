@@ -28,6 +28,8 @@ const FORK: &str = "/srv/forkbuild/kioku";
 /// What the variables of who calls start in a command that the installer wrote.
 const OURS: &str = "KIOKU_AGENT=bo KIOKU_HOME=";
 const STOP_OF_THE_USER: &str = "echo done";
+/// A list of hooks that the user already had, empty, in the settings of Claude Code.
+const EMPTY_OF_THE_USER: &str = "MyEmptyList";
 
 fn the_users_group() -> Value {
     json!({"hooks": [{"type": "command", "command": STOP_OF_THE_USER}]})
@@ -77,6 +79,11 @@ fn hand_made(machine: &Machine) -> Result<(Value, Value), Box<dyn Error>> {
         .and_then(Value::as_array_mut)
         .ok_or("no list of Stop")?;
     stop.insert(0, the_users_group());
+    let hooks = settings
+        .pointer_mut("/hooks")
+        .and_then(Value::as_object_mut)
+        .ok_or("no hooks")?;
+    hooks.insert(EMPTY_OF_THE_USER.to_owned(), json!([]));
     let mut hooks = rig.show("antigravity", "bo")?.block("hooks")?.json()?;
     map_commands(&mut hooks, &|command| command.replacen(&exe, FORK, 1));
     let notes = json!({"PreToolUse": [{"type": "command", "command": "echo checked"}]});
@@ -154,8 +161,8 @@ fn a_kioku_that_is_not_ours_stops_the_run_and_nothing_is_written() -> TestResult
 
 // What only looks like a Kioku is not a Kioku that the installer did not put: a command of another program that has the words
 // of a hook, a command of the program that is not a hook and a hook of a platform that is not one of ours. Neither are the entries of an earlier install of its own: a
-// second install by another copy of the program, which the manifest knows, is not refused. In every case the installer adds
-// its own set as it always did.
+// second install by another copy of the program, which the manifest knows, is not a foreign Kioku: it is refused for what it is
+// (an install of its own that `sync` brings up to date), not for this. In every other case the installer adds its own set.
 #[test]
 fn what_only_looks_like_kioku_is_not_a_kioku_that_is_not_ours() -> TestResult {
     let machine = Machine::new(&["claude"])?;
@@ -190,7 +197,8 @@ fn what_only_looks_like_kioku_is_not_a_kioku_that_is_not_ours() -> TestResult {
     let moved = Call::new(&machine.rig.sandbox, &other.exe(), &again)
         .path(&text(&machine.bin))
         .run()?;
-    assert_eq!(moved.code, 0, "{moved:?}");
+    assert_eq!(moved.code, 1, "{moved:?}");
+    assert!(moved.stderr.contains("`kioku admin sync`"), "{moved:?}");
     assert!(!moved.all().contains("did not put"), "{moved:?}");
     Ok(())
 }
@@ -351,11 +359,10 @@ fn uninstall_after_an_adoption_leaves_the_users_and_no_kioku() -> TestResult {
     let after = parsed(&user.join(SETTINGS))?;
     assert_eq!(after.pointer("/model"), settings.pointer("/model"));
     assert_eq!(after.pointer("/env"), settings.pointer("/env"));
-    assert_eq!(
-        after.pointer("/hooks/Stop"),
-        Some(&json!([the_users_group()]))
-    );
     assert_eq!(commands(&after), vec![STOP_OF_THE_USER.to_owned()]);
+    // no list or object is left empty where there was only a Kioku, and the list that the user had empty stays
+    let kept = json!({"Stop": [the_users_group()], EMPTY_OF_THE_USER: []});
+    assert_eq!(after.pointer("/hooks"), Some(&kept), "{after}");
     let gemini = std::fs::read_to_string(user.join(HOOKS))?;
     assert!(!gemini.to_lowercase().contains("kioku"), "{gemini}");
     assert_eq!(parsed(&user.join(HOOKS))?, json!({"notes": hooks["notes"]}));

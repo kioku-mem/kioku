@@ -1,6 +1,7 @@
 //! Takes out of the content of a file of JSON the entries that the installer put in it and that are still as they were written,
 //! and leaves everything else where it is: a key that the user added, an entry that the user edited, and the order of the keys.
 
+use crate::install_foreign::only_hooks;
 use crate::install_sha::of_value;
 use crate::uninstall_manifest::{Entry, Kind};
 use serde_json::{Map, Value};
@@ -141,6 +142,37 @@ fn prune_at(map: &mut Map<String, Value>, path: &[&str], before: Option<&Map<Str
     if empty && !had {
         map.shift_remove(*first);
     }
+}
+
+/// Takes the hooks of Kioku out of the lists of `before` where the installer took entries out, with the entries that the installer
+/// took out (an adoption writes again the entries that were already as it writes them), and the lists and objects that this
+/// leaves empty. `before` is the copy of what the file held before an adoption: what the installer replaced in it is not the
+/// user's, and a list that held only that is not the user's either.
+pub(crate) fn forget_hooks(before: &mut Map<String, Value>, removed: &[&Entry]) {
+    let ours: Vec<&str> = removed.iter().map(|entry| entry.sha.as_str()).collect();
+    for entry in removed.iter().filter(|entry| entry.kind == Kind::Item) {
+        let place: Vec<&str> = entry.place.split('.').collect();
+        forget_at(before, &place, &ours);
+    }
+}
+
+fn forget_at(map: &mut Map<String, Value>, path: &[&str], ours: &[&str]) -> bool {
+    let Some((first, rest)) = path.split_first() else {
+        return false;
+    };
+    let (changed, empty) = match map.get_mut(*first) {
+        Some(Value::Object(inner)) => (forget_at(inner, rest, ours), inner.is_empty()),
+        Some(Value::Array(list)) if rest.is_empty() => {
+            let held = list.len();
+            list.retain(|item| !only_hooks(item) && !ours.contains(&of_value(item).as_str()));
+            (list.len() != held, list.is_empty())
+        }
+        _ => (false, false),
+    };
+    if changed && empty {
+        map.shift_remove(*first);
+    }
+    changed
 }
 
 /// Takes away the objects and the lists that the removal of `removed` left empty, going up from each place, except the ones that

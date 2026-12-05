@@ -9,6 +9,7 @@ use crate::install_foreign::{said, stops, strip};
 use crate::install_json::{FIRST_VERSION, first_version, layout};
 use crate::install_other::Watch;
 use crate::install_sha::of_bytes;
+use crate::install_stale::{cause, stale};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
@@ -148,6 +149,9 @@ fn judge_json(target: &Target, wants: &[Want], found: Option<&[u8]>) -> Judged {
         root = stripped;
         adopted = found.foreign;
     }
+    if let Some(cause) = stale(wants, &root, &target.known) {
+        return Judged::only(Verdict::Refused(cause));
+    }
     match apply(wants, &mut root) {
         Ok(added) if added.is_empty() => Judged::only(Verdict::Unchanged),
         Ok(mut added) => {
@@ -201,6 +205,9 @@ pub(crate) fn judge(target: &Target) -> Judged {
         (Body::Text(_), None) => Judged::only(Verdict::Create),
         (Body::Text(wanted), Some(found)) if found == wanted.as_bytes() => {
             Judged::only(Verdict::Unchanged)
+        }
+        (Body::Text(_), Some(found)) if target.known.contains(&of_bytes(&found)) => {
+            Judged::only(Verdict::Refused(cause(1)))
         }
         (Body::Text(_), Some(_)) => Judged::only(Verdict::Refused(
             "exists and is not from this installer".to_owned(),

@@ -842,7 +842,14 @@ looked at. The unit is an entry of a list (a group of Claude Code, a hook of Ant
 `foreign` when all its commands are hooks of Kioku and its SHA-256 is not in the manifest, so an entry of an earlier install is
 not. An entry that holds a hook of Kioku and other commands is refused with or without `--adopt`. With `--adopt` the file is
 recorded as written more than once, and the entries that are equal to the installer's own (the group of the session) are written
-again as ours, so that `uninstall` leaves no Kioku.
+again as ours, so that `uninstall` leaves no Kioku. `uninstall` reads the copy without the hooks of Kioku that the adoption
+replaced, so a list that held only them is not left empty; a list that held something of the user, or that the user had empty,
+stays.
+
+An install of its own: when the manifest has entries of the file, they are still in it as they were written and the install
+would add or change something that the manifest does not have (another program, another house), the file is `refused` and
+the cause names `kioku admin sync`; `--adopt` is not the way out. An entry of its own that is missing and that the install
+writes as it was written is written again as before. The same holds for a key and for a file that is all of the installer.
 
 ## 10. Safety
 
@@ -1108,6 +1115,10 @@ folder. This piece needs the musl target on a build machine (question 14).
 Tests: (1) a file with the block that `hookup` prints, and one with a program called `kioku` in another folder; run the plan
 and compare the files, which do not change. (2) run with `--adopt`, parse before and after, take our places out and compare.
 (3) a file with a hook that only prints the word, and the plan adds its own set as it does today.
+
+Second round of piece 12 (an install of its own): a file that has entries of an earlier install and that the install would write another way is
+`refused` and names `sync`, with one tool and with three; and after an adoption and `uninstall` no list or object is left empty
+where there was only a Kioku.
 
 ### Not in this list
 

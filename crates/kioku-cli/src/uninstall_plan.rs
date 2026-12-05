@@ -8,7 +8,7 @@ use crate::install_file::shown;
 use crate::install_json::layout;
 use crate::install_sha::of_bytes;
 use crate::install_write::resolve;
-use crate::uninstall_entries::{prune, remove};
+use crate::uninstall_entries::{forget_hooks, prune, remove};
 use crate::uninstall_manifest::{Entry, Kind, Record};
 use serde_json::{Map, Value};
 use std::os::unix::fs::PermissionsExt;
@@ -94,7 +94,8 @@ fn edit<'a>(record: &'a Record, old: &[u8], program: &str) -> (Act, usize, Vec<&
             .as_ref()
             .and_then(|path| std::fs::read(path).ok())
             .and_then(|bytes| read_object(&bytes));
-        if let Some(had) = original {
+        if let Some(mut had) = original {
+            forget_hooks(&mut had, &taken.removed);
             prune(&mut root, &taken.removed, Some(&had));
         }
     }
