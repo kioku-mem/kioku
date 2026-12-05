@@ -285,7 +285,7 @@ status is 1, and the output says what to do. The owner scopes the run with `--on
 | The file or its target is not writable | `refused` | Claude Code's docs name this case: a settings file "linked to a read-only copy" keeps changes for one session only `[doc: settings.md]`. |
 | The file changed between the plan and the write (its SHA-256 differs) | `refused` | Nothing of the run is kept. |
 | A key of ours exists and is not ours | `refused` | See rule 1. |
-| Hooks of the first version of Kioku (commands that start `kioku.sh`) are in the file | `refused` | The README says to take them out first or the opening arrives twice `[readme: Hookup]`. The output prints the exact lines. Question 9. |
+| Hooks of the first version of Kioku (commands that start `kioku.sh`) are in the file | `refused` | The README says to take them out first or the opening arrives twice `[readme: Hookup]`. The output says how many there are and in which file, and does not print the lines, because they are values of the user. Question 9. |
 
 How JSON is written: parsed whole, changed only in the places of the manifest, written with two-space indentation and
 a final newline, to a temporary file in the same folder, then renamed over the original (the same way the notes of a
@@ -739,7 +739,7 @@ Detection reads only the files the installer already reads, and never opens a st
 
 | Evidence | Where | What the installer does |
 |---|---|---|
-| Kioku's own first version | Hook commands that start `kioku.sh` in `settings.json` or `hooks.json` `[readme: Hookup]` | Refuses, and prints the lines (question 9). |
+| Kioku's own first version | Hook commands that start `kioku.sh` in `settings.json` or `hooks.json` `[readme: Hookup]` | Refuses, saying how many there are and in which file, and does not print the lines, because they are values of the user (question 9). |
 | A `kioku` entry that is not ours | `hooks.json`, `mcp_config.json`, `mcpServers`, `mcp.servers` | Refuses (section 4, rule 1). |
 | Another memory server | Any other entry of `mcpServers` or `mcp.servers` whose name or command contains a word of a short list kept in the program: `engram`, `memory`, `mem0`, `claude-mem` `[criterion]` | `note: another memory is set up in <file>: <name>`. Installs. |
 | Another memory's hooks | Any hook command containing a word of the same list | Same note. |
@@ -987,7 +987,7 @@ Tests: (1) and (2) a house in each state. (3) check that the text holds a fixed 
 ### Piece 10: another memory
 
 1. An `mcpServers` entry named `engram` gives a `note:` line and the install goes on, exit 0.
-2. A hook command that starts `kioku.sh` is refused (exit 1) and its lines are printed.
+2. A hook command that starts `kioku.sh` is refused (exit 1), and the output says how many there are and in which file, without printing the lines.
 3. Nothing of another memory's entries changes: before and after are equal.
 
 Tests: one fixture file for each, and a comparison.
@@ -1036,8 +1036,8 @@ Each has a recommendation. The numbers are the ones the sections above use.
 8. **Claude Code server: run `claude mcp add-json ... --scope user`, or show the command and write nothing?** Running it
    is the documented way and avoids editing `.claude.json`; it has never been run by this program, so it is the
    piece to measure first. Recommended: run it, after the measurement of piece 8.
-9. **Hooks of the first version of Kioku (`kioku.sh`): refuse, or offer `--remove-legacy`?** Recommended: refuse and print
-   the lines. A flag can come when somebody needs it.
+9. **Hooks of the first version of Kioku (`kioku.sh`): refuse, or offer `--remove-legacy`?** Recommended: refuse, saying how
+   many there are and in which file, without printing the lines (they are values of the user). A flag can come when somebody needs it.
 10. **Should any command delete the memory?** Recommended: none in the first release. Uninstall prints the one line that
     removes the `.kioku` folder by hand and says that it cannot be undone. The rule "does not delete the memory unless
     asked" is then kept by having no way to ask.
