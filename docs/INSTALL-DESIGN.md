@@ -219,7 +219,7 @@ tool was started]`. So the order is: `PATH`, then the default place, then the co
 ### What `detect` prints
 
 ```
-detect | 3 platforms | 2 found
+detect | 3 platforms | 1 found
 claude-code | found | program ~/.local/bin/claude | config ~/.claude
 antigravity | config-only | config ~/.gemini/config
 opencode | absent
