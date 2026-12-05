@@ -2,12 +2,14 @@
 //! (the parser keeps the last), whether a number would not be written back exactly as it is, and how many hooks of the
 //! first version of Kioku the value holds.
 
+use crate::install_foreign::is_assignment;
+use serde_json::{Map, Value};
+
 /// The name of the program of the first version of Kioku, which started its hooks.
 pub(crate) const FIRST_VERSION: &str = "kioku.sh";
 
 /// How many hook commands in the value start the program of the first version.
-pub(crate) fn first_version(value: &serde_json::Value) -> usize {
-    use serde_json::Value;
+fn first_version(value: &Value) -> usize {
     match value {
         Value::Object(map) => map
             .iter()
@@ -21,11 +23,25 @@ pub(crate) fn first_version(value: &serde_json::Value) -> usize {
     }
 }
 
+/// How many hook commands below the object at `place` of the file (an empty place is the whole file) start the program of the
+/// first version. A command somewhere else in the file is not a hook.
+pub(crate) fn first_version_at(top: &Map<String, Value>, place: &[String]) -> usize {
+    let Some((first, rest)) = place.split_first() else {
+        return first_version(&Value::Object(top.clone()));
+    };
+    top.get(first)
+        .and_then(|inner| rest.iter().try_fold(inner, |value, name| value.get(name)))
+        .map_or(0, first_version)
+}
+
+/// Whether the program that a command starts, after the variables that come before it, is called `kioku.sh` in any folder.
 fn starts_first_version(command: &str) -> bool {
     command
         .split_whitespace()
+        .find(|word| !is_assignment(word))
         .map(|word| word.trim_matches(['"', '\'']))
-        .any(|word| word == FIRST_VERSION || word.ends_with(&format!("/{FIRST_VERSION}")))
+        .and_then(|program| program.rsplit('/').next())
+        == Some(FIRST_VERSION)
 }
 
 /// What the layout of a text of JSON shows.

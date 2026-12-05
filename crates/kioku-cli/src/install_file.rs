@@ -6,7 +6,7 @@ use crate::hookup_trust::plain;
 use crate::install_apply::apply;
 use crate::install_disk::writable;
 use crate::install_foreign::{said, stops, strip};
-use crate::install_json::{FIRST_VERSION, first_version, layout};
+use crate::install_json::{FIRST_VERSION, first_version_at, layout};
 use crate::install_other::Watch;
 use crate::install_sha::of_bytes;
 use crate::install_stale::{cause, stale};
@@ -132,10 +132,13 @@ fn judge_json(target: &Target, wants: &[Want], found: Option<&[u8]>) -> Judged {
             "holds a JSON value at the top that is not an object".to_owned(),
         ));
     };
-    let old = first_version(&Value::Object(top.clone()));
-    if target.hooks && old > 0 {
+    let old = match &target.watch {
+        Watch::Hooks(place) if target.hooks => first_version_at(&top, place),
+        _ => 0,
+    };
+    if old > 0 {
         return Judged::only(Verdict::Refused(format!(
-            "has hooks of the first version of Kioku (commands that start {FIRST_VERSION}): {old} found; take them out first or the opening arrives twice"
+            "has hooks of the first version of Kioku (commands that start {FIRST_VERSION}): {old} found; take them out first or the opening arrives twice\nhint: the owner takes them out by hand; the installer never changes them and --adopt does not replace them"
         )));
     }
     let mut adopted = 0;

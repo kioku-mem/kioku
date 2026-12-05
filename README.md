@@ -2395,8 +2395,11 @@ how to go on (`run again with --only <platforms> to leave the others out`, and t
   said), has a number that the installer cannot write back as it is (a whole number outside 64 bits, or a number with a
   point or an exponent and more than 15 digits; the line is said), or does not have the form that the installer needs (the
   top is not an object, `hooks` is not an object, an event is not a list): a person has to look at it;
-- the file has hooks of the first version of Kioku (commands that start `kioku.sh`; the number is said, not the commands):
-  they are taken out first, or the opening arrives twice;
+- the file has hooks of the first version of Kioku: hook commands whose program is called `kioku.sh`, in any folder, with
+  variables before it or without (the number is said, not the commands). A command that only has that name in its text, such
+  as an `echo` or a comment, does not count, and neither does a command that is not a hook. With or without `--yes`, and also
+  with `--adopt`, the run stops: that Kioku is not one of this program, and changing its hooks would not bring its memory. The
+  owner takes them out by hand, or the opening arrives twice; the installer never changes them;
 - the file has hooks of a Kioku that this installer did not put (the number of commands is said, not the commands) and `--adopt`
   was not given, or it has an entry that holds such a hook together with other commands (see "A Kioku that the installer did not
   put" below);
