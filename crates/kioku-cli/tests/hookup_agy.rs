@@ -125,8 +125,8 @@ fn each_command_answers_by_itself_when_the_program_does_not() -> TestResult {
     Ok(())
 }
 
-// the command of `pre-tool-use` rewrites the order of the session with the conversation of the chat: the terminal of
-// Antigravity gets its session from the hook.
+// the command of `pre-tool-use` rewrites the order of the session with the agent and the house of its own command in front
+// and the conversation of the chat: the terminal of Antigravity gets who calls and its session from the hook.
 #[test]
 fn the_hook_of_the_tool_gives_the_session_to_the_terminal() -> TestResult {
     let rig = Rig::new(false)?;
@@ -145,9 +145,12 @@ fn the_hook_of_the_tool_gives_the_session_to_the_terminal() -> TestResult {
     let out = sh(order, &rig.sandbox.house(), &[], input.as_bytes())?;
     assert_eq!(out.code, 0, "{out:?}");
     let said: Value = serde_json::from_str(&out.stdout)?;
-    assert_eq!(
-        said["overwrite"]["CommandLine"],
-        "export KIOKU_SESSION=conv-9\nkioku session show"
+    let line = said["overwrite"]["CommandLine"].as_str().ok_or("no line")?;
+    let who = "[ -n \"${KIOKU_AGENT:-}\" ] || export KIOKU_AGENT='bo'\n[ -n \"${KIOKU_HOME:-}\" ] || export KIOKU_HOME='";
+    assert!(line.starts_with(who), "{line}");
+    assert!(
+        line.ends_with("'\nexport KIOKU_SESSION=conv-9\nkioku session show"),
+        "{line}"
     );
     Ok(())
 }

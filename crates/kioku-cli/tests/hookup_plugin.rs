@@ -74,6 +74,20 @@ impl Run {
         at_once: bool,
         broken: bool,
     ) -> Result<Value, Box<dyn std::error::Error>> {
+        let mut node = self.node(sessions);
+        if at_once {
+            node.env("HARNESS_PARALLEL", "1");
+        }
+        if broken {
+            node.env("HARNESS_NO_SYSTEM", "1");
+        }
+        let done = node.output()?;
+        assert!(done.status.success(), "{done:?}");
+        Ok(serde_json::from_slice(&done.stdout)?)
+    }
+
+    /// The command that runs the harness with the sessions that call.
+    fn node(&self, sessions: &[&str]) -> Command {
         let harness =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/support/plugin_harness.mjs");
         let mut node = Command::new("node");
@@ -87,13 +101,13 @@ impl Run {
             .env("KIOKU_TEST_MARK", "present")
             .current_dir(&self.dir)
             .stdin(Stdio::null());
-        if at_once {
-            node.env("HARNESS_PARALLEL", "1");
-        }
-        if broken {
-            node.env("HARNESS_NO_SYSTEM", "1");
-        }
-        let done = node.output()?;
+        node
+    }
+
+    /// Calls the hook of the shell with an event that has `env` (a JSON object) as its environment, and gives what the
+    /// harness says, with the environment that is left in `shell_env`.
+    fn shell_env(&self, env: &str) -> Result<Value, Box<dyn std::error::Error>> {
+        let done = self.node(&[]).env("HARNESS_SHELL_ENV", env).output()?;
         assert!(done.status.success(), "{done:?}");
         Ok(serde_json::from_slice(&done.stdout)?)
     }
@@ -159,7 +173,7 @@ fn assert_calm(result: &Value, calls: usize) {
 
 // what the text of the plugin fixes: a module with a default export that has the id, one import, the program, the agent,
 // the house and the constant as literals at the top, one wait written once, a command started without a shell, one hook
-// and nothing about the session of the terminal.
+// of the session, one of the shell and nothing about the session of the terminal.
 #[test]
 fn the_text_of_the_plugin_has_what_the_contract_fixes() -> TestResult {
     let rig = Rig::new(true)?;
@@ -172,7 +186,7 @@ fn the_text_of_the_plugin_has_what_the_contract_fixes() -> TestResult {
     assert_eq!(text.matches("ctx.session.hook(\"context\"").count(), 1);
     let imports: Vec<&str> = text.lines().filter(|l| l.starts_with("import ")).collect();
     assert_eq!(imports, ["import { spawn } from \"node:child_process\""]);
-    for forbidden in ["require(", "exec(", "shell", "KIOKU_SESSION", "@opencode"] {
+    for forbidden in ["require(", "exec(", "KIOKU_SESSION", "@opencode"] {
         assert!(!text.contains(forbidden), "{forbidden}");
     }
     for literal in [
@@ -539,5 +553,43 @@ fn the_rest_of_the_opening_that_comes_after_the_program_ends_arrives() -> TestRe
     let result = run.calls(&["s1"], false)?;
     assert_calm(&result, 1);
     assert_eq!(text_of(&result, 0), "first part, second part");
+    Ok(())
+}
+
+// the plugin tells the terminal of OpenCode who calls and where the house is: the hook `create.before` of the shell puts
+// `KIOKU_AGENT` and `KIOKU_HOME`, the agent and the house the plugin was written for, in the environment of the command,
+// and a variable that the environment already has is not changed. Without `node` the test reads the text and says so.
+#[test]
+fn the_terminal_of_opencode_gets_who_calls_and_where() -> TestResult {
+    let rig = Rig::new(false)?;
+    let house = std::fs::canonicalize(rig.sandbox.house())?
+        .display()
+        .to_string();
+    let run = Run::new(&rig, "/nowhere/kioku", "30000")?;
+    if !node_is_here("the_terminal_of_opencode") {
+        let text = std::fs::read_to_string(&run.plugin)?;
+        assert_eq!(text.matches("ctx.shell.hook(\"create.before\"").count(), 1);
+        return Ok(());
+    }
+    let empty = run.shell_env("{}")?;
+    assert_eq!(empty["registered"], serde_json::json!(["context"]));
+    assert_eq!(
+        empty["shell_registered"],
+        serde_json::json!(["create.before"])
+    );
+    assert_eq!(
+        empty["shell_env"],
+        serde_json::json!({"KIOKU_AGENT": "bo", "KIOKU_HOME": house})
+    );
+    let own_agent = run.shell_env("{\"KIOKU_AGENT\": \"mine\", \"PATH\": \"/x\"}")?;
+    assert_eq!(
+        own_agent["shell_env"],
+        serde_json::json!({"KIOKU_AGENT": "mine", "PATH": "/x", "KIOKU_HOME": house})
+    );
+    let both = run.shell_env("{\"KIOKU_AGENT\": \"mine\", \"KIOKU_HOME\": \"/mine\"}")?;
+    assert_eq!(
+        both["shell_env"],
+        serde_json::json!({"KIOKU_AGENT": "mine", "KIOKU_HOME": "/mine"})
+    );
     Ok(())
 }

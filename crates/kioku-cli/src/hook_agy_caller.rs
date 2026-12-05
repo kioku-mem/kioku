@@ -1,0 +1,87 @@
+//! The terminal of Antigravity has no variable that says who calls, and Kioku refuses every order that does not know it. The
+//! hook of `pre-tool-use` already has them in its own environment, because the command that starts it begins with them, so
+//! it puts them in front of the line of commands. The line is run by the shell after them, so an assignment or an `export`
+//! of the line wins, and a variable that the shell already has is not changed.
+
+use crate::session::{AGENT_VAR, HOME_VAR, declared_agent};
+use crate::terminal_reader::{call_of, every, parse};
+use serde_json::{Value, json};
+
+/// The most letters of the name of an agent.
+const MOST_LETTERS: usize = 64;
+/// The field of the arguments of the tool that holds the line of commands.
+const LINE_FIELD: &str = "CommandLine";
+
+/// Who calls and where the house is, as the hook that runs knows them.
+pub(crate) struct Caller {
+    agent: String,
+    home: Option<String>,
+}
+
+impl Caller {
+    /// The caller of the hook that runs: the agent of its environment when the name is a good one, and the house of its
+    /// environment when it is an absolute path with no control character. Without a good agent, nobody.
+    pub(crate) fn from_environment() -> Option<Self> {
+        Self::of(
+            declared_agent().ok().flatten(),
+            std::env::var(HOME_VAR).ok(),
+        )
+    }
+
+    fn of(agent: Option<String>, home: Option<String>) -> Option<Self> {
+        let agent = agent.filter(|name| is_agent(name))?;
+        let home = home.filter(|path| path.starts_with('/') && !path.chars().any(char::is_control));
+        Some(Self { agent, home })
+    }
+
+    /// The lines of shell that give the variables that the shell does not have yet.
+    fn lines(&self) -> String {
+        let mut text = give(AGENT_VAR, &self.agent);
+        if let Some(home) = &self.home {
+            text.push_str(&give(HOME_VAR, home));
+        }
+        text
+    }
+}
+
+/// Whether the text is the name of an agent: lower-case letters, digits, `-` and `_`.
+fn is_agent(name: &str) -> bool {
+    (1..=MOST_LETTERS).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+}
+
+/// A line that exports `name` with `value` between single quotes when the shell has no value for it.
+fn give(name: &str, value: &str) -> String {
+    let quoted = value.replace('\'', "'\\''");
+    format!("[ -n \"${{{name}:-}}\" ] || export {name}='{quoted}'\n")
+}
+
+/// Whether a line of commands holds an order of Kioku, also inside `$( )`, backticks and `bash -c`.
+fn holds_an_order(text: &str) -> bool {
+    parse(text, 0)
+        .ok()
+        .and_then(|first_level| every(&first_level).ok())
+        .is_some_and(|all| all.iter().any(|command| call_of(command).is_some()))
+}
+
+/// The answer once the caller is told: an answer that approves a line that holds an order of Kioku, as it is or rewritten,
+/// gets the lines of the caller in front of the line that it says to run. Any other answer is as it was, and so is every
+/// answer when nobody is calling.
+pub(crate) fn told(answer: Value, text: &str, caller: Option<&Caller>) -> Value {
+    let Some(caller) = caller else {
+        return answer;
+    };
+    if answer.get("decision") != Some(&json!("allow")) || !holds_an_order(text) {
+        return answer;
+    }
+    let line = answer
+        .pointer("/overwrite/CommandLine")
+        .and_then(Value::as_str)
+        .unwrap_or(text);
+    json!({
+        "decision": "allow",
+        "overwrite": { LINE_FIELD: format!("{}{line}", caller.lines()) },
+    })
+}

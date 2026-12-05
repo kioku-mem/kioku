@@ -230,6 +230,12 @@ fn claude_forms() -> Vec<Row> {
             Some("{\"env\": {\"KIOKU_AGENT\": \"x\"}}"),
             "`env.KIOKU_AGENT` exists and is not from this installer",
         ),
+        row(
+            "the house key of ours with another value",
+            s,
+            Some("{\"env\": {\"KIOKU_HOME\": \"/elsewhere\"}}"),
+            "`env.KIOKU_HOME` exists and is not from this installer",
+        ),
         row("hooks of the first version", s, Some(old), first),
         row(
             "keys out of order",

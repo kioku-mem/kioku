@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url"
 const [, , plugin, dir, ...sessions] = process.argv
 const mod = await import(pathToFileURL(plugin).href)
 const hooks = {}
+const shellHooks = {}
 const ctx = {
   location: { directory: dir },
   session: {
@@ -14,14 +15,27 @@ const ctx = {
       hooks[name] = fn
     },
   },
+  shell: {
+    hook: async (name, fn) => {
+      shellHooks[name] = fn
+    },
+  },
 }
-const out = { id: mod.default && mod.default.id, setup_error: null, registered: [], calls: [] }
+const out = { id: mod.default && mod.default.id, setup_error: null, registered: [], shell_registered: [], calls: [] }
 try {
   await mod.default.setup(ctx)
 } catch (e) {
   out.setup_error = String(e)
 }
 out.registered = Object.keys(hooks)
+out.shell_registered = Object.keys(shellHooks)
+// When HARNESS_SHELL_ENV is a JSON object, the hook `create.before` of the shell is called with an event that has it as its
+// environment, and `shell_env` is what the environment is afterwards.
+if (process.env.HARNESS_SHELL_ENV && shellHooks["create.before"]) {
+  const event = { command: "kioku health", cwd: dir, env: JSON.parse(process.env.HARNESS_SHELL_ENV) }
+  await shellHooks["create.before"](event)
+  out.shell_env = event.env
+}
 const one = async (sid, i) => {
   const seed = { type: "text", text: "already here" }
   const event = process.env.HARNESS_NO_SYSTEM === "1" ? { sessionID: sid } : { sessionID: sid, system: [seed] }

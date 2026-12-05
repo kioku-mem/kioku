@@ -65,5 +65,18 @@ export default {
         // a failure here never stops the model call
       }
     })
+    try {
+      await ctx.shell.hook("create.before", async (event) => {
+        try {
+          const env = event.env ?? (event.env = {})
+          if (env.KIOKU_AGENT === undefined) env.KIOKU_AGENT = AGENT
+          if (env.KIOKU_HOME === undefined) env.KIOKU_HOME = HOME_DIR
+        } catch {
+          // a failure here never stops the command
+        }
+      })
+    } catch {
+      // without this hook the opening still arrives
+    }
   },
 }

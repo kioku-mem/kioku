@@ -24,6 +24,7 @@ mod failure;
 mod hash_hint;
 mod health;
 mod hook;
+mod hook_agy_caller;
 mod hook_agy_record;
 mod hook_agy_start;
 mod hook_agy_tool;

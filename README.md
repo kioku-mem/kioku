@@ -107,7 +107,7 @@ quoted, with control characters escaped.
 | `kioku admin common [<area> (--folder <path>\|--drawer <drawer>) [--remove]]` | Marks an area as common to the drawers under a folder, or to one drawer; with `--remove` takes that mark away; with no arguments lists the marked areas (see Common areas). |
 | `kioku common [--drawer <id>]` | Says which areas are common to a drawer, each with its memories (see Common areas). |
 | `kioku hook <platform> <event>` | What a platform starts by itself at a moment of a session, answered with what the commands of a person say: `kioku hook claude-code session-start`, which puts the opening in the head of the model, `session-start-compact`, which gives back the ladder and the notes of the session after a compact, `session-end`, which files the notes away, `stop`, which at the close of a turn asks once whether the work done moved the ladder, and `user-prompt-submit` and `post-tool-batch`, which warn once for each session that little room is left before the context compacts. It reads the input of the process and only works from the executable (see Hooks). |
-| `kioku hook antigravity session-start`, `pre-invocation`, `pre-tool-use` | What Antigravity starts by itself: at the start of a chat the drawers, what the caller carries and the opening of the drawer of the folder; before a call to the model, after the chat was summarized, the same with the notes of the session, and on the first call of a turn one line about what is not saved; before a terminal command, the session of the chat put into an order of the session and a veto of an order that the shell would change. See Hooks, the platform `antigravity`. |
+| `kioku hook antigravity session-start`, `pre-invocation`, `pre-tool-use` | What Antigravity starts by itself: at the start of a chat the drawers, what the caller carries and the opening of the drawer of the folder; before a call to the model, after the chat was summarized, the same with the notes of the session, and on the first call of a turn one line about what is not saved; before a terminal command, who calls and the house put in front of a line that holds an order of Kioku, the session of the chat put into an order of the session and a veto of an order that the shell would change. See Hooks, the platform `antigravity`. |
 | `kioku hook opencode session-start` | What the plugin of OpenCode starts once for each session: the opening of the folder of its input, in `additionalContext`. See Hooks, the platform `opencode`. |
 | `kioku admin hookup <platform> --agent <name>` | Shows, without writing any file, what to put in the settings of `claude-code`, `antigravity` or `opencode` so that the platform starts the hooks and the program for assistants as that agent. See Hookup. |
 | `kioku admin detect` | Says, without writing anything, which of Claude Code, Antigravity and OpenCode are on the machine, each as `found`, `config-only` or `absent`, with the path that is the evidence. See Detect. |
@@ -1868,9 +1868,10 @@ it, and the words that a house puts in its two files.
 
 #### `pre-tool-use`
 
-It opens no house, asks for no agent, runs no command and writes nothing: it only reads the line of the terminal command.
-It counts only when `toolCall.name` is exactly `run_command` and `toolCall.args.CommandLine` is a text; anything else is
-approved as it is. Order of work: first the veto, then the rewrite.
+It opens no house, runs no command and writes nothing: it only reads the line of the terminal command and, to tell the
+terminal who calls, the agent and the house of its own environment. It counts only when `toolCall.name` is exactly
+`run_command` and `toolCall.args.CommandLine` is a text; anything else is approved as it is. Order of work: first the veto,
+then the rewrite with the session, then who calls.
 
 - **The veto.** An order of Kioku that writes a text that the caller dictates is refused with `deny` when the shell would
   change that text before Kioku got it: a `$` followed by a letter, a digit, `_`, `{`, `(`, `?`, `$`, `@`, `*`, `#`, `!` or
@@ -1886,7 +1887,23 @@ approved as it is. Order of work: first the veto, then the rewrite.
   assignments) and no command writes its output to a file is approved rewritten: `CommandLine` is `export KIOKU_SESSION=`
   and the `conversationId`, a line break and the whole line, byte for byte. Anything else next to the order of the session
   (another tool, a pipe, a redirection of the output to a file) is refused with `deny` and a reason that says that `kioku
-  session` goes in its own call. Without a good `conversationId` the line is approved as it is.
+  session` goes in its own call. Without a good `conversationId` the line is not rewritten for the session.
+- **Who calls.** The terminal of the agent has no `KIOKU_AGENT`, and Kioku refuses every order without it. When the hook has
+  a good agent in its environment (1 to 64 lower-case letters, digits, `-` and `_`; its command starts with
+  `KIOKU_AGENT=<agent> KIOKU_HOME=<house>`) and the line holds an order of Kioku (also inside `$( )`, backticks and `bash -c`),
+  the answer is approved with `CommandLine` rewritten: in front of the line, and in front of the `export KIOKU_SESSION=` of the
+  session when there is one, go these lines, with the house only when `KIOKU_HOME` of the hook is an absolute path with no
+  control character, and each value between single quotes. The same answer as always is given when the hook has no agent,
+  when the line holds no order of Kioku (`ls`, `echo kioku brief`, `ssh host kioku brief`), and for a `deny`.
+
+```
+[ -n "${KIOKU_AGENT:-}" ] || export KIOKU_AGENT='<agent>'
+[ -n "${KIOKU_HOME:-}" ] || export KIOKU_HOME='<house>'
+```
+
+  The shell runs those lines first and the line of the agent after them, so what is already there wins: an assignment in the
+  line (`KIOKU_AGENT=other kioku brief`) or an `export` in it is applied after, and a variable that the shell already has is
+  not changed. Without the hook the terminal is still refused, which is the safe side.
 - **What is read.** The reader is the one of `claude-code stop`: words with how each part was written, heredocs and
   here-strings, redirections, the commands that come before in a pipe and what is inside `$( )`, backticks and `<( )`; a
   comment is skipped, a backslash and a line break are taken out before the words are made, `<<<` is not `<<`, a command
@@ -2117,7 +2134,8 @@ with a status that is not 0 would leave the agent without a terminal. The fallba
 the table. It does not cover a hook that hangs: the deadline of the program does, and it is lower than the `timeout`. The
 veto of `pre-tool-use` is a help and not a barrier: if it fails, the command is approved. The session of the terminal in
 Antigravity is already given by `pre-tool-use`, which rewrites the command of the session with
-`export KIOKU_SESSION=<conversationId>`, so the hookup sets nothing more. Block `mcp`: the same form as `claude-code`, in
+`export KIOKU_SESSION=<conversationId>`, and who calls and the house go the same way (see Who calls in the terminal of the
+agent), so the hookup sets nothing more. Block `mcp`: the same form as `claude-code`, in
 `~/.gemini/config/mcp_config.json` for every workspace or `.agents/mcp_config.json` in one workspace.
 
 ```
@@ -2135,8 +2153,8 @@ Block `plugin`, which goes in `kioku/index.js`: a folder named `kioku` with this
 project or in `~/.config/opencode/plugins/` for every project. It is an ES module with a default export
 `{ id: "kioku", async setup(ctx) { ... } }`, no package and only `node:child_process`. The executable, the agent, the house,
 the wait in milliseconds and the constant of the failure are literals at the top of the file, and the other lines are the
-same for every house. It registers one hook, `ctx.session.hook("context", ...)`, and in each call to the model of each
-session it pushes one text in `event.system`. The text of a session is asked for once: the promise is kept before it is
+same for every house. It registers two hooks. The first, `ctx.session.hook("context", ...)`, pushes in each call to the model
+of each session one text in `event.system`. The text of a session is asked for once: the promise is kept before it is
 waited for, so the calls that arrive at the same time share it, and a failure is kept like any other text and is not tried
 again. The command is `<executable> hook opencode session-start`, started without a shell, with the folder of the plugin
 (`ctx.location.directory`) as its working folder, the environment of the process plus `KIOKU_AGENT` and `KIOKU_HOME`, and
@@ -2147,7 +2165,10 @@ ignores `TERM` does not stay alive. Whatever fails (the program is missing or do
 not say a JSON object with a text in `additionalContext`, or the plugin itself breaks) the text is the constant of the
 program that is copied above, and the hook never throws, so no failure stops the call to the model. The `systemMessage` that
 the output may carry is not used. The plugin does not put `KIOKU_SESSION` in the terminal of OpenCode: the hook of its
-terminal (`shell.create.before`) does not receive the session, according to the documentation that was read.
+terminal (`shell.create.before`) does not receive the session, according to the documentation that was read. It does put who
+calls: the plugin registers a second hook, `ctx.shell.hook("create.before", ...)`, which sets `KIOKU_AGENT` and `KIOKU_HOME`
+(the agent and the house that the file has as literals) in `event.env` for each variable that `event.env` does not have yet,
+and which never throws (see Who calls in the terminal of the agent).
 
 Block `mcp`, which goes in `opencode.jsonc` in the root of the project or in `~/.config/opencode/opencode.jsonc` for every
 project: `{"mcp": {"servers": {"kioku": {"type": "local", "command": ["<kioku-mcp>"], "environment": {...}}}}}`. It has no
@@ -2215,6 +2236,40 @@ platform and its version; what is said as not measured was not run.
   `.mcp.json` on a screen (a session without a screen asks none); that Claude Code reads the block `settings` from the
   `.claude/settings.json` of the project (it was given on the command line); and that the `timeout` of 5 s of `SessionEnd`
   lengthens the wait of 1.5 s, because a slow hook was not tried.
+
+#### Who calls in the terminal of the agent
+
+Every command of `kioku` except `admin` is refused with status 2 and `KIOKU_AGENT is not set; the launcher must say who is
+calling` when the variable is not set. The hooks carry it in their command. The terminal of the agent (the shell that the agent
+runs when it types `kioku brief`) does not, unless the tool puts it there. Each tool has its own way, and none needs a
+launcher, a program in front of the tool or a line in a shell profile. The agent is the one of the tool and the house is the
+one of its hooks, in the simple mode and in the multi mode.
+
+| Tool | What gives its terminal `KIOKU_AGENT` and `KIOKU_HOME` | Who writes it |
+|---|---|---|
+| `claude-code` | The key `env` of its settings file, with the two variables. A key `env.KIOKU_AGENT` or `env.KIOKU_HOME` that the file already has with another value is refused: nothing is written and the cause is `exists and is not from this installer`. | `kioku admin install` |
+| `antigravity` | The answer of `kioku hook antigravity pre-tool-use`: two lines in front of a line that holds an order of Kioku (see the platform `antigravity`). | The hook, with no setting |
+| `opencode` | The hook `create.before` of the shell, which the plugin registers: it sets the two variables in `event.env`. | The plugin that `install` writes |
+
+What the user already says is respected. In Antigravity the shell runs the two lines first, so an assignment or an `export` in
+the line of the agent, and a variable that the shell already has, win. In OpenCode a variable that `event.env` already has is
+not changed, and an assignment in the command wins because the shell applies it after the environment. In Claude Code a key
+of the file with another value is refused and never overwritten.
+
+An installation made by an earlier version of the program is brought up to date with `kioku admin sync --yes`: the plugin of
+OpenCode is a file that changed, and `sync` writes it again with a copy first; the settings of Claude Code and the hooks of
+Antigravity are as they were. `kioku admin uninstall` leaves nothing of any of this.
+
+What was run: the answer of the hook of Antigravity to sample lines, and the line it gives run by `sh` with the real program
+(`kioku health` answers `kioku ok` where it was refused); the text of the plugin of OpenCode run with `node` and a stand-in
+`ctx`; the keys of `env` of Claude Code, written and refused; `sync` over a plugin of before. **What is not measured: any of
+the three with the real tool.** That a session of Claude Code, of Antigravity and of OpenCode runs `kioku health` in its
+terminal and sees `kioku ok` and not `KIOKU_AGENT is not set` is not done, because it spends the quota of the owner of the
+house and the owner decides when. Open questions of that measurement: whether `env` of Claude Code reaches a subagent (one earlier
+run of Claude Code 2.1.335, written in `docs/INSTALL-DESIGN.md`, saw it in the terminal of the main agent); whether the terminal of an OpenCode session started
+through its shared service sees what the hook of the shell sets; whether Antigravity runs the two lines in a `sh`, and which
+shell it uses on Windows. If a tool does not give the variables, its terminal is refused with `KIOKU_AGENT is not set` and
+does not act as someone else.
 
 ### Detect
 

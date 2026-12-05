@@ -446,10 +446,14 @@ the server refuses to run without `KIOKU_AGENT` `[readme: Who calls and where]`.
 Use the channel each platform documents, and keep the inline variables in every hook command as they are today:
 
 - **Claude Code: A.** The documented key does it with no script. B stays only for `KIOKU_SESSION`.
-- **Antigravity: C.** The hook already rewrites the line; it adds `KIOKU_AGENT` and `KIOKU_HOME` to the `export`, reading
-  them from its own environment (it has them, because its command starts with them). It needs no new setting. If
-  the hook does not run, the terminal is refused, which is the safe side.
-- **OpenCode: D.** One more hook in the plugin.
+- **Antigravity: C.** The hook already rewrites the line; it puts `KIOKU_AGENT` and `KIOKU_HOME` in front of it, reading
+  them from its own environment (it has them, because its command starts with them). It does it for each line that holds an
+  order of Kioku, and only when its environment has a good agent. The lines are `[ -n "${KIOKU_AGENT:-}" ] || export
+  KIOKU_AGENT='<agent>'` and the same for the house, so a variable that the shell already has is not changed, and what the
+  line of the agent says wins because the shell runs it after. It needs no new setting. If the hook does not run, the
+  terminal is refused, which is the safe side. Piece 7 builds it.
+- **OpenCode: D.** One more hook in the plugin, `ctx.shell.hook("create.before", ...)`, which sets the two variables in
+  `event.env` when it does not have them. Piece 7 builds it.
 - **Not E, F or G.** E edits the user's files and is fragile; F breaks the rule that separates the owner from the
   agent; G is what the packaged install must not need.
 

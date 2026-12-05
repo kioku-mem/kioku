@@ -17,7 +17,9 @@ use harness::{Out, TestResult};
 use hookup::{Call, Installed};
 use machine::{ALL, Machine, SETTINGS, open_folders, stub, text, world};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::error::Error;
+use std::fmt::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use undo::{commands, lines_with, manifest, parsed, plain, put_json, state};
@@ -443,5 +445,106 @@ fn uninstall_after_a_sync_leaves_the_users_and_nothing_else() -> TestResult {
         .ok_or("no object")?
         .insert("between".to_owned(), json!("kept"));
     assert_eq!(parsed(&user.join(SETTINGS))?, wanted);
+    Ok(())
+}
+
+/// The SHA-256 of bytes, as the manifest writes it.
+fn sha(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .fold(String::new(), |mut hex, byte| {
+            write!(hex, "{byte:02x}").ok();
+            hex
+        })
+}
+
+/// The plugin of `OpenCode` as the program of before wrote it: the text of that program, with the five constants that the
+/// file of now has in the place of its marks.
+fn plugin_before(now: &str) -> Result<String, Box<dyn Error>> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/support/plugin_before.js");
+    let mut before = std::fs::read_to_string(path)?;
+    let marks = [
+        ("@EXE@", "EXE"),
+        ("@AGENT@", "AGENT"),
+        ("@HOME@", "HOME_DIR"),
+        ("@WAIT@", "WAIT_MS"),
+        ("@MISSING@", "MISSING"),
+    ];
+    for (mark, name) in marks {
+        let start = format!("const {name} = ");
+        let value = now
+            .lines()
+            .find_map(|line| line.strip_prefix(&start))
+            .ok_or("a constant is missing")?;
+        before = before.replace(mark, value);
+    }
+    Ok(before)
+}
+
+// an install made by the program of before, whose plugin of OpenCode lacks what the program of now writes, is put up to
+// date by `sync` with the program in the same place: only that file is written, with a copy first, nothing is added, a
+// second run has nothing to do and `uninstall` leaves nothing of the plugin.
+#[test]
+fn an_install_of_before_gets_the_plugin_of_now_and_uninstall_leaves_nothing() -> TestResult {
+    let machine = Machine::new(ALL)?;
+    let user = machine.user();
+    put_json(&user.join(SETTINGS), &the_users_settings())?;
+    undo::install(&machine)?;
+    let now = std::fs::read_to_string(user.join(PLUGIN))?;
+    let before = plugin_before(&now)?;
+    assert!(before != now, "the plugin of now is the one of before");
+    std::fs::write(user.join(PLUGIN), &before)?;
+    let mut recorded = manifest(&user)?;
+    let records = recorded
+        .get_mut("files")
+        .and_then(Value::as_array_mut)
+        .ok_or("no files")?;
+    let record = records
+        .iter_mut()
+        .find(|record| {
+            let path = record.get("path").and_then(Value::as_str);
+            path.is_some_and(|path| path.ends_with(PLUGIN))
+        })
+        .ok_or("no record of the plugin")?;
+    record["sha256"] = json!(sha(before.as_bytes()));
+    record["entries"][0]["sha256"] = json!(sha(before.as_bytes()));
+    put_json(&state(&user).join("install.json"), &recorded)?;
+    let same = &machine.rig.installed;
+    let copies_before = copies(&user)?;
+    let settled = world(&[&user])?;
+
+    let preview = sync(&machine, same, &[])?;
+    assert_eq!(preview.code, 0, "{preview:?}");
+    let would = verbs(&preview)
+        .iter()
+        .filter(|line| line.contains("| would update | "))
+        .count();
+    assert_eq!(would, 1, "{preview:?}");
+    assert!(verbs(&preview).iter().any(|line| line.contains(PLUGIN)));
+    assert_eq!(world(&[&user])?, settled);
+
+    let out = sync(&machine, same, &["--yes"])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    assert!(out.stderr.is_empty(), "{out:?}");
+    let wrote = verbs(&out)
+        .iter()
+        .filter(|line| line.contains("| wrote | "))
+        .count();
+    assert_eq!(wrote, 1, "{out:?}");
+    assert!(
+        verbs(&out)
+            .iter()
+            .filter(|line| !line.contains("| wrote | "))
+            .all(|line| line.ends_with("| unchanged")),
+        "{out:?}"
+    );
+    let after = std::fs::read_to_string(user.join(PLUGIN))?;
+    assert!(after == now, "the plugin is not the one of now");
+    assert_eq!(copies(&user)?, copies_before + 1);
+    nothing_to_do(&machine, same)?;
+
+    let gone = machine.uninstall(&["--yes"])?;
+    assert_eq!(gone.code, 0, "{gone:?}");
+    assert!(!user.join(".config/opencode/plugins").exists());
     Ok(())
 }

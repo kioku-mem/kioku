@@ -1,9 +1,11 @@
 //! The moment `pre-tool-use` of Antigravity: a terminal command is about to run, and the hook answers whether it may,
-//! with the command rewritten when it must carry the session of the chat. It opens no house, asks for no agent, runs no
-//! command and writes nothing: it reads the line of commands with the one reader of terminal commands that the program
-//! has, and every failure and every line that cannot be read is an `allow`.
+//! with the command rewritten when it must carry the session of the chat or who calls. It opens no house, runs no command
+//! and writes nothing: it reads the line of commands with the one reader of terminal commands that the program has (and
+//! the agent and the house of its own environment, to tell the terminal who calls), and every failure and every line that
+//! cannot be read is an `allow`.
 
 use crate::hook::Outcome;
+use crate::hook_agy_caller::{Caller, told};
 use crate::hook_antigravity::allow;
 use crate::hook_own::Work;
 use crate::terminal_reader::{
@@ -44,10 +46,18 @@ const WHY_VETOED: &str = "This order has a $ or a backtick that the shell would 
 const WHY_ALONE: &str =
     "Run kioku session in its own call, alone: that way it carries the session of this chat.";
 
-/// The own work of the moment: the answer for the call to the tool that the input has.
+/// The own work of the moment: the answer for the call to the tool that the input has, with who calls told when the hook
+/// has an agent in its environment.
 pub(crate) fn tool_work(work: &Work<'_>) -> Outcome {
     let line = line_of(work.fields.own.get(TOOL_FIELD));
-    Outcome::Made(line.map_or_else(allow, |text| decide(text, work.fields.session.as_deref())))
+    let caller = Caller::from_environment();
+    Outcome::Made(line.map_or_else(allow, |text| {
+        told(
+            decide(text, work.fields.session.as_deref()),
+            text,
+            caller.as_ref(),
+        )
+    }))
 }
 
 /// The line of commands of a call to the terminal tool; `None` for any other call or any other shape.
