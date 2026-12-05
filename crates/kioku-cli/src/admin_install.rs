@@ -9,6 +9,7 @@ use crate::failure::Failure;
 use crate::hookup_trust::{check_trusted, line_text, mcp_beside, running_executable};
 use crate::install_file::{Judged, Target, Verdict, judge, shown};
 use crate::install_house::{House, find_agent, find_house};
+use crate::install_other::others;
 use crate::install_plan::{Folders, build};
 use crate::install_rows::{Row, choose, status_line};
 use crate::session::declared_agent;
@@ -142,6 +143,12 @@ fn render(planned: &[Planned], rows: &[Row], (lead, mut notes): (String, Vec<Str
                 Verdict::Create => create = create.saturating_add(1),
                 Verdict::Update => update = update.saturating_add(1),
                 _ => keep = keep.saturating_add(1),
+            }
+            for name in others(target) {
+                notes.push(format!(
+                    "another memory is set up in {}: {name}",
+                    shown(&target.path)
+                ));
             }
             if judged.reordered {
                 notes.push(format!(

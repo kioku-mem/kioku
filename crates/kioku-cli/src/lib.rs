@@ -44,6 +44,7 @@ mod install_disk;
 mod install_file;
 mod install_house;
 mod install_json;
+mod install_other;
 mod install_plan;
 mod install_rows;
 mod jot;

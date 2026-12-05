@@ -6,6 +6,7 @@ use crate::admin_hookup::{Setup, Shown};
 use crate::failure::Failure;
 use crate::hookup_trust::plain;
 use crate::install_file::{Body, Target, Want};
+use crate::install_other::Watch;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -81,13 +82,14 @@ fn strings(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
-fn target(path: PathBuf, body: Body, hooks: bool, shows: Vec<String>) -> Target {
+fn target(path: PathBuf, body: Body, hooks: bool, shows: Vec<String>, watch: Watch) -> Target {
     Target {
         path,
         body,
         hooks,
         stop: None,
         shows,
+        watch,
     }
 }
 
@@ -112,7 +114,14 @@ fn claude(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Failure
             pairs: env.into_iter().collect(),
         });
     }
-    let file = target(dir.join("settings.json"), Body::Json(wants), true, lines);
+    let look = Watch::Hooks(strings(&["hooks"]));
+    let file = target(
+        dir.join("settings.json"),
+        Body::Json(wants),
+        true,
+        lines,
+        look,
+    );
     Ok(Built {
         files: vec![file],
         server: server_of(shown, &["mcpServers", "kioku"])?,
@@ -140,6 +149,7 @@ fn antigravity(shown: &Shown, dir: &Path) -> Result<Built, Failure> {
         Body::Json(wants),
         true,
         lines,
+        Watch::Hooks(Vec::new()),
     )];
     let server = server_of(shown, &["mcpServers", "kioku"])?;
     if let Some(server) = &server {
@@ -152,6 +162,7 @@ fn antigravity(shown: &Shown, dir: &Path) -> Result<Built, Failure> {
             Body::Json(wants),
             false,
             vec![server_line(server)],
+            Watch::Servers(strings(&["mcpServers"])),
         ));
     }
     Ok(Built {
@@ -172,6 +183,7 @@ fn opencode(shown: &Shown, dir: &Path) -> Result<Built, Failure> {
         Body::Text(plugin.body.clone()),
         false,
         Vec::new(),
+        Watch::Nothing,
     )];
     if let Some(server) = server_of(shown, &["mcp", "servers", "kioku"])? {
         let (json, jsonc) = (dir.join("opencode.json"), dir.join("opencode.jsonc"));
@@ -181,7 +193,9 @@ fn opencode(shown: &Shown, dir: &Path) -> Result<Built, Failure> {
             place: strings(&["mcp", "servers"]),
             pairs: vec![("kioku".to_owned(), server.clone())],
         }];
-        let mut file = target(path, Body::Json(wants), false, vec![server_line(&server)]);
+        let look = Watch::Servers(strings(&["mcp", "servers"]));
+        let lines = vec![server_line(&server)];
+        let mut file = target(path, Body::Json(wants), false, lines, look);
         if both {
             file.stop = Some("and opencode.jsonc both exist; OpenCode merges them, and which one to edit is the owner's call".to_owned());
         }

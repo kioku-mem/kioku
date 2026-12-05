@@ -5,6 +5,7 @@
 use crate::hookup_trust::plain;
 use crate::install_disk::writable;
 use crate::install_json::{FIRST_VERSION, first_version, layout};
+use crate::install_other::Watch;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
@@ -43,6 +44,8 @@ pub(crate) struct Target {
     pub(crate) stop: Option<String>,
     /// The lines that show the entries of the plan for the file, which come from the code of `hookup`.
     pub(crate) shows: Vec<String>,
+    /// Where in the file the entries of another memory are looked for.
+    pub(crate) watch: Watch,
 }
 
 /// The one verdict of a file. A cause goes after the path of the file in the line that refuses.

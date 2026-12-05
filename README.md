@@ -2306,6 +2306,17 @@ Code takes its server by a command, not by a file, and the plan has a line `comm
 | would run` with the server under it; the command is not run. The line `plan | update N | create N | unchanged N | run N`
 counts the files and the commands.
 
+Another memory that is already set up gets a line `note: another memory is set up in <file>: <name>`, and the plan goes on
+with status 0. The installer looks for it in the files it would change, and in nothing else. It is a server of `mcpServers`
+(Antigravity) or of `mcp.servers` (OpenCode), other than `kioku`, whose name, command or arguments have one of the words
+`engram`, `memory`, `mem0` and `claude-mem` in any case; the note says the name of the server. It is also a hook command
+of another (in the hooks of the settings of Claude Code or in `hooks.json` of Antigravity) that has one of the words; the
+note says the word that matched, in the place of the name. There is one note for each file and name. The entries of Kioku
+itself give no note. The note says the file and the name or the word, never the command, its arguments or its environment.
+The installer only reads: it does not touch, turn off or bring across the other memory, and the two can run side by side,
+which costs two openings in the context of the model and two sets of instructions that may disagree. The list of words is
+a judgment, not a measure of each tool, and the program keeps it in one place.
+
 The run stops, with status 1, when the installer could not change a file without risk. The first cause is the line `kioku:
 <path> <cause>` on the error output; every other cause is a line `hint: also <path> <cause>`, and then come the hints that say
 how to go on (`run again with --only <platforms> to leave the others out`, and the command `kioku admin hookup <platform>
