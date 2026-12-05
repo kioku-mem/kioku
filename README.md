@@ -2452,6 +2452,64 @@ where the memory and the copies are and how to delete them by hand; deleting the
 shell reads as it is; with any other letter (a quote, a space) the line shows the folder and says that it is removed by
 hand, with no command, because what is pasted would not take away that folder.
 
+#### Sync
+
+`kioku admin sync [--only <platform>[,<platform>...]] [--yes]` brings up to date what `kioku admin install --yes` wrote, when
+the program or the house is not where the settings say it is (the program was moved or has a new version, the house was
+moved). It reads the manifest of the installer, works out what `install` would write now for the agent of the manifest and
+the program that runs, and puts it against the manifest and against the files. It does not open the house, starts no tool and
+does not use the network. Without `--yes` it shows what it would do, in the lines of `install`, writes nothing and ends with
+`nothing was changed: add --yes to do it` (status 0). Without a manifest it is refused with status 1 and a hint that names
+`kioku admin install`; a platform that `--only` names and that is not installed is refused the same way. As every `admin`
+command, only the owner runs it.
+
+```
+sync | 3 platforms | 5 files | manifest /srv/user/.config/kioku/install.json
+platform claude-code | 1 files
+file /srv/user/.claude/settings.json | wrote | rewritten 6 | written again 1 | backup /srv/user/.config/kioku/backups/20261205T104223Z-2/claude-code/settings.json
+file /srv/user/.claude/settings.json | left | edited since it was written | hooks.SessionEnd
+command claude mcp add-json kioku '{"command":"/opt/kioku/kioku-mcp","args":[],"env":{"KIOKU_AGENT":"bo","KIOKU_HOME":"/srv/casa"}}' --scope user | to run by hand
+note: opencode found, not installed; run kioku admin install --only opencode
+synced | updated 1 | created 0 | unchanged 4 | left 1 | by hand 1 | manifest /srv/user/.config/kioku/install.json
+```
+
+What it does with each entry that the manifest has:
+
+- An entry that is still as `install` wrote it, and that `install` would write differently now, is written again in its place:
+  a key takes its new value and a hook group takes the place of the old one, so that there is one entry for each thing and
+  never the old one beside the new one. The line says `rewritten <n>`.
+- An entry that is not in its file any more is written again: a key, a hook group, or the whole file (the file is made again,
+  with its folders if they are gone). The line says `written again <n>`, or `created`.
+- An entry that the user edited stays as the user left it. The run writes the rest, says `file <path> | left | edited since it
+  was written | <place>` (the place, never the value; `whole file` for the plugin of OpenCode) and ends with status 1 and a
+  refusal that counts the entries left. A hook group that is not in its list as `install` wrote it is an edited one when an
+  item of its list still starts the program that the manifest has, and a missing one when none does, as in `uninstall`. The
+  entry stays in the manifest, and the manifest keeps the program and the house that it had while any entry is left, because
+  the edited hooks still start the old program; a later run says the entries again.
+- Nothing is added that the manifest does not have. A platform that is on the machine and was not installed gets the line
+  `note: <platform> found, not installed; run kioku admin install --only <platform>`; a hook that a newer program has and the
+  manifest has not is not added. A key of the user that is not an entry of the manifest is never touched.
+- When every entry is up to date, every file says `unchanged`: no lock, no copy, the manifest is not touched, and the status
+  is 0.
+
+The program is the one that runs, and the house is the one that the command finds, as every command does (`KIOKU_HOME`, or the
+folders above where it runs); when it finds none, the one of the manifest. The agent of each platform and the place of each
+file are the ones of the manifest. When the program or the house changed, the line `command claude mcp add-json kioku
+'<json>' --scope user | to run by hand` says the server for assistants that Claude Code has to take again; it is not run. A run
+with `--only` that leaves an installed platform out is refused when the program or the house changed, because the manifest
+holds one program and one house for all: run it without `--only`.
+
+With `--yes` the run is all or nothing, with the code of `install`. It refuses, with status 1 and its cause, when the program
+runs as root, when `HOME` is missing or is not a folder of the user, when a file is in a folder of another user, when another
+run holds the lock, when the manifest was written by a newer version or is not a manifest, and when a file of the manifest has
+a form that the installer does not read (the causes of `install`). Then it takes the lock, keeps a copy of each file it
+touches in a new folder of copies before it touches it, writes each file by a temporary file after checking its SHA-256, and
+writes the manifest last. A file that it writes is in the manifest as written more than once (`"rewritten": true`), with its
+entries as ours, the old entry of a hook group changed for the new one, and the copy of the first run, so that `uninstall`
+after a `sync` takes it entry by entry and leaves what the user has. When a step fails, the files go back to their bytes, the
+copies and the folders of the run are taken away, the manifest is as it was, and the run ends with status 1 and the hint
+`everything that this run changed was put back`.
+
 ### What a refusal says
 
 - A refusal says its cause and what to do instead, and keeps nothing written. A message that gets a way added keeps

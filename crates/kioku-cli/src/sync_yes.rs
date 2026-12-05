@@ -1,0 +1,121 @@
+//! `kioku admin sync --yes`: writes what `sync_plan` decided, as one run that is all or nothing, with the code of `install`: the
+//! lock, the copy of each file before it is touched, the write of each file by a temporary file after the check of its
+//! SHA-256, and the manifest last. When anything fails after the first write, the files are put back, the copies and the
+//! folders that the run made are taken away, and the manifest is as it was.
+
+use crate::admin::say;
+use crate::failure::Failure;
+use crate::install_journal::Journal;
+use crate::install_manifest::{Facts, load, merged, not_understood, path_in, write};
+use crate::install_state::{State, folder_of};
+use crate::install_write::{Written, now, put};
+use crate::sync_plan::{Item, Plan};
+use crate::sync_report::{Lines, text};
+use crate::uninstall_yes::{explain, left_failure};
+use serde_json::{Map, Value};
+use std::io::Write;
+use std::path::Path;
+
+/// What the run is made of.
+pub(crate) struct Ask<'a> {
+    pub(crate) user: &'a Path,
+    pub(crate) facts: Facts<'a>,
+    pub(crate) plan: &'a Plan<'a>,
+}
+
+/// The manifest as it was, with the fingerprint of each item that the run writes in place of the one that the manifest has for
+/// it, so that the record keeps one entry for each thing and not the old one beside the new one.
+fn swapped(mut old: Map<String, Value>, todo: &[&Item<'_>]) -> Map<String, Value> {
+    let Some(Value::Array(files)) = old.get_mut("files") else {
+        return old;
+    };
+    for record in files {
+        let path = record
+            .get("path")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let Some(item) = todo
+            .iter()
+            .find(|item| path.as_deref() == item.record.path.to_str())
+        else {
+            continue;
+        };
+        let entries = record.get_mut("entries").and_then(Value::as_array_mut);
+        for entry in entries.into_iter().flatten() {
+            let Some(Value::String(sha)) = entry.get_mut("sha256") else {
+                continue;
+            };
+            if let Some((_, to)) = item.edit.swaps.iter().find(|(from, _)| from == sha) {
+                to.clone_into(sha);
+            }
+        }
+    }
+    old
+}
+
+/// The steps, in order. What was made goes in `journal`, so that a failure can undo it.
+fn steps(ask: &Ask<'_>, journal: &mut Journal) -> Result<Vec<Written>, Failure> {
+    let todo: Vec<&Item<'_>> = ask
+        .plan
+        .items
+        .iter()
+        .filter(|item| item.edit.bytes.is_some())
+        .collect();
+    if todo.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut state = State::take(ask.user, journal)?;
+    let Some(old) = load(state.dir())? else {
+        return Err(not_understood(&path_in(state.dir())));
+    };
+    let mut written = Vec::new();
+    for item in &todo {
+        let held = now(&item.record.path)?;
+        let new = item.edit.bytes.clone().unwrap_or_default();
+        let marks = item.edit.marks.clone();
+        written.push(put(
+            &item.record.platform,
+            (&item.record.path, held),
+            (new, marks, item.sha.as_deref()),
+            (&mut state, journal),
+        )?);
+    }
+    let records: Vec<Value> = written.iter().map(|done| done.record.clone()).collect();
+    let manifest = merged(
+        Some(&swapped(old, &todo)),
+        &ask.facts,
+        (records, Vec::new()),
+    );
+    write(state.dir(), &manifest)?;
+    Ok(written)
+}
+
+/// Writes the plan and says what was done. A run that left entries because the user edited them ends with a refusal that
+/// counts them, after it wrote the rest.
+///
+/// # Errors
+/// Returns the refusal of the lock, of the manifest or of a file, or the cause of the first step that failed, after everything
+/// that the run made has been taken away.
+pub(crate) fn run(ask: &Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> {
+    let mut journal = Journal::default();
+    match steps(ask, &mut journal) {
+        Ok(written) => {
+            let manifest = path_in(&folder_of(ask.user));
+            let lines = Lines {
+                manifest: &manifest,
+                plan: ask.plan,
+                written: Some(&written),
+            };
+            say(out, &text(&lines))?;
+            match ask.plan.items.iter().map(|item| item.edit.left.len()).sum() {
+                0 => Ok(()),
+                left => Err(left_failure(left)),
+            }
+        }
+        Err(failure) => {
+            let touched = journal.touched();
+            let stuck = journal.undo();
+            Err(explain(failure, touched, &stuck, ask.user))
+        }
+    }
+}

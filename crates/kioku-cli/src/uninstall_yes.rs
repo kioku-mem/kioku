@@ -130,7 +130,7 @@ fn steps(user: &Path, only: &[String], journal: &mut Journal) -> Result<Option<D
 }
 
 /// The refusal of a run that stopped, with the files that were put back.
-fn explain(failure: Failure, touched: bool, stuck: &[PathBuf], user: &Path) -> Failure {
+pub(crate) fn explain(failure: Failure, touched: bool, stuck: &[PathBuf], user: &Path) -> Failure {
     let hint = if stuck.is_empty() {
         touched.then(|| "everything that this run changed was put back".to_owned())
     } else {
@@ -154,7 +154,7 @@ fn explain(failure: Failure, touched: bool, stuck: &[PathBuf], user: &Path) -> F
 }
 
 /// What the run says about the entries that stay, as the refusal that ends it.
-fn left_failure(left: usize) -> Failure {
+pub(crate) fn left_failure(left: usize) -> Failure {
     let (what, were) = if left == 1 {
         ("entry", "was")
     } else {

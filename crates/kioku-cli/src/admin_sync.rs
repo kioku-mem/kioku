@@ -1,0 +1,156 @@
+//! `kioku admin sync`: brings up to date what `kioku admin install` wrote, when the program or the house is not where the
+//! settings say it is. It reads the manifest of the installer and rewrites, in place, the entries that it wrote and that are
+//! still as it wrote them; it leaves the ones that the user edited, writes again the ones that are missing and adds nothing
+//! that was not installed. Without `--yes` it shows what it would do and writes nothing. It does not open the house.
+
+use crate::admin::say;
+use crate::admin_detect::{Status, Surroundings, check_caller, platforms, status_of};
+use crate::admin_uninstall::named;
+use crate::failure::Failure;
+use crate::hookup_trust::{check_trusted, line_text, mcp_beside, running_executable};
+use crate::install_check::{folders, who_runs};
+use crate::install_manifest::{Facts, path_in};
+use crate::install_state::folder_of;
+use crate::session::locate_home;
+use crate::sync_plan::{Program, make};
+use crate::sync_report::{Lines, text};
+use crate::sync_yes::{Ask, run as write};
+use crate::uninstall_manifest::{Loaded, Record, open};
+use std::path::{Path, PathBuf};
+
+/// What the owner asked for.
+#[derive(Debug, Eq, PartialEq)]
+pub struct Request {
+    /// The platforms to limit the run to, with commas between them.
+    pub only: Option<String>,
+    /// Whether to write.
+    pub yes: bool,
+}
+
+/// The platforms of some records, each once.
+fn names_of<'a>(records: impl Iterator<Item = &'a Record>) -> Vec<&'a str> {
+    let mut names: Vec<&str> = Vec::new();
+    for record in records {
+        if !names.contains(&record.platform.as_str()) {
+            names.push(&record.platform);
+        }
+    }
+    names
+}
+
+/// The files of the manifest that the run takes: the ones of the platforms that `only` names, or all of them. A run that
+/// leaves a platform out cannot change the program or the house, because the manifest has one of each.
+fn chosen<'a>(
+    loaded: &'a Loaded,
+    only: &[String],
+    (exe, home): (&str, &str),
+) -> Result<Vec<&'a Record>, Failure> {
+    let chosen = loaded.chosen(only);
+    if chosen.is_empty() {
+        let named = only.join(",");
+        return Err(Failure::refused(format!(
+            "{named} is not installed, so there is nothing to bring up to date\nhint: run `kioku admin install --only {named}`"
+        )));
+    }
+    let part = names_of(chosen.iter().copied()).len() < names_of(loaded.records.iter()).len();
+    if part && (exe != loaded.executable || home != loaded.house) {
+        return Err(Failure::refused(
+            "the program or the house is not the one that the manifest says, and --only leaves a platform out\nhint: run the command without --only, so that every platform points at the same program",
+        ));
+    }
+    Ok(chosen)
+}
+
+/// Shows what a sync would do and, with `--yes`, does it.
+///
+/// # Errors
+/// Returns a refusal for each check that fails, and for a manifest or a file that stops the run.
+pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(), Failure> {
+    check_caller()?;
+    if request.yes {
+        who_runs()?;
+    }
+    let only = named(request.only.as_deref())?;
+    let around = Surroundings::read()?;
+    let Some(user) = around.home.clone() else {
+        return Err(Failure::refused(
+            "HOME is not set to an absolute path, so the settings of the tools cannot be found",
+        ));
+    };
+    let dir = folder_of(&user);
+    let Some(loaded) = open(&dir)? else {
+        return Err(Failure::refused(
+            "nothing is installed, so there is nothing to bring up to date\nhint: run `kioku admin install` first",
+        ));
+    };
+    let exe = running_executable()?;
+    let mcp = mcp_beside(&exe)?;
+    check_trusted(&exe, mcp.as_deref())?;
+    let exe_text = line_text("the executable path", &exe)?;
+    let mcp_text = mcp
+        .as_deref()
+        .map(|path| line_text("the kioku-mcp path", path))
+        .transpose()?;
+    let house = locate_home().unwrap_or_else(|_| PathBuf::from(&loaded.house));
+    let home = line_text("the house path", &house)?;
+    let taken = chosen(&loaded, &only, (&exe_text, &home))?;
+    let program = Program {
+        exe: &exe_text,
+        mcp: mcp_text.as_deref(),
+        home: &home,
+        user: &user,
+    };
+    let mut plan = make(&loaded, &taken, &program)?;
+    for platform in platforms() {
+        let asked = only.is_empty() || only.iter().any(|name| name == platform.name);
+        let there = loaded
+            .records
+            .iter()
+            .any(|record| record.platform == platform.name);
+        if asked && !there && matches!(status_of(platform, &around), Status::Found { .. }) {
+            plan.notes.push(format!(
+                "{0} found, not installed; run kioku admin install --only {0}",
+                platform.name
+            ));
+        }
+    }
+    let manifest = path_in(&dir);
+    if !request.yes {
+        let lines = Lines {
+            manifest: &manifest,
+            plan: &plan,
+            written: None,
+        };
+        return say(out, &text(&lines));
+    }
+    let mut places: Vec<&Path> = plan
+        .items
+        .iter()
+        .filter(|item| item.edit.bytes.is_some())
+        .map(|item| item.record.path.as_path())
+        .collect();
+    if !places.is_empty() {
+        places.push(&manifest);
+        folders(&places)?;
+    }
+    // An entry that the user edited still starts the old program, and `uninstall` and the next `sync` tell it from one that the
+    // user took out by that program, so the manifest keeps it until nothing is left.
+    let stays = plan.items.iter().any(|item| !item.edit.left.is_empty());
+    let facts = Facts {
+        house: if stays { &loaded.house } else { &home },
+        executable: if stays { &loaded.executable } else { &exe_text },
+        agent: taken
+            .first()
+            .and_then(|record| loaded.agent_of(&record.platform))
+            .unwrap_or_default(),
+        platforms: names_of(taken.iter().copied()),
+    };
+    write(
+        &Ask {
+            user: &user,
+            facts,
+            plan: &plan,
+        },
+        out,
+    )
+}

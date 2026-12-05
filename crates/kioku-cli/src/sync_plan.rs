@@ -1,0 +1,187 @@
+//! What `kioku admin sync` would do, decided by reading the files and writing nothing: the entries that the installer would
+//! write now (the same code as `install`, for the agent and the house of the manifest and the program that runs) are put
+//! against what the manifest says it wrote and against what the files hold.
+
+use crate::admin_hookup::{NO_MCP_NOTE, Setup, builder, unknown_platform};
+use crate::failure::Failure;
+use crate::install_disk::writable;
+use crate::install_file::{Body, Target, Verdict, judge, shown};
+use crate::install_manifest::{not_understood, path_in};
+use crate::install_other::Watch;
+use crate::install_plan::{Folders, build};
+use crate::install_sha::of_bytes;
+use crate::install_state::folder_of;
+use crate::sync_edit::{Edit, json, text};
+use crate::uninstall_manifest::{Kind, Loaded, Record};
+use serde_json::{Map, Value};
+use std::fmt::Write;
+use std::path::{Path, PathBuf};
+
+/// The program, the house and the home folder that the run is made for.
+pub(crate) struct Program<'a> {
+    pub(crate) exe: &'a str,
+    pub(crate) mcp: Option<&'a str>,
+    pub(crate) home: &'a str,
+    pub(crate) user: &'a Path,
+}
+
+/// A file of the manifest and what comes of it.
+pub(crate) struct Item<'a> {
+    pub(crate) record: &'a Record,
+    pub(crate) edit: Edit,
+    /// The SHA-256 of the file as it was read, none when it was not there or was empty.
+    pub(crate) sha: Option<String>,
+    /// Whether the file is there.
+    pub(crate) there: bool,
+}
+
+/// All the files of the run, the notes, and the server that the owner has to put again in Claude Code.
+pub(crate) struct Plan<'a> {
+    pub(crate) items: Vec<Item<'a>>,
+    pub(crate) notes: Vec<String>,
+    pub(crate) server: Option<Value>,
+}
+
+/// The folder of a platform, as the manifest says where its files are; the usual one when the run does not take it.
+fn folders_of(records: &[&Record], user: &Path) -> Folders {
+    let of = |platform: &str| {
+        records
+            .iter()
+            .find(|record| record.platform == platform)
+            .map(|record| &record.path)
+    };
+    let folder = |platform: &str, usual: PathBuf| {
+        of(platform)
+            .and_then(|path| path.parent())
+            .map_or(usual, Path::to_path_buf)
+    };
+    let opencode = of("opencode")
+        .and_then(
+            |path| match path.file_name().and_then(|name| name.to_str()) {
+                Some("index.js") => path.ancestors().nth(3),
+                _ => path.parent(),
+            },
+        )
+        .map_or_else(|| user.join(".config").join("opencode"), Path::to_path_buf);
+    Folders {
+        claude: folder("claude-code", user.join(".claude")),
+        gemini: folder("antigravity", user.join(".gemini").join("config")),
+        opencode,
+    }
+}
+
+/// What comes of one file, or the cause that stops the run.
+fn item<'a>(target: &Target, record: &'a Record, program: &str) -> Result<Item<'a>, String> {
+    let found = std::fs::read(&target.path).ok();
+    let sha = found
+        .as_deref()
+        .filter(|bytes| !bytes.is_empty())
+        .map(of_bytes);
+    let there = found.is_some();
+    let edit = match &target.body {
+        Body::Text(wanted) => {
+            if !writable(&target.path) {
+                return Err("cannot be written".to_owned());
+            }
+            let entry = record.entries.iter().find(|entry| entry.kind == Kind::File);
+            text(wanted, found.as_deref(), entry)
+        }
+        Body::Json(wants) => {
+            let probe = Target {
+                path: target.path.clone(),
+                body: Body::Json(Vec::new()),
+                hooks: false,
+                stop: target.stop.clone(),
+                shows: Vec::new(),
+                watch: Watch::Nothing,
+            };
+            if let Verdict::Manual(cause) | Verdict::Refused(cause) = judge(&probe).verdict {
+                return Err(cause);
+            }
+            let root = match found.as_deref().filter(|bytes| !bytes.is_empty()) {
+                Some(bytes) => match serde_json::from_slice::<Value>(bytes) {
+                    Ok(Value::Object(top)) => top,
+                    _ => return Err("is not a JSON object".to_owned()),
+                },
+                None => Map::new(),
+            };
+            json(wants, root, (&record.entries, program))?
+        }
+    };
+    Ok(Item {
+        record,
+        edit,
+        sha,
+        there,
+    })
+}
+
+/// The refusal that says every file that stops the run.
+fn refusal(problems: &[String]) -> Option<Failure> {
+    let (first, others) = problems.split_first()?;
+    let mut message = first.clone();
+    for other in others {
+        write!(message, "\nhint: also {other}").ok();
+    }
+    Some(Failure::refused(message))
+}
+
+/// The plan for the files of `chosen`. A file that the manifest has and that cannot be read as it is stops the run.
+pub(crate) fn make<'a>(
+    loaded: &Loaded,
+    chosen: &[&'a Record],
+    program: &Program<'_>,
+) -> Result<Plan<'a>, Failure> {
+    let folders = folders_of(chosen, program.user);
+    let mut names: Vec<&str> = Vec::new();
+    for record in chosen {
+        if !names.contains(&record.platform.as_str()) {
+            names.push(&record.platform);
+        }
+    }
+    let moved = program.exe != loaded.executable || program.home != loaded.house;
+    let (mut items, mut problems) = (Vec::new(), Vec::new());
+    let (mut notes, mut server) = (Vec::new(), None);
+    for name in names {
+        let Some(agent) = loaded.agent_of(name) else {
+            return Err(not_understood(&path_in(&folder_of(program.user))));
+        };
+        let setup = Setup {
+            agent,
+            home: program.home,
+            exe: program.exe,
+            mcp: program.mcp,
+        };
+        let make = builder(name).ok_or_else(|| unknown_platform(name))?;
+        let shown_by_hookup = make(&setup)?;
+        if shown_by_hookup.notes.iter().any(|note| note == NO_MCP_NOTE)
+            && !notes.contains(&NO_MCP_NOTE.to_owned())
+        {
+            notes.push(NO_MCP_NOTE.to_owned());
+        }
+        let built = build(name, (&shown_by_hookup, &setup), &folders)?;
+        for target in &built.files {
+            let ours = chosen
+                .iter()
+                .find(|record| record.platform == name && record.path == target.path);
+            let Some(record) = ours else {
+                continue;
+            };
+            match item(target, record, &loaded.executable) {
+                Ok(done) => items.push(done),
+                Err(cause) => problems.push(format!("{} {cause}", shown(&target.path))),
+            }
+        }
+        if moved {
+            server = server.or(built.server);
+        }
+    }
+    match refusal(&problems) {
+        Some(failure) => Err(failure),
+        None => Ok(Plan {
+            items,
+            notes,
+            server,
+        }),
+    }
+}

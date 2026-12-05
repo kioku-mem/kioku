@@ -173,6 +173,11 @@ impl Loaded {
             .collect()
     }
 
+    /// The agent that the platform starts, as the manifest says.
+    pub(crate) fn agent_of(&self, platform: &str) -> Option<&str> {
+        self.top.get("agents")?.get(platform)?.as_str()
+    }
+
     /// Whether the command of Claude Code is shown to the owner in a run limited to `only`.
     pub(crate) fn shows_command(&self, only: &[String]) -> bool {
         self.by_hand && (only.is_empty() || only.iter().any(|name| name == COMMAND_PLATFORM))

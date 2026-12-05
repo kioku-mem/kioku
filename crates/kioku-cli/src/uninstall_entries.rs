@@ -81,7 +81,7 @@ fn still_calls(root: &mut Map<String, Value>, entry: &Entry, program: &str) -> b
 }
 
 /// The text of a string as it is inside a value of JSON, without its quotes.
-fn json_text(text: &str) -> String {
+pub(crate) fn json_text(text: &str) -> String {
     let quoted = Value::String(text.to_owned()).to_string();
     quoted
         .strip_prefix('"')

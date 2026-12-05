@@ -79,21 +79,54 @@ pub(crate) fn resolve(path: &Path) -> Result<PathBuf, Failure> {
     }
 }
 
+/// What a file holds now: where a write goes, its metadata when the file is there, and its bytes.
+pub(crate) struct Now {
+    real: PathBuf,
+    meta: Option<std::fs::Metadata>,
+    pub(crate) bytes: Vec<u8>,
+}
+
+/// Looks at the file at `path`, or where a link leads.
+pub(crate) fn now(path: &Path) -> Result<Now, Failure> {
+    let real = resolve(path)?;
+    let meta = std::fs::metadata(&real).ok();
+    let bytes = match &meta {
+        Some(_) => std::fs::read(&real).map_err(|error| failed(&real, "cannot be read", &error))?,
+        None => Vec::new(),
+    };
+    Ok(Now { real, meta, bytes })
+}
+
 /// Writes the file of `platform` that the plan says to make or to change.
 pub(crate) fn file(
     platform: &str,
     (target, judged): (&Target, &Judged),
     (state, journal): (&mut State, &mut Journal),
 ) -> Result<Written, Failure> {
-    let real = resolve(&target.path)?;
-    let meta = std::fs::metadata(&real).ok();
-    let old = match &meta {
-        Some(_) => std::fs::read(&real).map_err(|error| failed(&real, "cannot be read", &error))?,
-        None => Vec::new(),
-    };
-    let (new, marks) = content(target, &old).ok_or_else(|| changed(&target.path))?;
-    let name = target
-        .path
+    let held = now(&target.path)?;
+    let (new, marks) = content(target, &held.bytes).ok_or_else(|| changed(&target.path))?;
+    put(
+        platform,
+        (&target.path, held),
+        (new, marks, judged.sha.as_deref()),
+        (state, journal),
+    )
+}
+
+/// Puts `new` in the file at `path`, which holds `held`: the copy of what it holds goes first, then the bytes go by a
+/// temporary file, if the file still has the SHA-256 `before` that was judged. `marks` are the entries it puts in the file.
+pub(crate) fn put(
+    platform: &str,
+    (path, held): (&Path, Now),
+    (new, marks, before): (Vec<u8>, Vec<Value>, Option<&str>),
+    (state, journal): (&mut State, &mut Journal),
+) -> Result<Written, Failure> {
+    let Now {
+        real,
+        meta,
+        bytes: old,
+    } = held;
+    let name = path
         .file_name()
         .map_or_default(|name| name.to_string_lossy().into_owned());
     let backup = match &meta {
@@ -107,10 +140,10 @@ pub(crate) fn file(
             .make_folders(parent, FOLDER_MODE)
             .map_err(|error| failed(parent, "cannot be made", &error))?;
     }
-    match replace_if(&real, &new, mode, judged.sha.as_deref()) {
+    match replace_if(&real, &new, mode, before) {
         Ok(()) => {}
-        Err(Stop::Changed) => return Err(changed(&target.path)),
-        Err(Stop::Io(error)) => return Err(failed(&target.path, "could not be written", &error)),
+        Err(Stop::Changed) => return Err(changed(path)),
+        Err(Stop::Io(error)) => return Err(failed(path, "could not be written", &error)),
     }
     let created = backup.is_none();
     if created {
@@ -120,7 +153,7 @@ pub(crate) fn file(
     }
     let record = json!({
         "platform": platform,
-        "path": target.path.to_string_lossy(),
+        "path": path.to_string_lossy(),
         "created": created,
         "created_folders": journal.folders_since(folders_before).iter().map(|folder| folder.to_string_lossy().into_owned()).collect::<Vec<_>>(),
         "backup": backup.as_ref().map(|path| path.to_string_lossy().into_owned()),
@@ -128,7 +161,7 @@ pub(crate) fn file(
         "entries": marks,
     });
     Ok(Written {
-        path: target.path.clone(),
+        path: path.to_path_buf(),
         created,
         backup,
         record,

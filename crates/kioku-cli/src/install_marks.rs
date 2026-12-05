@@ -6,7 +6,10 @@ use crate::install_sha::of_value;
 use serde_json::{Map, Value, json};
 
 /// The object at `place`, from the top of the file.
-fn at<'a>(top: &'a Map<String, Value>, place: &[String]) -> Option<&'a Map<String, Value>> {
+pub(crate) fn at<'a>(
+    top: &'a Map<String, Value>,
+    place: &[String],
+) -> Option<&'a Map<String, Value>> {
     let mut object = top;
     for name in place {
         object = object.get(name)?.as_object()?;

@@ -628,18 +628,28 @@ had written it too is the record of the first run plus what the second did:
 kioku admin sync [--only <platform>[,<platform>]...] [--yes]
 ```
 
-Computes what `install` would write now (from the manifest's mode and agents and the program that is running) and
-compares it with the manifest:
+Computes what `install` would write now (from the manifest's agents and the program that is running) and compares it with
+the manifest and the files. It handles the entries that the manifest has, and no others:
 
-- An entry whose written value differs from the new one is rewritten, with a backup. This covers an upgraded
-  program (new timeouts or hooks), a moved executable, a changed house.
-- An entry the user edited since it was written is left and reported `left | edited since it was written`; exit 1.
-- An entry missing from its file is written again.
+- An entry that is still as it was written and whose new value differs is rewritten in its place, with a backup: one
+  entry for each thing, never the old one beside the new one. This covers an upgraded program (new timeouts), a moved
+  executable, a changed house. A hook group of a list takes the place of the one of the same position in the manifest.
+- An entry the user edited since it was written is left and reported `left | edited since it was written`; exit 1 at the
+  end, after the rest was written. The manifest keeps its old program and house while an entry is left, because an edited
+  hook still starts the old program, and that is how `uninstall` and the next `sync` tell an edited hook from a removed one.
+- An entry missing from its file is written again; a file that is gone is made again.
 - A platform found now and not installed is not added. A line says `note: opencode found, not installed; run kioku
-  admin install --only opencode`.
-- Every entry up to date gives `unchanged`, no backup, exit 0.
+  admin install --only opencode`. A hook that a newer program has and the manifest has not is not added either.
+- Every entry up to date gives `unchanged`, no lock, no backup, the manifest is not touched, exit 0.
+- The house is the one that the command finds (as every command does) and, when it finds none, the one of the manifest. The
+  house is not opened.
+- A run with `--only` that leaves an installed platform out is refused when the program or the house changed, because the
+  manifest holds one of each for all the platforms.
+- It writes with the code of `install` (lock, copy, temporary file with the SHA-256 check, manifest last), and a file that it
+  writes is recorded as written more than once, so `uninstall` after a `sync` leaves the machine clean.
 
-Without a manifest it refuses (1) and points at `install`.
+Without a manifest it refuses (1) and points at `install`. A platform that `--only` names and that is not installed is
+refused the same way.
 
 ### Exit statuses, all four commands
 
@@ -972,9 +982,12 @@ Tests: (1) compare bytes and modes. (2) parse before and after, delete our place
 2. `sync --yes` rewrites an entry whose executable path no longer matches the running program, with a backup.
 3. `sync` leaves an entry that the user edited, says `edited since it was written`, and exits 1.
 4. `sync` does not add a platform that it finds, and says which one.
+5. `sync --yes` that stops after it wrote a file puts every file back and leaves the manifest as it was.
+6. `uninstall` after `sync --yes` leaves nothing of the installer in any file and everything of the user.
 
 Tests: (1) compare tree and modification times. (2) move the stub executable path and run sync. (3) edit one timeout by
-hand. (4) add a stub `opencode` after the install.
+hand. (4) add a stub `opencode` after the install. (5) make the folder of the last file read-only so that its write fails,
+then compare the tree. (6) start from settings that had things of the user, install, sync with the program moved, uninstall.
 
 ### Piece 5: uninstall
 

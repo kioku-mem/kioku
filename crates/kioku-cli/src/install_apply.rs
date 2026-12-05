@@ -9,7 +9,7 @@ fn dotted(place: &[String]) -> String {
 }
 
 /// The object at `place`, made of nothing but objects, which are created when they are not there.
-fn descend<'a>(
+pub(crate) fn descend<'a>(
     mut object: &'a mut Map<String, Value>,
     place: &[String],
 ) -> Result<&'a mut Map<String, Value>, Verdict> {

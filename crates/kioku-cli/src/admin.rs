@@ -4,6 +4,7 @@ use crate::admin_detect;
 use crate::admin_hookup;
 use crate::admin_install;
 use crate::admin_relocate;
+use crate::admin_sync;
 use crate::admin_thing;
 use crate::admin_uninstall;
 use crate::args::Command;
@@ -211,6 +212,9 @@ pub fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure> {
     }
     if let Command::Uninstall(request) = command {
         return admin_uninstall::run(request, out);
+    }
+    if let Command::Sync(request) = command {
+        return admin_sync::run(request, out);
     }
     if let Command::Install(request) = command {
         return admin_install::run(request, out);

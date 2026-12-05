@@ -25,7 +25,7 @@ pub struct Request {
 }
 
 /// The platforms that `--only` names, each one a platform that the installer knows.
-fn named(only: Option<&str>) -> Result<Vec<String>, Failure> {
+pub(crate) fn named(only: Option<&str>) -> Result<Vec<String>, Failure> {
     let words: Vec<&str> = only.map_or_else(Vec::new, |text| text.split(',').collect());
     for word in &words {
         if !platforms().iter().any(|platform| platform.name == *word) {

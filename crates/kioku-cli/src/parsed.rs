@@ -208,13 +208,15 @@ fn is_admin(words: &[String], command: &str) -> bool {
     matches!(words, [first, second, ..] if first == "admin" && second == command)
 }
 
-/// Whether the option is one that only `admin hookup`, `admin install` and `admin uninstall` know, given the words so far:
-/// `--agent` is of the first two, `--only` of the last two,
+/// Whether the option is one that only `admin hookup`, `admin install`, `admin uninstall` and `admin sync` know, given the
+/// words so far: `--agent` is of the first two, `--only` of the last three,
 /// and `--home` and `--claude-dir` are of `admin install`.
 fn is_installer_option(name: &str, words: &[String]) -> bool {
     match name {
         "agent" => is_admin(words, "hookup") || is_admin(words, "install"),
-        "only" => is_admin(words, "install") || is_admin(words, "uninstall"),
+        "only" => {
+            is_admin(words, "install") || is_admin(words, "uninstall") || is_admin(words, "sync")
+        }
         "home" | "claude-dir" => is_admin(words, "install"),
         _ => false,
     }
