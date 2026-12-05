@@ -3,6 +3,7 @@
 
 use crate::hookup_trust::plain;
 use crate::install_file::shown;
+use crate::install_modes::Change;
 use crate::install_write::Written;
 use crate::sync_edit::Edit;
 use crate::sync_plan::{Item, Plan};
@@ -15,6 +16,34 @@ pub(crate) struct Lines<'a> {
     pub(crate) plan: &'a Plan<'a>,
     /// The files that the run wrote; none for a preview.
     pub(crate) written: Option<&'a [Written]>,
+    /// The change of mode that the run makes, when it is one.
+    pub(crate) change: Option<&'a Change>,
+    /// The agents that the run registered.
+    pub(crate) added: &'a [String],
+}
+
+/// The lines that start a change of mode: the modes and the agents, each one registered or not.
+fn change_lines(change: &Change, (count, added, wrote): (usize, &[String], bool)) -> String {
+    let mut text = format!(
+        "install | mode {} | from {} | {count} platforms\n",
+        change.wanted.mode.as_str(),
+        plain(&change.from)
+    );
+    for (agent, registered) in &change.agents {
+        let verb = if wrote {
+            if added.contains(agent) {
+                "added"
+            } else {
+                "registered"
+            }
+        } else if *registered {
+            "registered"
+        } else {
+            "would register"
+        };
+        writeln!(text, "agent | {verb} | {agent}").ok();
+    }
+    text
 }
 
 /// What a file comes to, in words that name no value.
@@ -65,6 +94,8 @@ pub(crate) fn text(lines: &Lines<'_>) -> String {
         manifest,
         plan,
         written,
+        change,
+        added,
     } = lines;
     let mut names: Vec<&str> = Vec::new();
     for item in &plan.items {
@@ -72,12 +103,15 @@ pub(crate) fn text(lines: &Lines<'_>) -> String {
             names.push(&item.record.platform);
         }
     }
-    let mut text = format!(
-        "sync | {} platforms | {} files | manifest {}\n",
-        names.len(),
-        plan.items.len(),
-        shown(manifest)
-    );
+    let mut text = match change {
+        Some(change) => change_lines(change, (names.len(), added, written.is_some())),
+        None => format!(
+            "sync | {} platforms | {} files | manifest {}\n",
+            names.len(),
+            plan.items.len(),
+            shown(manifest)
+        ),
+    };
     for name in names {
         let mine: Vec<&Item<'_>> = plan
             .items
@@ -122,9 +156,14 @@ pub(crate) fn text(lines: &Lines<'_>) -> String {
     } else {
         "nothing needed writing".to_owned()
     };
+    let done = if change.is_some() {
+        "switched"
+    } else {
+        "synced"
+    };
     writeln!(
         text,
-        "synced | updated {update} | created {create} | unchanged {same} | left {left} | by hand {hand} | {tail}"
+        "{done} | updated {update} | created {create} | unchanged {same} | left {left} | by hand {hand} | {tail}"
     )
     .ok();
     text

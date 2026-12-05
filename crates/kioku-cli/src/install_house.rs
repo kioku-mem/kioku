@@ -9,7 +9,7 @@ use kioku_core::{AgentKind, Store, names};
 use std::path::{Path, PathBuf};
 
 /// The agent of the simple mode when none is given.
-const DEFAULT_AGENT: &str = "assistant";
+pub(crate) const DEFAULT_AGENT: &str = "assistant";
 
 /// The house that the plan is for.
 pub(crate) enum House {
@@ -135,15 +135,16 @@ pub(crate) fn find_house(
 pub(crate) struct Settled {
     /// The house was opened by this run.
     pub(crate) opened: bool,
-    /// The agent was registered by this run.
-    pub(crate) added: bool,
+    /// The agents that this run registered, in the order it did.
+    pub(crate) added: Vec<String>,
 }
 
-/// Opens the house that the plan said would open, with the same code as `kioku admin init`, and registers the agent that is
-/// not registered yet, with the same code as `kioku admin agent add`. `done` says how far it got when it stops.
+/// Opens the house that the plan said would open, with the same code as `kioku admin init`, and registers the agents that are
+/// not registered yet (each one is a name and whether the house has it), with the same code as `kioku admin agent add`. `done`
+/// says how far it got when it stops.
 pub(crate) fn settle(
     house: House,
-    (agent, registered): (&str, bool),
+    agents: &[(String, bool)],
     done: &mut Settled,
 ) -> Result<(), Failure> {
     let mut store = match house {
@@ -154,17 +155,18 @@ pub(crate) fn settle(
             store
         }
     };
-    if !registered {
-        store.add_agent(agent, AgentKind::Agent, false, &[])?;
-        done.added = true;
+    for (agent, registered) in agents {
+        if !registered {
+            store.add_agent(agent, AgentKind::Agent, false, &[])?;
+            done.added.push(agent.clone());
+        }
     }
     Ok(())
 }
 
-/// The agent of every platform, and whether the house knows it already. It cannot be the owner: a setting must not hand the
-/// orders of the owner to a model.
-pub(crate) fn find_agent(given: Option<&str>, house: &House) -> Result<(String, bool), Failure> {
-    let name = given.unwrap_or(DEFAULT_AGENT);
+/// The agent `name` of a platform, and whether the house knows it already. It cannot be the owner: a setting must not hand the
+/// orders of the owner to a model. `option` is what the way forward names when the name is not allowed.
+pub(crate) fn named(name: &str, house: &House, option: &str) -> Result<(String, bool), Failure> {
     names::check_agent(name).map_err(|_| not_valid("agent", name))?;
     let known = match house {
         House::Exists { store, .. } => store
@@ -176,7 +178,7 @@ pub(crate) fn find_agent(given: Option<&str>, house: &House) -> Result<(String, 
     };
     match known {
         Some(AgentKind::Owner) => Err(Failure::refused(format!(
-            "agent '{}' is the owner of the house; a platform has to start an agent that is not the owner\nhint: give another name with --agent",
+            "agent '{}' is the owner of the house; a platform has to start an agent that is not the owner\nhint: give another name with {option}",
             plain(name)
         ))),
         known => Ok((name.to_owned(), known.is_some())),

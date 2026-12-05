@@ -690,6 +690,23 @@ What the program stores for each mode is in the manifest: `mode`, and a map `pla
 
 `--mode simple --agent <name>` goes the other way. The extra agents stay registered and unused.
 
+As built, with what the text above does not say:
+
+- A run is a change of mode when the manifest has an install and `--mode` is given and, for some platform that the manifest
+  has, the mode or the agent that is asked for is not the one of the manifest. It is then the code of `sync` with the new map,
+  so the entries that the user edited are left and the run ends with 1; it takes every installed platform (`--only` is refused),
+  needs a house that is there (it does not open one) and does not add a platform that was not installed. When nothing differs
+  it is the `install` of before, which gives `unchanged` for every file and adds a platform that was found and is not
+  installed.
+- Without `--mode`, `install` is the simple mode. When the manifest says `multi` it is refused, because it would write the
+  agent `assistant` beside the agents of the platforms.
+- `--agent` goes with the simple mode and `--agent-for` with the multi mode; the other way round is badly written (2).
+  `--agent-for` names a platform that the run takes. Two platforms may have the same agent.
+- The manifest keeps `mode` and the agent of each platform. A change of mode with an entry that stays leaves the new mode and
+  agents in the manifest, and the entry that stays keeps the old agent until the owner changes it by hand.
+- The note about tasks counts the tasks that each agent that stops being used holds (`active` or `parked`).
+- The paper `kioku-managed v1` of section 4 does not exist yet, so the change of mode does not rewrite it.
+
 A mode is never chosen from the machine: the program does not guess "this person has three tools, so multi". Simple
 is the default for everyone `[criterion]`.
 

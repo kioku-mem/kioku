@@ -4,6 +4,7 @@
 use crate::admin_install::Planned;
 use crate::install_file::{Judged, Target, shown};
 use crate::install_house::Settled;
+use crate::install_modes::Wanted;
 use crate::install_other::others;
 use crate::install_rows::{Row, status_line};
 use crate::install_write::Written;
@@ -12,7 +13,7 @@ use std::path::Path;
 
 /// What the report says besides the plan.
 pub(crate) struct Said<'a> {
-    pub(crate) agent: &'a str,
+    pub(crate) wanted: &'a Wanted,
     pub(crate) house: &'a str,
     /// The owner, when this run opened the house.
     pub(crate) owner: Option<&'a str>,
@@ -43,23 +44,21 @@ pub(crate) fn text(
     (planned, rows): (&[Planned], &[Row]),
     written: &[Written],
 ) -> String {
-    let mut text = format!(
-        "install | mode simple | agent {} | {} platforms\n",
-        said.agent,
-        planned.len()
-    );
+    let mut text = said.wanted.head(planned.len());
     match (said.settled.opened, said.owner) {
         (true, Some(owner)) => {
             writeln!(text, "house | opened | {} | owner {owner}", said.house).ok()
         }
         _ => writeln!(text, "house | exists | {}", said.house).ok(),
     };
-    let verb = if said.settled.added {
-        "added"
-    } else {
-        "registered"
-    };
-    writeln!(text, "agent | {verb} | {}", said.agent).ok();
+    for agent in said.wanted.names() {
+        let verb = if said.settled.added.iter().any(|added| added == agent) {
+            "added"
+        } else {
+            "registered"
+        };
+        writeln!(text, "agent | {verb} | {agent}").ok();
+    }
     let (mut notes, mut by_hand) = (said.notes, 0_usize);
     for row in rows {
         let Some(platform) = planned.iter().find(|platform| platform.name == row.name) else {

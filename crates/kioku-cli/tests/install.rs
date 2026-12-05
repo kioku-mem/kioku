@@ -484,8 +484,8 @@ fn without_yes_it_writes_nothing_starts_no_tool_and_opens_no_house() -> TestResu
 /// What a refused call gets: the arguments, who calls, whether it is inside the house, the exit status and the cause.
 type Case<'a> = (Vec<&'a str>, Option<&'a str>, bool, i32, &'a str);
 
-// the command is the simple mode and nothing more: `--mode` and `--agent-for` do not exist, every check of the order of
-// work refuses with its cause and writes nothing, and `--yes` goes through the same checks before it writes.
+// every check of the order of work refuses with its cause and writes nothing, and `--yes` goes through the same checks
+// before it writes. (The modes and their words are in `modes.rs`.)
 #[test]
 fn the_command_takes_the_simple_mode_and_refuses_what_it_cannot_do() -> TestResult {
     let machine = Machine::new(&["claude", "agy"])?;
@@ -494,20 +494,6 @@ fn the_command_takes_the_simple_mode_and_refuses_what_it_cannot_do() -> TestResu
     let owner = "only the owner can do this; ask the owner";
     let elsewhere = text(&outside);
     let cases: Vec<Case> = vec![
-        (
-            vec!["--mode", "simple"],
-            None,
-            true,
-            2,
-            "unknown option --mode",
-        ),
-        (
-            vec!["--agent-for", "claude-code=bo"],
-            None,
-            true,
-            2,
-            "unknown option --agent-for",
-        ),
         (vec!["extra"], None, true, 2, "usage: kioku admin install"),
         (
             vec!["--yes", "--agent", "pat"],

@@ -5,8 +5,10 @@
 
 use crate::admin::say;
 use crate::failure::Failure;
+use crate::install_house::{House, Settled, settle};
 use crate::install_journal::Journal;
 use crate::install_manifest::{Facts, load, merged, not_understood, path_in, write};
+use crate::install_modes::Change;
 use crate::install_state::{State, folder_of};
 use crate::install_write::{Written, now, put};
 use crate::sync_plan::{Item, Plan};
@@ -21,6 +23,8 @@ pub(crate) struct Ask<'a> {
     pub(crate) user: &'a Path,
     pub(crate) facts: Facts<'a>,
     pub(crate) plan: &'a Plan<'a>,
+    /// The change of mode that the run makes, when it is one.
+    pub(crate) change: Option<&'a Change>,
 }
 
 /// The manifest as it was, with the fingerprint of each item that the run writes in place of the one that the manifest has for
@@ -53,8 +57,13 @@ fn swapped(mut old: Map<String, Value>, todo: &[&Item<'_>]) -> Map<String, Value
     old
 }
 
-/// The steps, in order. What was made goes in `journal`, so that a failure can undo it.
-fn steps(ask: &Ask<'_>, journal: &mut Journal) -> Result<Vec<Written>, Failure> {
+/// The steps, in order. What was made goes in `journal`, so that a failure can undo it, and the agents that a change of mode
+/// registered go in `settled`, because a failure leaves them registered.
+fn steps(
+    ask: &Ask<'_>,
+    house: Option<House>,
+    (journal, settled): (&mut Journal, &mut Settled),
+) -> Result<Vec<Written>, Failure> {
     let todo: Vec<&Item<'_>> = ask
         .plan
         .items
@@ -68,6 +77,9 @@ fn steps(ask: &Ask<'_>, journal: &mut Journal) -> Result<Vec<Written>, Failure> 
     let Some(old) = load(state.dir())? else {
         return Err(not_understood(&path_in(state.dir())));
     };
+    if let (Some(house), Some(change)) = (house, ask.change) {
+        settle(house, &change.agents, settled)?;
+    }
     let mut written = Vec::new();
     for item in &todo {
         let held = now(&item.record.path)?;
@@ -96,15 +108,17 @@ fn steps(ask: &Ask<'_>, journal: &mut Journal) -> Result<Vec<Written>, Failure> 
 /// # Errors
 /// Returns the refusal of the lock, of the manifest or of a file, or the cause of the first step that failed, after everything
 /// that the run made has been taken away.
-pub(crate) fn run(ask: &Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> {
-    let mut journal = Journal::default();
-    match steps(ask, &mut journal) {
+pub(crate) fn run(ask: &Ask<'_>, house: Option<House>, out: &mut dyn Write) -> Result<(), Failure> {
+    let (mut journal, mut settled) = (Journal::default(), Settled::default());
+    match steps(ask, house, (&mut journal, &mut settled)) {
         Ok(written) => {
             let manifest = path_in(&folder_of(ask.user));
             let lines = Lines {
                 manifest: &manifest,
                 plan: ask.plan,
                 written: Some(&written),
+                change: ask.change,
+                added: &settled.added,
             };
             say(out, &text(&lines))?;
             match ask.plan.items.iter().map(|item| item.edit.left.len()).sum() {
@@ -115,7 +129,18 @@ pub(crate) fn run(ask: &Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> {
         Err(failure) => {
             let touched = journal.touched();
             let stuck = journal.undo();
-            Err(explain(failure, touched, &stuck, ask.user))
+            let failure = explain(failure, touched, &stuck, ask.user);
+            if settled.added.is_empty() {
+                return Err(failure);
+            }
+            Err(Failure {
+                message: format!(
+                    "{}\nhint: this run registered {}, and they stay",
+                    failure.message,
+                    settled.added.join(", ")
+                ),
+                ..failure
+            })
         }
     }
 }

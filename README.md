@@ -2275,7 +2275,12 @@ nothing was changed: add --yes to do it
 
 The options, all optional:
 
-- `--agent <name>`: the agent that every platform starts. It is `assistant` when it is not given. It cannot be the owner.
+- `--mode simple|multi`: one agent for every platform, or one for each (see "Modes" below). Without it, `simple`.
+- `--agent <name>`: the agent that every platform starts in the simple mode. It is `assistant` when it is not given. It cannot
+  be the owner. With `--mode multi` it is badly written (status 2).
+- `--agent-for <platform>=<name>`: the agent of one platform in the multi mode; it can be given once for each platform. A
+  platform without it starts an agent that has the name of the platform. It cannot be the owner. Without `--mode multi` it
+  is badly written (status 2), and a platform that the run does not take is refused.
 - `--only <platform>[,<platform>...]`: the platforms to take, from `claude-code`, `antigravity` and `opencode`. Without it the
   run takes the ones that `kioku admin detect` says are `found`. A platform that is named and is `absent` is refused (a
   `config-only` one is taken, but for `claude-code` it stops the run, see below). If no platform is taken the run is
@@ -2292,8 +2297,9 @@ The options, all optional:
 - `--claude-dir <folder>`: the folder of the settings of Claude Code, instead of `CLAUDE_CONFIG_DIR` or `~/.claude`.
 - `--yes`: writes the plan. Without it nothing is written.
 
-The first lines say the mode (the only one is `simple`), the agent and how many platforms are taken; then whether the house
-exists or would be opened and whether the agent is registered or would be. Then each platform with its line of `kioku admin
+The first line says the mode, the agent (in the simple mode; in the multi mode there is one `agent` line for each agent) and
+how many platforms are taken; then whether the house exists or would be opened and whether each agent is registered or would
+be. Then each platform with its line of `kioku admin
 detect`, and under it one line for each file with its verdict:
 
 - `would create`: the file does not exist, or it is empty.
@@ -2382,6 +2388,68 @@ run made (the state folder too) are taken away, no manifest is written and the r
 are the memory of the user and no command deletes them, and a hint says so. `kioku admin uninstall` takes away what the run
 wrote (see "Uninstall" below); the copies stay, so a file can also be put back by hand:
 `cp ~/.config/kioku/backups/<stamp>-<n>/<platform>/<file name> <the file>`. A file that the run made has no copy.
+
+#### Modes
+
+Both modes write the same files, with the same marks, and differ in one thing: the agent that each entry starts.
+
+| | `simple` (the default) | `multi` |
+|---|---|---|
+| Agents registered | One: `assistant`, or the name of `--agent` | One for each platform: the name of the platform, or the name of `--agent-for` |
+| `KIOKU_AGENT` in every entry | The same name everywhere | The name of the agent of that platform |
+| What one tool saves, another tool reads | As its own | As the work of another agent |
+| Replacing a memory that another tool saved | Direct | Makes a copy first, with the origin `adopted:<agent>#<number>` |
+| A task that one tool took, taken in another | Held by the same agent | Held by two agents: the owner hands it over with `kioku edit <task> --for <agent>` |
+| Good for | One person who wants one memory across tools | Knowing which tool wrote what, and keeping the work of each apart |
+
+A mode is never chosen from the machine: the program does not guess that three tools mean `multi`. The manifest says the mode
+and the agent of each platform (`"mode"` and `"agents"`), and `kioku admin sync` and `kioku admin uninstall` work with a manifest
+of either mode: `sync` brings each platform up to date with its own agent.
+
+A first install in the multi mode says one `agent` line for each agent (`kioku admin install --mode multi --agent-for
+opencode=oc --yes` registers `claude-code`, `antigravity` and `oc`). The preview of a change from the simple mode, over an
+install that has the agent `bo` and one task held by `bo`:
+
+```
+install | mode multi | from simple | 3 platforms
+agent | would register | claude-code
+agent | would register | antigravity
+agent | would register | opencode
+platform claude-code | 1 files
+file /srv/user/.claude/settings.json | would update | rewritten 7 | would back up
+platform antigravity | 2 files
+file /srv/user/.gemini/config/hooks.json | would update | rewritten 1 | would back up
+file /srv/user/.gemini/config/mcp_config.json | would update | rewritten 1 | would back up
+platform opencode | 2 files
+file /srv/user/.config/opencode/plugins/kioku/index.js | would update | rewritten 1 | would back up
+file /srv/user/.config/opencode/opencode.jsonc | would update | rewritten 1 | would back up
+command claude mcp add-json kioku '{"command":"/usr/local/bin/kioku-mcp","args":[],"env":{"KIOKU_AGENT":"claude-code","KIOKU_HOME":"/srv/casa"}}' --scope user | to run by hand
+note: the agent bo keeps what it saved and still holds 1 task; `kioku edit <task> --for <agent>` hands one over
+plan | update 5 | create 0 | unchanged 0 | left 0 | by hand 1
+nothing was changed: add --yes to do it
+```
+
+**Going from one mode to the other.** `kioku admin install --mode multi` over an install of the simple mode, and `kioku admin install
+--mode simple [--agent <name>]` over an install of the multi mode, are a `sync` with a new map of agents: each entry that is still
+as it was written is written again in its place, with the agent of its platform and a copy of the file first, so that there is one
+entry for each thing and never the old one beside the new one. What the user edited stays and the line says `left | edited since
+it was written` (the run ends with status 1 after it wrote the rest), as in "Sync". The first line says the change, `install |
+mode multi | from simple | 3 platforms`, and the last one is `switched | updated ...` with the counts of `sync`. Without `--yes` it
+shows the plan and writes nothing.
+
+- The agents that the house does not have are registered, with the same code as `kioku admin agent add`. **No agent is ever
+  removed**: the memories are signed by their agent, and the agents of the mode that was left stay registered and unused.
+- No memory, task or jot is touched: the counts are the same before and after. What the old agent saved stays signed by it, and a
+  task that it holds stays with it. A line `note: the agent <name> keeps what it saved and still holds <n> tasks; ...` says it, and
+  `kioku edit <task> --for <agent>` hands a task over.
+- It takes every platform that is installed, so `--only` is refused; it does not add a platform that was not installed (use the
+  command without a change of mode, with `--only`), and it does not open a house. It is all or nothing, as `install` and `sync`:
+  the lock, a copy of each file, the write by a temporary file and the manifest last, and a run that stops puts the files back
+  (the agents that it registered stay, and a hint says so).
+- Saying the same mode and agents that the manifest has is the install of before: every file `unchanged`. Without `--mode`
+  the command is the install of the simple mode, and it is refused when the manifest says `multi`, because it would write the
+  agent `assistant` beside the agents of the platforms.
+- The command `claude mcp add-json` that Claude Code needs again, because its server names the agent, is shown as `to run by hand`.
 
 #### Uninstall
 

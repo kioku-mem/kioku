@@ -178,6 +178,25 @@ impl Loaded {
         self.top.get("agents")?.get(platform)?.as_str()
     }
 
+    /// The mode that the manifest says, `simple` when it does not say one.
+    pub(crate) fn mode(&self) -> &str {
+        self.top
+            .get("mode")
+            .and_then(Value::as_str)
+            .unwrap_or("simple")
+    }
+
+    /// The platforms that have a file in the manifest, each once.
+    pub(crate) fn platforms(&self) -> Vec<&str> {
+        let mut names: Vec<&str> = Vec::new();
+        for record in &self.records {
+            if !names.contains(&record.platform.as_str()) {
+                names.push(&record.platform);
+            }
+        }
+        names
+    }
+
     /// Whether the command of Claude Code is shown to the owner in a run limited to `only`.
     pub(crate) fn shows_command(&self, only: &[String]) -> bool {
         self.by_hand && (only.is_empty() || only.iter().any(|name| name == COMMAND_PLATFORM))

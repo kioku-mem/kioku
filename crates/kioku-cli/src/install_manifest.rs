@@ -16,13 +16,17 @@ const MODE: u32 = 0o600;
 /// The size above which a manifest is not read: the program never writes one this big.
 const MAX_BYTES: u64 = 4_194_304;
 
+/// The word of the manifest for the mode in which each platform starts an agent of its own.
+pub(crate) const MULTI: &str = "multi";
+
 /// What a run says of itself.
 pub(crate) struct Facts<'a> {
     pub(crate) house: &'a str,
     pub(crate) executable: &'a str,
-    pub(crate) agent: &'a str,
-    /// The platforms that the run took.
-    pub(crate) platforms: Vec<&'a str>,
+    /// The mode of the run, `simple` or `multi`.
+    pub(crate) mode: &'a str,
+    /// The platforms that the run took, each with the agent that it starts.
+    pub(crate) agents: Vec<(&'a str, &'a str)>,
 }
 
 /// The place of the manifest in the folder of the state.
@@ -101,8 +105,8 @@ pub(crate) fn merged(
         .and_then(Value::as_object)
         .cloned()
         .unwrap_or_default();
-    for platform in &facts.platforms {
-        agents.insert((*platform).to_owned(), json!(facts.agent));
+    for (platform, agent) in &facts.agents {
+        agents.insert((*platform).to_owned(), json!(agent));
     }
     let mut all_files = kept(old, "files", ("path", &texts(&files, "path")));
     all_files.extend(joined(old, files));
@@ -111,7 +115,7 @@ pub(crate) fn merged(
     json!({
         "format": FORMAT,
         "program": env!("CARGO_PKG_VERSION"),
-        "mode": "simple",
+        "mode": facts.mode,
         "house": facts.house,
         "executable": facts.executable,
         "agents": agents,

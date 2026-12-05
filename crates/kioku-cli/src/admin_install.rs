@@ -5,11 +5,13 @@
 use crate::admin::say;
 use crate::admin_detect::{Status, Surroundings};
 use crate::admin_hookup::{NO_MCP_NOTE, Setup, Shown, builder, unknown_platform};
+use crate::admin_modes::switch;
 use crate::failure::Failure;
 use crate::hookup_trust::{check_trusted, line_text, mcp_beside, running_executable};
 use crate::install_check::who_runs;
 use crate::install_file::{Judged, Target, Verdict, judge, shown};
-use crate::install_house::{House, find_agent, find_house};
+use crate::install_house::{House, find_house};
+use crate::install_modes::{Mode, Wanted, before, find_agents};
 use crate::install_other::others;
 use crate::install_plan::{Folders, build};
 use crate::install_rows::{Row, choose, status_line};
@@ -25,8 +27,12 @@ pub(crate) const MCP_COMMAND: &str = "command claude mcp add-json kioku --scope 
 /// What the owner asked for.
 #[derive(Debug, Eq, PartialEq)]
 pub struct Request {
-    /// The agent that every platform starts.
+    /// The mode: one agent for every platform, or one for each. Without it, the simple one.
+    pub mode: Option<Mode>,
+    /// The agent that every platform starts, in the simple mode.
     pub agent: Option<String>,
+    /// The agent of some platforms in the multi mode, each one as a platform and a name.
+    pub agent_for: Vec<(String, String)>,
     /// The platforms to limit the run to, with commas between them.
     pub only: Option<String>,
     /// The owner of a house that is opened.
@@ -69,7 +75,7 @@ fn plan(
 }
 
 /// The refusal for the files and commands that stop the run, with a line for each and the way forward.
-fn refusal(planned: &[Planned], agent: &str) -> Option<Failure> {
+fn refusal(planned: &[Planned], wanted: &Wanted) -> Option<Failure> {
     let mut problems: Vec<(&str, String)> = Vec::new();
     for platform in planned {
         for (target, judged) in &platform.files {
@@ -107,6 +113,7 @@ fn refusal(planned: &[Planned], agent: &str) -> Option<Failure> {
     for name in stopped {
         if !seen.contains(&name) {
             seen.push(name);
+            let agent = wanted.of(name).unwrap_or_default();
             write!(message, "\nhint: the block that would be added is printed by `kioku admin hookup {name} --agent {agent}`").ok();
         }
     }
@@ -202,8 +209,28 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
             "HOME is not set to an absolute path, so the settings of the tools cannot be found",
         ));
     };
+    let installed = before(&user, request.mode)?;
+    let mode = request.mode.unwrap_or(Mode::Simple);
+    let given = (request.agent.as_deref(), request.agent_for.as_slice());
+    if let Some(loaded) = &installed {
+        let names = loaded.platforms();
+        let inside: Vec<(String, String)> = (request.agent_for.iter())
+            .filter(|(platform, _)| names.contains(&platform.as_str()))
+            .cloned()
+            .collect();
+        if Wanted::new(mode, (given.0, &inside), &names)?.changes(loaded) {
+            let wanted = Wanted::new(mode, given, &names)?;
+            return switch(request, (loaded, wanted), house, out);
+        }
+    }
     let rows = choose(request.only.as_deref(), &around)?;
-    let (agent, registered) = find_agent(request.agent.as_deref(), &house)?;
+    let chosen: Vec<&str> = rows
+        .iter()
+        .filter(|row| row.chosen)
+        .map(|row| row.name)
+        .collect();
+    let wanted = Wanted::new(mode, given, &chosen)?;
+    let agents = find_agents(&wanted, &house)?;
     let exe = running_executable()?;
     let mcp = mcp_beside(&exe)?;
     check_trusted(&exe, mcp.as_deref())?;
@@ -213,15 +240,15 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         .map(|path| line_text("the kioku-mcp path", path))
         .transpose()?;
     let home = line_text("the house path", house.path())?;
-    let setup = Setup {
-        agent: &agent,
-        home: &home,
-        exe: &exe_text,
-        mcp: mcp_text.as_deref(),
-    };
     let folders = folders_of(request, &around, &user);
     let (mut planned, mut notes) = (Vec::new(), Vec::new());
     for row in rows.iter().filter(|row| row.chosen) {
+        let setup = Setup {
+            agent: wanted.of(row.name).unwrap_or_default(),
+            home: &home,
+            exe: &exe_text,
+            mcp: mcp_text.as_deref(),
+        };
         let make = builder(row.name).ok_or_else(|| unknown_platform(row.name))?;
         let hookup = make(&setup)?;
         if hookup.notes.iter().any(|note| note == NO_MCP_NOTE)
@@ -231,14 +258,14 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         }
         planned.push(plan(row, &hookup, &setup, &folders)?);
     }
-    if let Some(failure) = refusal(&planned, &agent) {
+    if let Some(failure) = refusal(&planned, &wanted) {
         return Err(failure);
     }
     if request.yes {
         let ask = Ask {
             house,
-            agent: &agent,
-            registered,
+            wanted: &wanted,
+            agents: &agents,
             texts: (&home, &exe_text),
             user: &user,
             shown: (&planned, &rows),
@@ -246,22 +273,21 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         };
         return install(ask, out);
     }
-    let mut lead = format!(
-        "install | mode simple | agent {agent} | {} platforms\n",
-        planned.len()
-    );
+    let mut lead = wanted.head(planned.len());
     match &house {
         House::Exists { .. } => writeln!(lead, "house | exists | {home}").ok(),
         House::Opens { owner, .. } => {
             writeln!(lead, "house | would open | {home} | owner {owner}").ok()
         }
     };
-    let verb = if registered {
-        "registered"
-    } else {
-        "would register"
-    };
-    writeln!(lead, "agent | {verb} | {agent}").ok();
+    for (agent, registered) in &agents {
+        let verb = if *registered {
+            "registered"
+        } else {
+            "would register"
+        };
+        writeln!(lead, "agent | {verb} | {agent}").ok();
+    }
     let mut text = render(&planned, &rows, (lead, notes));
     text.push_str("nothing was changed: add --yes to do it\n");
     say(out, &text)

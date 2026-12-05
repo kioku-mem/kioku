@@ -7,6 +7,7 @@ use crate::failure::Failure;
 use crate::install_disk::writable;
 use crate::install_file::{Body, Target, Verdict, judge, shown};
 use crate::install_manifest::{not_understood, path_in};
+use crate::install_modes::Wanted;
 use crate::install_other::Watch;
 use crate::install_plan::{Folders, build};
 use crate::install_sha::of_bytes;
@@ -23,6 +24,8 @@ pub(crate) struct Program<'a> {
     pub(crate) mcp: Option<&'a str>,
     pub(crate) home: &'a str,
     pub(crate) user: &'a Path,
+    /// The agents that the run wants for each platform, when it is a change of mode; the manifest's agents when it is none.
+    pub(crate) wanted: Option<&'a Wanted>,
 }
 
 /// A file of the manifest and what comes of it.
@@ -143,7 +146,9 @@ pub(crate) fn make<'a>(
     let (mut items, mut problems) = (Vec::new(), Vec::new());
     let (mut notes, mut server) = (Vec::new(), None);
     for name in names {
-        let Some(agent) = loaded.agent_of(name) else {
+        let held = loaded.agent_of(name);
+        let wanted = program.wanted.and_then(|wanted| wanted.of(name));
+        let Some(agent) = wanted.or(held) else {
             return Err(not_understood(&path_in(&folder_of(program.user))));
         };
         let setup = Setup {
@@ -172,7 +177,7 @@ pub(crate) fn make<'a>(
                 Err(cause) => problems.push(format!("{} {cause}", shown(&target.path))),
             }
         }
-        if moved {
+        if moved || agent != held.unwrap_or_default() {
             server = server.or(built.server);
         }
     }

@@ -2,6 +2,7 @@
 //! settings say it is. It reads the manifest of the installer and rewrites, in place, the entries that it wrote and that are
 //! still as it wrote them; it leaves the ones that the user edited, writes again the ones that are missing and adds nothing
 //! that was not installed. Without `--yes` it shows what it would do and writes nothing. It does not open the house.
+//! `kioku admin install --mode` over an install is the same run with another agent for some platforms (`admin_modes`).
 
 use crate::admin::say;
 use crate::admin_detect::{Status, Surroundings, check_caller, platforms, status_of};
@@ -9,7 +10,9 @@ use crate::admin_uninstall::named;
 use crate::failure::Failure;
 use crate::hookup_trust::{check_trusted, line_text, mcp_beside, running_executable};
 use crate::install_check::{folders, who_runs};
+use crate::install_house::House;
 use crate::install_manifest::{Facts, path_in};
+use crate::install_modes::Change;
 use crate::install_state::folder_of;
 use crate::session::locate_home;
 use crate::sync_plan::{Program, make};
@@ -61,12 +64,53 @@ fn chosen<'a>(
     Ok(chosen)
 }
 
+/// The notes for the platforms of the machine that the run asks about, that are found and that the manifest does not have.
+fn not_installed(loaded: &Loaded, only: &[String], around: &Surroundings) -> Vec<String> {
+    let mut notes = Vec::new();
+    for platform in platforms() {
+        let asked = only.is_empty() || only.iter().any(|name| name == platform.name);
+        let there = loaded
+            .records
+            .iter()
+            .any(|record| record.platform == platform.name);
+        if asked && !there && matches!(status_of(platform, around), Status::Found { .. }) {
+            notes.push(format!(
+                "{0} found, not installed; run kioku admin install --only {0}",
+                platform.name
+            ));
+        }
+    }
+    notes
+}
+
 /// Shows what a sync would do and, with `--yes`, does it.
 ///
 /// # Errors
 /// Returns a refusal for each check that fails, and for a manifest or a file that stops the run.
 pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(), Failure> {
     check_caller()?;
+    sync(request, None, out)
+}
+
+/// Shows a change of mode and, with `--yes`, makes it: a sync that writes the agent of `change` in each platform, in the house
+/// that the owner of the run gave.
+///
+/// # Errors
+/// Returns a refusal for each check of a sync that fails.
+pub(crate) fn switch(
+    yes: bool,
+    changing: (Change, House),
+    out: &mut dyn std::io::Write,
+) -> Result<(), Failure> {
+    let request = Request { only: None, yes };
+    sync(&request, Some(changing), out)
+}
+
+fn sync(
+    request: &Request,
+    changing: Option<(Change, House)>,
+    out: &mut dyn std::io::Write,
+) -> Result<(), Failure> {
     if request.yes {
         who_runs()?;
     }
@@ -91,35 +135,37 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         .as_deref()
         .map(|path| line_text("the kioku-mcp path", path))
         .transpose()?;
-    let house = locate_home().unwrap_or_else(|_| PathBuf::from(&loaded.house));
-    let home = line_text("the house path", &house)?;
+    let (change, house) = match changing {
+        Some((change, house)) => (Some(change), Some(house)),
+        None => (None, None),
+    };
+    let place = match &house {
+        Some(house) => house.path().to_path_buf(),
+        None => locate_home().unwrap_or_else(|_| PathBuf::from(&loaded.house)),
+    };
+    let home = line_text("the house path", &place)?;
     let taken = chosen(&loaded, &only, (&exe_text, &home))?;
+    let wanted = change.as_ref().map(|change| &change.wanted);
     let program = Program {
         exe: &exe_text,
         mcp: mcp_text.as_deref(),
         home: &home,
         user: &user,
+        wanted,
     };
     let mut plan = make(&loaded, &taken, &program)?;
-    for platform in platforms() {
-        let asked = only.is_empty() || only.iter().any(|name| name == platform.name);
-        let there = loaded
-            .records
-            .iter()
-            .any(|record| record.platform == platform.name);
-        if asked && !there && matches!(status_of(platform, &around), Status::Found { .. }) {
-            plan.notes.push(format!(
-                "{0} found, not installed; run kioku admin install --only {0}",
-                platform.name
-            ));
-        }
+    if let Some(change) = &change {
+        plan.notes.extend(change.notes.iter().cloned());
     }
+    plan.notes.extend(not_installed(&loaded, &only, &around));
     let manifest = path_in(&dir);
     if !request.yes {
         let lines = Lines {
             manifest: &manifest,
             plan: &plan,
             written: None,
+            change: change.as_ref(),
+            added: &[],
         };
         return say(out, &text(&lines));
     }
@@ -136,21 +182,29 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
     // An entry that the user edited still starts the old program, and `uninstall` and the next `sync` tell it from one that the
     // user took out by that program, so the manifest keeps it until nothing is left.
     let stays = plan.items.iter().any(|item| !item.edit.left.is_empty());
+    let agents = names_of(taken.iter().copied())
+        .into_iter()
+        .filter_map(|platform| {
+            let agent = wanted
+                .and_then(|wanted| wanted.of(platform))
+                .or_else(|| loaded.agent_of(platform))?;
+            Some((platform, agent))
+        })
+        .collect();
     let facts = Facts {
         house: if stays { &loaded.house } else { &home },
         executable: if stays { &loaded.executable } else { &exe_text },
-        agent: taken
-            .first()
-            .and_then(|record| loaded.agent_of(&record.platform))
-            .unwrap_or_default(),
-        platforms: names_of(taken.iter().copied()),
+        mode: wanted.map_or_else(|| loaded.mode(), |wanted| wanted.mode.as_str()),
+        agents,
     };
     write(
         &Ask {
             user: &user,
             facts,
             plan: &plan,
+            change: change.as_ref(),
         },
+        house,
         out,
     )
 }

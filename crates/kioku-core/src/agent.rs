@@ -99,6 +99,19 @@ impl Store {
         Ok(agents)
     }
 
+    /// Counts the tasks that an agent holds: the ones it has taken and that are not closed.
+    ///
+    /// # Errors
+    /// Returns an error when the database cannot be read.
+    pub fn tasks_held(&self, name: &str) -> Result<u64> {
+        let count: i64 = self.conn.query_row(
+            "SELECT count(*) FROM task WHERE holder = ?1 AND state IN ('active', 'parked')",
+            [name],
+            |row| row.get(0),
+        )?;
+        Ok(u64::try_from(count).unwrap_or_default())
+    }
+
     /// Checks that whoever calls an owner command is the owner, or nobody (a person at the terminal).
     ///
     /// # Errors

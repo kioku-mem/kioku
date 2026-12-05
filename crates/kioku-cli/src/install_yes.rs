@@ -10,6 +10,7 @@ use crate::install_file::{Judged, Target, Verdict, shown};
 use crate::install_house::{House, Settled, settle};
 use crate::install_journal::Journal;
 use crate::install_manifest::{Facts, load, merged, path_in, write};
+use crate::install_modes::Wanted;
 use crate::install_report::{Said, text};
 use crate::install_rows::Row;
 use crate::install_state::{State, folder_of};
@@ -21,8 +22,10 @@ use std::path::{Path, PathBuf};
 /// What the plan gave to the run.
 pub(crate) struct Ask<'a> {
     pub(crate) house: House,
-    pub(crate) agent: &'a str,
-    pub(crate) registered: bool,
+    /// The mode of the run and the agent of each platform.
+    pub(crate) wanted: &'a Wanted,
+    /// The agents of the run, each with whether the house has it.
+    pub(crate) agents: &'a [(String, bool)],
     /// The path of the house and the path of the executable, as the lines of the settings write them.
     pub(crate) texts: (&'a str, &'a str),
     /// The home folder of the user.
@@ -58,7 +61,7 @@ fn to_write(planned: &[Planned]) -> Vec<Item<'_>> {
 /// The steps, in order. What was made goes in `journal` and what was done about the house in `settled`, so that a failure can
 /// undo the first and say the second.
 fn steps(
-    (house, agent, registered): (House, &str, bool),
+    (house, agents): (House, &[(String, bool)]),
     (user, facts, planned): (&Path, &Facts<'_>, &[Planned]),
     (journal, settled): (&mut Journal, &mut Settled),
 ) -> Result<Done, Failure> {
@@ -72,7 +75,7 @@ fn steps(
         Some(held) => load(held.dir())?,
         None => None,
     };
-    settle(house, (agent, registered), settled)?;
+    settle(house, agents, settled)?;
     let Some(held) = state.as_mut() else {
         return Ok(Done::default());
     };
@@ -103,8 +106,13 @@ struct Left<'a> {
     stuck: Vec<PathBuf>,
     settled: &'a Settled,
     home: &'a str,
-    agent: &'a str,
     user: &'a Path,
+}
+
+/// The agents that a run registered, as a phrase: `the agent x` or `the agents x, y`.
+fn registered(names: &[String]) -> String {
+    let plural = if names.len() == 1 { "" } else { "s" };
+    format!("the agent{plural} {}", names.join(", "))
 }
 
 /// The refusal of a run that stopped, with the files that were put back and what stays.
@@ -120,16 +128,19 @@ fn explain(failure: Failure, left: &Left<'_>) -> Failure {
     } else if left.touched {
         hints.push("everything that this run wrote was put back".to_owned());
     }
-    let (home, agent) = (left.home, left.agent);
-    match (left.settled.opened, left.settled.added) {
-        (true, true) => hints.push(format!(
-            "this run opened the house in {home} and registered the agent {agent}, and they stay"
+    let home = left.home;
+    let added = &left.settled.added;
+    match (left.settled.opened, added.is_empty()) {
+        (true, false) => hints.push(format!(
+            "this run opened the house in {home} and registered {}, and they stay",
+            registered(added)
         )),
-        (true, false) => hints.push(format!("this run opened the house in {home}, and it stays")),
-        (false, true) => hints.push(format!(
-            "this run registered the agent {agent} in the house in {home}, and it stays"
+        (true, true) => hints.push(format!("this run opened the house in {home}, and it stays")),
+        (false, false) => hints.push(format!(
+            "this run registered {} in the house in {home}, and it stays",
+            registered(added)
         )),
-        (false, false) => {}
+        (false, true) => {}
     }
     let message = hints.iter().fold(failure.message, |text, hint| {
         format!("{text}\nhint: {hint}")
@@ -149,8 +160,8 @@ fn explain(failure: Failure, left: &Left<'_>) -> Failure {
 pub(crate) fn install(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> {
     let Ask {
         house,
-        agent,
-        registered,
+        wanted,
+        agents,
         texts: (home, exe),
         user,
         shown: (planned, rows),
@@ -173,19 +184,19 @@ pub(crate) fn install(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> 
     let facts = Facts {
         house: home,
         executable: exe,
-        agent,
-        platforms: planned.iter().map(|platform| platform.name).collect(),
+        mode: wanted.mode.as_str(),
+        agents: wanted.pairs(),
     };
     let (mut journal, mut settled) = (Journal::default(), Settled::default());
     let run = steps(
-        (house, agent, registered),
+        (house, agents),
         (user, &facts, planned),
         (&mut journal, &mut settled),
     );
     match run {
         Ok(done) => {
             let said = Said {
-                agent,
+                wanted,
                 house: home,
                 owner: owner.as_deref(),
                 settled: &settled,
@@ -201,7 +212,6 @@ pub(crate) fn install(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> 
                 stuck: journal.undo(),
                 settled: &settled,
                 home,
-                agent,
                 user,
             };
             Err(explain(failure, &left))
