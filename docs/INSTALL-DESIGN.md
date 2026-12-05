@@ -525,7 +525,7 @@ kioku admin install [--mode simple|multi] [--agent <name>] [--agent-for <platfor
 | `--agent <name>` | The one agent of simple mode. Default `assistant`. With `--mode multi` it is badly written (2). |
 | `--agent-for <platform>=<name>` | The agent of one platform in multi mode. Default: the platform's own name. In simple mode it is badly written (2). |
 | `--only` | Limits the run to the named platforms. A `config-only` platform is configured only when named here. Without it, the run takes every `found` platform. |
-| `--owner`, `--home` | Used only when there is no house: they open one (`kioku admin init`) in `--home` with this owner. With a house already there, giving either is refused: `a house already exists in <folder>` `[ran]`. |
+| `--owner`, `--home` | They say which house the run is for, so that the same command can be said again from anywhere. `--home` with a house in it is that house (the caller has to be its owner, as in every command) and `--owner`, if given, has to be its owner, or the run is refused (1) with a hint to leave it out. `--home` with no house in it opens one (`kioku admin init`) with this owner, and then both are needed. Inside a house, `--home` has to name that same house, or the run is refused (1) with a cause that names both folders. |
 | `--claude-dir` | The Claude Code configuration folder, when a wrapper sets `CLAUDE_CONFIG_DIR` where the installer cannot see it (section 3). |
 | `--yes` | Writes. Without it, nothing is written. |
 

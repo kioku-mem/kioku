@@ -50,42 +50,82 @@ fn folder(given: &str) -> Result<PathBuf, Failure> {
     }
 }
 
-fn exists_in(home: &Path) -> Failure {
-    Failure::refused(format!("a house already exists in {}", shown(home)))
+/// Whether a folder holds a house.
+fn has_house(folder: &Path) -> bool {
+    folder.join(kioku_core::home::MARK_DIR).is_dir()
+}
+
+/// A house that is there, for its owner: the caller has to be the owner, and `--owner`, when it is given, has to be the
+/// name of the owner.
+fn existing(found: PathBuf, owner: Option<&str>, caller: Option<&str>) -> Result<House, Failure> {
+    let store = Store::open(&found)?;
+    store.require_owner(caller)?;
+    if let Some(said) = owner {
+        let holder = store
+            .agents()?
+            .into_iter()
+            .find(|agent| agent.kind == AgentKind::Owner)
+            .map(|agent| agent.name);
+        if holder.as_deref() != Some(said) {
+            let hint =
+                holder.map_or_else(String::new, |name| format!(", or say the owner: {name}"));
+            return Err(Failure::refused(format!(
+                "--owner {} is not the owner of the house in {}\nhint: leave --owner out{hint}",
+                plain(said),
+                shown(&found)
+            )));
+        }
+    }
+    Ok(House::Exists { home: found, store })
+}
+
+/// The house of the folder where the command runs, when `--home` is not there or names the same one; a refusal when it
+/// names another folder.
+fn here(found: PathBuf, home: Option<&str>) -> Result<PathBuf, Failure> {
+    let Some(given) = home else {
+        return Ok(found);
+    };
+    let same = folder(given)
+        .is_ok_and(|named| std::fs::canonicalize(&found).is_ok_and(|real| real == named));
+    if same {
+        Ok(found)
+    } else {
+        Err(Failure::refused(format!(
+            "--home {} is not the house of this folder, which is {}\nhint: leave --home out, or run the command from outside the house",
+            plain(given),
+            shown(&found)
+        )))
+    }
 }
 
 /// Finds the house, or the place where one would open. A house that is there is the one of the caller, who has to be its
-/// owner; nobody can say who the owner is while there is none. `--home` and `--owner` are for opening one, so they are
-/// refused when there is one.
+/// owner: it is found from the folder where the command runs or by `--home`, and `--owner`, if it is given, has to be that
+/// owner. Nobody can say who the owner is while there is no house, so a house is opened only with `--home` and `--owner`.
 pub(crate) fn find_house(
     (home, owner): (Option<&str>, Option<&str>),
     caller: Option<&str>,
 ) -> Result<House, Failure> {
     if let Ok(found) = locate_home() {
-        if home.is_some() || owner.is_some() {
-            return Err(exists_in(&found));
-        }
-        let store = Store::open(&found)?;
-        store.require_owner(caller)?;
-        return Ok(House::Exists { home: found, store });
+        return existing(here(found, home)?, owner, caller);
     }
     let Some(given) = home else {
         return Err(Failure::refused(
             "there is no house here and --home does not say where to open one\nhint: give --home <folder> and --owner <name>, or work inside a house",
         ));
     };
+    if let Ok(named) = folder(given)
+        && has_house(&named)
+    {
+        return existing(named, owner, caller);
+    }
     let Some(owner) = owner else {
         return Err(Failure::refused(
             "--owner is needed to open a house; the name is never guessed",
         ));
     };
     names::check_agent(owner).map_err(|_| not_valid("owner", owner))?;
-    let found = folder(given)?;
-    if found.join(kioku_core::home::MARK_DIR).is_dir() {
-        return Err(exists_in(&found));
-    }
     Ok(House::Opens {
-        home: found,
+        home: folder(given)?,
         owner: owner.to_owned(),
     })
 }

@@ -2280,10 +2280,15 @@ The options, all optional:
   run takes the ones that `kioku admin detect` says are `found`. A platform that is named and is `absent` is refused (a
   `config-only` one is taken, but for `claude-code` it stops the run, see below). If no platform is taken the run is
   refused. A platform that is not taken is shown as `skipped`.
-- `--home <folder> --owner <name>`: where a house would be opened and who would own it, for a machine that has none. They
-  go together and the folder has to exist. When a house is found from the folder where the command runs (the rules of
-  every command), these two are refused, and so is a run with no house and without them. The plan only says `house |
-  would open | <folder> | owner <name>`; the house is opened only with `--yes`.
+- `--home <folder>` and `--owner <name>`: they say which house the run is for, so that the command can be said again from
+  anywhere, with the same words each time. If the folder has a house, it is that house, found as if the command ran inside
+  it, and the caller has to be its owner as in every command; `--owner`, if it is given, has to be the name of that owner
+  (otherwise the run is refused with status 1 and a hint to leave `--owner` out). If the folder has none, they open one:
+  both are needed, the folder has to exist and the name is never guessed. The plan only says `house | would open |
+  <folder> | owner <name>`; the house is opened only with `--yes`. When the command runs inside a house, `--home` has to name
+  that same house; another folder is refused with status 1 and a cause that says both. With no house and without `--home`
+  the run is refused. After a good run, the command of the first time said again ends with status 0 and every file
+  `unchanged`; after a run that stopped half way and left the house open, it writes the whole plan.
 - `--claude-dir <folder>`: the folder of the settings of Claude Code, instead of `CLAUDE_CONFIG_DIR` or `~/.claude`.
 - `--yes`: writes the plan. Without it nothing is written.
 

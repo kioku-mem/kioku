@@ -490,10 +490,9 @@ type Case<'a> = (Vec<&'a str>, Option<&'a str>, bool, i32, &'a str);
 fn the_command_takes_the_simple_mode_and_refuses_what_it_cannot_do() -> TestResult {
     let machine = Machine::new(&["claude", "agy"])?;
     let before = machine.rig.snapshot()?;
-    let house = machine.house();
     let outside = machine.rig.sandbox.outside();
     let owner = "only the owner can do this; ask the owner";
-    let exists = "a house already exists in ";
+    let elsewhere = text(&outside);
     let cases: Vec<Case> = vec![
         (
             vec!["--mode", "simple"],
@@ -550,12 +549,18 @@ fn the_command_takes_the_simple_mode_and_refuses_what_it_cannot_do() -> TestResu
             None,
             true,
             1,
-            exists,
+            "is not the house of this folder",
         ),
-        (vec!["--owner", "pat"], None, true, 1, exists),
+        (
+            vec!["--owner", "bo"],
+            None,
+            true,
+            1,
+            "--owner bo is not the owner of the house",
+        ),
         (vec![], Some("bo"), true, 1, owner),
         (vec![], None, false, 1, "there is no house"),
-        (vec!["--home", &house], None, false, 1, "--owner"),
+        (vec!["--home", &elsewhere], None, false, 1, "--owner"),
         (
             vec!["--home", "/missing", "--owner", "pat"],
             None,
