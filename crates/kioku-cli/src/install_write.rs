@@ -7,8 +7,10 @@ use crate::hookup_trust::plain;
 use crate::install_apply::apply;
 use crate::install_atomic::{Stop, replace_if};
 use crate::install_file::{Body, Judged, Target, shown};
+use crate::install_foreign::strip;
 use crate::install_journal::Journal;
 use crate::install_marks::entries;
+use crate::install_record::REWRITTEN;
 use crate::install_sha::of_bytes;
 use crate::install_state::State;
 use serde_json::{Map, Value, json};
@@ -48,24 +50,48 @@ pub(crate) fn failed(path: &Path, what: &str, error: &std::io::Error) -> Failure
     ))
 }
 
-/// What the file will hold, the entries it gets and the content it had that the entries come from.
-fn content(target: &Target, old: &[u8]) -> Option<(Vec<u8>, Vec<Value>)> {
+/// What the file will hold, the entries it gets and how many foreign hooks it loses.
+struct Content {
+    bytes: Vec<u8>,
+    marks: Vec<Value>,
+    adopted: usize,
+}
+
+/// What the file will hold, the entries it gets and the content it had that the entries come from. With `--adopt`, the content
+/// it had is without the foreign hooks of Kioku: what the file gets is all new, and every entry of it is ours.
+fn content(target: &Target, old: &[u8]) -> Option<Content> {
     match &target.body {
         Body::Text(text) => {
             let line = json!({"place": "", "kind": "file", "sha256": of_bytes(text.as_bytes()), "pre_existing": false});
-            Some((text.clone().into_bytes(), vec![line]))
+            Some(Content {
+                bytes: text.clone().into_bytes(),
+                marks: vec![line],
+                adopted: 0,
+            })
         }
         Body::Json(wants) => {
-            let before: Map<String, Value> = if old.is_empty() {
+            let mut before: Map<String, Value> = if old.is_empty() {
                 Map::new()
             } else {
                 serde_json::from_slice(old).ok()?
             };
+            let mut adopted = 0;
+            if target.adopt {
+                let mut stripped = before.clone();
+                adopted = strip(&mut stripped, target).foreign;
+                if adopted > 0 {
+                    before = stripped;
+                }
+            }
             let mut root = before.clone();
             apply(wants, &mut root).ok()?;
             let mut text = serde_json::to_string_pretty(&Value::Object(root)).ok()?;
             text.push('\n');
-            Some((text.into_bytes(), entries(wants, &before)))
+            Some(Content {
+                bytes: text.into_bytes(),
+                marks: entries(wants, &before),
+                adopted,
+            })
         }
     }
 }
@@ -104,13 +130,18 @@ pub(crate) fn file(
     (state, journal): (&mut State, &mut Journal),
 ) -> Result<Written, Failure> {
     let held = now(&target.path)?;
-    let (new, marks) = content(target, &held.bytes).ok_or_else(|| changed(&target.path))?;
-    put(
+    let wrote = content(target, &held.bytes).ok_or_else(|| changed(&target.path))?;
+    let mut done = put(
         platform,
         (&target.path, held),
-        (new, marks, judged.sha.as_deref()),
+        (wrote.bytes, wrote.marks, judged.sha.as_deref()),
         (state, journal),
-    )
+    )?;
+    if let (true, Some(record)) = (wrote.adopted > 0, done.record.as_object_mut()) {
+        // The copy of before holds a Kioku, so `uninstall` takes this file entry by entry and never from the copy.
+        record.insert(REWRITTEN.to_owned(), json!(true));
+    }
+    Ok(done)
 }
 
 /// Puts `new` in the file at `path`, which holds `held`: the copy of what it holds goes first, then the bytes go by a

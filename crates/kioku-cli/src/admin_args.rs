@@ -80,6 +80,7 @@ fn install(parsed: &Parsed) -> Result<Command, Failure> {
         "owner",
         "home",
         "claude-dir",
+        "adopt",
         "yes",
     ];
     parsed.allow(&allowed, "admin install")?;
@@ -97,6 +98,7 @@ fn install(parsed: &Parsed) -> Result<Command, Failure> {
         owner: parsed.one("owner")?,
         home: parsed.one("home")?,
         claude_dir: parsed.one("claude-dir")?,
+        adopt: parsed.flag("adopt"),
         yes: parsed.flag("yes"),
     }))
 }

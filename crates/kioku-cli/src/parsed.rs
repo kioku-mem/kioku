@@ -50,7 +50,7 @@ const WITH_VALUE: [&str; 40] = [
     "into",
     "since",
 ];
-const FLAGS: [&str; 35] = [
+const FLAGS: [&str; 36] = [
     "personal",
     "version",
     "all",
@@ -86,6 +86,7 @@ const FLAGS: [&str; 35] = [
     "all-cables",
     "saved",
     "parents",
+    "adopt",
 ];
 
 /// The words and options found on the command line.

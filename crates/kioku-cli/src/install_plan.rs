@@ -90,6 +90,8 @@ fn target(path: PathBuf, body: Body, hooks: bool, shows: Vec<String>, watch: Wat
         stop: None,
         shows,
         watch,
+        adopt: false,
+        known: Vec::new(),
     }
 }
 

@@ -111,7 +111,7 @@ quoted, with control characters escaped.
 | `kioku hook opencode session-start` | What the plugin of OpenCode starts once for each session: the opening of the folder of its input, in `additionalContext`. See Hooks, the platform `opencode`. |
 | `kioku admin hookup <platform> --agent <name>` | Shows, without writing any file, what to put in the settings of `claude-code`, `antigravity` or `opencode` so that the platform starts the hooks and the program for assistants as that agent. See Hookup. |
 | `kioku admin detect` | Says, without writing anything, which of Claude Code, Antigravity and OpenCode are on the machine, each as `found`, `config-only` or `absent`, with the path that is the evidence. See Detect. |
-| `kioku admin install [--agent <name>] [--only <platforms>] [--home <folder> --owner <name>] [--claude-dir <folder>] [--yes]` | Shows, without writing any file and without starting any tool, what the installer would write in each platform that is on the machine: one verdict for each file and one line for each command. With `--yes` it writes it, after a copy of each file it changes, and all or nothing. See Install. |
+| `kioku admin install [--agent <name>] [--only <platforms>] [--home <folder> --owner <name>] [--claude-dir <folder>] [--adopt] [--yes]` | Shows, without writing any file and without starting any tool, what the installer would write in each platform that is on the machine: one verdict for each file and one line for each command. With `--yes` it writes it, after a copy of each file it changes, and all or nothing. See Install. |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
 database does not answer, 4 a command stopped to ask before it wrote anything: `kioku close` and `kioku save --task` (its answer is on the standard output). `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
@@ -2350,6 +2350,8 @@ The options, all optional:
   the run is refused. After a good run, the command of the first time said again ends with status 0 and every file
   `unchanged`; after a run that stopped half way and left the house open, it writes the whole plan.
 - `--claude-dir <folder>`: the folder of the settings of Claude Code, instead of `CLAUDE_CONFIG_DIR` or `~/.claude`.
+- `--adopt`: replaces the hooks of a Kioku that this installer did not put with its own (see "A Kioku that the installer did not
+  put" below). Only `install` knows it; `sync` and `uninstall` refuse it as badly written (status 2).
 - `--yes`: writes the plan. Without it nothing is written.
 
 The first line says the mode, the agent (in the simple mode; in the multi mode there is one `agent` line for each agent) and
@@ -2395,6 +2397,9 @@ how to go on (`run again with --only <platforms> to leave the others out`, and t
   top is not an object, `hooks` is not an object, an event is not a list): a person has to look at it;
 - the file has hooks of the first version of Kioku (commands that start `kioku.sh`; the number is said, not the commands):
   they are taken out first, or the opening arrives twice;
+- the file has hooks of a Kioku that this installer did not put (the number of commands is said, not the commands) and `--adopt`
+  was not given, or it has an entry that holds such a hook together with other commands (see "A Kioku that the installer did not
+  put" below);
 - the file has a key of the installer with another value (`env.KIOKU_AGENT`), or a file that is all of the installer (the plugin of
   OpenCode) exists and is not the same;
 - the file or its folder cannot be written, the file is a folder, or it cannot be read;
@@ -2443,6 +2448,43 @@ run made (the state folder too) are taken away, no manifest is written and the r
 are the memory of the user and no command deletes them, and a hint says so. `kioku admin uninstall` takes away what the run
 wrote (see "Uninstall" below); the copies stay, so a file can also be put back by hand:
 `cp ~/.config/kioku/backups/<stamp>-<n>/<platform>/<file name> <the file>`. A file that the run made has no copy.
+
+#### A Kioku that the installer did not put
+
+A machine may have hooks of Kioku that this installer did not write: somebody pasted the output of `kioku admin hookup`, with or
+without the variables of who calls (a launcher may set them), or another build of the program wrote them. Their text is not the
+one that the installer writes, so it would put its own beside them and each moment would call Kioku twice. It does not.
+
+A command is a hook of Kioku when, after the variables `NAME=value` that may come first, the program it starts is called `kioku`
+(in any folder) and its next words are `hook`, a platform of `kioku admin detect` and a moment; what comes after the moment is
+not looked at. An entry of a list of hooks (a group of Claude Code, a hook of Antigravity) is **foreign** when all its commands
+are hooks of Kioku, it is not equal to one that the installer writes and its SHA-256 is not in the manifest. These are not
+foreign: a command that only has the word in its text (`echo kioku hook claude-code stop`), a command of the program that is not
+a hook (`kioku brief`), a hook of a platform that Kioku does not have, and the entries of an earlier install of this installer
+(`kioku admin sync` brings those up to date).
+
+- **Without `--adopt` nothing is written**, with or without `--yes`. A file that has foreign entries is refused with `kioku:
+  <path> has hooks of a Kioku that this installer did not put: <n> found; ...` and the hint `run again with --adopt ...`. It says
+  how many commands there are and in which file, never what they say. The tools whose files are fine are not written either.
+- An entry that holds a hook of Kioku together with other commands is refused with or without `--adopt`: the installer does not
+  take apart an entry of the user, and the hint says to take the hook out by hand.
+- `--adopt` without `--yes` shows the plan and writes nothing; each file says how many hooks it loses:
+  `file <path> | would update | adopt 6 hooks | hooks +7 groups | env +2 keys | would back up`.
+- `--adopt --yes` takes the foreign entries out and puts the ones of the installer in, with the code of every `install --yes`: the
+  lock, a copy of the file byte for byte before it is touched, a temporary file after the check of the SHA-256, the manifest last,
+  and everything put back if a step fails. Everything else in the file keeps its value. The entries that were already equal to the
+  ones that the installer writes (the group of the session that `hookup` shows, for example) are written again in the same run, so
+  that they are ours too.
+- The manifest records the file as written more than once (`"rewritten": true`), because its copy already had a Kioku, and all its
+  entries as ours. `kioku admin uninstall` takes it entry by entry and never brings the copy back, so it leaves no hook of Kioku,
+  adopted ones included, and leaves everything the user had. The lists and objects that the copy had stay, empty, as for any list
+  that the copy had.
+- `--adopt` in a file that has no foreign entries does nothing, and `--adopt` together with `--mode` over an install is refused: a
+  change of mode does not adopt.
+- It only looks at hooks. A server `mcpServers.kioku` that exists with another value, or a plugin of OpenCode of another build, is
+  treated as always: the file is refused with `exists and is not from this installer`.
+- A hook that this installer wrote and that the user edited is not in the manifest as it is, so it counts as foreign; `kioku admin
+  sync` is the command for a hook that the installer wrote.
 
 #### Modes
 

@@ -5,6 +5,7 @@
 use crate::hookup_trust::plain;
 use crate::install_apply::apply;
 use crate::install_disk::writable;
+use crate::install_foreign::{said, stops, strip};
 use crate::install_json::{FIRST_VERSION, first_version, layout};
 use crate::install_other::Watch;
 use crate::install_sha::of_bytes;
@@ -48,6 +49,10 @@ pub(crate) struct Target {
     pub(crate) shows: Vec<String>,
     /// Where in the file the entries of another memory are looked for.
     pub(crate) watch: Watch,
+    /// Whether the owner said `--adopt`: the foreign hooks of Kioku in the file are replaced by the ones of the installer.
+    pub(crate) adopt: bool,
+    /// The fingerprints of the entries that the manifest has of the file.
+    pub(crate) known: Vec<String>,
 }
 
 /// The one verdict of a file. A cause goes after the path of the file in the line that refuses.
@@ -132,14 +137,29 @@ fn judge_json(target: &Target, wants: &[Want], found: Option<&[u8]>) -> Judged {
             "has hooks of the first version of Kioku (commands that start {FIRST_VERSION}): {old} found; take them out first or the opening arrives twice"
         )));
     }
+    let mut adopted = 0;
+    let mut stripped = top.clone();
+    let found = strip(&mut stripped, target);
+    if let Some(cause) = stops(&found, target.adopt) {
+        return Judged::only(Verdict::Refused(cause));
+    }
     root = top;
+    if target.adopt && found.foreign > 0 {
+        root = stripped;
+        adopted = found.foreign;
+    }
     match apply(wants, &mut root) {
         Ok(added) if added.is_empty() => Judged::only(Verdict::Unchanged),
-        Ok(added) => Judged {
-            verdict: Verdict::Update,
-            added,
-            sha: None,
-        },
+        Ok(mut added) => {
+            if adopted > 0 {
+                added.insert(0, said(adopted));
+            }
+            Judged {
+                verdict: Verdict::Update,
+                added,
+                sha: None,
+            }
+        }
         Err(verdict) => Judged::only(verdict),
     }
 }

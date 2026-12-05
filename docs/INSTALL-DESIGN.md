@@ -520,7 +520,7 @@ Read-only. Prints the list of section 3 and exits 0. It needs no house.
 ```
 kioku admin install [--mode simple|multi] [--agent <name>] [--agent-for <platform>=<name>]...
                     [--only <platform>[,<platform>]...] [--owner <name>] [--home <folder>]
-                    [--claude-dir <folder>] [--yes]
+                    [--claude-dir <folder>] [--adopt] [--yes]
 ```
 
 | Option | Meaning |
@@ -531,6 +531,7 @@ kioku admin install [--mode simple|multi] [--agent <name>] [--agent-for <platfor
 | `--only` | Limits the run to the named platforms. A `config-only` platform is configured only when named here. Without it, the run takes every `found` platform. |
 | `--owner`, `--home` | They say which house the run is for, so that the same command can be said again from anywhere. `--home` with a house in it is that house (the caller has to be its owner, as in every command) and `--owner`, if given, has to be its owner, or the run is refused (1) with a hint to leave it out. `--home` with no house in it opens one (`kioku admin init`) with this owner, and then both are needed. Inside a house, `--home` has to name that same house, or the run is refused (1) with a cause that names both folders. |
 | `--claude-dir` | The Claude Code configuration folder, when a wrapper sets `CLAUDE_CONFIG_DIR` where the installer cannot see it (section 3). |
+| `--adopt` | Replaces the hooks of a Kioku that the installer did not put with its own (section 9). Without it, a file that has them is refused, with or without `--yes`. Only `install` has it. |
 | `--yes` | Writes. Without it, nothing is written. |
 
 Order of work, and where each check sits (the first refusal is the answer, nothing is written before all pass):
@@ -835,6 +836,13 @@ not in the manifest and is not equal to the one the installer would write is `fo
   makes holds the file as it was, and nothing else in the file changes.
 - A hook of another tool that only has the word `kioku` in its text (for example a command that prints it) is not
   `foreign`: the rule looks at the program and its arguments, not at the word.
+
+What was built (piece 12): the variables `NAME=value` before the program are skipped, and what comes after the moment is not
+looked at. The unit is an entry of a list (a group of Claude Code, a hook of Antigravity) or a key of `hooks.json`; it is
+`foreign` when all its commands are hooks of Kioku and its SHA-256 is not in the manifest, so an entry of an earlier install is
+not. An entry that holds a hook of Kioku and other commands is refused with or without `--adopt`. With `--adopt` the file is
+recorded as written more than once, and the entries that are equal to the installer's own (the group of the session) are written
+again as ours, so that `uninstall` leaves no Kioku.
 
 ## 10. Safety
 

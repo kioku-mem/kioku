@@ -63,7 +63,7 @@ fn is_own(command: &str) -> bool {
 }
 
 /// Every text that is the `command` of an object in `value`.
-fn commands<'a>(value: &'a Value, found: &mut Vec<&'a str>) {
+pub(crate) fn commands<'a>(value: &'a Value, found: &mut Vec<&'a str>) {
     match value {
         Value::Object(map) => {
             for (name, inner) in map {

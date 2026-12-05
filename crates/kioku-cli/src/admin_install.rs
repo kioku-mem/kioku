@@ -10,13 +10,17 @@ use crate::failure::Failure;
 use crate::hookup_trust::{check_trusted, line_text, mcp_beside, running_executable};
 use crate::install_check::who_runs;
 use crate::install_file::{Judged, Target, Verdict, judge, shown};
+use crate::install_foreign::known_in;
 use crate::install_house::{House, find_house};
 use crate::install_modes::{Mode, Wanted, before, find_agents};
 use crate::install_other::others;
 use crate::install_plan::{Folders, build};
+use crate::install_refusal::refusal;
 use crate::install_rows::{Row, choose, status_line};
+use crate::install_state::folder_of;
 use crate::install_yes::{Ask, install};
 use crate::session::declared_agent;
+use crate::uninstall_manifest::{Loaded, open};
 use serde_json::Value;
 use std::fmt::Write;
 use std::path::Path;
@@ -41,6 +45,8 @@ pub struct Request {
     pub home: Option<String>,
     /// The folder of the settings of Claude Code.
     pub claude_dir: Option<String>,
+    /// Whether to replace the hooks of a Kioku that the installer did not put with its own.
+    pub adopt: bool,
     /// Whether to write.
     pub yes: bool,
 }
@@ -58,10 +64,12 @@ fn plan(
     row: &Row,
     hookup: &Shown,
     setup: &Setup<'_>,
-    folders: &Folders,
+    (folders, adopt, loaded): (&Folders, bool, Option<&Loaded>),
 ) -> Result<Planned, Failure> {
     let built = build(row.name, (hookup, setup), folders)?;
-    let files = built.files.into_iter().map(|target| {
+    let files = built.files.into_iter().map(|mut target| {
+        target.adopt = adopt;
+        target.known = known_in(loaded, &target.path);
         let judged = judge(&target);
         (target, judged)
     });
@@ -72,52 +80,6 @@ fn plan(
         files: files.collect(),
         command: built.server.map(|server| (server, runs)),
     })
-}
-
-/// The refusal for the files and commands that stop the run, with a line for each and the way forward.
-fn refusal(planned: &[Planned], wanted: &Wanted) -> Option<Failure> {
-    let mut problems: Vec<(&str, String)> = Vec::new();
-    for platform in planned {
-        for (target, judged) in &platform.files {
-            if let Verdict::Manual(cause) | Verdict::Refused(cause) = &judged.verdict {
-                problems.push((platform.name, format!("{} {cause}", shown(&target.path))));
-            }
-        }
-        if platform.command.as_ref().is_some_and(|(_, runs)| !runs) {
-            problems.push((
-                platform.name,
-                format!("{MCP_COMMAND} cannot run here: claude was not found on this machine; run it by hand when it is installed"),
-            ));
-        }
-    }
-    let ((_, first), others) = problems.split_first()?;
-    let mut message = first.clone();
-    for (_, text) in others {
-        write!(message, "\nhint: also {text}").ok();
-    }
-    let stopped: Vec<&str> = problems.iter().map(|(name, _)| *name).collect();
-    let left: Vec<&str> = planned
-        .iter()
-        .map(|platform| platform.name)
-        .filter(|name| !stopped.contains(name))
-        .collect();
-    if !left.is_empty() {
-        write!(
-            message,
-            "\nhint: run again with --only {} to leave the others out",
-            left.join(",")
-        )
-        .ok();
-    }
-    let mut seen: Vec<&str> = Vec::new();
-    for name in stopped {
-        if !seen.contains(&name) {
-            seen.push(name);
-            let agent = wanted.of(name).unwrap_or_default();
-            write!(message, "\nhint: the block that would be added is printed by `kioku admin hookup {name} --agent {agent}`").ok();
-        }
-    }
-    Some(Failure::refused(message))
 }
 
 fn file_lines(target: &Target, judged: &Judged) -> String {
@@ -241,6 +203,7 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         .transpose()?;
     let home = line_text("the house path", house.path())?;
     let folders = folders_of(request, &around, &user);
+    let manifest = open(&folder_of(&user)).ok().flatten();
     let (mut planned, mut notes) = (Vec::new(), Vec::new());
     for row in rows.iter().filter(|row| row.chosen) {
         let setup = Setup {
@@ -256,7 +219,8 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         {
             notes.push(NO_MCP_NOTE.to_owned());
         }
-        planned.push(plan(row, &hookup, &setup, &folders)?);
+        let seen = (&folders, request.adopt, manifest.as_ref());
+        planned.push(plan(row, &hookup, &setup, seen)?);
     }
     if let Some(failure) = refusal(&planned, &wanted) {
         return Err(failure);

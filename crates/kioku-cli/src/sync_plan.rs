@@ -97,6 +97,8 @@ fn item<'a>(target: &Target, record: &'a Record, program: &str) -> Result<Item<'
                 stop: target.stop.clone(),
                 shows: Vec::new(),
                 watch: Watch::Nothing,
+                adopt: false,
+                known: Vec::new(),
             };
             if let Verdict::Manual(cause) | Verdict::Refused(cause) = judge(&probe).verdict {
                 return Err(cause);
