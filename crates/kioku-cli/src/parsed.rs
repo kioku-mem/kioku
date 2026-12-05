@@ -203,9 +203,19 @@ fn lexopt_failure(error: &lexopt::Error) -> Failure {
     }
 }
 
-/// Whether the words so far are `admin hookup`, the only command that has the option `--agent`.
-fn is_hookup(words: &[String]) -> bool {
-    matches!(words, [first, second, ..] if first == "admin" && second == "hookup")
+/// Whether the words so far are `admin` and `command`.
+fn is_admin(words: &[String], command: &str) -> bool {
+    matches!(words, [first, second, ..] if first == "admin" && second == command)
+}
+
+/// Whether the option is one that only `admin hookup` and `admin install` know, given the words so far: `--agent` is of both,
+/// and `--only`, `--home` and `--claude-dir` are of `admin install`.
+fn is_installer_option(name: &str, words: &[String]) -> bool {
+    match name {
+        "agent" => is_admin(words, "hookup") || is_admin(words, "install"),
+        "only" | "home" | "claude-dir" => is_admin(words, "install"),
+        _ => false,
+    }
 }
 
 pub(crate) fn scan(args: &[OsString]) -> Result<Parsed, Failure> {
@@ -220,7 +230,7 @@ pub(crate) fn scan(args: &[OsString]) -> Result<Parsed, Failure> {
                 if WITH_VALUE.contains(&name)
                     || (name == "area"
                         && parsed.words.first().map(String::as_str) == Some("open"))
-                    || (name == "agent" && is_hookup(&parsed.words)) =>
+                    || is_installer_option(name, &parsed.words) =>
             {
                 let name = name.to_owned();
                 let value = parser

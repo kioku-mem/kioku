@@ -1,5 +1,6 @@
 //! Reading the `kioku admin` commands of the command line.
 
+use crate::admin_install::Request;
 use crate::admin_relocate::Relocation;
 use crate::args::Command;
 use crate::failure::Failure;
@@ -55,15 +56,30 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
         (Some("language"), _) => language(parsed),
         (Some("common"), _) => crate::common_args::admin(parsed),
         (Some("hookup"), _) => hookup(parsed),
+        (Some("install"), _) => install(parsed),
         (Some("detect"), _) => {
             parsed.allow(&[], "admin detect")?;
             parsed.exactly(0, "admin detect")?;
             Ok(Command::Detect)
         }
         _ => Err(Failure::usage(
-            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | thing merge|move | search tokenizer | language | common | detect | hookup",
+            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | thing merge|move | search tokenizer | language | common | detect | install | hookup",
         )),
     }
+}
+
+fn install(parsed: &Parsed) -> Result<Command, Failure> {
+    let allowed = ["agent", "only", "owner", "home", "claude-dir", "yes"];
+    parsed.allow(&allowed, "admin install")?;
+    parsed.exactly(0, "admin install")?;
+    Ok(Command::Install(Request {
+        agent: parsed.one("agent")?,
+        only: parsed.one("only")?,
+        owner: parsed.one("owner")?,
+        home: parsed.one("home")?,
+        claude_dir: parsed.one("claude-dir")?,
+        yes: parsed.flag("yes"),
+    }))
 }
 
 fn hookup(parsed: &Parsed) -> Result<Command, Failure> {

@@ -109,9 +109,9 @@ pub(crate) fn add_note(what: &str) -> String {
 /// The note of the platforms that had hooks in the first version of Kioku.
 pub(crate) const FIRST_VERSION_NOTE: &str = "if the hooks of the first version of Kioku (the ones that start kioku.sh) are still in that file, take them out first or the opening arrives twice";
 
-type Builder = fn(&Setup<'_>) -> Result<Shown, Failure>;
+pub(crate) type Builder = fn(&Setup<'_>) -> Result<Shown, Failure>;
 
-fn builder(platform: &str) -> Option<Builder> {
+pub(crate) fn builder(platform: &str) -> Option<Builder> {
     match platform {
         "claude-code" => Some(claude::show),
         "antigravity" => Some(agy::show),
@@ -120,7 +120,7 @@ fn builder(platform: &str) -> Option<Builder> {
     }
 }
 
-fn unknown_platform(word: &str) -> Failure {
+pub(crate) fn unknown_platform(word: &str) -> Failure {
     let names: Vec<&str> = PLATFORMS.iter().map(|table| table.name).collect();
     Failure::refused(format!(
         "unknown platform '{}'\nhint: the platforms are {}",

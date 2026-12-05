@@ -12,8 +12,8 @@ use std::path::{Path, PathBuf};
 
 /// Where a platform keeps its program and its configuration on one system. Every relative path is under the home folder of
 /// the user.
-struct Platform {
-    name: &'static str,
+pub(crate) struct Platform {
+    pub(crate) name: &'static str,
     /// The file name of the program.
     program: &'static str,
     /// The places of the program besides `PATH`.
@@ -50,19 +50,19 @@ static LINUX: [Platform; 3] = [
 ];
 
 /// The table of the system the program runs on.
-fn platforms() -> &'static [Platform] {
+pub(crate) fn platforms() -> &'static [Platform] {
     &LINUX
 }
 
 /// What the program runs in: the home folder of the user, the folders of `PATH` and the folder of the command.
-struct Surroundings {
-    home: Option<PathBuf>,
+pub(crate) struct Surroundings {
+    pub(crate) home: Option<PathBuf>,
     path: Vec<PathBuf>,
-    cwd: PathBuf,
+    pub(crate) cwd: PathBuf,
 }
 
 impl Surroundings {
-    fn read() -> Result<Self, Failure> {
+    pub(crate) fn read() -> Result<Self, Failure> {
         let home = std::env::var_os("HOME")
             .map(PathBuf::from)
             .filter(|dir| dir.is_absolute());
@@ -87,7 +87,7 @@ impl Surroundings {
 }
 
 /// What was found of one platform.
-enum Status {
+pub(crate) enum Status {
     Found {
         program: PathBuf,
         config: Option<PathBuf>,
@@ -123,7 +123,7 @@ fn config_of(platform: &Platform, around: &Surroundings) -> Option<PathBuf> {
         .find(|dir| dir.is_dir())
 }
 
-fn status_of(platform: &Platform, around: &Surroundings) -> Status {
+pub(crate) fn status_of(platform: &Platform, around: &Surroundings) -> Status {
     match (program_of(platform, around), config_of(platform, around)) {
         (Some(program), config) => Status::Found { program, config },
         (None, Some(config)) => Status::ConfigOnly(config),

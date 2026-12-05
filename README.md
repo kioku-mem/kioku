@@ -111,6 +111,7 @@ quoted, with control characters escaped.
 | `kioku hook opencode session-start` | What the plugin of OpenCode starts once for each session: the opening of the folder of its input, in `additionalContext`. See Hooks, the platform `opencode`. |
 | `kioku admin hookup <platform> --agent <name>` | Shows, without writing any file, what to put in the settings of `claude-code`, `antigravity` or `opencode` so that the platform starts the hooks and the program for assistants as that agent. See Hookup. |
 | `kioku admin detect` | Says, without writing anything, which of Claude Code, Antigravity and OpenCode are on the machine, each as `found`, `config-only` or `absent`, with the path that is the evidence. See Detect. |
+| `kioku admin install [--agent <name>] [--only <platforms>] [--home <folder> --owner <name>] [--claude-dir <folder>]` | Shows, without writing any file and without starting any tool, what the installer would write in each platform that is on the machine: one verdict for each file and one line for each command. `--yes` is refused: writing is not built yet. See Install. |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
 database does not answer, 4 a command stopped to ask before it wrote anything: `kioku close` and `kioku save --task` (its answer is on the standard output). `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
@@ -2219,7 +2220,7 @@ platform and its version; what is said as not measured was not run.
 
 `kioku admin detect` says which of the three platforms are on the machine. **It only reads**: it looks at the names of files
 and folders, starts no tool, writes no file and needs no house. It takes no argument and no option. It is the first step of
-the installer described in `docs/INSTALL-DESIGN.md`, and today it is the only one built.
+the installer described in `docs/INSTALL-DESIGN.md`; the plan that follows it is `kioku admin install` (see Install).
 
 ```
 detect | 3 platforms | 1 found
@@ -2249,6 +2250,85 @@ The places are the ones of Linux. The paths of macOS and Windows are not built. 
 Only the owner runs it, as every `admin` command: a registered agent that is not the owner, inside a house, is refused with
 status 1 and `kioku: only the owner can do this; ask the owner`; with no `KIOKU_AGENT`, or with no house to say who the owner
 is, it goes on and does not open any house.
+
+### Install
+
+`kioku admin install` shows the plan of the installer: what it would write in the settings of each platform that is on the
+machine. **It only reads**: it writes no file, starts no tool (it does not run `claude`, `agy` or `opencode`, only looks
+for them as `kioku admin detect` does), opens no house and prints no value that the user keeps in a file. It is the second
+step of the installer described in `docs/INSTALL-DESIGN.md`. Writing is not built: `--yes` is refused with status 1 and
+`kioku: writing is not built yet: ...`, and a run without it ends with `nothing was changed: add --yes to do it`.
+
+```
+install | mode simple | agent bo | 1 platforms
+house | would open | /srv/casa | owner pat
+agent | would register | bo
+platform claude-code | found | program /srv/user/bin/claude | skipped
+platform antigravity | found | program /srv/user/bin/agy | skipped
+platform opencode | found | program /srv/user/bin/opencode | config /srv/user/.config/opencode
+file /srv/user/.config/opencode/plugins/kioku/index.js | would create
+file /srv/user/.config/opencode/opencode.jsonc | would create
+  server {"command":["/usr/local/bin/kioku-mcp"],"environment":{"KIOKU_AGENT":"bo","KIOKU_HOME":"/srv/casa"},"type":"local"}
+plan | update 0 | create 2 | unchanged 0 | run 0
+nothing was changed: add --yes to do it
+```
+
+The options, all optional:
+
+- `--agent <name>`: the agent that every platform starts. It is `assistant` when it is not given. It cannot be the owner.
+- `--only <platform>[,<platform>...]`: the platforms to take, from `claude-code`, `antigravity` and `opencode`. Without it the
+  run takes the ones that `kioku admin detect` says are `found`. A platform that is named and is `absent` is refused (a
+  `config-only` one is taken, but for `claude-code` it stops the run, see below). If no platform is taken the run is
+  refused. A platform that is not taken is shown as `skipped`.
+- `--home <folder> --owner <name>`: where a house would be opened and who would own it, for a machine that has none. They
+  go together and the folder has to exist. When a house is found from the folder where the command runs (the rules of
+  every command), these two are refused, and so is a run with no house and without them. The plan only says `house |
+  would open | <folder> | owner <name>`; the house is not opened.
+- `--claude-dir <folder>`: the folder of the settings of Claude Code, instead of `CLAUDE_CONFIG_DIR` or `~/.claude`.
+
+The first lines say the mode (the only one is `simple`), the agent and how many platforms are taken; then whether the house
+exists or would be opened and whether the agent is registered or would be. Then each platform with its line of `kioku admin
+detect`, and under it one line for each file with its verdict:
+
+- `would create`: the file does not exist, or it is empty.
+- `would update | <what is added> | would back up`: the file exists and misses entries of the installer; the entries are
+  added and nothing the user has in the file is taken out. `would back up` says that the step that writes will keep a
+  copy of the file first; this step keeps none. The words that
+  say what is added name places and keys of the installer (`hooks +7 groups`, `env +2 keys`, `key mcp.servers.kioku`), never
+  a value of the file. If the keys of the file are not in the alphabetical order in which the program writes them, a
+  `note:` line says that the file is rewritten and the order of its keys changes.
+- `unchanged`: everything the installer would add is already in the file.
+
+Under a file, the lines that start with two spaces are the entries that would be added, and they are the ones of
+`kioku admin hookup` for the same agent: `hook <event> [| matcher <m>] | timeout <seconds> | command <text>` for each hook
+(the command is a JSON string, as it would be written in the file) and `server <JSON>` for the program for assistants. Claude
+Code takes its server by a command, not by a file, and the plan has a line `command claude mcp add-json kioku --scope user
+| would run` with the server under it; the command is not run. The line `plan | update N | create N | unchanged N | run N`
+counts the files and the commands.
+
+The run stops, with status 1, when the installer could not change a file without risk. The first cause is the line `kioku:
+<path> <cause>` on the error output; every other cause is a line `hint: also <path> <cause>`, and then come the hints that say
+how to go on (`run again with --only <platforms> to leave the others out`, and the command `kioku admin hookup <platform>
+--agent <name>` that prints the block that would be added, to put it by hand). The causes, each for one file:
+
+- the file is not valid JSON (the installer reads strict JSON, with no comments and no trailing commas; the line and the
+  column are said, never the text), is not UTF-8, is larger than 4 MiB, has the same key twice in one object (the line is
+  said), or does not have the form that the installer needs (the top is not an object, `hooks` is not an object, an event is
+  not a list): a person has to look at it;
+- the file has hooks of the first version of Kioku (commands that start `kioku.sh`; the number is said, not the commands):
+  they are taken out first, or the opening arrives twice;
+- the file has a key of the installer with another value (`env.KIOKU_AGENT`), or a file that is all of the installer (the plugin of
+  OpenCode) exists and is not the same;
+- the file or its folder cannot be written, the file is a folder, or it cannot be read;
+- `opencode.json` and `opencode.jsonc` both exist (OpenCode merges them and the owner says which one to edit); when only one
+  exists it is that one, and when none exists the plan creates `opencode.jsonc`;
+- `claude` is not on the machine (only `config-only`) and the command `claude mcp add-json` would have to run.
+
+Each refusal keeps everything: no file is written whatever is found, and a plan that has one refusal in one platform is not
+shown for the others; `--only` leaves the platform that stops out. The settings of Claude Code are in `--claude-dir`, or in
+`CLAUDE_CONFIG_DIR`, or in `~/.claude`; those of Antigravity in `~/.gemini/config`, and those of OpenCode in
+`~/.config/opencode`. The places are the ones of Linux. As every `admin` command, only the owner runs it. Not in this
+step: the short paper of rules for the assistants, the copy of the files before writing, and writing itself.
 
 ### What a refusal says
 

@@ -2,6 +2,7 @@
 
 use crate::admin_detect;
 use crate::admin_hookup;
+use crate::admin_install;
 use crate::admin_relocate;
 use crate::admin_thing;
 use crate::args::Command;
@@ -206,6 +207,9 @@ pub fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure> {
     }
     if matches!(command, Command::Detect) {
         return admin_detect::run(out);
+    }
+    if let Command::Install(request) = command {
+        return admin_install::run(request, out);
     }
     let caller = declared_agent()?;
     let (home, mut store) = if matches!(command, Command::Doctor) {
