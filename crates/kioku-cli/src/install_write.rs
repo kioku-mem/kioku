@@ -1,0 +1,136 @@
+//! Writes one file of the plan: the copy of what it holds goes first, then the new content goes by a temporary file in the
+//! same folder, and the manifest gets the line of the entries that were put in it. A file that is a link is written where
+//! the link leads, and stays a link.
+
+use crate::failure::Failure;
+use crate::hookup_trust::plain;
+use crate::install_apply::apply;
+use crate::install_atomic::{Stop, replace_if};
+use crate::install_file::{Body, Judged, Target, shown};
+use crate::install_journal::Journal;
+use crate::install_marks::entries;
+use crate::install_sha::of_bytes;
+use crate::install_state::State;
+use serde_json::{Map, Value, json};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+/// The mode of the folders that the installer makes for a file of a tool.
+const FOLDER_MODE: u32 = 0o755;
+/// The mode of a file that the installer makes for a tool.
+const FILE_MODE: u32 = 0o644;
+/// The bits of a mode that are permissions.
+const MODE_BITS: u32 = 0o7777;
+
+/// What was done to one file.
+pub(crate) struct Written {
+    pub(crate) path: PathBuf,
+    /// Whether the file was made (and did not exist before).
+    pub(crate) created: bool,
+    /// Where the copy of what the file held is.
+    pub(crate) backup: Option<PathBuf>,
+    /// The line of the manifest.
+    pub(crate) record: Value,
+}
+
+fn changed(path: &Path) -> Failure {
+    Failure::refused(format!(
+        "{} changed after the plan was made, so it was not written\nhint: run the command again to see the plan for the file as it is now",
+        shown(path)
+    ))
+}
+
+fn failed(path: &Path, what: &str, error: &std::io::Error) -> Failure {
+    Failure::refused(format!(
+        "{} {what}: {}",
+        shown(path),
+        plain(&error.to_string())
+    ))
+}
+
+/// What the file will hold, the entries it gets and the content it had that the entries come from.
+fn content(target: &Target, old: &[u8]) -> Option<(Vec<u8>, Vec<Value>)> {
+    match &target.body {
+        Body::Text(text) => {
+            let line = json!({"place": "", "kind": "file", "sha256": of_bytes(text.as_bytes()), "pre_existing": false});
+            Some((text.clone().into_bytes(), vec![line]))
+        }
+        Body::Json(wants) => {
+            let before: Map<String, Value> = if old.is_empty() {
+                Map::new()
+            } else {
+                serde_json::from_slice(old).ok()?
+            };
+            let mut root = before.clone();
+            apply(wants, &mut root).ok()?;
+            let mut text = serde_json::to_string_pretty(&Value::Object(root)).ok()?;
+            text.push('\n');
+            Some((text.into_bytes(), entries(wants, &before)))
+        }
+    }
+}
+
+/// Where a write goes: the file itself, or where a link leads.
+fn resolve(path: &Path) -> Result<PathBuf, Failure> {
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_symlink() => std::fs::canonicalize(path)
+            .map_err(|error| failed(path, "is a link that leads nowhere", &error)),
+        _ => Ok(path.to_path_buf()),
+    }
+}
+
+/// Writes the file of `platform` that the plan says to make or to change.
+pub(crate) fn file(
+    platform: &str,
+    (target, judged): (&Target, &Judged),
+    (state, journal): (&mut State, &mut Journal),
+) -> Result<Written, Failure> {
+    let real = resolve(&target.path)?;
+    let meta = std::fs::metadata(&real).ok();
+    let old = match &meta {
+        Some(_) => std::fs::read(&real).map_err(|error| failed(&real, "cannot be read", &error))?,
+        None => Vec::new(),
+    };
+    let (new, marks) = content(target, &old).ok_or_else(|| changed(&target.path))?;
+    let name = target
+        .path
+        .file_name()
+        .map_or_default(|name| name.to_string_lossy().into_owned());
+    let backup = match &meta {
+        Some(_) => Some(state.back_up((platform, &name), &old, journal)?),
+        None => None,
+    };
+    let mode = meta.map_or(FILE_MODE, |meta| meta.permissions().mode() & MODE_BITS);
+    let folders_before = journal.folders_made();
+    if let Some(parent) = real.parent() {
+        journal
+            .make_folders(parent, FOLDER_MODE)
+            .map_err(|error| failed(parent, "cannot be made", &error))?;
+    }
+    match replace_if(&real, &new, mode, judged.sha.as_deref()) {
+        Ok(()) => {}
+        Err(Stop::Changed) => return Err(changed(&target.path)),
+        Err(Stop::Io(error)) => return Err(failed(&target.path, "could not be written", &error)),
+    }
+    let created = backup.is_none();
+    if created {
+        journal.made_file(real);
+    } else {
+        journal.changed_file(real, old, mode);
+    }
+    let record = json!({
+        "platform": platform,
+        "path": target.path.to_string_lossy(),
+        "created": created,
+        "created_folders": journal.folders_since(folders_before).iter().map(|folder| folder.to_string_lossy().into_owned()).collect::<Vec<_>>(),
+        "backup": backup.as_ref().map(|path| path.to_string_lossy().into_owned()),
+        "sha256": of_bytes(&new),
+        "entries": marks,
+    });
+    Ok(Written {
+        path: target.path.clone(),
+        created,
+        backup,
+        record,
+    })
+}

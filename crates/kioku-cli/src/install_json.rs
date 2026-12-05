@@ -1,6 +1,6 @@
 //! What the installer reads in a JSON that the parser of values does not say: whether an object has the same key twice
-//! (the parser keeps the last), whether the keys of an object are out of the order in which the program writes them, and
-//! how many hooks of the first version of Kioku the value holds.
+//! (the parser keeps the last), whether a number would not be written back exactly as it is, and how many hooks of the
+//! first version of Kioku the value holds.
 
 /// The name of the program of the first version of Kioku, which started its hooks.
 pub(crate) const FIRST_VERSION: &str = "kioku.sh";
@@ -33,8 +33,27 @@ fn starts_first_version(command: &str) -> bool {
 pub(crate) struct Layout {
     /// The line where a key comes a second time in the same object.
     pub(crate) repeated: Option<usize>,
-    /// Whether some object has its keys out of the alphabetical order that the program writes them in.
-    pub(crate) unsorted: bool,
+    /// The line of the first number that the parser cannot keep exactly: a whole number outside the range of 64 bits, or
+    /// a number with a point or an exponent and more than 15 digits.
+    pub(crate) inexact: Option<usize>,
+}
+
+/// The most digits of a number with a point or an exponent that a 64-bit float keeps.
+const FLOAT_DIGITS: usize = 15;
+
+/// Whether the parser keeps the number written as `literal` with the value it has.
+fn kept_exactly(literal: &str) -> bool {
+    if literal.contains(['.', 'e', 'E']) {
+        let mantissa = literal.split(['e', 'E']).next().unwrap_or_default();
+        let digits = mantissa
+            .bytes()
+            .filter(u8::is_ascii_digit)
+            .skip_while(|digit| *digit == b'0')
+            .count();
+        digits <= FLOAT_DIGITS
+    } else {
+        literal.parse::<i64>().is_ok() || literal.parse::<u64>().is_ok()
+    }
 }
 
 /// Where the walk is: the keys seen so far in each open object (`None` for an open list), whether the next string is a key
@@ -54,10 +73,14 @@ impl Walk {
         };
         if seen.contains(&name) {
             self.found.repeated.get_or_insert(line);
-        } else if seen.last().is_some_and(|last| *last > name) {
-            self.found.unsorted = true;
         }
         seen.push(name);
+    }
+
+    fn number(&mut self, literal: &str) {
+        if !kept_exactly(literal) {
+            self.found.inexact.get_or_insert(self.line);
+        }
     }
 
     fn step(&mut self, byte: u8) {
@@ -104,6 +127,7 @@ pub(crate) fn layout(text: &str) -> Layout {
         found: Layout::default(),
     };
     let mut at = 0;
+    let mut number_from: Option<usize> = None;
     while let Some(&byte) = bytes.get(at) {
         if byte == b'"' {
             let end = string_end(bytes, at);
@@ -117,6 +141,15 @@ pub(crate) fn layout(text: &str) -> Layout {
             at = end;
         } else {
             walk.step(byte);
+            let part = byte.is_ascii_digit() || matches!(byte, b'-' | b'+' | b'.' | b'e' | b'E');
+            match (number_from, part) {
+                (None, true) if byte.is_ascii_digit() || byte == b'-' => number_from = Some(at),
+                (Some(from), false) => {
+                    number_from = None;
+                    walk.number(text.get(from..at).unwrap_or_default());
+                }
+                _ => {}
+            }
         }
         at = at.saturating_add(1);
     }

@@ -1,24 +1,26 @@
 //! `kioku admin install`: shows what the installer would write in each platform that is on the machine, one verdict for each
-//! file, and writes nothing. It only reads: it starts no tool, it opens no house and it never prints a value of the user.
-//! Writing is not built yet, so `--yes` is refused.
+//! file. Without `--yes` it only reads: it writes nothing, starts no tool, opens no house and never prints a value of the
+//! user. With `--yes` the plan is the same and `install_yes` writes it.
 
 use crate::admin::say;
 use crate::admin_detect::{Status, Surroundings};
 use crate::admin_hookup::{NO_MCP_NOTE, Setup, Shown, builder, unknown_platform};
 use crate::failure::Failure;
 use crate::hookup_trust::{check_trusted, line_text, mcp_beside, running_executable};
+use crate::install_check::who_runs;
 use crate::install_file::{Judged, Target, Verdict, judge, shown};
 use crate::install_house::{House, find_agent, find_house};
 use crate::install_other::others;
 use crate::install_plan::{Folders, build};
 use crate::install_rows::{Row, choose, status_line};
+use crate::install_yes::{Ask, install};
 use crate::session::declared_agent;
 use serde_json::Value;
 use std::fmt::Write;
 use std::path::Path;
 
 /// The command that adds the server for assistants to Claude Code.
-const MCP_COMMAND: &str = "command claude mcp add-json kioku --scope user";
+pub(crate) const MCP_COMMAND: &str = "command claude mcp add-json kioku --scope user";
 
 /// What the owner asked for.
 #[derive(Debug, Eq, PartialEq)]
@@ -38,12 +40,12 @@ pub struct Request {
 }
 
 /// What the plan holds for one platform.
-struct Planned {
-    name: &'static str,
-    line: String,
-    files: Vec<(Target, Judged)>,
+pub(crate) struct Planned {
+    pub(crate) name: &'static str,
+    pub(crate) line: String,
+    pub(crate) files: Vec<(Target, Judged)>,
     /// The server for assistants that Claude Code takes by a command, and whether the program can run it.
-    command: Option<(Value, bool)>,
+    pub(crate) command: Option<(Value, bool)>,
 }
 
 fn plan(
@@ -150,12 +152,6 @@ fn render(planned: &[Planned], rows: &[Row], (lead, mut notes): (String, Vec<Str
                     shown(&target.path)
                 ));
             }
-            if judged.reordered {
-                notes.push(format!(
-                    "{} will be rewritten; the order of its keys changes",
-                    shown(&target.path)
-                ));
-            }
         }
         if let Some((server, _)) = &platform.command {
             run = run.saturating_add(1);
@@ -187,7 +183,7 @@ fn folders_of(request: &Request, around: &Surroundings, home: &Path) -> Folders 
     }
 }
 
-/// Shows the plan of an install, writing nothing.
+/// Shows the plan of an install and, with `--yes`, writes it.
 ///
 /// # Errors
 /// Returns a refusal for each check of the order of work that fails, and for a file or a command that stops the run.
@@ -198,9 +194,7 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         caller.as_deref(),
     )?;
     if request.yes {
-        return Err(Failure::refused(
-            "writing is not built yet: `kioku admin install` only shows the plan\nhint: run it without --yes to see the plan",
-        ));
+        who_runs()?;
     }
     let around = Surroundings::read()?;
     let Some(user) = around.home.clone() else {
@@ -239,6 +233,18 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
     }
     if let Some(failure) = refusal(&planned, &agent) {
         return Err(failure);
+    }
+    if request.yes {
+        let ask = Ask {
+            house,
+            agent: &agent,
+            registered,
+            texts: (&home, &exe_text),
+            user: &user,
+            shown: (&planned, &rows),
+            notes,
+        };
+        return install(ask, out);
     }
     let mut lead = format!(
         "install | mode simple | agent {agent} | {} platforms\n",

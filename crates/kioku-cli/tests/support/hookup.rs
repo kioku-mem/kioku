@@ -101,6 +101,17 @@ pub struct Call<'a> {
     dir: PathBuf,
     path: OsString,
     stdin: Vec<u8>,
+    user: UserHome,
+}
+
+/// What `HOME` is in a run.
+enum UserHome {
+    /// The home of the user of the sandbox.
+    Sandbox,
+    /// Another one.
+    Is(OsString),
+    /// None.
+    Missing,
 }
 
 impl<'a> Call<'a> {
@@ -115,7 +126,14 @@ impl<'a> Call<'a> {
             dir: sandbox.house(),
             path: OsString::new(),
             stdin: Vec::new(),
+            user: UserHome::Sandbox,
         }
+    }
+
+    /// Runs with this `HOME`, or without one.
+    pub fn user_home(mut self, value: Option<&str>) -> Self {
+        self.user = value.map_or(UserHome::Missing, |home| UserHome::Is(OsString::from(home)));
+        self
     }
 
     pub fn agent(mut self, name: &str) -> Self {
@@ -153,12 +171,16 @@ impl<'a> Call<'a> {
         command
             .args(&self.args)
             .env_clear()
-            .env("HOME", self.sandbox.user_home())
             .env("PATH", &self.path)
             .current_dir(&self.dir)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        match &self.user {
+            UserHome::Sandbox => command.env("HOME", self.sandbox.user_home()),
+            UserHome::Is(value) => command.env("HOME", value),
+            UserHome::Missing => &mut command,
+        };
         if let Some(home) = &self.home {
             command.env("KIOKU_HOME", home);
         }

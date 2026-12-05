@@ -111,7 +111,7 @@ quoted, with control characters escaped.
 | `kioku hook opencode session-start` | What the plugin of OpenCode starts once for each session: the opening of the folder of its input, in `additionalContext`. See Hooks, the platform `opencode`. |
 | `kioku admin hookup <platform> --agent <name>` | Shows, without writing any file, what to put in the settings of `claude-code`, `antigravity` or `opencode` so that the platform starts the hooks and the program for assistants as that agent. See Hookup. |
 | `kioku admin detect` | Says, without writing anything, which of Claude Code, Antigravity and OpenCode are on the machine, each as `found`, `config-only` or `absent`, with the path that is the evidence. See Detect. |
-| `kioku admin install [--agent <name>] [--only <platforms>] [--home <folder> --owner <name>] [--claude-dir <folder>]` | Shows, without writing any file and without starting any tool, what the installer would write in each platform that is on the machine: one verdict for each file and one line for each command. `--yes` is refused: writing is not built yet. See Install. |
+| `kioku admin install [--agent <name>] [--only <platforms>] [--home <folder> --owner <name>] [--claude-dir <folder>] [--yes]` | Shows, without writing any file and without starting any tool, what the installer would write in each platform that is on the machine: one verdict for each file and one line for each command. With `--yes` it writes it, after a copy of each file it changes, and all or nothing. See Install. |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
 database does not answer, 4 a command stopped to ask before it wrote anything: `kioku close` and `kioku save --task` (its answer is on the standard output). `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
@@ -2254,10 +2254,10 @@ is, it goes on and does not open any house.
 ### Install
 
 `kioku admin install` shows the plan of the installer: what it would write in the settings of each platform that is on the
-machine. **It only reads**: it writes no file, starts no tool (it does not run `claude`, `agy` or `opencode`, only looks
-for them as `kioku admin detect` does), opens no house and prints no value that the user keeps in a file. It is the second
-step of the installer described in `docs/INSTALL-DESIGN.md`. Writing is not built: `--yes` is refused with status 1 and
-`kioku: writing is not built yet: ...`, and a run without it ends with `nothing was changed: add --yes to do it`.
+machine. **Without `--yes` it only reads**: it writes no file, makes no folder and no lock, starts no tool (it does not run
+`claude`, `agy` or `opencode`, only looks for them as `kioku admin detect` does), opens no house and prints no value that
+the user keeps in a file, and it ends with `nothing was changed: add --yes to do it`. With `--yes` it writes the plan (see
+"What `--yes` writes" below). It is the steps two and three of the installer described in `docs/INSTALL-DESIGN.md`.
 
 ```
 install | mode simple | agent bo | 1 platforms
@@ -2283,8 +2283,9 @@ The options, all optional:
 - `--home <folder> --owner <name>`: where a house would be opened and who would own it, for a machine that has none. They
   go together and the folder has to exist. When a house is found from the folder where the command runs (the rules of
   every command), these two are refused, and so is a run with no house and without them. The plan only says `house |
-  would open | <folder> | owner <name>`; the house is not opened.
+  would open | <folder> | owner <name>`; the house is opened only with `--yes`.
 - `--claude-dir <folder>`: the folder of the settings of Claude Code, instead of `CLAUDE_CONFIG_DIR` or `~/.claude`.
+- `--yes`: writes the plan. Without it nothing is written.
 
 The first lines say the mode (the only one is `simple`), the agent and how many platforms are taken; then whether the house
 exists or would be opened and whether the agent is registered or would be. Then each platform with its line of `kioku admin
@@ -2292,11 +2293,10 @@ detect`, and under it one line for each file with its verdict:
 
 - `would create`: the file does not exist, or it is empty.
 - `would update | <what is added> | would back up`: the file exists and misses entries of the installer; the entries are
-  added and nothing the user has in the file is taken out. `would back up` says that the step that writes will keep a
-  copy of the file first; this step keeps none. The words that
-  say what is added name places and keys of the installer (`hooks +7 groups`, `env +2 keys`, `key mcp.servers.kioku`), never
-  a value of the file. If the keys of the file are not in the alphabetical order in which the program writes them, a
-  `note:` line says that the file is rewritten and the order of its keys changes.
+  added and nothing the user has in the file is taken out. `would back up` says that `--yes` keeps a copy of the file
+  first. The words that say what is added name places and keys of the installer (`hooks +7 groups`, `env +2 keys`, `key
+  mcp.servers.kioku`), never a value of the file. The keys of the file keep the order the user wrote them in, and what is
+  added goes at the end of its place.
 - `unchanged`: everything the installer would add is already in the file.
 
 Under a file, the lines that start with two spaces are the entries that would be added, and they are the ones of
@@ -2324,8 +2324,9 @@ how to go on (`run again with --only <platforms> to leave the others out`, and t
 
 - the file is not valid JSON (the installer reads strict JSON, with no comments and no trailing commas; the line and the
   column are said, never the text), is not UTF-8, is larger than 4 MiB, has the same key twice in one object (the line is
-  said), or does not have the form that the installer needs (the top is not an object, `hooks` is not an object, an event is
-  not a list): a person has to look at it;
+  said), has a number that the installer cannot write back as it is (a whole number outside 64 bits, or a number with a
+  point or an exponent and more than 15 digits; the line is said), or does not have the form that the installer needs (the
+  top is not an object, `hooks` is not an object, an event is not a list): a person has to look at it;
 - the file has hooks of the first version of Kioku (commands that start `kioku.sh`; the number is said, not the commands):
   they are taken out first, or the opening arrives twice;
 - the file has a key of the installer with another value (`env.KIOKU_AGENT`), or a file that is all of the installer (the plugin of
@@ -2338,8 +2339,44 @@ how to go on (`run again with --only <platforms> to leave the others out`, and t
 Each refusal keeps everything: no file is written whatever is found, and a plan that has one refusal in one platform is not
 shown for the others; `--only` leaves the platform that stops out. The settings of Claude Code are in `--claude-dir`, or in
 `CLAUDE_CONFIG_DIR`, or in `~/.claude`; those of Antigravity in `~/.gemini/config`, and those of OpenCode in
-`~/.config/opencode`. The places are the ones of Linux. As every `admin` command, only the owner runs it. Not in this
-step: the short paper of rules for the assistants, the copy of the files before writing, and writing itself.
+`~/.config/opencode`. The places are the ones of Linux. As every `admin` command, only the owner runs it.
+
+#### What `--yes` writes
+
+With `--yes` the run makes the same plan and then writes it, in this order, and a refusal at any step before the first
+write leaves everything as it was:
+
+1. It refuses, with status 1, its cause and a hint, and without writing anything, when the program runs as root (it would
+   configure the tools of root), when `HOME` is missing or is not a folder of the user that runs the program, when the
+   folder where a file goes belongs to another user, when another run holds the lock, and when the manifest was written by
+   a newer version of the program or is not a manifest.
+2. It takes the lock (`~/.config/kioku/lock`), opens the house when the plan said `would open` and registers the agent when
+   the plan said `would register`, with the same code as `kioku admin init` and `kioku admin agent add`.
+3. For each file that exists and will change, it keeps a copy byte for byte in
+   `~/.config/kioku/backups/<UTC stamp>-<n>/<platform>/<file name>` (folders in mode 700, files in 600), and the line of the
+   file says `backup <path>`. A file that does not exist has no copy.
+4. It writes each file to a temporary file in the same folder and renames it over the file, right after checking that the
+   file is still the one the plan read (its SHA-256); if somebody changed it, the run is refused and nothing of it is kept.
+   A file that is a link stays a link and its target holds the change. The keys the user had keep their order and what is
+   ours goes at the end of its place; the mode of a file that existed is kept.
+5. It writes the manifest, `~/.config/kioku/install.json`, last. It holds, for each file written, its path, whether and
+   which folders the run made, where its copy is, the SHA-256 of the file and, for each entry of the installer in it, the
+   place, its kind and its SHA-256. It holds no value that is not Kioku's. Files that were already as the plan wants are not
+   written, and when nothing has to be written there is no lock, no copy and no manifest.
+
+The command of Claude Code, `claude mcp add-json`, is not run: the line says `command claude mcp add-json kioku '<json>'
+--scope user | to run by hand`, with the command ready to paste, and the last line counts it apart:
+
+```
+installed | files 5 | by hand 1 | manifest /srv/user/.config/kioku/install.json
+```
+
+When a write fails after the first one, the files are put back to their bytes from before, the files and folders that the
+run made (the state folder too) are taken away, no manifest is written and the run ends with status 1, its cause and the hint
+`everything that this run wrote was put back`. The house that the run opened, and the agent that it registered, stay: they
+are the memory of the user and no command deletes them, and a hint says so. Uninstall is not built yet. To go back by hand,
+copy the file of the copy over the file: `cp ~/.config/kioku/backups/<stamp>-<n>/<platform>/<file name> <the file>`. A file
+that the run made has no copy: delete it, and the folders that it made are in its line of `install.json`.
 
 ### What a refusal says
 

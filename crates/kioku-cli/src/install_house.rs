@@ -90,6 +90,37 @@ pub(crate) fn find_house(
     })
 }
 
+/// What a run did about the house.
+#[derive(Default)]
+pub(crate) struct Settled {
+    /// The house was opened by this run.
+    pub(crate) opened: bool,
+    /// The agent was registered by this run.
+    pub(crate) added: bool,
+}
+
+/// Opens the house that the plan said would open, with the same code as `kioku admin init`, and registers the agent that is
+/// not registered yet, with the same code as `kioku admin agent add`. `done` says how far it got when it stops.
+pub(crate) fn settle(
+    house: House,
+    (agent, registered): (&str, bool),
+    done: &mut Settled,
+) -> Result<(), Failure> {
+    let mut store = match house {
+        House::Exists { store, .. } => store,
+        House::Opens { home, owner } => {
+            let store = Store::create(&home, &owner)?;
+            done.opened = true;
+            store
+        }
+    };
+    if !registered {
+        store.add_agent(agent, AgentKind::Agent, false, &[])?;
+        done.added = true;
+    }
+    Ok(())
+}
+
 /// The agent of every platform, and whether the house knows it already. It cannot be the owner: a setting must not hand the
 /// orders of the owner to a model.
 pub(crate) fn find_agent(given: Option<&str>, house: &House) -> Result<(String, bool), Failure> {

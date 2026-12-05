@@ -7,128 +7,19 @@
 mod harness;
 #[path = "support/hookup.rs"]
 mod hookup;
+#[path = "support/machine.rs"]
+mod machine;
 
 use harness::{Out, Sandbox, TestResult};
-use hookup::{Call, Installed, Rig, commands};
+use hookup::{Call, Installed, commands};
+use machine::{ALL, Machine, SETTINGS, open_folders, put, stub, text, world};
 use serde_json::{Value, json};
 use std::error::Error;
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-/// What a program of the test does if it is ever started: it leaves a mark in the home of the user.
-const STARTS: &str = "#!/bin/sh\necho started > \"$HOME/started\"\n";
 /// The last line of every preview.
 const LAST: &str = "nothing was changed: add --yes to do it";
-/// The three tools, each one a program that the test makes.
-const ALL: &[&str] = &["claude", "agy", "opencode"];
-/// Where Claude Code keeps its settings, from the home of the user.
-const SETTINGS: &str = ".claude/settings.json";
-
-fn text(path: &Path) -> String {
-    path.display().to_string()
-}
-
-fn put(path: &Path, content: &[u8]) -> TestResult {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(path, content)?;
-    Ok(())
-}
-
-fn stub(path: &Path) -> TestResult {
-    put(path, STARTS.as_bytes())?;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))?;
-    Ok(())
-}
-
-/// Everything under `dir`: each path with its kind, mode and content (or the target of a link).
-fn tree(dir: &Path, found: &mut Vec<String>) -> TestResult {
-    for entry in std::fs::read_dir(dir)? {
-        let path = entry?.path();
-        let meta = std::fs::symlink_metadata(&path)?;
-        let mode = meta.permissions().mode();
-        if meta.is_dir() {
-            found.push(format!("{} dir {mode:o}", text(&path)));
-            tree(&path, found)?;
-        } else if meta.is_symlink() {
-            let target = text(&std::fs::read_link(&path)?);
-            found.push(format!("{} link {target}", text(&path)));
-        } else {
-            let content = std::fs::read(&path)?;
-            found.push(format!("{} file {mode:o} {content:?}", text(&path)));
-        }
-    }
-    Ok(())
-}
-
-fn world(dirs: &[&Path]) -> Result<Vec<String>, Box<dyn Error>> {
-    let mut found = Vec::new();
-    for dir in dirs {
-        tree(dir, &mut found)?;
-    }
-    Ok(found)
-}
-
-/// Gives every folder under `dir` its permissions back, so that a test folder can be removed.
-fn open_folders(dir: &Path) -> TestResult {
-    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o755))?;
-    for entry in std::fs::read_dir(dir)? {
-        let path = entry?.path();
-        if std::fs::symlink_metadata(&path)?.is_dir() {
-            open_folders(&path)?;
-        }
-    }
-    Ok(())
-}
-
-/// A machine with a house (owner `pat`, agent `bo`), the program installed in a folder that can be trusted, and a `PATH`
-/// of stub programs.
-struct Machine {
-    rig: Rig,
-    bin: PathBuf,
-}
-
-impl Machine {
-    fn new(tools: &[&str]) -> Result<Self, Box<dyn Error>> {
-        let rig = Rig::new(true)?;
-        let bin = rig.sandbox.root().join("bin");
-        let machine = Self { rig, bin };
-        machine.reset(tools)?;
-        Ok(machine)
-    }
-
-    fn user(&self) -> PathBuf {
-        self.rig.sandbox.user_home()
-    }
-
-    fn house(&self) -> String {
-        text(&self.rig.sandbox.house())
-    }
-
-    /// An empty home for the user, and the stub programs of `tools` and no other.
-    fn reset(&self, tools: &[&str]) -> TestResult {
-        open_folders(&self.user())?;
-        std::fs::remove_dir_all(self.user())?;
-        std::fs::create_dir_all(self.user())?;
-        std::fs::remove_dir_all(&self.bin).ok();
-        std::fs::create_dir_all(&self.bin)?;
-        for tool in tools {
-            stub(&self.bin.join(tool))?;
-        }
-        Ok(())
-    }
-
-    fn call(&self, args: &[&str]) -> Call<'_> {
-        let mut words = vec!["admin", "install"];
-        words.extend_from_slice(args);
-        self.rig.call(&words).path(&text(&self.bin))
-    }
-
-    fn install(&self, args: &[&str]) -> Result<Out, Box<dyn Error>> {
-        self.call(args).run()
-    }
-}
 
 /// The lines of one platform of the plan: from its `platform` line to the next line that is not one of its own.
 fn section(out: &Out, platform: &str) -> Vec<String> {
@@ -238,8 +129,7 @@ struct Row {
     only: &'static str,
     target: &'static str,
     items: Vec<Item>,
-    /// `create`, `update`, `unchanged`, `rewritten` (an update that changes the order of the keys), or else the text that
-    /// the cause of a refusal has.
+    /// `create`, `update`, `unchanged`, or else the text that the cause of a refusal has.
     expect: &'static str,
 }
 
@@ -345,7 +235,13 @@ fn claude_forms() -> Vec<Row> {
             "keys out of order",
             s,
             Some("{\"z\": 1, \"a\": 2}"),
-            "rewritten",
+            "update",
+        ),
+        row(
+            "a number that does not keep its digits",
+            s,
+            Some("{\"big\": 123456789012345678901234567890}"),
+            "has a number that the installer cannot keep exactly (line 1)",
         ),
     ]
 }
@@ -478,9 +374,8 @@ fn check(machine: &Machine, row: &Row) -> TestResult {
         text(&user.join(row.target))
     };
     let name = row.name;
-    let (verdict, rewritten) = match row.expect {
-        "create" | "update" | "unchanged" => (row.expect, false),
-        "rewritten" => ("update", true),
+    let verdict = match row.expect {
+        "create" | "update" | "unchanged" => row.expect,
         cause => {
             assert_eq!(out.code, 1, "{name}: {out:?}");
             assert!(out.stdout.is_empty(), "{name}: {out:?}");
@@ -502,10 +397,9 @@ fn check(machine: &Machine, row: &Row) -> TestResult {
         out.stdout.lines().any(|line| line.starts_with(&wanted)),
         "{name}: {out:?}"
     );
-    let note = format!("note: {target} will be rewritten");
-    assert_eq!(
-        out.stdout.lines().any(|line| line.starts_with(&note)),
-        rewritten,
+    let rewritten = format!("note: {target} will be rewritten");
+    assert!(
+        !out.stdout.lines().any(|line| line.starts_with(&rewritten)),
         "{name}: {out:?}"
     );
     assert_eq!(out.stdout.lines().last(), Some(LAST), "{name}");
@@ -590,8 +484,8 @@ fn without_yes_it_writes_nothing_starts_no_tool_and_opens_no_house() -> TestResu
 /// What a refused call gets: the arguments, who calls, whether it is inside the house, the exit status and the cause.
 type Case<'a> = (Vec<&'a str>, Option<&'a str>, bool, i32, &'a str);
 
-// the command of this piece is the simple mode and nothing more: `--mode` and `--agent-for` do not exist, `--yes` is
-// refused because writing is not built, and every check of the order of work refuses with its cause and writes nothing.
+// the command is the simple mode and nothing more: `--mode` and `--agent-for` do not exist, every check of the order of
+// work refuses with its cause and writes nothing, and `--yes` goes through the same checks before it writes.
 #[test]
 fn the_command_takes_the_simple_mode_and_refuses_what_it_cannot_do() -> TestResult {
     let machine = Machine::new(&["claude", "agy"])?;
@@ -616,7 +510,13 @@ fn the_command_takes_the_simple_mode_and_refuses_what_it_cannot_do() -> TestResu
             "unknown option --agent-for",
         ),
         (vec!["extra"], None, true, 2, "usage: kioku admin install"),
-        (vec!["--yes"], None, true, 1, "writing is not built yet"),
+        (
+            vec!["--yes", "--agent", "pat"],
+            None,
+            true,
+            1,
+            "agent 'pat' is the owner of the house",
+        ),
         (
             vec!["--only", "zzz"],
             None,
@@ -752,18 +652,64 @@ fn no_value_of_the_user_is_ever_printed() -> TestResult {
     ];
     let machine = Machine::new(ALL)?;
     for (path, content, code) in cases {
-        machine.reset(ALL)?;
-        put(&machine.user().join(path), content.as_bytes())?;
-        let out = machine.install(&["--agent", "bo"])?;
-        assert_eq!(out.code, code, "{path}: {out:?}");
-        assert!(
-            !out.stdout.contains(&secret) && !out.stderr.contains(&secret),
-            "{path}: {out:?}"
-        );
-        assert!(
-            out.code == 0 || out.stderr.starts_with("kioku: "),
-            "{path}: {out:?}"
-        );
+        for yes in [false, true] {
+            machine.reset(ALL)?;
+            put(&machine.user().join(path), content.as_bytes())?;
+            let args: &[&str] = if yes {
+                &["--agent", "bo", "--yes"]
+            } else {
+                &["--agent", "bo"]
+            };
+            let out = machine.install(args)?;
+            assert_eq!(out.code, code, "{path} {yes}: {out:?}");
+            assert!(
+                !out.stdout.contains(&secret) && !out.stderr.contains(&secret),
+                "{path} {yes}: {out:?}"
+            );
+            assert!(
+                out.code == 0 || out.stderr.starts_with("kioku: "),
+                "{path} {yes}: {out:?}"
+            );
+            if yes {
+                the_state_has_the_copy_and_not_the_value(&machine, &secret, code)?;
+            }
+        }
     }
+    Ok(())
+}
+
+/// Every file under `dir`.
+fn files_under(dir: &Path, found: &mut Vec<std::path::PathBuf>) -> TestResult {
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            files_under(&path, found)?;
+        } else {
+            found.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// After a run with `--yes`: a refused run left no state, and a finished one has a manifest without the value and a copy
+/// of the file with it, because the copy is the file as it was.
+fn the_state_has_the_copy_and_not_the_value(
+    machine: &Machine,
+    secret: &str,
+    code: i32,
+) -> TestResult {
+    let state = machine.user().join(".config").join("kioku");
+    if code != 0 {
+        assert!(!state.exists(), "a refused run left its state folder");
+        return Ok(());
+    }
+    assert!(!std::fs::read_to_string(state.join("install.json"))?.contains(secret));
+    let mut copies = Vec::new();
+    files_under(&state.join("backups"), &mut copies)?;
+    let mut holds = false;
+    for copy in copies {
+        holds |= std::fs::read_to_string(copy)?.contains(secret);
+    }
+    assert!(holds, "no copy holds the file as it was");
     Ok(())
 }

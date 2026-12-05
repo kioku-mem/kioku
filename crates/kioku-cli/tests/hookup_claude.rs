@@ -118,7 +118,7 @@ fn each_moment_is_a_group_with_its_command_and_its_timeout() -> TestResult {
             .ok_or("an object")?
             .keys()
             .collect();
-        assert_eq!(names, ["command", "timeout", "type"]);
+        assert_eq!(names, ["type", "command", "timeout"]);
         assert_eq!(group["hooks"][0]["type"], "command");
     }
     Ok(())

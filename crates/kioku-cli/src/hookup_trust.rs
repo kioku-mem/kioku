@@ -62,7 +62,7 @@ fn cannot(path: &Path, why: &str) -> Failure {
 
 /// The user that runs the program, which the folder `/proc/self` belongs to. Nothing else tells it safely: the
 /// environment can be changed by whoever starts the program.
-fn process_owner() -> Result<u32, Failure> {
+pub(crate) fn process_owner() -> Result<u32, Failure> {
     std::fs::metadata("/proc/self")
         .map(|meta| meta.uid())
         .map_err(|_| {

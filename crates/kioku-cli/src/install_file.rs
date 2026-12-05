@@ -3,9 +3,11 @@
 //! of the keys of the installer.
 
 use crate::hookup_trust::plain;
+use crate::install_apply::apply;
 use crate::install_disk::writable;
 use crate::install_json::{FIRST_VERSION, first_version, layout};
 use crate::install_other::Watch;
+use crate::install_sha::of_bytes;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
@@ -58,11 +60,12 @@ pub(crate) enum Verdict {
     Refused(String),
 }
 
-/// A verdict, what it adds to the file and whether the order of the keys of the file changes.
+/// A verdict, what it adds to the file and the SHA-256 of the bytes that were read (none when the file is not there or is
+/// empty): the write checks that the file is still the one that was judged.
 pub(crate) struct Judged {
     pub(crate) verdict: Verdict,
     pub(crate) added: Vec<String>,
-    pub(crate) reordered: bool,
+    pub(crate) sha: Option<String>,
 }
 
 impl Judged {
@@ -70,7 +73,7 @@ impl Judged {
         Self {
             verdict,
             added: Vec::new(),
-            reordered: false,
+            sha: None,
         }
     }
 }
@@ -80,123 +83,6 @@ pub(crate) fn shown(path: &Path) -> String {
     plain(&path.display().to_string())
 }
 
-fn dotted(place: &[String]) -> String {
-    place.join(".")
-}
-
-/// The object at `place`, made of nothing but objects, which are created when they are not there.
-fn descend<'a>(
-    mut object: &'a mut Map<String, Value>,
-    place: &[String],
-) -> Result<&'a mut Map<String, Value>, Verdict> {
-    for (depth, name) in place.iter().enumerate() {
-        let next = object
-            .entry(name.clone())
-            .or_insert_with(|| Value::Object(Map::new()));
-        let here = place.get(..=depth).unwrap_or_default();
-        object = next
-            .as_object_mut()
-            .ok_or_else(|| Verdict::Manual(format!("`{}` is not a JSON object", dotted(here))))?;
-    }
-    Ok(object)
-}
-
-/// Puts the pairs in the object at `place`; the pairs that are already there with the same value are left. Says how many
-/// were added.
-fn add_keys(
-    root: &mut Map<String, Value>,
-    (place, pairs): (&[String], &[(String, Value)]),
-) -> Result<usize, Verdict> {
-    let object = descend(root, place)?;
-    let mut added = 0_usize;
-    for (name, value) in pairs {
-        match object.get(name) {
-            None => {
-                object.insert(name.clone(), value.clone());
-                added = added.saturating_add(1);
-            }
-            Some(found) if found == value => {}
-            Some(_) => {
-                let mut full = place.to_vec();
-                full.push(name.clone());
-                return Err(Verdict::Refused(format!(
-                    "`{}` exists and is not from this installer",
-                    dotted(&full)
-                )));
-            }
-        }
-    }
-    Ok(added)
-}
-
-/// Puts the items at the end of the list at `place`, leaving the ones that are already in it. Says how many were added.
-fn add_items(
-    root: &mut Map<String, Value>,
-    (place, items): (&[String], &[Value]),
-) -> Result<usize, Verdict> {
-    let (Some((leaf, parents)), true) = (place.split_last(), !place.is_empty()) else {
-        return Ok(0);
-    };
-    let object = descend(root, parents)?;
-    let entry = object
-        .entry(leaf.clone())
-        .or_insert_with(|| Value::Array(Vec::new()));
-    let Value::Array(list) = entry else {
-        return Err(Verdict::Manual(format!(
-            "`{}` is not a JSON array",
-            dotted(place)
-        )));
-    };
-    let mut added = 0_usize;
-    for item in items {
-        if !list.contains(item) {
-            list.push(item.clone());
-            added = added.saturating_add(1);
-        }
-    }
-    Ok(added)
-}
-
-/// Applies the wants to the content of a file and says what was added, in words that name no value of the file.
-fn apply(wants: &[Want], root: &mut Map<String, Value>) -> Result<Vec<String>, Verdict> {
-    let mut said = Vec::new();
-    let mut groups: Vec<(String, usize)> = Vec::new();
-    for want in wants {
-        match want {
-            Want::Keys { place, pairs } => {
-                let count = add_keys(root, (place, pairs))?;
-                match (count, pairs.first()) {
-                    (0, _) => {}
-                    (1, Some((name, _))) => {
-                        let mut full = place.clone();
-                        full.push(name.clone());
-                        said.push(format!("key {}", dotted(&full)));
-                    }
-                    _ => said.push(format!("{} +{count} keys", dotted(place))),
-                }
-            }
-            Want::Items { place, items } => {
-                let count = add_items(root, (place, items))?;
-                let label = place.first().cloned().unwrap_or_default();
-                match groups.iter_mut().find(|(name, _)| *name == label) {
-                    Some((_, total)) => *total = total.saturating_add(count),
-                    None => groups.push((label, count)),
-                }
-            }
-        }
-    }
-    for (label, count) in groups.into_iter().filter(|(_, count)| *count > 0) {
-        said.insert(
-            0,
-            format!(
-                "{label} +{count} {}",
-                if count == 1 { "group" } else { "groups" }
-            ),
-        );
-    }
-    Ok(said)
-}
-
 fn judge_json(target: &Target, wants: &[Want], found: Option<&[u8]>) -> Judged {
     let mut root = Map::new();
     let Some(bytes) = found else {
@@ -204,7 +90,7 @@ fn judge_json(target: &Target, wants: &[Want], found: Option<&[u8]>) -> Judged {
             Ok(added) => Judged {
                 verdict: Verdict::Create,
                 added,
-                reordered: false,
+                sha: None,
             },
             Err(verdict) => Judged::only(verdict),
         };
@@ -230,6 +116,11 @@ fn judge_json(target: &Target, wants: &[Want], found: Option<&[u8]>) -> Judged {
             "has the same key twice in one object (line {line})"
         )));
     }
+    if let Some(line) = shape.inexact {
+        return Judged::only(Verdict::Manual(format!(
+            "has a number that the installer cannot keep exactly (line {line})"
+        )));
+    }
     let Value::Object(top) = value else {
         return Judged::only(Verdict::Manual(
             "holds a JSON value at the top that is not an object".to_owned(),
@@ -247,7 +138,7 @@ fn judge_json(target: &Target, wants: &[Want], found: Option<&[u8]>) -> Judged {
         Ok(added) => Judged {
             verdict: Verdict::Update,
             added,
-            reordered: shape.unsorted,
+            sha: None,
         },
         Err(verdict) => Judged::only(verdict),
     }
@@ -284,7 +175,8 @@ pub(crate) fn judge(target: &Target) -> Judged {
         },
         _ => None,
     };
-    match (&target.body, bytes) {
+    let sha = bytes.as_deref().map(of_bytes);
+    let judged = match (&target.body, bytes) {
         (Body::Json(wants), found) => judge_json(target, wants, found.as_deref()),
         (Body::Text(_), None) => Judged::only(Verdict::Create),
         (Body::Text(wanted), Some(found)) if found == wanted.as_bytes() => {
@@ -293,5 +185,6 @@ pub(crate) fn judge(target: &Target) -> Judged {
         (Body::Text(_), Some(_)) => Judged::only(Verdict::Refused(
             "exists and is not from this installer".to_owned(),
         )),
-    }
+    };
+    Judged { sha, ..judged }
 }

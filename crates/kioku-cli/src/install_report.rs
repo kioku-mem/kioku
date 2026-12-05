@@ -1,0 +1,102 @@
+//! What `kioku admin install --yes` says when it has finished: the lines of the plan with what was done to each file, the
+//! command that is left for the owner to run by hand, and the count. It never prints a value of the user.
+
+use crate::admin_install::Planned;
+use crate::install_file::{Judged, Target, shown};
+use crate::install_house::Settled;
+use crate::install_other::others;
+use crate::install_rows::{Row, status_line};
+use crate::install_write::Written;
+use std::fmt::Write;
+use std::path::Path;
+
+/// What the report says besides the plan.
+pub(crate) struct Said<'a> {
+    pub(crate) agent: &'a str,
+    pub(crate) house: &'a str,
+    /// The owner, when this run opened the house.
+    pub(crate) owner: Option<&'a str>,
+    pub(crate) settled: &'a Settled,
+    pub(crate) notes: Vec<String>,
+    /// The manifest, when the run wrote one.
+    pub(crate) manifest: Option<&'a Path>,
+}
+
+fn file_line((target, judged): (&Target, &Judged), written: &[Written]) -> String {
+    let path = shown(&target.path);
+    match written.iter().find(|done| done.path == target.path) {
+        Some(done) if done.created => format!("file {path} | created\n"),
+        Some(done) => {
+            let copy = done.backup.as_deref().map_or_default(shown);
+            format!(
+                "file {path} | wrote | {} | backup {copy}\n",
+                judged.added.join(" | ")
+            )
+        }
+        None => format!("file {path} | unchanged\n"),
+    }
+}
+
+/// The whole text of the answer.
+pub(crate) fn text(
+    said: Said<'_>,
+    (planned, rows): (&[Planned], &[Row]),
+    written: &[Written],
+) -> String {
+    let mut text = format!(
+        "install | mode simple | agent {} | {} platforms\n",
+        said.agent,
+        planned.len()
+    );
+    match (said.settled.opened, said.owner) {
+        (true, Some(owner)) => {
+            writeln!(text, "house | opened | {} | owner {owner}", said.house).ok()
+        }
+        _ => writeln!(text, "house | exists | {}", said.house).ok(),
+    };
+    let verb = if said.settled.added {
+        "added"
+    } else {
+        "registered"
+    };
+    writeln!(text, "agent | {verb} | {}", said.agent).ok();
+    let (mut notes, mut by_hand) = (said.notes, 0_usize);
+    for row in rows {
+        let Some(platform) = planned.iter().find(|platform| platform.name == row.name) else {
+            writeln!(text, "{} | skipped", status_line(row.name, &row.status)).ok();
+            continue;
+        };
+        writeln!(text, "{}", platform.line).ok();
+        for (target, judged) in &platform.files {
+            text.push_str(&file_line((target, judged), written));
+            for name in others(target) {
+                notes.push(format!(
+                    "another memory is set up in {}: {name}",
+                    shown(&target.path)
+                ));
+            }
+        }
+        if let Some((server, _)) = &platform.command {
+            by_hand = by_hand.saturating_add(1);
+            writeln!(
+                text,
+                "command claude mcp add-json kioku '{server}' --scope user | to run by hand"
+            )
+            .ok();
+        }
+    }
+    for note in notes {
+        writeln!(text, "note: {note}").ok();
+    }
+    let tail = match said.manifest {
+        Some(path) => format!("manifest {}", shown(path)),
+        None => "nothing needed writing".to_owned(),
+    };
+    let count = written.len();
+    writeln!(
+        text,
+        "installed | files {count} | by hand {by_hand} | {tail}"
+    )
+    .ok();
+    text
+}
