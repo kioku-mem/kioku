@@ -402,8 +402,22 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
 - A drawer may have folders besides its root. `kioku admin drawer folder add <drawer> <path>` answers
   `added folder <path> | drawer <id>`, with the path kept relative to the house and clean; the path is given absolute
   or relative to the house. `remove` answers `removed folder <path> | drawer <id>` and `list` writes one line
-  `<path> | drawer <id>` for each folder, or `no extra folders`. From an extra folder every command that finds its
-  drawer from where it runs works in that drawer, as from its root.
+  `<path> | drawer <id>` for each folder, or `no extra folders`. From an extra folder, or from a folder inside it,
+  every command that finds its drawer from where it runs works in that drawer, as from its root.
+- **The drawer of a folder.** A command that finds its drawer from where it runs looks at the folder where it runs and
+  at each folder above it, up to the root of the nearest repository, which is looked at too; the search goes no higher.
+  The drawer is the one whose root or extra folder is the first that the search meets, so when two drawers hold the
+  folder the deepest wins. The root of the house is never looked at in this search, whether it is the root of a
+  repository or not. When the search finds no drawer, the folder that stands for the caller is the root of its
+  repository (the folder itself when there is no repository) and the drawer is found by that exact path. So the root
+  of the house, and a project with no drawer of its own, fall in `home`; a folder of the house that no drawer holds
+  has no drawer (`no drawer here`); and a repository that was not added as a drawer has none either, also when it is
+  inside the folder of a drawer. Two examples. One repository holds the whole house and the drawers `web` and `api`
+  were added for `apps/web` and `apps/api`: from `apps/web/src` the drawer is `web`, and from `libs/pagos` it is
+  `home`. A house with no git and a drawer for `clients/acme`: from `clients/acme/invoices` the drawer is the one of
+  `clients/acme`, and from its sibling `clients/other` there is none. The commit of a memory is still the head of the
+  repository where the caller stands. The commands of the terminal, the hooks and the server for assistants all use
+  this rule.
 - A folder is refused (status 1, nothing written) when it is outside the house, belongs to a drawer already, is the
   root of another drawer or the root of the house (the message names that drawer, `home` for the house), is inside a
   repository whose root is another folder (the message names the root), or is asked for the personal drawer. A path
@@ -1152,8 +1166,9 @@ ends with status 0 unless the house cannot be reached (status 3, the message of 
 without writing or waiting for the turn.
 
 - Line 1 is the line of `kioku health`; when it fails the line ends with ` | tell <owner>` and the brief goes on.
-- Line 2 says the drawer, how it was reached, its long name, its aliases and who comes in, or `every drawer of the
-  house | you enter as <agent>` with `--all`. Outside any drawer (a folder of none, or an agent tied elsewhere) it
+- Line 2 says the drawer, how it was reached (`from the folder <path>`, with the folder of the drawer that was found,
+  `from the root of the house` or `chosen with --drawer`), its long name, its aliases and who comes in, or `every
+  drawer of the house | you enter as <agent>` with `--all`. Outside any drawer (a folder of none, or an agent tied elsewhere) it
   says `no drawer here | pass --drawer <drawer> to open one` and has no more than the notice and the foot. An unknown
   drawer, or one an agent tied elsewhere does not see, is refused with status 1 and the same words, and they end with
   the drawers that the agent does see; the brief of the whole house names no drawer a tied agent does not see. Every
