@@ -5,6 +5,7 @@
 use crate::failure::Failure;
 use crate::install_atomic::{Stop, remove_if, replace_if, sha_now};
 use crate::install_file::shown;
+use crate::install_record::joined;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 
@@ -104,7 +105,7 @@ pub(crate) fn merged(
         agents.insert((*platform).to_owned(), json!(facts.agent));
     }
     let mut all_files = kept(old, "files", ("path", &texts(&files, "path")));
-    all_files.extend(files);
+    all_files.extend(joined(old, files));
     let mut all_commands = kept(old, "commands", ("command", &texts(&commands, "command")));
     all_commands.extend(commands);
     json!({

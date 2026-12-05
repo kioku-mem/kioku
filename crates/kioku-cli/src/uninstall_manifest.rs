@@ -5,6 +5,7 @@
 use crate::failure::Failure;
 use crate::install_atomic::sha_now;
 use crate::install_manifest::{load, not_understood, path_in};
+use crate::install_record::REWRITTEN;
 use serde_json::{Map, Value};
 use std::path::{Component, Path, PathBuf};
 
@@ -43,6 +44,8 @@ pub(crate) struct Record {
     /// The SHA-256 of the whole file as the install left it.
     pub(crate) sha: String,
     pub(crate) entries: Vec<Entry>,
+    /// Whether the install wrote the file more than once.
+    pub(crate) rewritten: bool,
     pub(crate) raw: Value,
 }
 
@@ -106,6 +109,11 @@ fn record(raw: &Value, copies: &Path) -> Option<Record> {
         .iter()
         .map(entry)
         .collect::<Option<Vec<_>>>()?;
+    let rewritten = match raw.get(REWRITTEN) {
+        None => false,
+        Some(Value::Bool(said)) => *said,
+        Some(_) => return None,
+    };
     Some(Record {
         platform: text(raw, "platform")?.to_owned(),
         path: absolute(text(raw, "path")?)?,
@@ -114,6 +122,7 @@ fn record(raw: &Value, copies: &Path) -> Option<Record> {
         backup,
         sha: text(raw, "sha256")?.to_owned(),
         entries,
+        rewritten,
         raw: raw.clone(),
     })
 }

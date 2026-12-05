@@ -53,6 +53,7 @@ mod install_manifest;
 mod install_marks;
 mod install_other;
 mod install_plan;
+mod install_record;
 mod install_report;
 mod install_rows;
 mod install_sha;

@@ -120,30 +120,45 @@ pub(crate) fn remove<'a>(
     Removal { removed, left }
 }
 
-fn prune_at(map: &mut Map<String, Value>, path: &[&str]) {
+/// Takes out of the object at `path` the objects and the lists that are empty, going down to the place. An object or a list that
+/// `before` (what the file held before the install) already had is the user's and stays, empty or not.
+fn prune_at(map: &mut Map<String, Value>, path: &[&str], before: Option<&Map<String, Value>>) {
     let Some((first, rest)) = path.split_first() else {
         return;
     };
+    let had = before.is_some_and(|held| held.contains_key(*first));
     let empty = match map.get_mut(*first) {
         Some(Value::Object(inner)) => {
-            prune_at(inner, rest);
+            let below = before
+                .and_then(|held| held.get(*first))
+                .and_then(Value::as_object);
+            prune_at(inner, rest, below);
             inner.is_empty()
         }
         Some(Value::Array(list)) => rest.is_empty() && list.is_empty(),
         _ => false,
     };
-    if empty {
+    if empty && !had {
         map.shift_remove(*first);
     }
 }
 
-/// Takes away the objects and the lists that the removal of `removed` left empty, going up from each place.
-pub(crate) fn prune(root: &mut Map<String, Value>, removed: &[&Entry]) {
+/// Takes away the objects and the lists that the removal of `removed` left empty, going up from each place, except the ones that
+/// `before` had. A file that the installer made had nothing, which is `None`.
+pub(crate) fn prune(
+    root: &mut Map<String, Value>,
+    removed: &[&Entry],
+    before: Option<&Map<String, Value>>,
+) {
     for entry in removed {
         let place: Vec<&str> = entry.place.split('.').collect();
         match entry.kind {
-            Kind::Item => prune_at(root, &place),
-            _ => prune_at(root, place.split_last().map_or(&[][..], |(_, up)| up)),
+            Kind::Item => prune_at(root, &place, before),
+            _ => prune_at(
+                root,
+                place.split_last().map_or(&[][..], |(_, up)| up),
+                before,
+            ),
         }
     }
 }

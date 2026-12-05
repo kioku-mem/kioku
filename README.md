@@ -2409,9 +2409,18 @@ copies | kept | /srv/user/.config/kioku/backups | to delete them by hand: rm -r 
 
 What it does with each file of the manifest:
 
-- A file that is still exactly what the installer wrote (its SHA-256 is the one of the manifest) goes back to the bytes it had:
-  the copy that `install` made is put back byte for byte, with the mode that the file has. This is what takes away the change
-  of indentation that `install` leaves when it writes a file again. A file that the installer made goes away.
+- A file that `install` wrote once, and that is still exactly what the installer wrote (its SHA-256 is the one of the
+  manifest), goes back to the bytes it had: the copy that `install` made is put back byte for byte, with the mode that the
+  file has. This is what takes away the change of indentation that `install` leaves when it writes a file. A file that the
+  installer made goes away.
+- A file that `install` wrote more than once (its record in the manifest has `"rewritten": true`) never comes back from a
+  copy and is never deleted for matching its SHA-256: the user may have put things in it between the runs, and no copy has
+  them. It is taken entry by entry, as a file that the user changed is. What the first run put in it stays the installer's
+  after the second run: the record keeps each entry as ours (with the fingerprint of what is written now), keeps that the
+  installer made the file and the folders it made, and keeps the copy of the first run, which is the file as it was before
+  any install. An object or a list that the removal leaves empty is taken away from such a file, in a file that the
+  installer made or not, unless that copy shows that the user already had it. A run of `install` that writes nothing
+  (`unchanged`) does not change the record.
 - A file that the user changed after the install loses only the entries whose value is still the one of the manifest; the rest
   stays as the user left it (the file is written again with two-space indentation). A key that the user added stays, and so
   does a key that the user already had with the very value that the installer writes. An object or a list that the removal
@@ -2424,7 +2433,8 @@ What it does with each file of the manifest:
 - A folder that the install made goes away when it is empty after that. A folder that was there before, or that holds a
   file of the user, stays.
 - The command of Claude Code is not run, because the install did not run its `add` either: the line `command claude mcp
-  remove kioku --scope user | to run by hand` is for the owner to paste. No tool is started.
+  remove kioku --scope user | to run by hand` is for the owner to paste. No tool is started. The manifest holds the line of
+  the `add` as long as it has a file of `claude-code`, and loses it with the last one.
 
 With `--yes` the run is all or nothing, as `install` is. It refuses, with status 1 and its cause, when the program runs as
 root, when `HOME` is missing or is not a folder of the user, when a file is in a folder of another user, when another run
@@ -2435,8 +2445,12 @@ away when it has no file left). When a step fails, the files go back to their by
 away are made again, the copies of the run are taken away, the manifest is as it was, and the run ends with status 1 and the
 hint `everything that this run changed was put back`.
 
-The folder `.kioku` of the house, the agents that are registered and the folder of the copies are not touched. The last two
-lines say where the memory and the copies are and how to delete them by hand; deleting the memory has no way back.
+The folder `.kioku` of the house, the agents that are registered and the folder of the copies are not touched. The folder of
+the state, `~/.config/kioku`, stays too: it keeps the copies and the lock, and only the manifest goes. The last two lines say
+where the memory and the copies are and how to delete them by hand; deleting the memory has no way back. The line has the
+`rm -r '<path>'` command only when the path is absolute and made of nothing but letters, digits and `_ . / + -`, which a
+shell reads as it is; with any other letter (a quote, a space) the line shows the folder and says that it is removed by
+hand, with no command, because what is pasted would not take away that folder.
 
 ### What a refusal says
 

@@ -25,6 +25,18 @@ pub(crate) struct Lines<'a> {
 /// The command that takes the server out of Claude Code, which the owner runs.
 pub(crate) const REMOVE_COMMAND: &str = "claude mcp remove kioku --scope user";
 
+/// What a line says in place of a command to take a folder away, when the path has a letter that a shell would read as its own.
+const NO_COMMAND: &str = "remove that folder yourself, no command is shown for a path like this";
+
+/// Whether `rm -r '<path>'` pasted in a terminal takes away that folder and no other: an absolute path made of nothing but
+/// letters, digits and `_ . / + -`, which a shell reads as it is.
+fn pastable(path: &str) -> bool {
+    path.starts_with('/')
+        && path
+            .chars()
+            .all(|letter| letter.is_ascii_alphanumeric() || "_./+-".contains(letter))
+}
+
 fn file_line(plan: &Plan<'_>, preview: bool, copy: Option<&PathBuf>) -> Option<String> {
     let path = shown(&plan.record.path);
     let (said, what) = match &plan.act {
@@ -154,17 +166,27 @@ pub(crate) fn text(lines: &Lines<'_>) -> String {
         return text;
     }
     writeln!(text, "uninstalled | {counts}").ok();
-    let memory = format!("{}/.kioku", plain(house));
-    writeln!(
-        text,
-        "memory | not touched | {memory} | to delete it by hand: rm -r '{memory}' | this cannot be undone"
-    )
-    .ok();
-    let backups = format!("{}/backups", shown(state));
-    writeln!(
-        text,
-        "copies | kept | {backups} | to delete them by hand: rm -r '{backups}'"
-    )
-    .ok();
+    text.push_str(&stays(house, state));
     text
+}
+
+/// How the owner takes a folder away by hand: the command when it can be pasted as it is, and no command when it cannot.
+fn how(shown_as: &str, path: Option<&str>) -> String {
+    if path.is_some_and(pastable) {
+        format!("rm -r '{shown_as}'")
+    } else {
+        NO_COMMAND.to_owned()
+    }
+}
+
+/// The lines that say what a run leaves where it was: the memory and the copies, each with how to take it away by hand.
+fn stays(house: &str, state: &Path) -> String {
+    let memory = format!("{}/.kioku", plain(house));
+    let backups = format!("{}/backups", shown(state));
+    let on_disk = state.to_str().map(|dir| format!("{dir}/backups"));
+    format!(
+        "memory | not touched | {memory} | to delete it by hand: {} | this cannot be undone\ncopies | kept | {backups} | to delete them by hand: {}\n",
+        how(&memory, Some(&format!("{house}/.kioku"))),
+        how(&backups, on_disk.as_deref()),
+    )
 }

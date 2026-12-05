@@ -87,6 +87,40 @@ fn sha(bytes: &[u8]) -> String {
         })
 }
 
+/// A path with a letter that a shell reads as its own (a quote, a space) gets no `rm` line, because what is pasted would not
+/// delete that folder: the manifest names a house like that, and the user has a home with a quote in its name.
+fn odd_paths_get_no_command(machine: &Machine) -> TestResult {
+    let odd = machine.rig.sandbox.root().join("it's");
+    std::fs::create_dir_all(&odd)?;
+    let home = text(&odd);
+    let out = machine
+        .call(&["--agent", "bo", "--yes"])
+        .user_home(Some(&home))
+        .run()?;
+    assert_eq!(out.code, 0, "{out:?}");
+    let (path, mut manifest) = (state(&odd).join("install.json"), undo::manifest(&odd)?);
+    *manifest.get_mut("house").ok_or("no house")? = json!("/tmp/another house");
+    put_json(&path, &manifest)?;
+    let said = machine
+        .call_of("uninstall", &["--yes"])
+        .user_home(Some(&home))
+        .run()?;
+    assert_eq!(said.code, 0, "{said:?}");
+    assert!(!said.stdout.contains("rm -r"), "{said:?}");
+    let line = |start: &str| {
+        said.stdout
+            .lines()
+            .find(|line| line.starts_with(start))
+            .ok_or("no line")
+    };
+    assert!(line("memory | ")?.contains("/tmp/another house/.kioku"));
+    assert!(line("copies | ")?.contains(&format!("{home}/.config/kioku/backups")));
+    for start in ["memory | ", "copies | "] {
+        assert!(line(start)?.contains("by hand"), "{said:?}");
+    }
+    Ok(())
+}
+
 // the memory, the agents and the copies are not touched; a preview writes nothing; no tool is started, and the command of
 // Claude Code is shown to be run by hand; the last line says where the copies are and how to take them away, one line says
 // how to take away the memory and that it cannot be undone; and the run does not need the house to be there.
@@ -148,6 +182,8 @@ fn the_memory_and_the_copies_stay_and_no_tool_starts() -> TestResult {
         "{memory}"
     );
     assert!(memory.ends_with("this cannot be undone"), "{memory}");
+
+    odd_paths_get_no_command(&machine)?;
 
     undo::install(&machine)?;
     std::fs::remove_dir_all(sandbox.house())?;

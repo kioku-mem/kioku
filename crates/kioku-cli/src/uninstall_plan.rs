@@ -82,9 +82,20 @@ fn edit<'a>(record: &'a Record, old: &[u8], program: &str) -> (Act, usize, Vec<&
     }
     let count = taken.removed.len();
     if record.created {
-        prune(&mut root, &taken.removed);
+        prune(&mut root, &taken.removed, None);
         if root.is_empty() {
             return (Act::Delete, count, taken.left);
+        }
+    } else if record.rewritten {
+        // The first copy is what the file was before the install: what it already had stays, and the empty lists and objects
+        // that the installer made go.
+        let original = record
+            .backup
+            .as_ref()
+            .and_then(|path| std::fs::read(path).ok())
+            .and_then(|bytes| read_object(&bytes));
+        if let Some(had) = original {
+            prune(&mut root, &taken.removed, Some(&had));
         }
     }
     match serde_json::to_string_pretty(&Value::Object(root)) {
@@ -120,10 +131,16 @@ pub(crate) fn plan<'a>(record: &'a Record, program: &str) -> Result<Plan<'a>, Fa
         .backup
         .as_ref()
         .and_then(|path| std::fs::read(path).ok());
+    // A file that the install wrote once is the bytes that it left, and it goes back from its copy; one that it wrote more than
+    // once may hold things that the user put in it between the runs, which no copy has, so it goes entry by entry. A file that
+    // is one whole entry has no entries to take apart, and goes away when it is exactly as it was left.
+    let whole = record.entries.iter().any(|entry| entry.kind == Kind::File);
     let (act, removed, left) = match (real.exists(), exact, record.created, copy) {
         (false, ..) => (Act::Gone, 0, Vec::new()),
-        (true, true, true, _) => (Act::Delete, 0, Vec::new()),
-        (true, true, false, Some(bytes)) => (Act::Restore(bytes), 0, Vec::new()),
+        (true, true, true, _) if !record.rewritten || whole => (Act::Delete, 0, Vec::new()),
+        (true, true, false, Some(bytes)) if !record.rewritten => {
+            (Act::Restore(bytes), 0, Vec::new())
+        }
         _ => edit(record, &old, program),
     };
     Ok(Plan {

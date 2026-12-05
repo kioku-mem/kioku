@@ -240,7 +240,7 @@ this is the first-release choice for Linux) `[criterion]`:
 
 | File | What it is |
 |---|---|
-| `install.json` | The manifest: for every entry the installer wrote, the file, the place inside it, the SHA-256 of what was written, and whether the file or its folder was created by the installer. Also the mode, the agent of each platform, the house and the executable path. |
+| `install.json` | The manifest: for every entry the installer wrote, the file, the place inside it, the SHA-256 of what was written, and whether the file or its folder was created by the installer, and whether the installer wrote the file more than once (`rewritten`). Also the mode, the agent of each platform, the house and the executable path. |
 | `backups/<UTC stamp>-<n>/<platform>/<file name>` | A byte-for-byte copy of each file, taken before the first change to it in a run. |
 | `lock` | Held during `install`, `uninstall` and `sync`; a second run that finds it held is refused. |
 
@@ -587,14 +587,40 @@ Reads the manifest, and for every entry in it, or in the named platforms only:
 1. Removes it when it still equals what was written (section 4, "How what is ours is marked"). An entry the user edited is
    left, and the line says `left | edited since it was written`; the run then exits 1.
 2. Restores the original file byte for byte from the backup when the file is still exactly what the installer wrote
-   (the whole-file SHA-256 matches). That is the case where reformatting would otherwise show.
+   (the whole-file SHA-256 matches) and the installer wrote it once. That is the case where reformatting would otherwise
+   show. A file that the installer wrote more than once never comes back from a copy and is never deleted by its SHA-256:
+   see "A file written more than once" below.
 3. Removes a file or a folder the installer created only when it is empty after step 1.
-4. Runs `claude mcp remove kioku --scope user` when the manifest says the installer ran the add.
+4. Does not run `claude mcp remove kioku --scope user`, because `install` does not run the `add` (it prints it for the owner
+   to run by hand, and the manifest holds that line as `to run by hand`). `uninstall` prints the `remove` line the same way.
+   The line of the `add` leaves the manifest with the last file of `claude-code`.
 5. Takes the entries out of the manifest; deletes the manifest when it is empty.
 
-It does not delete the house, the `.kioku` folder, the registered agents or the backup folder. The last line says
-where the backups are and how to remove them by hand. The memory is not touched in any command of the first release
-(question 10). Without a manifest: `nothing is installed` and exit 0. Running it twice gives the same.
+It does not delete the house, the `.kioku` folder, the registered agents, the backup folder or the state folder
+(`~/.config/kioku`, which holds the backups and the lock; only `install.json` goes). The last two lines say where the memory
+and the backups are and how to remove them by hand: the `rm -r '<path>'` command is printed only when the path is absolute
+and has nothing but `A-Za-z0-9_./+-`, which a shell reads as it is, and with any other letter the line shows the folder and
+says that it is removed by hand, because a pasted command with a quote in the path would not delete that folder. The memory
+is not touched in any command of the first release (question 10). Without a manifest: `nothing is installed` and exit 0.
+Running it twice gives the same.
+
+#### A file written more than once
+
+Between two runs of `install --yes` the user may add things of their own to a file that the first run wrote, and neither the
+copy of the first run nor a delete by SHA-256 respects them. So the record of a file that a run writes when an earlier run
+had written it too is the record of the first run plus what the second did:
+
+- Each entry that the first run recorded as ours (`pre_existing: false`) stays ours, with the SHA-256 of what is written now;
+  an entry that the second run does not write stays as it was; an entry that the user had before the first run stays theirs.
+  (Computed from the file just before the second run, the second run alone would call the first run's entries
+  `pre_existing`.)
+- `created` and `created_folders` of the first record stay, with the folders that the second run makes added; the copy of the
+  first record stays, since it is the file before any install.
+- The record has `"rewritten": true`. A record without the field is of a file written once. The form of the manifest is still 1.
+- `uninstall` takes such a file entry by entry, whatever its SHA-256 is: it takes out what is ours and still as written,
+  leaves what the user added or edited, takes away the objects and lists that this leaves empty unless the copy of the first
+  run shows that the user had them, and deletes the file when the installer made it and nothing is left in it, with its folders.
+- A run of `install` that writes nothing (`unchanged`) does not change the record.
 
 ### `kioku admin sync`
 
@@ -953,14 +979,21 @@ hand. (4) add a stub `opencode` after the install.
 ### Piece 5: uninstall
 
 1. It removes only entries equal to the manifest; a key the user added, and an entry the user edited, stay.
-2. When a file is exactly what the installer wrote, the original bytes come back from the backup.
+2. When a file is exactly what the installer wrote, and the installer wrote it once, the original bytes come back from the
+   backup.
 3. A file or folder that the installer created is removed when it ends empty; one that existed is never removed.
 4. It does not touch the `.kioku` folder, the registered agents or the backup folder.
 5. A second `uninstall` prints `nothing is installed` and exits 0.
 6. Install and then uninstall on a throwaway `HOME` leave the same tree as before, except the state folder.
+7. After any number of `install --yes`, `uninstall --yes` leaves nothing of the installer in any file, leaves everything of the
+   user (the values; the indentation may change), exits 0 and leaves no manifest. A file written more than once is taken
+   entry by entry.
+8. The `rm -r` line is printed only for a path of `A-Za-z0-9_./+-`.
 
 Tests: (1) edit and add before uninstall. (2) compare bytes. (3) install over an empty `HOME` and over a populated one.
-(4) count agents and the database hash. (5) run twice. (6) snapshot comparison.
+(4) count agents and the database hash. (5) run twice. (6) snapshot comparison. (7) install twice with the user taking away
+a key of the installer from a file that was there and from one that the installer made, and adding a key of their own to
+another; then uninstall. (8) a house and a home with a quote in the name.
 
 ### Piece 6: modes and agents
 
