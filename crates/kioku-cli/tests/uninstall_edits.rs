@@ -27,12 +27,15 @@ fn at(user: &Path, relative: &str) -> PathBuf {
 }
 
 /// The settings of Claude Code as the user had them: a key of the installer with the same value that the installer writes,
-/// a value that has the form of a key, and a hook of their own.
+/// a value that has the form of a key, a hook of their own, and an empty list of hooks that the installer also writes in.
 fn the_users_settings() -> Value {
     json!({
         "model": "x",
         "env": {"KIOKU_AGENT": "bo", "API_TOKEN": SECRET},
-        "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo done"}]}]}
+        "hooks": {
+            "Stop": [{"hooks": [{"type": "command", "command": "echo done"}]}],
+            "SessionEnd": []
+        }
     })
 }
 
@@ -95,7 +98,7 @@ fn places(user: &Path, file: &Path) -> Result<Vec<String>, Box<dyn std::error::E
 
 // an entry that the user edited stays and the run says so without its value and ends with 1, after it took away the rest:
 // the key of the installer with another value, a hook that was changed, a server and a whole file that were changed. What the
-// user added stays; a key that the user had with the very value of the installer stays; a file that only the installer made
+// user added stays, and so does an empty list that the user had; the empty lists that the installer made go; a key that the user had with the very value of the installer stays; a file that only the installer made
 // and nobody touched goes; a file that the user added a key to loses only the entries that are still as they were written.
 #[test]
 fn what_the_user_edited_or_added_stays() -> TestResult {
@@ -162,6 +165,19 @@ fn what_the_user_edited_or_added_stays() -> TestResult {
     let mut kept = vec!["echo done".to_owned(), "echo mine".to_owned(), command];
     kept.sort_unstable();
     assert_eq!(left_commands, kept);
+    let events: Vec<&str> = now
+        .get("hooks")
+        .and_then(Value::as_object)
+        .ok_or("no hooks")?
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        events,
+        ["Stop", "SessionEnd"],
+        "an empty list of the installer stayed, or one of the user went"
+    );
+    assert_eq!(now.pointer("/hooks/SessionEnd"), Some(&json!([])));
     assert_eq!(parsed(&hooks_file)?, json!({"mine": 1}));
     assert!(!config.exists(), "a file that nobody touched stayed");
     assert!(std::fs::read_to_string(&plugin)?.ends_with("// mine\n"));

@@ -86,9 +86,9 @@ fn edit<'a>(record: &'a Record, old: &[u8], program: &str) -> (Act, usize, Vec<&
         if root.is_empty() {
             return (Act::Delete, count, taken.left);
         }
-    } else if record.rewritten {
-        // The first copy is what the file was before the install: what it already had stays, and the empty lists and objects
-        // that the installer made go.
+    } else {
+        // The copy is what the file was before the install: what it already had stays, and the empty lists and objects that the
+        // installer made go. Without the copy, or when it cannot be read, nothing is taken away.
         let original = record
             .backup
             .as_ref()

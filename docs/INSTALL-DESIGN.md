@@ -618,8 +618,8 @@ had written it too is the record of the first run plus what the second did:
   first record stays, since it is the file before any install.
 - The record has `"rewritten": true`. A record without the field is of a file written once. The form of the manifest is still 1.
 - `uninstall` takes such a file entry by entry, whatever its SHA-256 is: it takes out what is ours and still as written,
-  leaves what the user added or edited, takes away the objects and lists that this leaves empty unless the copy of the first
-  run shows that the user had them, and deletes the file when the installer made it and nothing is left in it, with its folders.
+  leaves what the user added or edited, and deletes the file when the installer made it and nothing is left in it, with its
+  folders.
 - A run of `install` that writes nothing (`unchanged`) does not change the record.
 
 ### `kioku admin sync`
@@ -979,6 +979,9 @@ hand. (4) add a stub `opencode` after the install.
 ### Piece 5: uninstall
 
 1. It removes only entries equal to the manifest; a key the user added, and an entry the user edited, stay.
+   The objects and lists that this leaves empty go too, in a file that the installer made and, in a file that existed, when its
+   copy (the file before any install) shows that the user did not have them; one that the copy has stays, and when the copy is
+   not there or cannot be read nothing is taken away. This holds whether the installer wrote the file once or more.
 2. When a file is exactly what the installer wrote, and the installer wrote it once, the original bytes come back from the
    backup.
 3. A file or folder that the installer created is removed when it ends empty; one that existed is never removed.
@@ -993,7 +996,7 @@ hand. (4) add a stub `opencode` after the install.
 Tests: (1) edit and add before uninstall. (2) compare bytes. (3) install over an empty `HOME` and over a populated one.
 (4) count agents and the database hash. (5) run twice. (6) snapshot comparison. (7) install twice with the user taking away
 a key of the installer from a file that was there and from one that the installer made, and adding a key of their own to
-another; then uninstall. (8) a house and a home with a quote in the name.
+another; then uninstall. (8) a house and a home with a quote in the name. (9) one install, an edit of the user, an uninstall: the lists that the installer made are gone and an empty list of the user stays.
 
 ### Piece 6: modes and agents
 

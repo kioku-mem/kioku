@@ -2418,14 +2418,14 @@ What it does with each file of the manifest:
   them. It is taken entry by entry, as a file that the user changed is. What the first run put in it stays the installer's
   after the second run: the record keeps each entry as ours (with the fingerprint of what is written now), keeps that the
   installer made the file and the folders it made, and keeps the copy of the first run, which is the file as it was before
-  any install. An object or a list that the removal leaves empty is taken away from such a file, in a file that the
-  installer made or not, unless that copy shows that the user already had it. A run of `install` that writes nothing
-  (`unchanged`) does not change the record.
+  any install. A run of `install` that writes nothing (`unchanged`) does not change the record.
 - A file that the user changed after the install loses only the entries whose value is still the one of the manifest; the rest
   stays as the user left it (the file is written again with two-space indentation). A key that the user added stays, and so
   does a key that the user already had with the very value that the installer writes. An object or a list that the removal
-  leaves empty is taken away only in a file that the installer made, and a file that the installer made goes away when it is
-  left with nothing.
+  leaves empty is taken away when the copy that `install` made (the file as it was before any install) shows that the user did
+  not have it; one that the user already had stays, empty or not, and when the copy is not there or cannot be read nothing
+  is taken away. In a file that the installer made there is no copy, and every one goes. A file that the installer made goes
+  away when it is left with nothing.
 - An entry that the user edited stays. The run takes away the rest, says `file <path> | left | edited since it was written |
   <place>` (the place of the entry, never its value; `whole file` for the plugin of OpenCode) and ends with status 1 and a
   refusal that counts the entries left. The entry stays in the manifest, so a later run says it again. A hook that was edited
