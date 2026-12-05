@@ -13,6 +13,7 @@ mod args;
 mod bounce_keys;
 mod bounce_plan;
 mod brief;
+mod command;
 mod common_args;
 mod common_cmds;
 mod describe;
