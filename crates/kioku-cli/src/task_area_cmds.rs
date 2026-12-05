@@ -6,7 +6,7 @@ use crate::session::{current_dir, locate_home, required_agent};
 use crate::task_args::TaskCommand;
 use kioku_core::render_task::{areas_report, opened_line};
 use kioku_core::search::Scope;
-use kioku_core::{DrawerChoice, ListAreas, NewArea, Store, context};
+use kioku_core::{DrawerChoice, ListAreas, NewArea, Store};
 use std::io::Write;
 
 /// Runs a command about an area.
@@ -32,8 +32,9 @@ fn list(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
     };
     let caller = required_agent()?;
     let home = locate_home()?;
-    let folder = context::folder(&home, &current_dir()?);
+    let cwd = current_dir()?;
     let store = Store::open(&home)?;
+    let folder = store.site(&cwd)?;
     let scope = match (all, drawer.as_deref()) {
         (true, _) => Scope::All,
         (false, Some(token)) => Scope::Drawer(token),
@@ -63,8 +64,9 @@ fn open(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
     };
     let caller = required_agent()?;
     let home = locate_home()?;
-    let folder = context::folder(&home, &current_dir()?);
+    let cwd = current_dir()?;
     let mut store = Store::open(&home)?;
+    let folder = store.site(&cwd)?;
     let choice = drawer
         .as_deref()
         .map_or(DrawerChoice::Here(folder.as_deref()), DrawerChoice::Named);

@@ -13,7 +13,7 @@ use kioku_core::render_task::{
 };
 use kioku_core::search::Scope;
 use kioku_core::{
-    Children, CloseTask, DrawerChoice, ListTasks, NewIdea, NewTask, SessionTake, Store, context,
+    Children, CloseTask, DrawerChoice, ListTasks, NewIdea, NewTask, SessionTake, Store,
 };
 use std::io::Write;
 
@@ -43,8 +43,9 @@ fn open_task(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
     };
     let caller = required_agent()?;
     let home = locate_home()?;
-    let folder = context::folder(&home, &current_dir()?);
+    let cwd = current_dir()?;
     let mut store = Store::open(&home)?;
+    let folder = store.site(&cwd)?;
     let why = match (why, decision) {
         (Some(text), _) => text.clone(),
         (None, Some(number)) => store.decision_title(&caller, *number)?,
@@ -80,8 +81,9 @@ fn open_idea(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> 
     };
     let caller = required_agent()?;
     let home = locate_home()?;
-    let folder = context::folder(&home, &current_dir()?);
+    let cwd = current_dir()?;
     let mut store = Store::open(&home)?;
+    let folder = store.site(&cwd)?;
     let choice = drawer
         .as_deref()
         .map_or(DrawerChoice::Here(folder.as_deref()), DrawerChoice::Named);
@@ -171,8 +173,9 @@ fn list_tasks(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure>
     };
     let caller = required_agent()?;
     let home = locate_home()?;
-    let folder = context::folder(&home, &current_dir()?);
+    let cwd = current_dir()?;
     let store = Store::open(&home)?;
+    let folder = store.site(&cwd)?;
     let scope = match (all, drawer.as_deref()) {
         (true, _) => Scope::All,
         (false, Some(token)) => Scope::Drawer(token),

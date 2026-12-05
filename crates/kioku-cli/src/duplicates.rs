@@ -7,7 +7,7 @@ use crate::parsed::Parsed;
 use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::render::{duplicates_report, escape_line};
 use kioku_core::search::Scope;
-use kioku_core::{DEFAULT_LOOK_LIMIT, DuplicatesLook, Store, context};
+use kioku_core::{DEFAULT_LOOK_LIMIT, DuplicatesLook, Store};
 use std::io::Write;
 
 /// Checks the way of comparing: only words are compared today.
@@ -67,8 +67,9 @@ pub fn run(
 ) -> Result<(), Failure> {
     let caller = required_agent()?;
     let home = locate_home()?;
-    let folder = context::folder(&home, &current_dir()?);
+    let cwd = current_dir()?;
     let mut store = Store::open(&home)?;
+    let folder = store.site(&cwd)?;
     let request = DuplicatesLook {
         scope: scope(drawer, all, folder.as_deref()),
         tasks,

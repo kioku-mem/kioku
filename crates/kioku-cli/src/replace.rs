@@ -4,7 +4,7 @@ use crate::failure::Failure;
 use crate::notes::{kind_from, read_body, say};
 use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::render::{adopted_line, history_report, linked_line, replaced_report};
-use kioku_core::{Replacement, Store, context};
+use kioku_core::{Replacement, Store};
 use std::io::{Read, Write};
 
 /// What the person typed to replace memories, apart from the body.
@@ -33,8 +33,9 @@ pub fn supersede(
     let body = read_body(body, input)?;
     let caller = required_agent()?;
     let home = locate_home()?;
-    let place = context::inspect(&home, &current_dir()?);
+    let cwd = current_dir()?;
     let mut store = Store::open(&home)?;
+    let place = store.place(&cwd)?;
     let replaced = store.supersede(
         &caller,
         &Replacement {

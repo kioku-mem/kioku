@@ -8,7 +8,7 @@ use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::idle::{DEFAULT_DAYS, DEFAULT_LIMIT, MAX_DAYS};
 use kioku_core::render::{escape_line, idle_report};
 use kioku_core::search::Scope;
-use kioku_core::{IdleTasks, Store, context};
+use kioku_core::{IdleTasks, Store};
 use std::io::Write;
 
 fn days(parsed: &Parsed) -> Result<i64, Failure> {
@@ -62,8 +62,9 @@ pub fn run(
 ) -> Result<(), Failure> {
     let caller = required_agent()?;
     let home = locate_home()?;
-    let folder = context::folder(&home, &current_dir()?);
+    let cwd = current_dir()?;
     let mut store = Store::open(&home)?;
+    let folder = store.site(&cwd)?;
     let scope = match (all, drawer) {
         (true, _) => Scope::All,
         (false, Some(token)) => Scope::Drawer(token),

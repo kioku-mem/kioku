@@ -6,7 +6,7 @@ use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::memory::MAX_BODY_BYTES;
 use kioku_core::render::{escape_line, memory_card, saved_line};
 use kioku_core::render_map::not_noted_line;
-use kioku_core::{DrawerChoice, Kind, NewMemory, Store, ThingRef, context};
+use kioku_core::{DrawerChoice, Kind, NewMemory, Store, ThingRef};
 use std::io::{Read, Write};
 
 pub(crate) fn say(out: &mut dyn Write, text: &str) -> Result<(), Failure> {
@@ -73,8 +73,9 @@ pub fn save(
     let body = read_body(body, input)?;
     let caller = required_agent()?;
     let home = locate_home()?;
-    let place = context::inspect(&home, &current_dir()?);
+    let cwd = current_dir()?;
     let mut store = Store::open(&home)?;
+    let place = store.place(&cwd)?;
     let choice = request.drawer.map_or(
         DrawerChoice::Here(place.relative.as_deref()),
         DrawerChoice::Named,

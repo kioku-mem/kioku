@@ -333,8 +333,15 @@ fn the_drawer_comes_from_the_folder() -> TestResult {
         "{shown:?}"
     );
     let inside = from(&root.join("src"), &["describe"])?;
-    assert_eq!(inside.code, 1, "{inside:?}");
-    assert!(inside.stderr.contains("--drawer"), "{inside:?}");
+    assert!(
+        inside.stdout.starts_with("drawer app | described by bo | "),
+        "{inside:?}"
+    );
+    let loose = sandbox.house().join("projects/loose");
+    std::fs::create_dir_all(&loose)?;
+    let nobody = from(&loose, &["describe"])?;
+    assert_eq!(nobody.code, 1, "{nobody:?}");
+    assert!(nobody.stderr.contains("--drawer"), "{nobody:?}");
     Ok(())
 }
 

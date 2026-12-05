@@ -8,7 +8,7 @@ use crate::parsed::Parsed;
 use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::render_brief::{brief_report, failing_line};
 use kioku_core::search::Scope;
-use kioku_core::{Store, Verdict, context};
+use kioku_core::{Store, Verdict};
 use std::io::Write;
 
 /// The way `kioku brief` is written, as a refusal of its command line shows it.
@@ -48,7 +48,9 @@ pub fn run(drawer: Option<&str>, all: bool, out: &mut dyn Write) -> Result<(), F
     let home = locate_home().map_err(|failure| unreachable(&failure.message))?;
     let mut store = Store::open(&home).map_err(|error| unreachable(&error.to_string()))?;
     let caller = required_agent()?;
-    let folder = context::folder(&home, &current_dir()?);
+    let folder = store
+        .site(&current_dir()?)
+        .map_err(|error| unreachable(&error.to_string()))?;
     let scope = match (all, drawer) {
         (true, _) => Scope::All,
         (false, Some(token)) => Scope::Drawer(token),

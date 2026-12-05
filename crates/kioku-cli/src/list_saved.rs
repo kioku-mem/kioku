@@ -7,7 +7,7 @@ use crate::parsed::Parsed;
 use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::render_saved::saved_report;
 use kioku_core::search::Scope;
-use kioku_core::{DEFAULT_LIST_LIMIT, ListSaved, Store, context, is_day};
+use kioku_core::{DEFAULT_LIST_LIMIT, ListSaved, Store, is_day};
 use std::io::Write;
 
 /// What `kioku list --saved` was asked.
@@ -65,8 +65,9 @@ pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
 pub(crate) fn run(asked: &Saved, out: &mut dyn Write) -> Result<(), Failure> {
     let caller = required_agent()?;
     let home = locate_home()?;
-    let folder = context::folder(&home, &current_dir()?);
+    let cwd = current_dir()?;
     let store = Store::open(&home)?;
+    let folder = store.site(&cwd)?;
     let scope = match (asked.all, asked.drawer.as_deref()) {
         (true, _) => Scope::All,
         (false, Some(token)) => Scope::Drawer(token),

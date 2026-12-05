@@ -2,10 +2,10 @@
 
 use crate::failure::Failure;
 use crate::session::{current_dir, locate_home, required_agent};
+use kioku_core::Store;
 use kioku_core::origin;
 use kioku_core::render::{origin_report, search_report};
 use kioku_core::search::{self, Scope, Search};
-use kioku_core::{Store, context};
 use std::fmt::Write as _;
 use std::io::Write;
 
@@ -70,7 +70,7 @@ pub fn run(
     let folder = if all || drawer.is_some() {
         None
     } else {
-        context::folder(&home, &current_dir()?)
+        store.site(&current_dir()?)?
     };
     let scope = match (all, drawer) {
         (true, _) => Scope::All,

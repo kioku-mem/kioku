@@ -4,7 +4,7 @@ use crate::failure::Failure;
 use crate::notes::{read_body, say};
 use crate::session::{current_dir, declared_job, locate_home, required_agent};
 use kioku_core::render::jotted_line;
-use kioku_core::{DrawerChoice, NewJot, Store, context};
+use kioku_core::{DrawerChoice, NewJot, Store};
 use std::io::{Read, Write};
 
 /// Leaves a jot and says where it fell. A text of `-` is read from the input.
@@ -21,8 +21,9 @@ pub fn run(
     let text = read_body(text, input)?;
     let caller = required_agent()?;
     let home = locate_home()?;
-    let folder = context::folder(&home, &current_dir()?);
+    let cwd = current_dir()?;
     let mut store = Store::open(&home)?;
+    let folder = store.site(&cwd)?;
     let choice = drawer.map_or(DrawerChoice::Here(folder.as_deref()), DrawerChoice::Named);
     let job = declared_job();
     let jotted = store.jot(

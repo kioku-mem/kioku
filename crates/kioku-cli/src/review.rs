@@ -7,7 +7,7 @@ use crate::notes::say;
 use crate::parsed::Parsed;
 use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::render::review_report;
-use kioku_core::{DEFAULT_LOOK_LIMIT, Store, context};
+use kioku_core::{DEFAULT_LOOK_LIMIT, Store};
 use std::io::Write;
 
 /// Reads `kioku review` and its options.
@@ -43,8 +43,9 @@ pub fn run(
 ) -> Result<(), Failure> {
     let caller = required_agent()?;
     let home = locate_home()?;
-    let folder = context::folder(&home, &current_dir()?);
+    let cwd = current_dir()?;
     let mut store = Store::open(&home)?;
+    let folder = store.site(&cwd)?;
     let place = scope(drawer, all, folder.as_deref());
     let found = store.review(&caller, place)?;
     say(out, &review_report(place, &found, limit))

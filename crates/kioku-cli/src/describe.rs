@@ -4,7 +4,7 @@ use crate::failure::Failure;
 use crate::notes::{read_body, say};
 use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::render_drawers::description_report;
-use kioku_core::{DrawerChoice, Store, context};
+use kioku_core::{DrawerChoice, Store};
 use std::io::{Read, Write};
 
 /// Writes the description of a drawer, or shows it when there is no text. A text of `-` is read from the input.
@@ -20,8 +20,9 @@ pub fn run(
     let caller = required_agent()?;
     let text = text.map(|text| read_body(text, input)).transpose()?;
     let home = locate_home()?;
-    let folder = context::folder(&home, &current_dir()?);
+    let cwd = current_dir()?;
     let mut store = Store::open(&home)?;
+    let folder = store.site(&cwd)?;
     let choice = drawer.map_or(DrawerChoice::Here(folder.as_deref()), DrawerChoice::Named);
     match text {
         Some(text) => {

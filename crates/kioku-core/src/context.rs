@@ -1,5 +1,8 @@
-//! Reading the place the caller is in: which folder of the house it is, and the commit of its repository.
+//! Reading the place the caller is in: which folder of the house stands for it, and the commit of its repository.
 
+use crate::connection::Store;
+use crate::drawer::by_path;
+use crate::error::Result;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -98,30 +101,76 @@ fn head_commit(dir: &Path) -> Option<String> {
     is_hash(hash).then(|| hash.to_owned())
 }
 
-fn locate(home: &Path, cwd: &Path) -> (Option<String>, Option<PathBuf>, PathBuf) {
+/// Where the caller stands: its folder and the house, both resolved, the root of the repository it is in and the folder
+/// that stands for it when no drawer is found above it.
+struct Located {
+    home: PathBuf,
+    cwd: PathBuf,
+    root: Option<PathBuf>,
+    relative: Option<String>,
+}
+
+fn locate(home: &Path, cwd: &Path) -> Located {
     let home = std::fs::canonicalize(home).unwrap_or_else(|_| home.to_path_buf());
     let cwd = std::fs::canonicalize(cwd).unwrap_or_else(|_| cwd.to_path_buf());
     let inside = cwd.starts_with(&home);
     let limit = inside.then_some(home.as_path());
     let root = repository_root(&cwd, limit);
     let relative = relative_to(&home, root.as_deref().unwrap_or(&cwd));
-    (relative, root, cwd)
+    Located {
+        home,
+        cwd,
+        root,
+        relative,
+    }
 }
 
-/// Looks at where `cwd` is, relative to `home`.
-///
-/// Inside a repository the folder is the root of the repository; elsewhere it is the folder itself.
-#[must_use]
-pub fn inspect(home: &Path, cwd: &Path) -> Place {
-    let (relative, root, cwd) = locate(home, cwd);
-    let commit = root.and_then(|_| head_commit(&cwd));
-    Place { relative, commit }
+/// The folders where a drawer is looked for, nearest first: the folder of the caller and each one above it, up to the
+/// root of its repository (which is looked at too) and never as far as the root of the house.
+fn candidates(at: &Located) -> Vec<String> {
+    let mut found = Vec::new();
+    for dir in at.cwd.ancestors() {
+        if dir == at.home {
+            break;
+        }
+        found.extend(relative_to(&at.home, dir));
+        if at.root.as_deref() == Some(dir) {
+            break;
+        }
+    }
+    found
 }
 
-/// The folder that stands for `cwd`, relative to `home`, as `inspect` finds it but without asking git.
-#[must_use]
-pub fn folder(home: &Path, cwd: &Path) -> Option<String> {
-    locate(home, cwd).0
+impl Store {
+    /// The folder that stands for `cwd`, relative to the house: the folder of the nearest drawer at or above `cwd`
+    /// (see `candidates`), or, when there is none, the root of the repository `cwd` is in, or the folder itself
+    /// outside of a repository. `None` outside of the house. The drawer of the folder is then found by exact path.
+    ///
+    /// # Errors
+    /// Returns an error when the database cannot be read.
+    pub fn site(&self, cwd: &Path) -> Result<Option<String>> {
+        self.site_of(&locate(self.home(), cwd))
+    }
+
+    fn site_of(&self, at: &Located) -> Result<Option<String>> {
+        for folder in candidates(at) {
+            if by_path(&self.conn, &folder)?.is_some() {
+                return Ok(Some(folder));
+            }
+        }
+        Ok(at.relative.clone())
+    }
+
+    /// Looks at where `cwd` is: its `site`, and the commit at the head of the repository it is in, when there is one.
+    ///
+    /// # Errors
+    /// Returns an error when the database cannot be read.
+    pub fn place(&self, cwd: &Path) -> Result<Place> {
+        let at = locate(self.home(), cwd);
+        let relative = self.site_of(&at)?;
+        let commit = at.root.and_then(|_| head_commit(&at.cwd));
+        Ok(Place { relative, commit })
+    }
 }
 
 #[cfg(test)]

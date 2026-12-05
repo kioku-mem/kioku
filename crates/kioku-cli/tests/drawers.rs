@@ -109,8 +109,12 @@ fn the_default_drawer_comes_from_the_folder() -> TestResult {
     let app = save_in(&sandbox, &sandbox.house().join("projects/app"), &[])?;
     assert!(app.stdout.contains("drawer app"), "{app:?}");
     let sub = save_in(&sandbox, &sandbox.house().join("projects/app/src"), &[])?;
-    assert_eq!(sub.code, 1, "{sub:?}");
-    assert!(sub.stderr.contains("--drawer"), "{sub:?}");
+    assert!(sub.stdout.contains("drawer app"), "{sub:?}");
+    let loose = sandbox.house().join("projects/loose");
+    std::fs::create_dir_all(&loose)?;
+    let nobody = save_in(&sandbox, &loose, &[])?;
+    assert_eq!(nobody.code, 1, "{nobody:?}");
+    assert!(nobody.stderr.contains("--drawer"), "{nobody:?}");
     let outside = save_in(&sandbox, &sandbox.outside(), &[])?;
     assert_eq!(outside.code, 1, "{outside:?}");
     assert!(outside.stderr.contains("--drawer"), "{outside:?}");

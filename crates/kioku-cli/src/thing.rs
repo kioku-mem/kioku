@@ -7,7 +7,7 @@ use crate::parsed::Parsed;
 use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::render_thing::thing_report;
 use kioku_core::search::Scope;
-use kioku_core::{Store, ThingAsk, context, read_name};
+use kioku_core::{Store, ThingAsk, read_name};
 use std::io::Write;
 
 const USAGE: &str = "thing <name>[:<kind>] [--drawer <id> | --all] [--all-cables]";
@@ -48,7 +48,7 @@ pub(crate) fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure>
     let folder = if *all || drawer.is_some() {
         None
     } else {
-        context::folder(&home, &current_dir()?)
+        store.site(&current_dir()?)?
     };
     let scope = match (*all, drawer) {
         (true, _) => Scope::All,
