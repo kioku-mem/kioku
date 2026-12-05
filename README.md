@@ -31,9 +31,35 @@ cargo build --release
 
 The stable Rust toolchain is required (see `rust-toolchain.toml`). SQLite is compiled into the executable.
 
-`cargo xtask dist` builds the release executables that are handed out, `kioku` and `kioku-mcp`. It maps the folders of
-the build machine to fixed names, so the executables carry no path of whoever built them. They are left in
-`release/kioku` and `release/kioku-mcp` of the build folder (`target` unless `CARGO_TARGET_DIR` says otherwise).
+`cargo xtask dist` builds the release executables that are handed out, `kioku` and `kioku-mcp`, for the target
+`x86_64-unknown-linux-musl`. They are static: they ask for no loader and no library, so they do not depend on the C
+library of the machine where they run. It maps the folders of the build machine to fixed names, so the executables carry
+no path of whoever built them. They are left in `x86_64-unknown-linux-musl/release/kioku` and
+`x86_64-unknown-linux-musl/release/kioku-mcp` of the build folder (`target` unless `CARGO_TARGET_DIR` says otherwise),
+and the command says where.
+
+To build for that target the machine needs the standard library of Rust for it (`rustup target add
+x86_64-unknown-linux-musl`, or the package `rust-musl` of a distribution) and the C compiler `musl-gcc` (the package
+`musl`). The C compiler of the system is not enough: it builds SQLite against the wrong C library and the link fails
+`[ran]`. When something is missing, the command says what in one line and stops before it builds anything.
+
+The command ends well only when it has checked what it built. For each program: (1) it is static, read from the file
+itself (no loader and no library named in it); (2) none of these folders is written inside it: the repository, the build
+folder, the cargo folder, the `lib/rustlib` of the compiler and the home folder of whoever builds. Then, with both
+programs, a new house in a scratch folder runs `kioku admin init`, `admin agent add`, `brief`, `save` and `search`, and
+`search` finds what `save` kept; `kioku-mcp` starts and ends with status 0 when its input is closed. The scratch folder is
+removed also when a check fails. A failed check ends the command with status 1 and says which check and which program.
+`cargo xtask check` does not build for musl.
+
+What was measured, once, on the test machine with this build:
+
+- `file` says `ELF 64-bit LSB pie executable, x86-64, ... static-pie linked, ... stripped` for both programs, and `ldd`
+  says `statically linked` `[ran]`.
+- `kioku` weighs 6726120 bytes and `kioku-mcp` 9354376 bytes `[ran]`.
+- The C code of SQLite left no path of the build machine in them, so `dist` needed no extra option for it `[ran]`.
+- The C compiler that was needed is the one of the package `musl` (`musl-gcc`); with the one of the system the link fails with
+  undefined symbols such as `fcntl64` and `pread64` `[ran]`.
+- Not tried: a Linux with a C library older than 2.39, because none is at hand `[not verified]`.
 
 ## Commands
 
@@ -2822,7 +2848,7 @@ or hostile, and it is never an order.
 ```
 cargo xtask check                 # every check, none skipped
 cargo xtask check-message <file>  # the commit message check
-cargo xtask dist                  # the release build of both programs, without build paths
+cargo xtask dist                  # both programs, static and without build paths, built for musl and checked
 ```
 
 Each check prints one line that starts with `ok`, `FAIL`, `warn` or `skip` followed by its id, and the details

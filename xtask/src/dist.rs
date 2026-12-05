@@ -1,7 +1,8 @@
-//! The `dist` command: builds the executables that are handed out (the terminal program and the server), without the paths
-//! of the machine that built them.
+//! The `dist` command: builds the executables that are handed out for a target that needs no system library, without the
+//! paths of the machine that built them, and checks what it built before it says it is done.
 
-use crate::report::Outcome;
+use crate::dist_check::{TARGET, cycle, inspect, lacking};
+use crate::report::{Outcome, Status};
 use crate::runner::Runner;
 use crate::tools::gate;
 use std::path::{Path, PathBuf};
@@ -11,6 +12,9 @@ const ROOT_NAME: &str = "/kioku";
 const TARGET_NAME: &str = "/target";
 const CARGO_NAME: &str = "/cargo";
 const SYSROOT_NAME: &str = "/rustc";
+
+/// The executables that are handed out.
+const PROGRAMS: [&str; 2] = ["kioku", "kioku-mcp"];
 
 /// A string in TOML basic form: quotes and backslashes are escaped and control characters are refused.
 fn toml_string(text: &str) -> Option<String> {
@@ -36,8 +40,75 @@ fn absolute(root: &Path, path: &str) -> PathBuf {
     root.join(path)
 }
 
-/// Builds the release executables of the command line program and of the server with every path of the build machine
-/// mapped away.
+/// The folders of the build machine and the fixed name each one is mapped to.
+fn prefixes(
+    runner: &dyn Runner,
+    root: &Path,
+    env: &dyn Fn(&str) -> Option<String>,
+    target: &Path,
+) -> Vec<(PathBuf, &'static str)> {
+    let mut found = vec![
+        (root.to_path_buf(), ROOT_NAME),
+        (target.to_path_buf(), TARGET_NAME),
+    ];
+    let cargo_home = env("CARGO_HOME")
+        .map(|dir| absolute(root, &dir))
+        .or_else(|| env("HOME").map(|home| Path::new(&home).join(".cargo")));
+    found.extend(cargo_home.map(|dir| (dir, CARGO_NAME)));
+    let sysroot = runner
+        .run("rustc", &["--print", "sysroot"], root)
+        .ok()
+        .filter(crate::runner::Ran::success)
+        .map(|ran| PathBuf::from(ran.output.trim()));
+    found.extend(sysroot.map(|dir| (dir, SYSROOT_NAME)));
+    found
+}
+
+/// What must not be written in an executable: the mapped folders and the folder of the person who builds. The compiler
+/// folder counts through its `lib/rustlib` only, because the folder of a system package (`/usr`) is also in text that
+/// belongs to the program.
+fn hidden(prefixes: &[(PathBuf, &str)], env: &dyn Fn(&str) -> Option<String>) -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = prefixes
+        .iter()
+        .map(|(dir, name)| {
+            if *name == SYSROOT_NAME {
+                dir.join("lib").join("rustlib")
+            } else {
+                dir.clone()
+            }
+        })
+        .collect();
+    found.extend(env("HOME").map(PathBuf::from));
+    found
+}
+
+/// Looks at what was built: static, free of build paths, and able to run a new house.
+fn check(
+    runner: &dyn Runner,
+    env: &dyn Fn(&str) -> Option<String>,
+    target: &Path,
+    prefixes: &[(PathBuf, &str)],
+) -> Outcome {
+    let release = target.join(TARGET).join("release");
+    let hidden = hidden(prefixes, env);
+    let mut problems: Vec<String> = PROGRAMS
+        .iter()
+        .flat_map(|name| inspect(name, &release.join(name), &hidden))
+        .collect();
+    if problems.is_empty() {
+        problems.extend(cycle(runner, env("PATH"), &release).err());
+    }
+    let mut outcome = Outcome::ok("dist");
+    if problems.is_empty() {
+        for name in PROGRAMS {
+            outcome = outcome.with_detail(&format!("{name}: {}", release.join(name).display()));
+        }
+    }
+    outcome.with_problems(problems)
+}
+
+/// Builds the release executables of the command line program and of the server for a target without the system C
+/// library, with every path of the build machine mapped away, and checks them.
 #[must_use]
 pub fn dist(runner: &dyn Runner, root: &Path, env: &dyn Fn(&str) -> Option<String>) -> Outcome {
     for name in ["RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"] {
@@ -50,27 +121,19 @@ pub fn dist(runner: &dyn Runner, root: &Path, env: &dyn Fn(&str) -> Option<Strin
             );
         }
     }
-    let mut prefixes = vec![(root.to_path_buf(), ROOT_NAME)];
+    if let Some(line) = lacking(runner, root) {
+        return Outcome::fail("dist", vec![line]);
+    }
     let target =
         env("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), |dir| absolute(root, &dir));
-    prefixes.push((target, TARGET_NAME));
-    let cargo_home = env("CARGO_HOME")
-        .map(|dir| absolute(root, &dir))
-        .or_else(|| env("HOME").map(|home| Path::new(&home).join(".cargo")));
-    prefixes.extend(cargo_home.map(|dir| (dir, CARGO_NAME)));
-    let sysroot = runner
-        .run("rustc", &["--print", "sysroot"], root)
-        .ok()
-        .filter(crate::runner::Ran::success)
-        .map(|ran| PathBuf::from(ran.output.trim()));
-    prefixes.extend(sysroot.map(|dir| (dir, SYSROOT_NAME)));
+    let prefixes = prefixes(runner, root, env, &target);
     let Some(config) = rustflags_config(&prefixes) else {
         return Outcome::fail(
             "dist",
             vec!["a build path holds a control character".to_owned()],
         );
     };
-    gate(
+    let built = gate(
         "dist",
         runner,
         root,
@@ -79,6 +142,8 @@ pub fn dist(runner: &dyn Runner, root: &Path, env: &dyn Fn(&str) -> Option<Strin
             "build",
             "--release",
             "--locked",
+            "--target",
+            TARGET,
             "--package",
             "kioku-cli",
             "--package",
@@ -86,14 +151,19 @@ pub fn dist(runner: &dyn Runner, root: &Path, env: &dyn Fn(&str) -> Option<Strin
             "--config",
             &config,
         ],
-    )
+    );
+    if built.status == Status::Ok {
+        check(runner, env, &target, &prefixes)
+    } else {
+        built
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::report::Status;
-    use crate::runner::fake::Fake;
+    use crate::runner::fake::{Answer, Fake};
+    use crate::testutil::{TempDir, static_elf};
 
     fn env_with<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
         move |name| {
@@ -104,50 +174,113 @@ mod tests {
         }
     }
 
-    #[test]
-    fn every_build_path_is_mapped_in_the_build_command() {
-        let fake = Fake::new(&[("rustc --print sysroot", Some((0, "/sys/root\n")))]);
-        let env = env_with(&[("CARGO_HOME", "/cargo-home"), ("CARGO_TARGET_DIR", "/out")]);
-        let outcome = dist(&fake, Path::new("/work/repo"), &env);
-        assert_eq!(outcome.status, Status::Ok);
-        let calls = fake.calls();
-        let build = calls.last().cloned().unwrap_or_default();
-        assert!(build.starts_with(
-            "cargo build --release --locked --package kioku-cli --package kioku-mcp --config "
-        ));
-        for part in [
-            "--remap-path-prefix=/work/repo=/kioku",
-            "--remap-path-prefix=/out=/target",
-            "--remap-path-prefix=/cargo-home=/cargo",
-            "--remap-path-prefix=/sys/root=/rustc",
-        ] {
-            assert!(build.contains(part), "missing {part} in {build}");
+    /// A machine that has what the build needs and finds what `save` kept, except where `extra` says otherwise.
+    fn machine(extra: &[(&'static str, Answer)]) -> Fake {
+        let mut rules = extra.to_vec();
+        rules.push(("target-libdir", Some((0, "/\n"))));
+        rules.push(("search", Some((0, "Static check marker\n"))));
+        Fake::new(&rules)
+    }
+
+    /// Both executables, static, where the build leaves them under `target` of `dir`.
+    fn built(dir: &TempDir) {
+        for name in PROGRAMS {
+            dir.write_bytes(&format!("target/{TARGET}/release/{name}"), &static_elf());
         }
     }
 
     #[test]
-    fn the_default_cargo_home_is_taken_from_the_home_folder() {
-        let fake = Fake::new(&[]);
-        let env = env_with(&[("HOME", "/users/x")]);
+    fn every_build_path_is_mapped_in_the_build_command_and_each_program_is_said() {
+        let dir = TempDir::new();
+        built(&dir);
+        let target = dir.path().join("target");
+        let target_text = target.to_string_lossy();
+        let fake = machine(&[("rustc --print sysroot", Some((0, "/sys/root\n")))]);
+        let pairs = [
+            ("CARGO_HOME", "/cargo-home"),
+            ("CARGO_TARGET_DIR", &*target_text),
+        ];
+        let env = env_with(&pairs);
         let outcome = dist(&fake, Path::new("/work/repo"), &env);
-        assert_eq!(outcome.status, Status::Ok);
+        assert_eq!(outcome.status, Status::Ok, "{outcome:?}");
         let calls = fake.calls();
-        let build = calls.last().cloned().unwrap_or_default();
+        let build = calls
+            .iter()
+            .find(|call| call.starts_with("cargo build"))
+            .cloned()
+            .unwrap_or_default();
+        assert!(build.starts_with(
+            "cargo build --release --locked --target x86_64-unknown-linux-musl --package kioku-cli --package kioku-mcp --config "
+        ));
+        for part in [
+            "--remap-path-prefix=/work/repo=/kioku".to_owned(),
+            format!("--remap-path-prefix={target_text}=/target"),
+            "--remap-path-prefix=/cargo-home=/cargo".to_owned(),
+            "--remap-path-prefix=/sys/root=/rustc".to_owned(),
+        ] {
+            assert!(build.contains(&part), "missing {part} in {build}");
+        }
+        for name in PROGRAMS {
+            let line = format!("{name}: {target_text}/{TARGET}/release/{name}");
+            assert!(outcome.details.contains(&line), "{:?}", outcome.details);
+        }
+        let ran: Vec<&String> = calls
+            .iter()
+            .filter(|call| call.starts_with("env -i"))
+            .collect();
         assert!(
-            build.contains("--remap-path-prefix=/users/x/.cargo=/cargo"),
-            "{build}"
+            ran.iter()
+                .any(|call| call.ends_with(" admin init --owner owner")),
+            "{ran:?}"
         );
         assert!(
-            build.contains("--remap-path-prefix=/work/repo/target=/target"),
-            "{build}"
+            ran.iter().any(|call| call.ends_with("kioku-mcp")),
+            "{ran:?}"
         );
     }
 
     #[test]
-    fn a_failed_build_fails_the_command() {
-        let fake = Fake::new(&[("cargo build", Some((101, "error: boom")))]);
-        let outcome = dist(&fake, Path::new("/work/repo"), &env_with(&[]));
+    fn the_default_cargo_home_is_taken_from_the_home_folder() {
+        let dir = TempDir::new();
+        built(&dir);
+        let fake = machine(&[]);
+        let env = env_with(&[("HOME", "/users/x")]);
+        let outcome = dist(&fake, dir.path(), &env);
+        assert_eq!(outcome.status, Status::Ok, "{outcome:?}");
+        let calls = fake.calls();
+        let build = calls
+            .iter()
+            .find(|call| call.starts_with("cargo build"))
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            build.contains("--remap-path-prefix=/users/x/.cargo=/cargo"),
+            "{build}"
+        );
+        let target = format!(
+            "--remap-path-prefix={}/target=/target",
+            dir.path().display()
+        );
+        assert!(build.contains(&target), "{build}");
+    }
+
+    #[test]
+    fn a_failed_build_or_a_search_that_finds_nothing_fails_the_command() {
+        let dir = TempDir::new();
+        built(&dir);
+        let broken = machine(&[("cargo build", Some((101, "error: boom")))]);
+        let outcome = dist(&broken, dir.path(), &env_with(&[]));
         assert_eq!(outcome.status, Status::Fail);
+        let blind = machine(&[("search", Some((0, "nothing found\n")))]);
+        let outcome = dist(&blind, dir.path(), &env_with(&[]));
+        assert_eq!(outcome.status, Status::Fail);
+        assert!(
+            outcome
+                .details
+                .iter()
+                .any(|line| line.starts_with("kioku search")),
+            "{outcome:?}"
+        );
     }
 
     #[test]

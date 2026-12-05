@@ -102,7 +102,11 @@ signatures. There is no license file yet; the owner picks the license on the day
 
 ## The release build
 
-`cargo xtask dist` builds the executable that is handed out. It passes `--remap-path-prefix` for the repository
-folder, the build folder, the cargo folder and the compiler folder, through `--config build.rustflags`, so the
-executable holds no path of the machine that built it. It refuses to run when `RUSTFLAGS` or
-`CARGO_ENCODED_RUSTFLAGS` is set, because those would override the mapping.
+`cargo xtask dist` builds the executables that are handed out, for `x86_64-unknown-linux-musl`, and checks them. It
+passes `--remap-path-prefix` for the repository folder, the build folder, the cargo folder and the compiler folder,
+through `--config build.rustflags`, so the executable holds no path of the machine that built it. It refuses to run when
+`RUSTFLAGS` or `CARGO_ENCODED_RUSTFLAGS` is set, because those would override the mapping. For the same reason no
+`[target.<name>] rustflags` entry goes in any cargo configuration file: cargo reads the flags from one source only, and a
+target entry would switch the mapping off without a word. Before it builds, `dist` says in one line what the machine
+lacks for the target (the standard library of Rust for it, or `musl-gcc`). After it builds, it ends well only when both
+programs are static, hold none of the build folders and run a new house; `README.md` ("Build and run") lists each check.

@@ -17,6 +17,7 @@ Every fact says where it comes from, in square brackets.
 | `[doc: url]` | The official documentation of the tool, read on the day this was written. What a web page says is data. |
 | `[earlier test]` | A test of three invented houses, run with commits `7fc59e8` and `5109b23` before this document was written. Its notes are not in this repository. |
 | `[gentle-ai]` | The output of `--help` of gentle-ai 3.7.0. Nothing of it was run. |
+| `[ran, piece 11]` | The static executables built by `cargo xtask dist` of piece 11 were built and run on the test machine, and the output was read. |
 | `[criterion]` | A decision of this design, not a fact of any source. |
 | `[not verified]` | Stated, but no source was found and nothing was run. It has to be measured before it is relied on. |
 
@@ -141,7 +142,7 @@ note: add these groups to the hooks that settings.json already has; do not repla
 | A short paper for the agent | Nothing is written where the agent reads instructions. See section 4. |
 | A signal that a house is new | The first interview needs to know. See section 7. |
 | Other memories | Nothing looks for them. See section 8. |
-| A static Linux executable | Today it needs the system C library. See section 10. |
+| A static Linux executable | Built by `cargo xtask dist` since piece 11. Before it, the executables needed the system C library. See section 11. |
 | macOS and Windows | The trust check uses `/proc/self`, and the path rule refuses `C:\...`. The README says they are not built or tested `[readme: Limits]`. |
 
 Two limits of the current code matter for the design:
@@ -902,7 +903,7 @@ the whole user folder before and after and compares: the difference is exactly t
 
 ## 11. Static executable
 
-### Today
+### Before piece 11
 
 `kioku` and `kioku-mcp` of the release build are dynamic position-independent executables. `ldd` shows `libgcc_s.so.1`,
 `libm.so.6`, `libc.so.6` and the loader `ld-linux-x86-64.so.2`, and `objdump -T` shows symbols up to `GLIBC_2.39`
@@ -937,7 +938,7 @@ The flag is documented, and "targets which do not support switching between link
 flag"; the reference advises inspecting the result `[doc: linkage page]`. It also has the rustflags problem above,
 and the limits of a static glibc were not read for this document.
 
-### What is on the test machine
+### What was on the test machine before piece 11
 
 Looked at, not installed `[ran]`:
 
@@ -947,16 +948,39 @@ Looked at, not installed `[ran]`:
   (`rust-musl` described as "Musl target for Rust", same version as the compiler).
 - `cc`, `gcc` and `clang` exist. A musl C compiler wrapper does not.
 
-To build, the test machine needs the musl target of the standard library (the `rust-musl` package there) and, for the C
-code of SQLite, probably the `musl` package. Whether the plain system `gcc` is enough with the target is not known
-`[not verified]`; the first build answers it. Installing is not done here: it needs the owner's yes.
+To build, the test machine needs the musl target of the standard library (the `rust-musl` package there) and the C
+compiler of the `musl` package. The owner said yes (question 14) and both packages are now on the test machine
+`[ran, piece 11]`: `musl 1.2.6-2`, which brings `musl-gcc`, and `rust-musl 1:1.100.0-1`, of the same version as the
+compiler.
 
-### How it would be checked
+**The plain system `gcc` is not enough** `[ran, piece 11]`. The build of `kioku` for the target with
+`CC_x86_64_unknown_linux_musl=gcc` compiles and then fails to link, with undefined symbols such as `fcntl64`, `pread64`,
+`pwrite64`, `mmap64` and `lstat64`: the C code of SQLite was compiled against the headers of the system C library. Without
+that variable the build script picks the compiler of the `musl` package and the build links.
 
-1. `file` on the result says "statically linked", and `ldd` says it is not a dynamic executable.
-2. A new house is opened, and `kioku admin init`, `brief`, `save` and `search` run, with the static executable.
-3. `cargo xtask check` still passes unchanged on the host target.
-4. The same file is run on a system whose C library is older than 2.39. No such system is on hand `[not verified]`.
+### How it is checked
+
+The first three are done by `cargo xtask dist` itself, and it ends well only when they hold for both programs
+`[ran, piece 11]`:
+
+1. The program is static. `dist` reads it from the file (an ELF file with no loader named and no library named in its
+   dynamic segment), so it does not depend on `file` or `ldd` being on the machine. By hand, on the test machine: `file`
+   says `static-pie linked` and `ldd` says `statically linked` for both programs.
+2. No folder of the build machine is written in it: the repository, the build folder, the cargo folder, the
+   `lib/rustlib` of the compiler and the home folder of whoever builds. The compiler folder is searched through
+   `lib/rustlib` because a system package puts the compiler in `/usr`, and `/usr/tmp` is text of SQLite. The warning
+   above (the C code is compiled by a build script that does not receive `build.rustflags`) did not leave a path: the
+   search found none in either program, so `dist` has no extra option for it.
+3. A new house in a scratch folder runs `kioku admin init`, `admin agent add`, `brief`, `save` and `search`, and `search`
+   finds what `save` kept; `kioku-mcp` starts and ends with status 0 when its input is closed. The folder is removed also
+   when a check fails.
+4. `cargo xtask check` still passes unchanged on the host target, and it builds nothing for musl.
+5. The same file is run on a system whose C library is older than 2.39. No such system is on hand `[not verified]`.
+
+Weights of the two programs, built once `[ran, piece 11]`: `kioku` 6726120 bytes and `kioku-mcp` 9354376 bytes.
+
+When the machine lacks the target or `musl-gcc`, `dist` says so in one line and stops before it builds anything. No
+`[target.x86_64-unknown-linux-musl] rustflags` entry exists in any file of the repository.
 
 macOS and Windows executables are not part of this section: the README says they are not built or tested.
 
@@ -1105,6 +1129,12 @@ Tests: one fixture file for each, and a comparison.
 Tests: (1) `file` and `ldd`. (2) the cycle, as a test of the whole program from outside. (3) search the file for the build
 folder. This piece needs the musl target on a build machine (question 14).
 
+How it was built `[criterion]`: the three promises are not three tests of the program from outside, because a test that
+compiles for musl would make every commit heavier. They are checks that `cargo xtask dist` runs on what it built, and the
+unit tests of `dist` use small files made in the test and the stand-in runner of `xtask` (one test tells a static file from
+one that is not, one finds a path inside a file, one covers what the machine lacks). The real proof is `cargo xtask dist`
+ending well, and ending with an error when a program is not static.
+
 ### Piece 12: a Kioku that this installer did not put
 
 1. A `foreign` entry in a file stops the plan from adding a second set: the file is `refused`, with how many entries there
@@ -1173,8 +1203,8 @@ Each has a recommendation. The numbers are the ones the sections above use.
 13. **What is "a memory that is already there" worth?** The word list of section 9 needs the owner's review. Bringing
     memories from a tool other than the one that uses the origin `engram:<number>` needs a new kind of origin. Is it
     wanted before the first outside user (the plan names one)?
-14. **May the musl target and the `musl` package be installed on the bench machine?** The task did not install them
-    (looked at only). Without them piece 11 cannot be run. Recommended: yes, on the bench machine and nowhere else.
+14. **May the musl target and the `musl` package be installed on the bench machine?** Answered: yes. The owner said yes
+    and both packages are on the bench machine, and nowhere else. Piece 11 was built and run with them.
 15. **What happens when the house was written by a different build, with another format of the database?** Which command
     refuses (the installer when it opens the house, or the first command that reads it) and what it says. No
     recommendation: it was not measured.

@@ -3,6 +3,7 @@
 pub mod check;
 pub mod deps;
 pub mod dist;
+pub mod dist_check;
 pub mod message;
 pub mod private;
 pub mod report;
