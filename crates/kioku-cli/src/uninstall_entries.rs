@@ -1,0 +1,149 @@
+//! Takes out of the content of a file of JSON the entries that the installer put in it and that are still as they were written,
+//! and leaves everything else where it is: a key that the user added, an entry that the user edited, and the order of the keys.
+
+use crate::install_sha::of_value;
+use crate::uninstall_manifest::{Entry, Kind};
+use serde_json::{Map, Value};
+
+/// What was done with the entries of a file.
+pub(crate) struct Removal<'a> {
+    /// The entries that were taken out.
+    pub(crate) removed: Vec<&'a Entry>,
+    /// The entries that stay because the user edited them.
+    pub(crate) left: Vec<&'a Entry>,
+}
+
+/// What an entry came to when it was looked for.
+enum Found {
+    Removed,
+    /// It is not in the file any more.
+    Absent,
+    /// Something else is in its place.
+    Differs,
+}
+
+fn object_at<'a>(
+    root: &'a mut Map<String, Value>,
+    path: &[&str],
+) -> Option<&'a mut Map<String, Value>> {
+    let mut object = root;
+    for name in path {
+        object = object.get_mut(*name)?.as_object_mut()?;
+    }
+    Some(object)
+}
+
+fn take_key(root: &mut Map<String, Value>, entry: &Entry) -> Found {
+    let place: Vec<&str> = entry.place.split('.').collect();
+    let Some((leaf, parents)) = place.split_last() else {
+        return Found::Absent;
+    };
+    let Some(object) = object_at(root, parents) else {
+        return Found::Absent;
+    };
+    match object.get(*leaf) {
+        None => Found::Absent,
+        Some(value) if of_value(value) == entry.sha => {
+            object.shift_remove(*leaf);
+            Found::Removed
+        }
+        Some(_) => Found::Differs,
+    }
+}
+
+/// The list at the place of an entry.
+fn list_at<'a>(root: &'a mut Map<String, Value>, place: &str) -> Option<&'a mut Vec<Value>> {
+    let parts: Vec<&str> = place.split('.').collect();
+    let (leaf, parents) = parts.split_last()?;
+    object_at(root, parents)?.get_mut(*leaf)?.as_array_mut()
+}
+
+fn take_item(root: &mut Map<String, Value>, entry: &Entry) -> Found {
+    let Some(list) = list_at(root, &entry.place) else {
+        return Found::Absent;
+    };
+    match list.iter().rposition(|item| of_value(item) == entry.sha) {
+        Some(at) => {
+            list.remove(at);
+            Found::Removed
+        }
+        None => Found::Differs,
+    }
+}
+
+/// Whether an item of the list of an entry still starts the program of the installer: a hook that was edited and still runs
+/// Kioku is the entry edited, and one that does not any more is not ours.
+fn still_calls(root: &mut Map<String, Value>, entry: &Entry, program: &str) -> bool {
+    list_at(root, &entry.place).is_some_and(|list| {
+        list.iter()
+            .any(|item| item.to_string().contains(&json_text(program)))
+    })
+}
+
+/// The text of a string as it is inside a value of JSON, without its quotes.
+fn json_text(text: &str) -> String {
+    let quoted = Value::String(text.to_owned()).to_string();
+    quoted
+        .strip_prefix('"')
+        .and_then(|rest| rest.strip_suffix('"'))
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// Takes out the entries of `entries` that are still as they were written. An entry that the user already had is not ours and
+/// is not looked at. A key with another value is left. An item that is not there as it was written is left when the list
+/// still has an item that starts `program`, and is gone when it has not.
+pub(crate) fn remove<'a>(
+    root: &mut Map<String, Value>,
+    entries: &'a [Entry],
+    program: &str,
+) -> Removal<'a> {
+    let (mut removed, mut left, mut doubtful) = (Vec::new(), Vec::new(), Vec::new());
+    for entry in entries.iter().filter(|entry| !entry.pre_existing) {
+        let found = match entry.kind {
+            Kind::Key => take_key(root, entry),
+            Kind::Item => take_item(root, entry),
+            Kind::File => Found::Differs,
+        };
+        match (found, entry.kind) {
+            (Found::Removed, _) => removed.push(entry),
+            (Found::Differs, Kind::Item) => doubtful.push(entry),
+            (Found::Differs, _) => left.push(entry),
+            (Found::Absent, _) => {}
+        }
+    }
+    for entry in doubtful {
+        if still_calls(root, entry, program) {
+            left.push(entry);
+        }
+    }
+    Removal { removed, left }
+}
+
+fn prune_at(map: &mut Map<String, Value>, path: &[&str]) {
+    let Some((first, rest)) = path.split_first() else {
+        return;
+    };
+    let empty = match map.get_mut(*first) {
+        Some(Value::Object(inner)) => {
+            prune_at(inner, rest);
+            inner.is_empty()
+        }
+        Some(Value::Array(list)) => rest.is_empty() && list.is_empty(),
+        _ => false,
+    };
+    if empty {
+        map.shift_remove(*first);
+    }
+}
+
+/// Takes away the objects and the lists that the removal of `removed` left empty, going up from each place.
+pub(crate) fn prune(root: &mut Map<String, Value>, removed: &[&Entry]) {
+    for entry in removed {
+        let place: Vec<&str> = entry.place.split('.').collect();
+        match entry.kind {
+            Kind::Item => prune_at(root, &place),
+            _ => prune_at(root, place.split_last().map_or(&[][..], |(_, up)| up)),
+        }
+    }
+}

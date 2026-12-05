@@ -3,7 +3,7 @@
 //! never a value that the user keeps in a file.
 
 use crate::failure::Failure;
-use crate::install_atomic::{Stop, replace_if, sha_now};
+use crate::install_atomic::{Stop, remove_if, replace_if, sha_now};
 use crate::install_file::shown;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
@@ -29,7 +29,7 @@ pub(crate) fn path_in(dir: &Path) -> PathBuf {
     dir.join("install.json")
 }
 
-fn not_understood(path: &Path) -> Failure {
+pub(crate) fn not_understood(path: &Path) -> Failure {
     Failure::refused(format!(
         "{} is not a manifest that this program understands\nhint: move it aside if it is not needed; the copies of the files are in the folder next to it",
         shown(path)
@@ -133,6 +133,24 @@ pub(crate) fn write(dir: &Path, manifest: &Value) -> Result<PathBuf, Failure> {
         ))),
         Err(Stop::Io(error)) => Err(Failure::refused(format!(
             "{} could not be written: {}",
+            shown(&path),
+            crate::hookup_trust::plain(&error.to_string())
+        ))),
+    }
+}
+
+/// Takes the manifest away when it still is the one that was read (`before` is its SHA-256). It is the last thing a run that
+/// has nothing left to remember does.
+pub(crate) fn delete(dir: &Path, before: Option<&str>) -> Result<(), Failure> {
+    let path = path_in(dir);
+    match remove_if(&path, before) {
+        Ok(()) => Ok(()),
+        Err(Stop::Changed) => Err(Failure::refused(format!(
+            "{} changed while the run was working",
+            shown(&path)
+        ))),
+        Err(Stop::Io(error)) => Err(Failure::refused(format!(
+            "{} could not be removed: {}",
             shown(&path),
             crate::hookup_trust::plain(&error.to_string())
         ))),

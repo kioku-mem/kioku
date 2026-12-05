@@ -57,13 +57,14 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
         (Some("common"), _) => crate::common_args::admin(parsed),
         (Some("hookup"), _) => hookup(parsed),
         (Some("install"), _) => install(parsed),
+        (Some("uninstall"), _) => uninstall(parsed),
         (Some("detect"), _) => {
             parsed.allow(&[], "admin detect")?;
             parsed.exactly(0, "admin detect")?;
             Ok(Command::Detect)
         }
         _ => Err(Failure::usage(
-            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | thing merge|move | search tokenizer | language | common | detect | install | hookup",
+            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | thing merge|move | search tokenizer | language | common | detect | install | uninstall | hookup",
         )),
     }
 }
@@ -247,4 +248,13 @@ fn language(parsed: &Parsed) -> Result<Command, Failure> {
             escape_line(&rest.join(" "))
         ))),
     }
+}
+
+fn uninstall(parsed: &Parsed) -> Result<Command, Failure> {
+    parsed.allow(&["only", "yes"], "admin uninstall")?;
+    parsed.exactly(0, "admin uninstall")?;
+    Ok(Command::Uninstall(crate::admin_uninstall::Request {
+        only: parsed.one("only")?,
+        yes: parsed.flag("yes"),
+    }))
 }

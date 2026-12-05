@@ -1,11 +1,11 @@
-//! What a run of the installer made, so that a run that stops can put everything back: the folders and files it created
-//! and the files it changed, with the bytes they had.
+//! What a run of the installer made, so that a run that stops can put everything back: the folders and files it created,
+//! the files it changed, with the bytes they had, and the files and folders it took away.
 
 use crate::install_atomic::restore;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 
-/// A file that was changed: where it is, what it held and its mode.
+/// A file that was changed or taken away: where it is, what it held and its mode.
 struct Changed {
     path: PathBuf,
     bytes: Vec<u8>,
@@ -18,6 +18,8 @@ pub(crate) struct Journal {
     folders: Vec<PathBuf>,
     files: Vec<PathBuf>,
     changed: Vec<Changed>,
+    gone_files: Vec<Changed>,
+    gone_folders: Vec<(PathBuf, u32)>,
 }
 
 impl Journal {
@@ -34,9 +36,13 @@ impl Journal {
         Ok(())
     }
 
-    /// Whether the run made or changed anything so far.
+    /// Whether the run made, changed or took away anything so far.
     pub(crate) fn touched(&self) -> bool {
-        !(self.folders.is_empty() && self.files.is_empty() && self.changed.is_empty())
+        !(self.folders.is_empty()
+            && self.files.is_empty()
+            && self.changed.is_empty()
+            && self.gone_files.is_empty()
+            && self.gone_folders.is_empty())
     }
 
     /// How many folders were made so far.
@@ -59,10 +65,35 @@ impl Journal {
         self.changed.push(Changed { path, bytes, mode });
     }
 
-    /// Puts back every file that was changed, and then takes away the files and the folders that were made. Says the
-    /// files that could not be put back; when there is one, nothing is taken away, so that the copies stay.
+    /// A file that this run took away, with what it held and its mode.
+    pub(crate) fn removed_file(&mut self, path: PathBuf, bytes: Vec<u8>, mode: u32) {
+        self.gone_files.push(Changed { path, bytes, mode });
+    }
+
+    /// A folder that this run took away, with its mode.
+    pub(crate) fn removed_folder(&mut self, path: PathBuf, mode: u32) {
+        self.gone_folders.push((path, mode));
+    }
+
+    /// Makes again the folders and the files that were taken away, puts back every file that was changed, and then takes away
+    /// the files and the folders that were made. Says the files and the folders that could not be put back; when there is
+    /// one, nothing is taken away, so that the copies stay.
     pub(crate) fn undo(&mut self) -> Vec<PathBuf> {
         let mut failed = Vec::new();
+        for (folder, mode) in self.gone_folders.drain(..).rev() {
+            if std::fs::DirBuilder::new()
+                .mode(mode)
+                .create(&folder)
+                .is_err()
+            {
+                failed.push(folder);
+            }
+        }
+        for file in self.gone_files.drain(..).rev() {
+            if restore(&file.path, &file.bytes, file.mode).is_err() {
+                failed.push(file.path);
+            }
+        }
         for file in self.changed.drain(..).rev() {
             if restore(&file.path, &file.bytes, file.mode).is_err() {
                 failed.push(file.path);

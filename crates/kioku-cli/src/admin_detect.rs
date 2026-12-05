@@ -151,7 +151,7 @@ fn line(name: &str, status: &Status) -> String {
 
 /// The owner runs it, as every `admin` command. Nobody is asked while the caller says nothing, and without a house there is
 /// nobody to say who the owner is.
-fn check_caller() -> Result<(), Failure> {
+pub(crate) fn check_caller() -> Result<(), Failure> {
     let Some(caller) = declared_agent()? else {
         return Ok(());
     };

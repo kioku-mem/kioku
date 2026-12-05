@@ -2,14 +2,13 @@
 
 use crate::failure::Failure;
 use crate::hash_hint::exactly_numbered;
-use crate::idle;
-use crate::memory_args;
 use crate::parsed::{Parsed, scan};
 use crate::review;
 use crate::session_args::{self, SessionCommand};
 use crate::task_args::{self, TaskCommand};
 use crate::{admin_args, admin_install::Request, admin_relocate::Relocation};
 use crate::{admin_thing::ThingOrder, brief, duplicates};
+use crate::{idle, memory_args};
 use crate::{
     task_close_args, task_edit_args, task_list_args, task_move_args, task_open_args,
     task_stuck_args,
@@ -173,6 +172,8 @@ pub enum Command {
     Detect,
     /// Show what the installer would write in each platform, writing nothing.
     Install(Request),
+    /// Show what the installer would take away, or take it away: the entries that it put and that are still as it wrote them.
+    Uninstall(crate::admin_uninstall::Request),
     /// Show a thing with its aliases, its cables and the memories that talk about it.
     Thing {
         name: kioku_core::ThingName,

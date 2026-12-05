@@ -40,7 +40,7 @@ fn changed(path: &Path) -> Failure {
     ))
 }
 
-fn failed(path: &Path, what: &str, error: &std::io::Error) -> Failure {
+pub(crate) fn failed(path: &Path, what: &str, error: &std::io::Error) -> Failure {
     Failure::refused(format!(
         "{} {what}: {}",
         shown(path),
@@ -71,7 +71,7 @@ fn content(target: &Target, old: &[u8]) -> Option<(Vec<u8>, Vec<Value>)> {
 }
 
 /// Where a write goes: the file itself, or where a link leads.
-fn resolve(path: &Path) -> Result<PathBuf, Failure> {
+pub(crate) fn resolve(path: &Path) -> Result<PathBuf, Failure> {
     match std::fs::symlink_metadata(path) {
         Ok(meta) if meta.is_symlink() => std::fs::canonicalize(path)
             .map_err(|error| failed(path, "is a link that leads nowhere", &error)),

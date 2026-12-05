@@ -110,13 +110,22 @@ impl Machine {
         Ok(())
     }
 
-    pub fn call(&self, args: &[&str]) -> Call<'_> {
-        let mut words = vec!["admin", "install"];
+    /// A run of `kioku admin <command>` with `args`, with the stub programs on its `PATH`.
+    pub fn call_of(&self, command: &str, args: &[&str]) -> Call<'_> {
+        let mut words = vec!["admin", command];
         words.extend_from_slice(args);
         self.rig.call(&words).path(&text(&self.bin))
     }
 
+    pub fn call(&self, args: &[&str]) -> Call<'_> {
+        self.call_of("install", args)
+    }
+
     pub fn install(&self, args: &[&str]) -> Result<Out, Box<dyn Error>> {
         self.call(args).run()
+    }
+
+    pub fn uninstall(&self, args: &[&str]) -> Result<Out, Box<dyn Error>> {
+        self.call_of("uninstall", args).run()
     }
 }

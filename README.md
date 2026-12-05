@@ -2379,9 +2379,64 @@ installed | files 5 | by hand 1 | manifest /srv/user/.config/kioku/install.json
 When a write fails after the first one, the files are put back to their bytes from before, the files and folders that the
 run made (the state folder too) are taken away, no manifest is written and the run ends with status 1, its cause and the hint
 `everything that this run wrote was put back`. The house that the run opened, and the agent that it registered, stay: they
-are the memory of the user and no command deletes them, and a hint says so. Uninstall is not built yet. To go back by hand,
-copy the file of the copy over the file: `cp ~/.config/kioku/backups/<stamp>-<n>/<platform>/<file name> <the file>`. A file
-that the run made has no copy: delete it, and the folders that it made are in its line of `install.json`.
+are the memory of the user and no command deletes them, and a hint says so. `kioku admin uninstall` takes away what the run
+wrote (see "Uninstall" below); the copies stay, so a file can also be put back by hand:
+`cp ~/.config/kioku/backups/<stamp>-<n>/<platform>/<file name> <the file>`. A file that the run made has no copy.
+
+#### Uninstall
+
+`kioku admin uninstall [--only <platform>[,<platform>...]] [--yes]` takes away what `kioku admin install --yes` wrote, and
+only that. It leaves the machine as it was and **does not delete the memory**. It reads the manifest of the installer and
+does not open the house, so it works when the house is gone. Without `--yes` it shows what it would do, in the lines of
+`install`, writes nothing and ends with `nothing was changed: add --yes to do it` (status 0). Without a manifest, and in a
+second run, it says `nothing is installed` and ends with status 0. As every `admin` command, only the owner runs it.
+`--only` limits the run to the platforms that it names; a name that is not a platform is refused with status 1.
+
+```
+uninstall | 3 platforms | 5 files | manifest /srv/user/.config/kioku/install.json
+platform claude-code | 1 files
+file /srv/user/.claude/settings.json | restored | the file as it was before the install | backup /srv/user/.config/kioku/backups/20261205T104223Z-2/claude-code/settings.json
+platform antigravity | 2 files
+file /srv/user/.gemini/config/hooks.json | removed | made by the installer | backup /srv/user/.config/kioku/backups/20261205T104223Z-2/antigravity/hooks.json
+file /srv/user/.gemini/config/mcp_config.json | removed | made by the installer | backup /srv/user/.config/kioku/backups/20261205T104223Z-2/antigravity/mcp_config.json
+folder /srv/user/.gemini/config | removed | made by the installer
+folder /srv/user/.gemini | removed | made by the installer
+command claude mcp remove kioku --scope user | to run by hand
+uninstalled | restored 1 | removed 2 | updated 0 | left 0 | folders 2 | by hand 1
+memory | not touched | /srv/casa/.kioku | to delete it by hand: rm -r '/srv/casa/.kioku' | this cannot be undone
+copies | kept | /srv/user/.config/kioku/backups | to delete them by hand: rm -r '/srv/user/.config/kioku/backups'
+```
+
+What it does with each file of the manifest:
+
+- A file that is still exactly what the installer wrote (its SHA-256 is the one of the manifest) goes back to the bytes it had:
+  the copy that `install` made is put back byte for byte, with the mode that the file has. This is what takes away the change
+  of indentation that `install` leaves when it writes a file again. A file that the installer made goes away.
+- A file that the user changed after the install loses only the entries whose value is still the one of the manifest; the rest
+  stays as the user left it (the file is written again with two-space indentation). A key that the user added stays, and so
+  does a key that the user already had with the very value that the installer writes. An object or a list that the removal
+  leaves empty is taken away only in a file that the installer made, and a file that the installer made goes away when it is
+  left with nothing.
+- An entry that the user edited stays. The run takes away the rest, says `file <path> | left | edited since it was written |
+  <place>` (the place of the entry, never its value; `whole file` for the plugin of OpenCode) and ends with status 1 and a
+  refusal that counts the entries left. The entry stays in the manifest, so a later run says it again. A hook that was edited
+  is told from a hook that was taken out by whether an item of its list still starts the program of the installer.
+- A folder that the install made goes away when it is empty after that. A folder that was there before, or that holds a
+  file of the user, stays.
+- The command of Claude Code is not run, because the install did not run its `add` either: the line `command claude mcp
+  remove kioku --scope user | to run by hand` is for the owner to paste. No tool is started.
+
+With `--yes` the run is all or nothing, as `install` is. It refuses, with status 1 and its cause, when the program runs as
+root, when `HOME` is missing or is not a folder of the user, when a file is in a folder of another user, when another run
+holds the lock and when the manifest was written by a newer version or is not a manifest. Then it takes the lock, keeps a
+copy of each file it touches in a new folder of copies (`backups/<UTC stamp>-<n>`) before it touches it, writes each file by
+a temporary file after checking its SHA-256, takes away the folders that are empty, and writes the manifest last (or takes it
+away when it has no file left). When a step fails, the files go back to their bytes, the files and folders that the run took
+away are made again, the copies of the run are taken away, the manifest is as it was, and the run ends with status 1 and the
+hint `everything that this run changed was put back`.
+
+The folder `.kioku` of the house, the agents that are registered and the folder of the copies are not touched. The last two
+lines say where the memory and the copies are and how to delete them by hand; deleting the memory has no way back.
 
 ### What a refusal says
 

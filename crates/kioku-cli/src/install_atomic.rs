@@ -80,3 +80,12 @@ pub(crate) fn replace_if(
 pub(crate) fn restore(path: &Path, bytes: &[u8], mode: u32) -> Result<(), Stop> {
     swap(path, bytes, mode, &|_| true)
 }
+
+/// Takes the file away when it still holds what was judged (`before` is its SHA-256).
+pub(crate) fn remove_if(path: &Path, before: Option<&str>) -> Result<(), Stop> {
+    match sha_now(path) {
+        Err(error) => Err(Stop::Io(error)),
+        Ok(now) if now.as_deref() != before => Err(Stop::Changed),
+        Ok(_) => std::fs::remove_file(path).map_err(Stop::Io),
+    }
+}
