@@ -760,6 +760,25 @@ What the installer does and does not do:
 
 The word list is a judgment, and it has not been checked against the documentation of each memory tool.
 
+### A Kioku that this installer did not put
+
+Some hooks of Kioku do not come from this installer: the owner pasted the output of `kioku admin hookup` and a launcher
+sets `KIOKU_AGENT`, or another build of Kioku (a fork) was installed before. Their text does not match the pattern of
+section 4, so the plan of today does not see them and would put its own beside them: each event would call Kioku twice.
+Measured on 2026-12-05 with the preview, against a house set up by hand `[ran]`.
+
+The rule: a hook command is Kioku's when the program it starts is called `kioku` and its arguments are
+`hook <platform> <event>`, whatever comes before it and whatever folder the program is in. An entry that is Kioku's, is
+not in the manifest and is not equal to the one the installer would write is `foreign` `[criterion]`.
+
+- With a `foreign` entry in a file, the plan adds nothing beside it. The file is `refused`; the output says how many
+  `foreign` entries there are and in which file, never their text (it is a value of the user), and the hint names the
+  option `--adopt`.
+- `kioku admin install --adopt` replaces the `foreign` entries with the ones of the installer. The backup that every run
+  makes holds the file as it was, and nothing else in the file changes.
+- A hook of another tool that only has the word `kioku` in its text (for example a command that prints it) is not
+  `foreign`: the rule looks at the program and its arguments, not at the word.
+
 ## 10. Safety
 
 ### Backup
@@ -1001,11 +1020,25 @@ Tests: one fixture file for each, and a comparison.
 Tests: (1) `file` and `ldd`. (2) the cycle, as a test of the whole program from outside. (3) search the file for the build
 folder. This piece needs the musl target on a build machine (question 14).
 
+### Piece 12: a Kioku that this installer did not put
+
+1. A `foreign` entry in a file stops the plan from adding a second set: the file is `refused`, with how many entries there
+   are and in which file and never their text, and no hook is added beside them.
+2. `install --adopt` replaces the `foreign` entries with the ones of the installer, and nothing else in the file moves.
+3. A hook of another tool that only has the word `kioku` in its text is not `foreign`.
+
+Tests: (1) a file with the block that `hookup` prints, and one with a program called `kioku` in another folder; run the plan
+and compare the files, which do not change. (2) run with `--adopt`, parse before and after, take our places out and compare.
+(3) a file with a hook that only prints the word, and the plan adds its own set as it does today.
+
 ### Not in this list
 
 macOS and Windows. To support them, the trust check cannot read `/proc/self`, the path rule cannot refuse `C:\...` and
 `%USERPROFILE%`, the hook commands cannot start with `NAME=value`, and the shell that each tool uses has to be known. None
 of it has a source yet (sections 3 and 5). It becomes a piece when the owner says Windows or macOS is wanted.
+
+How a user finds out that there is a new version. It is not a piece: it needs the site of the releases to exist, so it goes
+with the publication (question 16).
 
 ## 13. Open questions for the owner
 
@@ -1053,6 +1086,13 @@ Each has a recommendation. The numbers are the ones the sections above use.
     wanted before the first outside user (the plan names one)?
 14. **May the musl target and the `musl` package be installed on the bench machine?** The task did not install them
     (looked at only). Without them piece 11 cannot be run. Recommended: yes, on the bench machine and nowhere else.
+15. **What happens when the house was written by a different build, with another format of the database?** Which command
+    refuses (the installer when it opens the house, or the first command that reads it) and what it says. No
+    recommendation: it was not measured.
+16. **How does a user find out that there is a new version?** The program never goes to the network by itself (section 1,
+    unchanged). Recommended: first, the notices of version in the repository; then a command that looks once, when the
+    owner runs it, and shows the installed version and the latest one; never a check that runs by itself. It goes with the
+    publication, because it needs the site of the releases to exist.
 
 Not asked because the answer is already in the packaging plan or the rules: push of the code, the license and the date of
 publication, which stay with the owner.
