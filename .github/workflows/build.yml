@@ -1,0 +1,63 @@
+# Builds the kioku binary for macOS (Apple silicon and Intel) and for Linux as a static musl binary,
+# runs the test suite on macOS, and keeps each binary as a downloadable artifact.
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain and targets
+        run: |
+          rustup show active-toolchain || rustup toolchain install stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          rustc --version
+      - name: Test on macOS
+        run: cargo test --locked --workspace
+      - name: Build Apple silicon
+        run: cargo build --locked --release -p kioku-cli --target aarch64-apple-darwin
+      - name: Build Intel
+        run: cargo build --locked --release -p kioku-cli --target x86_64-apple-darwin
+      - name: Check the binaries
+        run: |
+          file target/aarch64-apple-darwin/release/kioku target/x86_64-apple-darwin/release/kioku
+          lipo -create -output kioku-macos-universal \
+            target/aarch64-apple-darwin/release/kioku target/x86_64-apple-darwin/release/kioku
+          file kioku-macos-universal
+          codesign --verify --verbose kioku-macos-universal || codesign --force --sign - kioku-macos-universal
+          ./kioku-macos-universal brief > smoke.txt 2>&1 || true
+          head -5 smoke.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kioku-macos-universal
+          path: kioku-macos-universal
+          if-no-files-found: error
+
+  linux-musl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain and target
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
+          rustup show active-toolchain || rustup toolchain install stable
+          rustup target add x86_64-unknown-linux-musl
+      - name: Build static
+        run: cargo build --locked --release -p kioku-cli --target x86_64-unknown-linux-musl
+      - name: Check the binary
+        run: |
+          file target/x86_64-unknown-linux-musl/release/kioku
+          cp target/x86_64-unknown-linux-musl/release/kioku kioku-linux-x86_64-musl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kioku-linux-x86_64-musl
+          path: kioku-linux-x86_64-musl
+          if-no-files-found: error
