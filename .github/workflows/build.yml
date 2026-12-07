@@ -1,5 +1,6 @@
 # Builds the kioku binary for macOS (Apple silicon and Intel) and for Linux as a static musl binary,
-# runs the test suite on macOS, and keeps each binary as a downloadable artifact.
+# keeps each binary as a downloadable artifact, and then runs the test suite on macOS. The binaries are
+# kept before the tests run, so a failing test does not hide them.
 name: build
 
 on:
@@ -20,8 +21,6 @@ jobs:
           rustup show active-toolchain || rustup toolchain install stable
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           rustc --version
-      - name: Test on macOS
-        run: cargo test --locked --workspace --no-fail-fast
       - name: Build Apple silicon
         run: cargo build --locked --release -p kioku-cli -p kioku-mcp --target aarch64-apple-darwin
       - name: Build Intel
@@ -47,6 +46,8 @@ jobs:
             kioku-macos-universal
             kioku-mcp-macos-universal
           if-no-files-found: error
+      - name: Test on macOS
+        run: cargo test --locked --workspace --no-fail-fast
 
   linux-musl:
     runs-on: ubuntu-latest

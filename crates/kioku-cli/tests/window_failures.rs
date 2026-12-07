@@ -187,6 +187,12 @@ fn a_warning_that_cannot_be_written_leaves_no_mark() -> Res<()> {
     let path = full(&win)?;
     let call = win.call(PROMPT, &path);
     let session = call.session.clone().ok_or("s")?;
+    if !std::path::Path::new("/dev/full").exists() {
+        eprintln!(
+            "SKIPPED a_warning_that_cannot_be_written_leaves_no_mark: this system has no /dev/full"
+        );
+        return Ok(());
+    }
     let full_output = std::fs::OpenOptions::new().write(true).open("/dev/full")?;
     let mut child = Command::new(env!("CARGO_BIN_EXE_kioku"))
         .args(["hook", "claude-code", PROMPT])

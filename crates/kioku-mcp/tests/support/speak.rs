@@ -390,7 +390,9 @@ pub fn own_refusal(answer: &Value, what: &str) -> Result<(String, String), Box<d
 }
 
 /// What a process has open, as the links of `/proc/<pid>/fd` say, or, on a system without `/proc` (macOS), as
-/// `lsof` says. A socket is written as Linux writes it, with `socket:` in front, so the checks read the same.
+/// `lsof` says. A network socket is written as Linux writes a socket, with `socket:` in front, so the checks read the
+/// same. A socket of the Unix domain is written with `unix:` in front: macOS opens some for its own system services in
+/// every process, and they are not a socket the server opened.
 pub fn open_files(pid: u32) -> Result<Vec<String>, Box<dyn Error>> {
     if !Path::new("/proc/self").exists() {
         return open_files_by_lsof(pid);
@@ -418,11 +420,10 @@ fn open_files_by_lsof(pid: u32) -> Result<Vec<String>, Box<dyn Error>> {
         if let Some(rest) = line.strip_prefix('t') {
             rest.clone_into(&mut kind);
         } else if let Some(name) = line.strip_prefix('n') {
-            let socket = matches!(kind.as_str(), "IPv4" | "IPv6" | "unix" | "sock" | "systm");
-            found.push(if socket {
-                format!("socket:{name}")
-            } else {
-                name.to_owned()
+            found.push(match kind.as_str() {
+                "IPv4" | "IPv6" => format!("socket:{name}"),
+                "unix" => format!("unix:{name}"),
+                _ => name.to_owned(),
             });
         }
     }

@@ -25,10 +25,21 @@ fn plugin_of(rig: &Rig) -> Result<(String, String), Box<dyn std::error::Error>> 
     Ok((shown.block("plugin")?.body.clone(), shown.exe))
 }
 
+/// The whole path of `node` in the search path of the test. The harness runs with a search path of `/usr/bin:/bin`,
+/// where macOS has no `node`, so it is started by this path.
+fn node_path() -> PathBuf {
+    std::env::var_os("PATH")
+        .iter()
+        .flat_map(std::env::split_paths)
+        .map(|folder| folder.join("node"))
+        .find(|candidate| candidate.is_file())
+        .unwrap_or_else(|| PathBuf::from("node"))
+}
+
 /// Whether `node` can be run here; when it cannot, says so on the errors, because a test that passes without running
 /// the plugin must not do it in silence.
 fn node_is_here(test: &str) -> bool {
-    let found = Command::new("node")
+    let found = Command::new(node_path())
         .arg("--version")
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -90,7 +101,7 @@ impl Run {
     fn node(&self, sessions: &[&str]) -> Command {
         let harness =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/support/plugin_harness.mjs");
-        let mut node = Command::new("node");
+        let mut node = Command::new(node_path());
         node.arg(&harness)
             .arg(&self.plugin)
             .arg(&self.place)
