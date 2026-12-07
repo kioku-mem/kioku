@@ -419,11 +419,23 @@ fn a_letter_cut_between_two_pieces_arrives_whole() -> TestResult {
     Ok(())
 }
 
-/// Whether a process is gone: the folder of `/proc` for its number does not exist, looked at for up to three seconds.
+/// Whether a process is gone, looked at for up to three seconds: the folder of `/proc` for its number does not exist,
+/// or, on a system without `/proc` (macOS), `kill -0` cannot reach it.
 fn is_gone(pid: &str) -> bool {
     let started = Instant::now();
+    let has_proc = Path::new("/proc/self").exists();
     while started.elapsed() < Duration::from_secs(3) {
-        if !Path::new("/proc").join(pid).exists() {
+        let gone = if has_proc {
+            !Path::new("/proc").join(pid).exists()
+        } else {
+            Command::new("kill")
+                .args(["-0", pid])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .is_ok_and(|status| !status.success())
+        };
+        if gone {
             return true;
         }
         std::thread::sleep(Duration::from_millis(100));

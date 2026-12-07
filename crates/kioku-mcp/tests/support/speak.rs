@@ -389,12 +389,41 @@ pub fn own_refusal(answer: &Value, what: &str) -> Result<(String, String), Box<d
     Ok((cause.to_owned(), hint.to_owned()))
 }
 
-/// What a process has open, as the links of `/proc/<pid>/fd` say (Linux only).
+/// What a process has open, as the links of `/proc/<pid>/fd` say, or, on a system without `/proc` (macOS), as
+/// `lsof` says. A socket is written as Linux writes it, with `socket:` in front, so the checks read the same.
 pub fn open_files(pid: u32) -> Result<Vec<String>, Box<dyn Error>> {
+    if !Path::new("/proc/self").exists() {
+        return open_files_by_lsof(pid);
+    }
     let mut found = Vec::new();
     for entry in std::fs::read_dir(format!("/proc/{pid}/fd"))? {
         if let Ok(target) = std::fs::read_link(entry?.path()) {
             found.push(target.display().to_string());
+        }
+    }
+    Ok(found)
+}
+
+/// What a process has open as `lsof -F tn` says: a line `t<type>` and then a line `n<name>` for each one.
+fn open_files_by_lsof(pid: u32) -> Result<Vec<String>, Box<dyn Error>> {
+    let out = Command::new("lsof")
+        .args(["-n", "-P", "-F", "tn", "-p", &pid.to_string()])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut found = Vec::new();
+    let mut kind = String::new();
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix('t') {
+            rest.clone_into(&mut kind);
+        } else if let Some(name) = line.strip_prefix('n') {
+            let socket = matches!(kind.as_str(), "IPv4" | "IPv6" | "unix" | "sock" | "systm");
+            found.push(if socket {
+                format!("socket:{name}")
+            } else {
+                name.to_owned()
+            });
         }
     }
     Ok(found)

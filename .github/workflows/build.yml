@@ -21,24 +21,31 @@ jobs:
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           rustc --version
       - name: Test on macOS
-        run: cargo test --locked --workspace
+        run: cargo test --locked --workspace --no-fail-fast
       - name: Build Apple silicon
-        run: cargo build --locked --release -p kioku-cli --target aarch64-apple-darwin
+        run: cargo build --locked --release -p kioku-cli -p kioku-mcp --target aarch64-apple-darwin
       - name: Build Intel
-        run: cargo build --locked --release -p kioku-cli --target x86_64-apple-darwin
+        run: cargo build --locked --release -p kioku-cli -p kioku-mcp --target x86_64-apple-darwin
       - name: Check the binaries
         run: |
           file target/aarch64-apple-darwin/release/kioku target/x86_64-apple-darwin/release/kioku
           lipo -create -output kioku-macos-universal \
             target/aarch64-apple-darwin/release/kioku target/x86_64-apple-darwin/release/kioku
-          file kioku-macos-universal
-          codesign --verify --verbose kioku-macos-universal || codesign --force --sign - kioku-macos-universal
-          ./kioku-macos-universal brief > smoke.txt 2>&1 || true
-          head -5 smoke.txt
+          lipo -create -output kioku-mcp-macos-universal \
+            target/aarch64-apple-darwin/release/kioku-mcp target/x86_64-apple-darwin/release/kioku-mcp
+          file kioku-macos-universal kioku-mcp-macos-universal
+          for b in kioku-macos-universal kioku-mcp-macos-universal; do
+            codesign --verify --verbose "$b" || codesign --force --sign - "$b"
+          done
+          home=$(mktemp -d)
+          KIOKU_HOME="$home" ./kioku-macos-universal admin init --owner probe
+          KIOKU_HOME="$home" KIOKU_AGENT=probe ./kioku-macos-universal brief
       - uses: actions/upload-artifact@v4
         with:
           name: kioku-macos-universal
-          path: kioku-macos-universal
+          path: |
+            kioku-macos-universal
+            kioku-mcp-macos-universal
           if-no-files-found: error
 
   linux-musl:
@@ -51,13 +58,16 @@ jobs:
           rustup show active-toolchain || rustup toolchain install stable
           rustup target add x86_64-unknown-linux-musl
       - name: Build static
-        run: cargo build --locked --release -p kioku-cli --target x86_64-unknown-linux-musl
+        run: cargo build --locked --release -p kioku-cli -p kioku-mcp --target x86_64-unknown-linux-musl
       - name: Check the binary
         run: |
-          file target/x86_64-unknown-linux-musl/release/kioku
+          file target/x86_64-unknown-linux-musl/release/kioku target/x86_64-unknown-linux-musl/release/kioku-mcp
           cp target/x86_64-unknown-linux-musl/release/kioku kioku-linux-x86_64-musl
+          cp target/x86_64-unknown-linux-musl/release/kioku-mcp kioku-mcp-linux-x86_64-musl
       - uses: actions/upload-artifact@v4
         with:
           name: kioku-linux-x86_64-musl
-          path: kioku-linux-x86_64-musl
+          path: |
+            kioku-linux-x86_64-musl
+            kioku-mcp-linux-x86_64-musl
           if-no-files-found: error

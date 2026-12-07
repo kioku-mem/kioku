@@ -61,15 +61,35 @@ fn cannot(path: &Path, why: &str) -> Failure {
 }
 
 /// The user that runs the program, which the folder `/proc/self` belongs to. Nothing else tells it safely: the
-/// environment can be changed by whoever starts the program.
+/// environment can be changed by whoever starts the program. A system without `/proc` (macOS) tells it by the owner of a
+/// file that the program itself creates, new, in the folder for temporary files.
 pub(crate) fn process_owner() -> Result<u32, Failure> {
-    std::fs::metadata("/proc/self")
-        .map(|meta| meta.uid())
-        .map_err(|_| {
-            Failure::refused(
-                "the executable cannot be hooked up: the user that runs the program cannot be known here, because /proc/self cannot be read\nhint: run the hookup on a system that has /proc",
-            )
-        })
+    if let Ok(meta) = std::fs::metadata("/proc/self") {
+        return Ok(meta.uid());
+    }
+    owner_of_a_new_file().ok_or_else(|| {
+        Failure::refused(
+            "the executable cannot be hooked up: the user that runs the program cannot be known here, because neither /proc/self nor a new file in the folder for temporary files can be read\nhint: run the hookup on a system that has /proc or a folder for temporary files that you can write",
+        )
+    })
+}
+
+/// The owner of a file that is created here and now, and taken away after: the user the program runs as. The file is
+/// created only if nothing has that name, so a link or a file put there by another user is never what is looked at.
+fn owner_of_a_new_file() -> Option<u32> {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
+    let path = std::env::temp_dir().join(format!("kioku-owner-{}-{stamp}", std::process::id()));
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .ok()?;
+    let owner = file.metadata().ok().map(|meta| meta.uid());
+    drop(file);
+    std::fs::remove_file(&path).ok()?;
+    owner
 }
 
 /// Checks a path and every folder above it, up to `/`: the first that cannot be trusted refuses.

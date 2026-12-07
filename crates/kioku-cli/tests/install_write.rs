@@ -675,11 +675,24 @@ fn is_refused(machine: &Machine, case: &Case) -> TestResult {
 // not here: it cannot be set up without being root.)
 #[test]
 fn a_run_that_must_not_write_is_refused_with_its_cause() -> TestResult {
-    let root = std::fs::metadata("/proc/self")?.uid() == 0;
+    let root = runs_as_root()?;
     assert!(!root, "this test cannot run as root");
     let machine = Machine::new(ALL)?;
     for case in refusals(&machine) {
         is_refused(&machine, &case)?;
     }
     Ok(())
+}
+
+/// Whether the test runs as root: the owner of `/proc/self`, or on a system without `/proc` (macOS) the owner of a file
+/// the test creates.
+fn runs_as_root() -> Result<bool, Box<dyn Error>> {
+    if let Ok(meta) = std::fs::metadata("/proc/self") {
+        return Ok(meta.uid() == 0);
+    }
+    let probe = std::env::temp_dir().join(format!("kioku-root-probe-{}", std::process::id()));
+    std::fs::write(&probe, "")?;
+    let root = std::fs::metadata(&probe)?.uid() == 0;
+    std::fs::remove_file(&probe)?;
+    Ok(root)
 }
