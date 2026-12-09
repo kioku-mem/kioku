@@ -7,12 +7,16 @@ use crate::failure::Failure;
 use crate::hookup_trust::plain;
 use crate::install_file::{Body, Target, Want};
 use crate::install_other::Watch;
+use crate::install_paper;
+use crate::install_server::of_block;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 /// The folders where the three platforms keep their settings.
 pub(crate) struct Folders {
     pub(crate) claude: PathBuf,
+    /// The folder of Claude Code when the owner or `CLAUDE_CONFIG_DIR` gave it, which its command needs to be told.
+    pub(crate) claude_given: Option<PathBuf>,
     pub(crate) gemini: PathBuf,
     pub(crate) opencode: PathBuf,
 }
@@ -125,12 +129,24 @@ fn claude(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Failure
         look,
     );
     Ok(Built {
-        files: vec![file],
-        server: server_of(shown, &["mcpServers", "kioku"])?,
+        files: vec![
+            file,
+            paper(
+                &dir.join("rules"),
+                install_paper::text(setup.agent, setup.exe),
+            ),
+        ],
+        server: server_of(shown, &["mcpServers", "kioku"])?.map(of_block),
     })
 }
 
-fn antigravity(shown: &Shown, dir: &Path) -> Result<Built, Failure> {
+/// The short paper at `kioku.md` in `folder`.
+fn paper(folder: &Path, text: String) -> Target {
+    let path = folder.join("kioku.md");
+    target(path, Body::Text(text), false, Vec::new(), Watch::Nothing)
+}
+
+fn antigravity(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Failure> {
     let hooks = block_json(shown, "hooks")?
         .get("kioku")
         .cloned()
@@ -167,13 +183,15 @@ fn antigravity(shown: &Shown, dir: &Path) -> Result<Built, Failure> {
             Watch::Servers(strings(&["mcpServers"])),
         ));
     }
+    let rule = install_paper::always_on(setup.agent, setup.exe);
+    files.push(paper(&dir.join("rules"), rule));
     Ok(Built {
         files,
         server: None,
     })
 }
 
-fn opencode(shown: &Shown, dir: &Path) -> Result<Built, Failure> {
+fn opencode(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Failure> {
     let plugin = shown
         .blocks
         .iter()
@@ -187,22 +205,36 @@ fn opencode(shown: &Shown, dir: &Path) -> Result<Built, Failure> {
         Vec::new(),
         Watch::Nothing,
     )];
+    let rules = dir.join("kioku-rules.md");
+    let (mut wants, mut lines) = (Vec::new(), Vec::new());
     if let Some(server) = server_of(shown, &["mcp", "servers", "kioku"])? {
-        let (json, jsonc) = (dir.join("opencode.json"), dir.join("opencode.jsonc"));
-        let both = json.exists() && jsonc.exists();
-        let path = if json.exists() { json } else { jsonc };
-        let wants = vec![Want::Keys {
+        lines.push(server_line(&server));
+        wants.push(Want::Keys {
             place: strings(&["mcp", "servers"]),
-            pairs: vec![("kioku".to_owned(), server.clone())],
-        }];
-        let look = Watch::Servers(strings(&["mcp", "servers"]));
-        let lines = vec![server_line(&server)];
-        let mut file = target(path, Body::Json(wants), false, lines, look);
-        if both {
-            file.stop = Some("and opencode.jsonc both exist; OpenCode merges them, and which one to edit is the owner's call".to_owned());
-        }
-        files.push(file);
+            pairs: vec![("kioku".to_owned(), server)],
+        });
     }
+    wants.push(Want::Items {
+        place: strings(&["instructions"]),
+        items: vec![Value::String(rules.to_string_lossy().into_owned())],
+    });
+    let (json, jsonc) = (dir.join("opencode.json"), dir.join("opencode.jsonc"));
+    let both = json.exists() && jsonc.exists();
+    let path = if json.exists() { json } else { jsonc };
+    let look = Watch::Servers(strings(&["mcp", "servers"]));
+    let mut file = target(path, Body::Json(wants), false, lines, look);
+    if both {
+        file.stop = Some("and opencode.jsonc both exist; OpenCode merges them, and which one to edit is the owner's call".to_owned());
+    }
+    let text = install_paper::text(setup.agent, setup.exe);
+    files.push(target(
+        rules,
+        Body::Text(text),
+        false,
+        Vec::new(),
+        Watch::Nothing,
+    ));
+    files.push(file);
     Ok(Built {
         files,
         server: None,
@@ -217,7 +249,7 @@ pub(crate) fn build(
 ) -> Result<Built, Failure> {
     match platform {
         "claude-code" => claude(shown, setup, &folders.claude),
-        "antigravity" => antigravity(shown, &folders.gemini),
-        _ => opencode(shown, &folders.opencode),
+        "antigravity" => antigravity(shown, setup, &folders.gemini),
+        _ => opencode(shown, setup, &folders.opencode),
     }
 }

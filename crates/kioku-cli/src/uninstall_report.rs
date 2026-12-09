@@ -3,6 +3,7 @@
 
 use crate::hookup_trust::plain;
 use crate::install_file::shown;
+use crate::install_server::REMOVE;
 use crate::uninstall_manifest::Kind;
 use crate::uninstall_plan::{Act, Plan};
 use std::fmt::Write;
@@ -14,16 +15,16 @@ pub(crate) struct Lines<'a> {
     pub(crate) plans: &'a [Plan<'a>],
     /// The folders that go.
     pub(crate) folders: &'a [PathBuf],
-    /// Whether the command of Claude Code is shown.
-    pub(crate) command: bool,
+    /// What the line of the command that takes the server out of Claude Code says after its name, when there is one.
+    pub(crate) command: Option<String>,
     /// The copy of each file that the run made before it touched it; none for a preview.
     pub(crate) copies: Option<&'a [Option<PathBuf>]>,
     pub(crate) house: &'a str,
     pub(crate) state: &'a Path,
 }
 
-/// The command that takes the server out of Claude Code, which the owner runs.
-pub(crate) const REMOVE_COMMAND: &str = "claude mcp remove kioku --scope user";
+/// What the line of the command says when the owner runs it.
+pub(crate) const BY_HAND: &str = "to run by hand";
 
 /// What a line says in place of a command to take a folder away, when the path has a letter that a shell would read as its own.
 const NO_COMMAND: &str = "remove that folder yourself, no command is shown for a path like this";
@@ -141,8 +142,8 @@ pub(crate) fn text(lines: &Lines<'_>) -> String {
         )
         .ok();
     }
-    if *command {
-        writeln!(text, "command {REMOVE_COMMAND} | to run by hand").ok();
+    if let Some(said) = command {
+        writeln!(text, "command {REMOVE} | {said}").ok();
     }
     let count = |wanted: fn(&Act) -> bool| plans.iter().filter(|plan| wanted(&plan.act)).count();
     let left: usize = plans.iter().map(|plan| plan.left.len()).sum();
@@ -158,7 +159,7 @@ pub(crate) fn text(lines: &Lines<'_>) -> String {
         count(|act| matches!(act, Act::Delete)),
         count(|act| matches!(act, Act::Rewrite(_))),
         folders.len(),
-        usize::from(*command)
+        usize::from(command.as_deref() == Some(BY_HAND))
     );
     if copies.is_none() {
         writeln!(text, "plan | {counts}").ok();

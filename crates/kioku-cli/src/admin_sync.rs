@@ -166,6 +166,7 @@ fn sync(
             written: None,
             change: change.as_ref(),
             added: &[],
+            copy: None,
         };
         return say(out, &text(&lines));
     }
@@ -203,6 +204,7 @@ fn sync(
             facts,
             plan: &plan,
             change: change.as_ref(),
+            added: loaded.server.as_ref(),
         },
         house,
         out,

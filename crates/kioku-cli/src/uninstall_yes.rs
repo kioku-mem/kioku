@@ -9,11 +9,12 @@ use crate::install_atomic::{Stop, remove_if, replace_if};
 use crate::install_file::shown;
 use crate::install_journal::Journal;
 use crate::install_manifest::{delete, path_in, write};
+use crate::install_server::{REMOVE, remove};
 use crate::install_state::{State, folder_of};
 use crate::install_write::failed;
 use crate::uninstall_manifest::{Entry, Record, open};
 use crate::uninstall_plan::{Act, Plan, folders_of, plan};
-use crate::uninstall_report::{Lines, text};
+use crate::uninstall_report::{BY_HAND, Lines, text};
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -27,6 +28,8 @@ pub(crate) const NOTHING: &str = "nothing is installed\n";
 struct Done {
     text: String,
     left: usize,
+    /// What Claude Code answered when it did not take the server out.
+    failed: Option<String>,
 }
 
 fn changed(path: &Path) -> Failure {
@@ -109,16 +112,25 @@ fn steps(user: &Path, only: &[String], journal: &mut Journal) -> Result<Option<D
         .iter()
         .map(|one| (one.record, one.left.clone()))
         .collect();
-    match loaded.after(&stays) {
+    let server = loaded.server_in(only);
+    match loaded.after(&stays, server.is_some()) {
         Some(manifest) => write(&dir, &manifest).map(|_| ())?,
         None => delete(&dir, loaded.sha.as_deref())?,
     }
+    // The server goes last, once the files and the manifest are done: a server that is not in Claude Code any more makes the
+    // command fail, and that is said without undoing the rest.
+    let failed = server.and_then(|added| remove(added).err());
+    let command = match (server, &failed) {
+        (Some(_), Some(cause)) => Some(format!("failed | {cause}")),
+        (Some(_), None) => Some("ran".to_owned()),
+        (None, _) => loaded.shows_command(only).then(|| BY_HAND.to_owned()),
+    };
     let manifest = path_in(&dir);
     let lines = Lines {
         manifest: &manifest,
         plans: &plans,
         folders: &gone,
-        command: loaded.shows_command(only),
+        command,
         copies: Some(&copies),
         house: &loaded.house,
         state: &dir,
@@ -126,6 +138,7 @@ fn steps(user: &Path, only: &[String], journal: &mut Journal) -> Result<Option<D
     Ok(Some(Done {
         text: text(&lines),
         left: plans.iter().map(|one| one.left.len()).sum(),
+        failed,
     }))
 }
 
@@ -178,6 +191,11 @@ pub(crate) fn run(user: &Path, only: &[String], out: &mut dyn Write) -> Result<(
         Ok(None) => say(out, NOTHING),
         Ok(Some(done)) => {
             say(out, &done.text)?;
+            if let Some(cause) = done.failed {
+                return Err(Failure::refused(format!(
+                    "{REMOVE} failed: {cause}\nhint: everything else was taken away; `claude mcp list` says whether Claude Code still has the server, and `{REMOVE}` takes it out by hand"
+                )));
+            }
             if done.left > 0 {
                 return Err(left_failure(done.left));
             }

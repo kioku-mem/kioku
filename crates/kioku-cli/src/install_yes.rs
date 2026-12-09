@@ -3,7 +3,7 @@
 //! manifest last. When anything fails after the first write, the files are put back and what the run made is taken away.
 
 use crate::admin::say;
-use crate::admin_install::{MCP_COMMAND, Planned};
+use crate::admin_install::Planned;
 use crate::failure::Failure;
 use crate::install_check::folders;
 use crate::install_file::{Judged, Target, Verdict, shown};
@@ -13,9 +13,10 @@ use crate::install_manifest::{Facts, load, merged, path_in, write};
 use crate::install_modes::Wanted;
 use crate::install_report::{Said, text};
 use crate::install_rows::Row;
+use crate::install_server::{Ran, Server, add, record};
 use crate::install_state::{State, folder_of};
 use crate::install_write::{Written, file};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -41,6 +42,8 @@ type Item<'a> = (&'a str, &'a Target, &'a Judged);
 #[derive(Default)]
 struct Done {
     written: Vec<Written>,
+    /// What the run did when it had Claude Code add the server.
+    ran: Option<Ran>,
     manifest: Option<PathBuf>,
 }
 
@@ -66,7 +69,11 @@ fn steps(
     (journal, settled): (&mut Journal, &mut Settled),
 ) -> Result<Done, Failure> {
     let todo = to_write(planned);
-    let mut state = if todo.is_empty() {
+    let adds: Vec<&Server> = (planned.iter())
+        .filter_map(|platform| platform.command.as_ref())
+        .filter(|server| !server.added)
+        .collect();
+    let mut state = if todo.is_empty() && adds.is_empty() {
         None
     } else {
         Some(State::take(user, journal)?)
@@ -84,16 +91,21 @@ fn steps(
         written.push(file(platform, (target, judged), (held, journal))?);
     }
     let records: Vec<Value> = written.iter().map(|done| done.record.clone()).collect();
-    let by_hand = MCP_COMMAND.trim_start_matches("command ");
-    let commands: Vec<Value> = planned
-        .iter()
-        .filter(|platform| platform.command.is_some())
-        .map(|_| json!({"command": by_hand, "status": "to run by hand"}))
-        .collect();
+    let (mut commands, mut ran) = (Vec::new(), None);
+    for server in adds {
+        let Some(program) = &server.program else {
+            continue;
+        };
+        let config = server.config.as_deref();
+        let copy = add(&server.value, (program, config), user, (held, journal))?;
+        ran = Some(Ran { copy });
+        commands.push(record(&server.value, program, config));
+    }
     let manifest = merged(old.as_ref(), facts, (records, commands));
     let path = write(held.dir(), &manifest)?;
     Ok(Done {
         written,
+        ran,
         manifest: Some(path),
     })
 }
@@ -201,6 +213,7 @@ pub(crate) fn install(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> 
                 owner: owner.as_deref(),
                 settled: &settled,
                 notes,
+                ran: done.ran.as_ref(),
                 manifest: done.manifest.as_deref(),
             };
             say(out, &text(said, (planned, rows), &done.written))

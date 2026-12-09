@@ -110,13 +110,9 @@ pub(crate) fn apply(wants: &[Want], root: &mut Map<String, Value>) -> Result<Vec
         }
     }
     for (label, count) in groups.into_iter().filter(|(_, count)| *count > 0) {
-        said.insert(
-            0,
-            format!(
-                "{label} +{count} {}",
-                if count == 1 { "group" } else { "groups" }
-            ),
-        );
+        let noun = if label == "hooks" { "group" } else { "item" };
+        let plural = if count == 1 { "" } else { "s" };
+        said.insert(0, format!("{label} +{count} {noun}{plural}"));
     }
     Ok(said)
 }

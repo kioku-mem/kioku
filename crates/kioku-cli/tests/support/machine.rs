@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 
 /// What a program of the test does if it is ever started: it leaves a mark in the home of the user.
 pub const STARTS: &str = "#!/bin/sh\necho started > \"$HOME/started\"\n";
+/// What the `claude` of the test does: nothing, and it ends well.
+pub const QUIET: &str = "#!/bin/sh\nexit 0\n";
 /// The three tools, each one a program that the test makes.
 pub const ALL: &[&str] = &["claude", "agy", "opencode"];
 /// Where Claude Code keeps its settings, from the home of the user.
@@ -106,6 +108,11 @@ impl Machine {
         std::fs::create_dir_all(&self.bin)?;
         for tool in tools {
             stub(&self.bin.join(tool))?;
+        }
+        if tools.contains(&"claude") {
+            // `install --yes` has Claude Code add its server, so this one is started and answers yes without a mark.
+            let claude = self.bin.join("claude");
+            put(&claude, QUIET.as_bytes())?;
         }
         Ok(())
     }

@@ -1,6 +1,7 @@
 //! What `kioku admin sync` says: the lines of the preview and of the run that wrote, with the same form as `install`. It prints
 //! the places of the entries and never a value of the user.
 
+use crate::admin_install::MCP_COMMAND;
 use crate::hookup_trust::plain;
 use crate::install_file::shown;
 use crate::install_modes::Change;
@@ -20,6 +21,8 @@ pub(crate) struct Lines<'a> {
     pub(crate) change: Option<&'a Change>,
     /// The agents that the run registered.
     pub(crate) added: &'a [String],
+    /// The copy of `.claude.json` that the run made before it put the server again in Claude Code.
+    pub(crate) copy: Option<&'a Path>,
 }
 
 /// The lines that start a change of mode: the modes and the agents, each one registered or not.
@@ -96,6 +99,7 @@ pub(crate) fn text(lines: &Lines<'_>) -> String {
         written,
         change,
         added,
+        copy,
     } = lines;
     let mut names: Vec<&str> = Vec::new();
     for item in &plan.items {
@@ -124,11 +128,17 @@ pub(crate) fn text(lines: &Lines<'_>) -> String {
         }
     }
     if let Some(server) = &plan.server {
-        writeln!(
-            text,
-            "command claude mcp add-json kioku '{server}' --scope user | to run by hand"
-        )
-        .ok();
+        let line = match (plan.runs, written, copy) {
+            (false, ..) => {
+                format!(
+                    "command claude mcp add-json kioku '{server}' --scope user | to run by hand"
+                )
+            }
+            (true, None, _) => format!("{MCP_COMMAND} | would run\n  server {server}"),
+            (true, Some(_), Some(copy)) => format!("{MCP_COMMAND} | ran | backup {}", shown(copy)),
+            (true, Some(_), None) => format!("{MCP_COMMAND} | ran"),
+        };
+        writeln!(text, "{line}").ok();
     }
     for note in &plan.notes {
         writeln!(text, "note: {note}").ok();
@@ -141,7 +151,7 @@ pub(crate) fn text(lines: &Lines<'_>) -> String {
         count(|item| item.edit.bytes.is_some() && !item.there),
     );
     let same = count(|item| item.edit.bytes.is_none() && item.edit.left.is_empty());
-    let hand = usize::from(plan.server.is_some());
+    let hand = usize::from(plan.server.is_some() && !plan.runs);
     if written.is_none() {
         writeln!(
             text,

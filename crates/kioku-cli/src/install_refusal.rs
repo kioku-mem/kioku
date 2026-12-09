@@ -16,7 +16,7 @@ pub(crate) fn refusal(planned: &[Planned], wanted: &Wanted) -> Option<Failure> {
                 problems.push((platform.name, format!("{} {cause}", shown(&target.path))));
             }
         }
-        if platform.command.as_ref().is_some_and(|(_, runs)| !runs) {
+        if (platform.command.as_ref()).is_some_and(|server| server.program.is_none()) {
             problems.push((
                 platform.name,
                 format!("{MCP_COMMAND} cannot run here: claude was not found on this machine; run it by hand when it is installed"),

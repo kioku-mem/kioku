@@ -121,8 +121,8 @@ fn odd_paths_get_no_command(machine: &Machine) -> TestResult {
     Ok(())
 }
 
-// the memory, the agents and the copies are not touched; a preview writes nothing; no tool is started, and the command of
-// Claude Code is shown to be run by hand; the last line says where the copies are and how to take them away, one line says
+// the memory, the agents and the copies are not touched; a preview writes nothing; no tool but Claude Code is started, and
+// its command, which takes the server out, is shown in the preview and run with `--yes`; the last line says where the copies are and how to take them away, one line says
 // how to take away the memory and that it cannot be undone; and the run does not need the house to be there.
 #[test]
 fn the_memory_and_the_copies_stay_and_no_tool_starts() -> TestResult {
@@ -146,8 +146,8 @@ fn the_memory_and_the_copies_stay_and_no_tool_starts() -> TestResult {
         dry.stdout.lines().last(),
         Some("nothing was changed: add --yes to do it")
     );
-    let by_hand = "command claude mcp remove kioku --scope user | to run by hand";
-    assert!(dry.stdout.lines().any(|line| line == by_hand), "{dry:?}");
+    let would = "command claude mcp remove kioku --scope user | would run";
+    assert!(dry.stdout.lines().any(|line| line == would), "{dry:?}");
     assert!(
         lines_with(&dry, "file ")
             .iter()
@@ -161,7 +161,8 @@ fn the_memory_and_the_copies_stay_and_no_tool_starts() -> TestResult {
     assert_eq!(out.code, 0, "{out:?}");
     assert!(out.stderr.is_empty(), "{out:?}");
     plain(&out);
-    assert!(out.stdout.lines().any(|line| line == by_hand), "{out:?}");
+    let ran = "command claude mcp remove kioku --scope user | ran";
+    assert!(out.stdout.lines().any(|line| line == ran), "{out:?}");
     assert!(!user.join("started").exists(), "a tool was started");
     assert_eq!(sha(&std::fs::read(sandbox.database())?), database);
     let after = sandbox.kioku(&["admin", "agent", "list"]).run()?.stdout;
@@ -431,9 +432,10 @@ fn a_run_that_stops_puts_everything_back() -> TestResult {
     assert_eq!(after?, before?, "{out:?}");
     assert_eq!(out.code, 1, "{out:?}");
     assert!(out.stdout.is_empty(), "{out:?}");
+    // The short paper of OpenCode is the first file of that folder that the run takes away.
     let cause = format!(
         "kioku: {} could not be removed",
-        text(&folder.join("opencode.jsonc"))
+        text(&folder.join("kioku-rules.md"))
     );
     assert!(out.stderr.starts_with(&cause), "{out:?}");
     assert!(

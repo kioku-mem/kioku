@@ -409,12 +409,11 @@ fn the_multi_mode_over_a_simple_install_rewrites_the_entries_and_touches_no_memo
                 .collect::<std::collections::BTreeMap<_, _>>()
         )
     );
-    let by_hand = lines_with(&out, "command ");
-    assert_eq!(by_hand.len(), 1, "{out:?}");
-    assert!(
-        by_hand
-            .iter()
-            .all(|line| line.contains("KIOKU_AGENT\":\"claude-code\"")),
+    // The server of Claude Code is put again by its own command, with the agent of the tool (the JSON goes to the command).
+    let ran = lines_with(&out, "command ");
+    assert_eq!(
+        ran,
+        vec!["command claude mcp add-json kioku --scope user | ran"],
         "{out:?}"
     );
 

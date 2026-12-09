@@ -12,7 +12,7 @@ mod machine;
 
 use harness::{Out, Sandbox, TestResult};
 use hookup::{Call, Installed};
-use machine::{ALL, Machine, SETTINGS, open_folders, put, stub, text, world};
+use machine::{ALL, Machine, QUIET, SETTINGS, open_folders, put, stub, text, world};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -162,7 +162,14 @@ fn a_file_is_copied_first_and_nothing_of_the_user_moves() -> TestResult {
     ];
     for ((path, content), (platform, block, place)) in others.into_iter().zip(blocks) {
         let ours = machine.rig.show(platform, "bo")?.block(block)?.json()?;
-        let want = with_ours(content, &ours, &place)?;
+        let mut want = with_ours(content, &ours, &place)?;
+        if platform == "opencode" {
+            // OpenCode also gets the path of the short paper at the end of `instructions`.
+            let paper = text(&user.join(".config/opencode/kioku-rules.md"));
+            want.as_object_mut()
+                .ok_or("no object")?
+                .insert("instructions".to_owned(), json!([paper]));
+        }
         assert_eq!(
             serde_json::to_string(&parsed(&user.join(path))?)?,
             serde_json::to_string(&want)?,
@@ -220,9 +227,12 @@ fn lines(dir: &Path) -> Result<std::collections::BTreeMap<String, String>, Box<d
 fn expected_changes(copies: &str) -> (BTreeSet<String>, BTreeSet<String>) {
     let files: BTreeSet<String> = [
         ".claude/settings.json",
+        ".claude/rules/kioku.md",
         ".gemini/config/hooks.json",
         ".gemini/config/mcp_config.json",
+        ".gemini/config/rules/kioku.md",
         ".config/opencode/plugins/kioku/index.js",
+        ".config/opencode/kioku-rules.md",
         ".config/opencode/opencode.jsonc",
         ".config/kioku/lock",
         ".config/kioku/install.json",
@@ -293,9 +303,9 @@ fn check_record(record: &Value, user: &Path) -> TestResult {
     Ok(())
 }
 
-// a run writes exactly the files of its plan and the folder of its state, opens the house and registers the agent, does not
-// start any tool (the command of Claude Code is left to be run by hand and counted apart), and writes a manifest that holds
-// the fingerprint of every entry and of every file and no value; a second run changes nothing.
+// a run writes exactly the files of its plan and the folder of its state, opens the house and registers the agent, starts no
+// tool but Claude Code (for its server, counted apart), and writes a manifest that holds the fingerprint of every entry and of
+// every file and no value; a second run changes nothing.
 #[test]
 fn a_run_writes_its_plan_and_a_manifest_of_what_is_ours() -> TestResult {
     let sandbox = Sandbox::new()?;
@@ -304,6 +314,7 @@ fn a_run_writes_its_plan_and_a_manifest_of_what_is_ours() -> TestResult {
     for tool in ALL {
         stub(&bin.join(tool))?;
     }
+    put(&bin.join("claude"), QUIET.as_bytes())?;
     let user = sandbox.user_home();
     put(&user.join(SETTINGS), b"{\"model\": \"x\"}\n")?;
     let before = lines(&user)?;
@@ -343,18 +354,11 @@ fn a_run_writes_its_plan_and_a_manifest_of_what_is_ours() -> TestResult {
     let lines_out: Vec<&str> = out.stdout.lines().collect();
     assert!(lines_out.contains(&format!("house | opened | {house} | owner pat").as_str()));
     assert!(lines_out.contains(&"agent | added | bo"));
-    let manual = lines_out
-        .iter()
-        .find(|line| line.starts_with("command claude mcp add-json kioku '"))
-        .ok_or("no command line")?;
-    assert!(
-        manual.ends_with("' --scope user | to run by hand"),
-        "{manual}"
-    );
+    assert!(lines_out.contains(&"command claude mcp add-json kioku --scope user | ran"));
     assert!(!out.stdout.contains("manual"), "{out:?}");
     let manifest_path = user.join(".config/kioku/install.json");
     let last = format!(
-        "installed | files 5 | by hand 1 | manifest {}",
+        "installed | files 8 | commands 1 | manifest {}",
         text(&manifest_path)
     );
     assert_eq!(lines_out.last(), Some(&last.as_str()));
@@ -365,7 +369,7 @@ fn a_run_writes_its_plan_and_a_manifest_of_what_is_ours() -> TestResult {
         .get("files")
         .and_then(Value::as_array)
         .ok_or("no files")?;
-    assert_eq!(records.len(), 5);
+    assert_eq!(records.len(), 8);
     for record in records {
         check_record(record, &user)?;
     }
@@ -390,7 +394,7 @@ fn a_run_writes_its_plan_and_a_manifest_of_what_is_ours() -> TestResult {
     );
     assert_eq!(
         again.stdout.lines().last(),
-        Some("installed | files 0 | by hand 1 | nothing needed writing")
+        Some("installed | files 0 | commands 0 | nothing needed writing")
     );
     assert_eq!(lines(&user)?, after);
     Ok(())
@@ -408,12 +412,11 @@ fn a_run_that_stops_puts_everything_back() -> TestResult {
     }
     let user = sandbox.user_home();
     put(&user.join(SETTINGS), b"{\"model\": \"x\"}\n")?;
-    std::fs::create_dir_all(user.join(".config/opencode/plugins/kioku"))?;
-    put(&user.join(".config/opencode/opencode.json"), b"{}\n")?;
-    std::fs::set_permissions(
-        user.join(".config/opencode"),
-        std::fs::Permissions::from_mode(0o555),
-    )?;
+    let blocked = user.join(".gemini/config");
+    std::fs::create_dir_all(blocked.join("rules"))?;
+    put(&blocked.join("hooks.json"), b"{}\n")?;
+    put(&blocked.join("mcp_config.json"), b"{}\n")?;
+    std::fs::set_permissions(&blocked, std::fs::Permissions::from_mode(0o555))?;
     let before = world(&[&user])?;
     let house = text(&sandbox.house());
     let args = [
@@ -431,7 +434,7 @@ fn a_run_that_stops_puts_everything_back() -> TestResult {
     assert_eq!(out.code, 1, "{out:?}");
     assert!(out.stdout.is_empty(), "{out:?}");
     let cause = format!(
-        "kioku: {}/.config/opencode/opencode.json could not be written",
+        "kioku: {}/.gemini/config/hooks.json could not be written",
         text(&user)
     );
     assert!(out.stderr.starts_with(&cause), "{out:?}");

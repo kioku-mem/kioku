@@ -17,11 +17,12 @@ use crate::install_other::others;
 use crate::install_plan::{Folders, build};
 use crate::install_refusal::refusal;
 use crate::install_rows::{Row, choose, status_line};
+use crate::install_server::Server;
+use crate::install_sha::of_value;
 use crate::install_state::folder_of;
 use crate::install_yes::{Ask, install};
 use crate::session::declared_agent;
 use crate::uninstall_manifest::{Loaded, open};
-use serde_json::Value;
 use std::fmt::Write;
 use std::path::Path;
 
@@ -56,8 +57,8 @@ pub(crate) struct Planned {
     pub(crate) name: &'static str,
     pub(crate) line: String,
     pub(crate) files: Vec<(Target, Judged)>,
-    /// The server for assistants that Claude Code takes by a command, and whether the program can run it.
-    pub(crate) command: Option<(Value, bool)>,
+    /// The server for assistants that Claude Code takes by a command.
+    pub(crate) command: Option<Server>,
 }
 
 fn plan(
@@ -73,12 +74,22 @@ fn plan(
         let judged = judge(&target);
         (target, judged)
     });
-    let runs = matches!(row.status, Status::Found { .. });
+    let program = match &row.status {
+        Status::Found { program, .. } => Some(program.clone()),
+        _ => None,
+    };
+    let before = loaded.and_then(|manifest| manifest.server.as_ref());
+    let command = built.server.map(|value| Server {
+        added: before.is_some_and(|added| added.sha == of_value(&value)),
+        value,
+        program,
+        config: folders.claude_given.clone(),
+    });
     Ok(Planned {
         name: row.name,
         line: status_line(row.name, &row.status),
         files: files.collect(),
-        command: built.server.map(|server| (server, runs)),
+        command,
     })
 }
 
@@ -122,9 +133,14 @@ fn render(planned: &[Planned], rows: &[Row], (lead, mut notes): (String, Vec<Str
                 ));
             }
         }
-        if let Some((server, _)) = &platform.command {
-            run = run.saturating_add(1);
-            writeln!(text, "{MCP_COMMAND} | would run\n  server {server}").ok();
+        if let Some(server) = &platform.command {
+            let verb = if server.added {
+                "unchanged"
+            } else {
+                run = run.saturating_add(1);
+                "would run"
+            };
+            writeln!(text, "{MCP_COMMAND} | {verb}\n  server {}", server.value).ok();
         }
     }
     for note in notes {
@@ -145,8 +161,10 @@ fn folders_of(request: &Request, around: &Surroundings, home: &Path) -> Folders 
         .as_ref()
         .map(std::ffi::OsString::from)
         .or_else(|| std::env::var_os("CLAUDE_CONFIG_DIR").filter(|value| !value.is_empty()));
+    let given = given.map(|dir| around.cwd.join(dir));
     Folders {
-        claude: given.map_or_else(|| home.join(".claude"), |dir| around.cwd.join(dir)),
+        claude: given.clone().unwrap_or_else(|| home.join(".claude")),
+        claude_given: given,
         gemini: home.join(".gemini").join("config"),
         opencode: home.join(".config").join("opencode"),
     }

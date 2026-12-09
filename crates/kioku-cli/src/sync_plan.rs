@@ -38,11 +38,14 @@ pub(crate) struct Item<'a> {
     pub(crate) there: bool,
 }
 
-/// All the files of the run, the notes, and the server that the owner has to put again in Claude Code.
+/// All the files of the run, the notes, and the server that has to be put again in Claude Code.
 pub(crate) struct Plan<'a> {
     pub(crate) items: Vec<Item<'a>>,
     pub(crate) notes: Vec<String>,
     pub(crate) server: Option<Value>,
+    /// Whether a run had Claude Code add the server, so that this one puts it again by the same command; when not, the owner
+    /// does it by hand.
+    pub(crate) runs: bool,
 }
 
 /// The folder of a platform, as the manifest says where its files are; the usual one when the run does not take it.
@@ -53,9 +56,14 @@ fn folders_of(records: &[&Record], user: &Path) -> Folders {
             .find(|record| record.platform == platform)
             .map(|record| &record.path)
     };
+    // The paper of a tool is in the folder `rules` of the folder of the tool.
     let folder = |platform: &str, usual: PathBuf| {
         of(platform)
             .and_then(|path| path.parent())
+            .map(|dir| match dir.file_name().and_then(|name| name.to_str()) {
+                Some("rules") => dir.parent().unwrap_or(dir),
+                _ => dir,
+            })
             .map_or(usual, Path::to_path_buf)
     };
     let opencode = of("opencode")
@@ -68,6 +76,7 @@ fn folders_of(records: &[&Record], user: &Path) -> Folders {
         .map_or_else(|| user.join(".config").join("opencode"), Path::to_path_buf);
     Folders {
         claude: folder("claude-code", user.join(".claude")),
+        claude_given: None,
         gemini: folder("antigravity", user.join(".gemini").join("config")),
         opencode,
     }
@@ -189,6 +198,7 @@ pub(crate) fn make<'a>(
             items,
             notes,
             server,
+            runs: loaded.server.is_some(),
         }),
     }
 }

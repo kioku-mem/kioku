@@ -199,7 +199,7 @@ fn the_command_of_the_first_time_can_be_said_again() -> TestResult {
     let again = first_command(&sandbox, &installed, &bin)?;
     assert_eq!(again.code, 0, "{again:?}");
     assert!(again.stderr.is_empty(), "{again:?}");
-    assert_eq!(lines_with(&again, " | unchanged").len(), 5, "{again:?}");
+    assert_eq!(lines_with(&again, " | unchanged").len(), 8, "{again:?}");
     assert_eq!(lines_with(&again, "backup").len(), 0, "{again:?}");
     assert_eq!(std::fs::read(state.join("install.json"))?, manifest);
     assert_eq!(world(&[&state.join("backups")])?, kept);
@@ -217,9 +217,10 @@ fn stops_half_way(installed: &Installed) -> TestResult {
     }
     let user = sandbox.user_home();
     put(&user.join(SETTINGS), b"{\"model\": \"x\"}\n")?;
-    let blocked: PathBuf = user.join(".config/opencode");
-    std::fs::create_dir_all(blocked.join("plugins/kioku"))?;
-    put(&blocked.join("opencode.json"), b"{}\n")?;
+    let blocked: PathBuf = user.join(".gemini/config");
+    std::fs::create_dir_all(blocked.join("rules"))?;
+    put(&blocked.join("hooks.json"), b"{}\n")?;
+    put(&blocked.join("mcp_config.json"), b"{}\n")?;
     std::fs::set_permissions(&blocked, std::fs::Permissions::from_mode(0o555))?;
     let failed = first_command(&sandbox, installed, &bin)?;
     open_folders(&user)?;
@@ -230,12 +231,12 @@ fn stops_half_way(installed: &Installed) -> TestResult {
     let again = first_command(&sandbox, installed, &bin)?;
     assert_eq!(again.code, 0, "{again:?}");
     assert!(again.stderr.is_empty(), "{again:?}");
-    assert_eq!(lines_with(&again, " | wrote | ").len(), 2, "{again:?}");
+    assert_eq!(lines_with(&again, " | wrote | ").len(), 3, "{again:?}");
     assert!(
         again
             .stdout
             .lines()
-            .any(|line| line.starts_with("installed | files 5 | by hand 1 | manifest ")),
+            .any(|line| line.starts_with("installed | files 8 | commands 1 | manifest ")),
         "{again:?}"
     );
     assert!(user.join(".config/kioku/install.json").is_file());

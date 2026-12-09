@@ -102,6 +102,13 @@ fn the_plan_holds_the_hooks_and_servers_that_hookup_shows() -> TestResult {
                 .cloned()
                 .ok_or("a server block without its place")?;
         }
+        if platform == "claude-code" {
+            // `claude mcp add-json` gets the block with its transport first, as section 4 of the design writes it.
+            let mut typed = serde_json::Map::new();
+            typed.insert("type".to_owned(), json!("stdio"));
+            typed.extend(wanted.as_object().cloned().unwrap_or_default());
+            wanted = Value::Object(typed);
+        }
         assert_eq!(planned_server(&lines)?, Some(wanted), "{platform}");
     }
     Ok(())

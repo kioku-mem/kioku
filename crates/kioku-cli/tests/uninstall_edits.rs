@@ -245,7 +245,17 @@ fn what_the_installer_made_goes_only_when_nothing_of_the_user_is_in_it() -> Test
     ] {
         assert!(at(&user, kept).is_file(), "{kept} went");
     }
-    assert!(lines_with(&out, "folder ").is_empty(), "{out:?}");
+    // Only the folders of the short papers go, which the installer made and nothing of the user is in.
+    let gone: Vec<String> = [".gemini/config/rules", ".claude/rules"]
+        .iter()
+        .map(|folder| {
+            format!(
+                "folder {} | removed | made by the installer",
+                text(&at(&user, folder))
+            )
+        })
+        .collect();
+    assert_eq!(lines_with(&out, "folder "), gone, "{out:?}");
     assert!(!undo::state(&user).join("install.json").exists());
     Ok(())
 }
@@ -259,7 +269,7 @@ fn only_takes_away_the_platforms_that_it_names() -> TestResult {
     let user = machine.user();
     undo::install(&machine)?;
     let before = world(&[&user])?;
-    let remove = "command claude mcp remove kioku --scope user | to run by hand";
+    let remove = "command claude mcp remove kioku --scope user | would run";
 
     let dry = machine.uninstall(&["--only", "antigravity"])?;
     assert_eq!(dry.code, 0, "{dry:?}");
@@ -280,7 +290,9 @@ fn only_takes_away_the_platforms_that_it_names() -> TestResult {
     }
     let mut files = vec![
         text(&at(&user, SETTINGS)),
+        text(&at(&user, ".claude/rules/kioku.md")),
         text(&at(&user, ".config/opencode/opencode.jsonc")),
+        text(&at(&user, ".config/opencode/kioku-rules.md")),
         text(&at(&user, ".config/opencode/plugins/kioku/index.js")),
     ];
     files.sort_unstable();
@@ -291,7 +303,8 @@ fn only_takes_away_the_platforms_that_it_names() -> TestResult {
 
     let rest = machine.uninstall(&["--only", "claude-code,opencode", "--yes"])?;
     assert_eq!(rest.code, 0, "{rest:?}");
-    assert!(rest.stdout.lines().any(|line| line == remove), "{rest:?}");
+    let ran = "command claude mcp remove kioku --scope user | ran";
+    assert!(rest.stdout.lines().any(|line| line == ran), "{rest:?}");
     assert!(!undo::state(&user).join("install.json").exists());
     assert!(!at(&user, SETTINGS).exists());
     Ok(())

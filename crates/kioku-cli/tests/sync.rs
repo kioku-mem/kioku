@@ -28,7 +28,16 @@ const HOOKS: &str = ".gemini/config/hooks.json";
 const SERVERS: &str = ".gemini/config/mcp_config.json";
 const PLUGIN: &str = ".config/opencode/plugins/kioku/index.js";
 const CONFIG: &str = ".config/opencode/opencode.jsonc";
-const FILES: [&str; 5] = [SETTINGS, HOOKS, SERVERS, PLUGIN, CONFIG];
+const FILES: [&str; 8] = [
+    SETTINGS,
+    ".claude/rules/kioku.md",
+    HOOKS,
+    SERVERS,
+    ".gemini/config/rules/kioku.md",
+    PLUGIN,
+    ".config/opencode/kioku-rules.md",
+    CONFIG,
+];
 const LEFT: &str = "| left | edited since it was written | ";
 const BY_HAND: &str = "someone-else";
 
@@ -360,7 +369,9 @@ fn a_run_that_stops_puts_everything_back() -> TestResult {
     assert_eq!(after, before, "{out:?}");
     assert_eq!(out.code, 1, "{out:?}");
     assert!(out.stdout.is_empty(), "{out:?}");
-    let cause = format!("kioku: {}/{CONFIG} could not be written", text(&user));
+    // The short paper of OpenCode is the first file of that folder that the run writes.
+    let paper = ".config/opencode/kioku-rules.md";
+    let cause = format!("kioku: {}/{paper} could not be written", text(&user));
     assert!(out.stderr.starts_with(&cause), "{out:?}");
     let hint = "hint: everything that this run changed was put back";
     assert!(out.stderr.contains(hint), "{out:?}");

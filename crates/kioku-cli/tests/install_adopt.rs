@@ -376,12 +376,10 @@ fn uninstall_after_an_adoption_leaves_the_users_and_no_kioku() -> TestResult {
 fn an_adoption_that_stops_puts_everything_back() -> TestResult {
     let (machine, ..) = set_up()?;
     let user = machine.user();
-    std::fs::create_dir_all(user.join(".config/opencode/plugins/kioku"))?;
-    put(&user.join(".config/opencode/opencode.json"), b"{}\n")?;
-    std::fs::set_permissions(
-        user.join(".config/opencode"),
-        std::fs::Permissions::from_mode(0o555),
-    )?;
+    let blocked = user.join(".gemini/config");
+    std::fs::create_dir_all(blocked.join("rules"))?;
+    put(&blocked.join("mcp_config.json"), b"{}\n")?;
+    std::fs::set_permissions(&blocked, std::fs::Permissions::from_mode(0o555))?;
     let before = world(&[&user])?;
 
     let out = machine.install(&["--agent", "bo", "--adopt", "--yes"])?;
@@ -391,7 +389,7 @@ fn an_adoption_that_stops_puts_everything_back() -> TestResult {
     assert_eq!(out.code, 1, "{out:?}");
     assert!(out.stdout.is_empty(), "{out:?}");
     let cause = format!(
-        "kioku: {}/.config/opencode/opencode.json could not be written",
+        "kioku: {}/.gemini/config/hooks.json could not be written",
         text(&user)
     );
     assert!(out.stderr.starts_with(&cause), "{out:?}");

@@ -6,6 +6,7 @@ use crate::failure::Failure;
 use crate::install_atomic::sha_now;
 use crate::install_manifest::{load, not_understood, path_in};
 use crate::install_record::REWRITTEN;
+use crate::install_server::{Added, RAN};
 use serde_json::{Map, Value};
 use std::path::{Component, Path, PathBuf};
 
@@ -56,9 +57,16 @@ pub(crate) struct Loaded {
     pub(crate) records: Vec<Record>,
     /// Whether the manifest has the command of Claude Code that the owner runs by hand.
     pub(crate) by_hand: bool,
+    /// The server that a run had Claude Code add.
+    pub(crate) server: Option<Added>,
     top: Map<String, Value>,
     /// The SHA-256 of the manifest as it was read.
     pub(crate) sha: Option<String>,
+}
+
+/// Whether a run limited to `only` takes Claude Code.
+fn takes_claude(only: &[String]) -> bool {
+    only.is_empty() || only.iter().any(|name| name == COMMAND_PLATFORM)
 }
 
 fn absolute(text: &str) -> Option<PathBuf> {
@@ -127,6 +135,20 @@ fn record(raw: &Value, copies: &Path) -> Option<Record> {
     })
 }
 
+/// What a line of the manifest says of a server that a run added: its fingerprint, the program of Claude Code and its folder.
+fn added(raw: &Value) -> Option<Added> {
+    let config = match raw.get("config")? {
+        Value::Null => None,
+        Value::String(dir) => Some(absolute(dir)?),
+        _ => return None,
+    };
+    Some(Added {
+        sha: text(raw, "sha256")?.to_owned(),
+        program: absolute(text(raw, "program")?)?,
+        config,
+    })
+}
+
 /// The manifest that is in the folder of the state, when there is one. A manifest that was written by a newer program, that is
 /// not one, or that has a file or an entry of another form is a refusal.
 pub(crate) fn open(dir: &Path) -> Result<Option<Loaded>, Failure> {
@@ -141,10 +163,17 @@ pub(crate) fn open(dir: &Path) -> Result<Option<Loaded>, Failure> {
         .and_then(Value::as_array)
         .and_then(|all| all.iter().map(|raw| record(raw, &copies)).collect())
         .ok_or_else(odd)?;
-    let commands = match top.get("commands") {
+    let commands: Vec<&Value> = match top.get("commands") {
         None => Vec::new(),
-        Some(Value::Array(list)) => list.iter().filter_map(|raw| text(raw, "command")).collect(),
+        Some(Value::Array(list)) => (list.iter())
+            .filter(|raw| text(raw, "command").is_some_and(|said| said.starts_with(COMMAND_START)))
+            .collect(),
         Some(_) => return Err(odd()),
+    };
+    let ran = |raw: &&Value| text(raw, "status") == Some(RAN);
+    let server = match commands.iter().copied().find(ran) {
+        Some(raw) => Some(added(raw).ok_or_else(odd)?),
+        None => None,
     };
     Ok(Some(Loaded {
         house: top
@@ -158,7 +187,8 @@ pub(crate) fn open(dir: &Path) -> Result<Option<Loaded>, Failure> {
             .ok_or_else(odd)?
             .to_owned(),
         records,
-        by_hand: commands.iter().any(|text| text.starts_with(COMMAND_START)),
+        by_hand: !commands.iter().all(ran),
+        server,
         sha: sha_now(&path).map_err(|_| odd())?,
         top,
     }))
@@ -199,12 +229,17 @@ impl Loaded {
 
     /// Whether the command of Claude Code is shown to the owner in a run limited to `only`.
     pub(crate) fn shows_command(&self, only: &[String]) -> bool {
-        self.by_hand && (only.is_empty() || only.iter().any(|name| name == COMMAND_PLATFORM))
+        self.by_hand && takes_claude(only)
+    }
+
+    /// The server that a run added, when a run limited to `only` takes it out.
+    pub(crate) fn server_in(&self, only: &[String]) -> Option<&Added> {
+        self.server.as_ref().filter(|_| takes_claude(only))
     }
 
     /// The manifest that is left when the run took the entries away, or none when nothing is left to remember. `left` says,
-    /// for each file that the run looked at, the entries that stay.
-    pub(crate) fn after(&self, left: &[(&Record, Vec<&Entry>)]) -> Option<Value> {
+    /// for each file that the run looked at, the entries that stay; `gone` whether the run takes the server out.
+    pub(crate) fn after(&self, left: &[(&Record, Vec<&Entry>)], gone: bool) -> Option<Value> {
         let mut files: Vec<Value> = Vec::new();
         for record in &self.records {
             match left.iter().find(|(one, _)| std::ptr::eq(*one, record)) {
@@ -235,7 +270,7 @@ impl Loaded {
                 agents.shift_remove(&name);
             }
         }
-        if !has(COMMAND_PLATFORM) {
+        if gone || !has(COMMAND_PLATFORM) {
             top.insert("commands".to_owned(), Value::Array(Vec::new()));
         }
         top.insert("files".to_owned(), Value::Array(files));

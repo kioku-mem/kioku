@@ -9,6 +9,7 @@ use crate::install_house::{House, Settled, settle};
 use crate::install_journal::Journal;
 use crate::install_manifest::{Facts, load, merged, not_understood, path_in, write};
 use crate::install_modes::Change;
+use crate::install_server::{Added, record, replace};
 use crate::install_state::{State, folder_of};
 use crate::install_write::{Written, now, put};
 use crate::sync_plan::{Item, Plan};
@@ -16,7 +17,7 @@ use crate::sync_report::{Lines, text};
 use crate::uninstall_yes::{explain, left_failure};
 use serde_json::{Map, Value};
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// What the run is made of.
 pub(crate) struct Ask<'a> {
@@ -25,7 +26,12 @@ pub(crate) struct Ask<'a> {
     pub(crate) plan: &'a Plan<'a>,
     /// The change of mode that the run makes, when it is one.
     pub(crate) change: Option<&'a Change>,
+    /// The server that a run had Claude Code add, as the manifest says it.
+    pub(crate) added: Option<&'a Added>,
 }
+
+/// What the run did: the files it wrote and the copy of `.claude.json` that it made before it put the server again.
+type Done = (Vec<Written>, Option<PathBuf>);
 
 /// The manifest as it was, with the fingerprint of each item that the run writes in place of the one that the manifest has for
 /// it, so that the record keeps one entry for each thing and not the old one beside the new one.
@@ -63,7 +69,7 @@ fn steps(
     ask: &Ask<'_>,
     house: Option<House>,
     (journal, settled): (&mut Journal, &mut Settled),
-) -> Result<Vec<Written>, Failure> {
+) -> Result<Done, Failure> {
     let todo: Vec<&Item<'_>> = ask
         .plan
         .items
@@ -71,7 +77,7 @@ fn steps(
         .filter(|item| item.edit.bytes.is_some())
         .collect();
     if todo.is_empty() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), None));
     }
     let mut state = State::take(ask.user, journal)?;
     let Some(old) = load(state.dir())? else {
@@ -93,13 +99,15 @@ fn steps(
         )?);
     }
     let records: Vec<Value> = written.iter().map(|done| done.record.clone()).collect();
-    let manifest = merged(
-        Some(&swapped(old, &todo)),
-        &ask.facts,
-        (records, Vec::new()),
-    );
+    let (mut commands, mut copy) = (Vec::new(), None);
+    if let (Some(server), Some(added)) = (&ask.plan.server, ask.added) {
+        copy = replace(server, added, ask.user, (&mut state, journal))?;
+        let config = added.config.as_deref();
+        commands.push(record(server, &added.program, config));
+    }
+    let manifest = merged(Some(&swapped(old, &todo)), &ask.facts, (records, commands));
     write(state.dir(), &manifest)?;
-    Ok(written)
+    Ok((written, copy))
 }
 
 /// Writes the plan and says what was done. A run that left entries because the user edited them ends with a refusal that
@@ -111,7 +119,7 @@ fn steps(
 pub(crate) fn run(ask: &Ask<'_>, house: Option<House>, out: &mut dyn Write) -> Result<(), Failure> {
     let (mut journal, mut settled) = (Journal::default(), Settled::default());
     match steps(ask, house, (&mut journal, &mut settled)) {
-        Ok(written) => {
+        Ok((written, copy)) => {
             let manifest = path_in(&folder_of(ask.user));
             let lines = Lines {
                 manifest: &manifest,
@@ -119,6 +127,7 @@ pub(crate) fn run(ask: &Ask<'_>, house: Option<House>, out: &mut dyn Write) -> R
                 written: Some(&written),
                 change: ask.change,
                 added: &settled.added,
+                copy: copy.as_deref(),
             };
             say(out, &text(&lines))?;
             match ask.plan.items.iter().map(|item| item.edit.left.len()).sum() {

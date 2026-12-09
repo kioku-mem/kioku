@@ -11,7 +11,7 @@ use crate::install_manifest::path_in;
 use crate::install_state::folder_of;
 use crate::uninstall_manifest::open;
 use crate::uninstall_plan::{plan, would_go};
-use crate::uninstall_report::{Lines, text};
+use crate::uninstall_report::{BY_HAND, Lines, text};
 use crate::uninstall_yes::{NOTHING, run as write};
 use std::path::{Path, PathBuf};
 
@@ -78,7 +78,10 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         manifest: &manifest,
         plans: &plans,
         folders: &gone,
-        command: loaded.shows_command(&only),
+        command: match loaded.server_in(&only) {
+            Some(_) => Some("would run".to_owned()),
+            None => loaded.shows_command(&only).then(|| BY_HAND.to_owned()),
+        },
         copies: None,
         house: &loaded.house,
         state: &dir,

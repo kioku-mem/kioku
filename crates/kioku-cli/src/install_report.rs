@@ -1,12 +1,13 @@
 //! What `kioku admin install --yes` says when it has finished: the lines of the plan with what was done to each file, the
 //! command that is left for the owner to run by hand, and the count. It never prints a value of the user.
 
-use crate::admin_install::Planned;
+use crate::admin_install::{MCP_COMMAND, Planned};
 use crate::install_file::{Judged, Target, shown};
 use crate::install_house::Settled;
 use crate::install_modes::Wanted;
 use crate::install_other::others;
 use crate::install_rows::{Row, status_line};
+use crate::install_server::Ran;
 use crate::install_write::Written;
 use std::fmt::Write;
 use std::path::Path;
@@ -19,6 +20,8 @@ pub(crate) struct Said<'a> {
     pub(crate) owner: Option<&'a str>,
     pub(crate) settled: &'a Settled,
     pub(crate) notes: Vec<String>,
+    /// What the run did when it had Claude Code add the server.
+    pub(crate) ran: Option<&'a Ran>,
     /// The manifest, when the run wrote one.
     pub(crate) manifest: Option<&'a Path>,
 }
@@ -59,7 +62,7 @@ pub(crate) fn text(
         };
         writeln!(text, "agent | {verb} | {agent}").ok();
     }
-    let (mut notes, mut by_hand) = (said.notes, 0_usize);
+    let mut notes = said.notes;
     for row in rows {
         let Some(platform) = planned.iter().find(|platform| platform.name == row.name) else {
             writeln!(text, "{} | skipped", status_line(row.name, &row.status)).ok();
@@ -75,13 +78,13 @@ pub(crate) fn text(
                 ));
             }
         }
-        if let Some((server, _)) = &platform.command {
-            by_hand = by_hand.saturating_add(1);
-            writeln!(
-                text,
-                "command claude mcp add-json kioku '{server}' --scope user | to run by hand"
-            )
-            .ok();
+        if platform.command.is_some() {
+            let done = match said.ran.map(|ran| ran.copy.as_deref()) {
+                Some(Some(copy)) => format!("ran | backup {}", shown(copy)),
+                Some(None) => "ran".to_owned(),
+                None => "unchanged".to_owned(),
+            };
+            writeln!(text, "{MCP_COMMAND} | {done}").ok();
         }
     }
     for note in notes {
@@ -92,9 +95,10 @@ pub(crate) fn text(
         None => "nothing needed writing".to_owned(),
     };
     let count = written.len();
+    let commands = usize::from(said.ran.is_some());
     writeln!(
         text,
-        "installed | files {count} | by hand {by_hand} | {tail}"
+        "installed | files {count} | commands {commands} | {tail}"
     )
     .ok();
     text
