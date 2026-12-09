@@ -1,5 +1,5 @@
 //! What `kioku admin install --yes` says when it has finished: the lines of the plan with what was done to each file, the
-//! command that is left for the owner to run by hand, and the count. It never prints a value of the user.
+//! command of Claude Code with what it did, and the count. It never prints a value of the user.
 
 use crate::admin_install::{MCP_COMMAND, Planned};
 use crate::install_file::{Judged, Target, shown};

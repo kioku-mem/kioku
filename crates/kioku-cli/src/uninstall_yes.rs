@@ -117,14 +117,16 @@ fn steps(user: &Path, only: &[String], journal: &mut Journal) -> Result<Option<D
         Some(manifest) => write(&dir, &manifest).map(|_| ())?,
         None => delete(&dir, loaded.sha.as_deref())?,
     }
-    // The server goes last, once the files and the manifest are done: a server that is not in Claude Code any more makes the
-    // command fail, and that is said without undoing the rest.
-    let failed = server.and_then(|added| remove(added).err());
-    let command = match (server, &failed) {
-        (Some(_), Some(cause)) => Some(format!("failed | {cause}")),
-        (Some(_), None) => Some("ran".to_owned()),
-        (None, _) => loaded.shows_command(only).then(|| BY_HAND.to_owned()),
+    // The server goes last, once the files and the manifest are done: a server that Claude Code does not take out is said
+    // without undoing the rest, and one that is not there any more is what the run wanted.
+    let answer = server.map(remove);
+    let command = match &answer {
+        Some(Err(cause)) => Some(format!("failed | {cause}")),
+        Some(Ok(Some(said))) => Some(format!("not there | {said}")),
+        Some(Ok(None)) => Some("ran".to_owned()),
+        None => loaded.shows_command(only).then(|| BY_HAND.to_owned()),
     };
+    let failed = answer.and_then(Result::err);
     let manifest = path_in(&dir);
     let lines = Lines {
         manifest: &manifest,

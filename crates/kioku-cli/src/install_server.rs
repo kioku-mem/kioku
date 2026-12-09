@@ -126,20 +126,40 @@ pub(crate) fn add(
     Ok(copy)
 }
 
-/// Has Claude Code take out the server that a run added.
-///
-/// # Errors
-/// Returns what Claude Code answered when the command fails.
-pub(crate) fn remove(added: &Added) -> Result<(), String> {
-    run(
-        &added.program,
-        added.config.as_deref(),
-        &["mcp", "remove", "kioku", "--scope", "user"],
-    )
+/// Whether Claude Code has a server named kioku: `claude mcp get kioku` exits 0 when it has one and 1 when it has none. None
+/// when it cannot be started.
+fn has_server(program: &Path, config: Option<&Path>) -> Option<bool> {
+    let mut command = Command::new(program);
+    command
+        .args(["mcp", "get", "kioku"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Some(dir) = config {
+        command.env("CLAUDE_CONFIG_DIR", dir);
+    }
+    command.status().ok().map(|status| status.success())
 }
 
-/// Has Claude Code take out the server that a run added and add `server` in its place, after a copy of `.claude.json`. Gives
-/// the place of the copy.
+/// Has Claude Code take out the server that a run added. Gives what Claude Code answered when the server was not there any
+/// more: the command then exits 1 as when it fails, and `claude mcp get kioku` tells the two apart.
+///
+/// # Errors
+/// Returns what Claude Code answered when the command fails and the server is still there, or when that cannot be known.
+pub(crate) fn remove(added: &Added) -> Result<Option<String>, String> {
+    let config = added.config.as_deref();
+    let words = ["mcp", "remove", "kioku", "--scope", "user"];
+    let Err(cause) = run(&added.program, config, &words) else {
+        return Ok(None);
+    };
+    match has_server(&added.program, config) {
+        Some(false) => Ok(Some(cause)),
+        _ => Err(cause),
+    }
+}
+
+/// Has Claude Code take out the server that a run added, when it is still there, and add `server` in its place, after a copy
+/// of `.claude.json`. Gives the place of the copy.
 ///
 /// # Errors
 /// Returns the refusal of the copy, or the answer of Claude Code when a command fails.

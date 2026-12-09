@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use std::error::Error;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use undo::{manifest, parsed, state};
+use undo::{manifest, parsed, put_json, state};
 
 const CLAUDE_PAPER: &str = ".claude/rules/kioku.md";
 const AGY_PAPER: &str = ".gemini/config/rules/kioku.md";
@@ -42,28 +42,44 @@ fn paper(agent: &str, exe: &str) -> String {
     )
 }
 
-/// Where the `claude` of the test writes its calls, and the file that makes it fail.
+/// Where the `claude` of the test writes its calls, the file that says it has a server named kioku when it is not empty (the
+/// `PATH` of a test has no `rm`), and the file that makes it fail.
 fn calls_file(machine: &Machine) -> PathBuf {
     machine.rig.sandbox.root().join("claude-calls")
+}
+
+fn has_file(machine: &Machine) -> PathBuf {
+    machine.rig.sandbox.root().join("claude-has-kioku")
 }
 
 fn fails_file(machine: &Machine) -> PathBuf {
     machine.rig.sandbox.root().join("claude-fails")
 }
 
-/// A `claude` that writes each word of each call on a line of its own, then `--end`; that fails with the words of Claude Code
-/// when the test asks; and that, like the real one, changes `.claude.json` when it adds a server and the file is there.
+/// A `claude` that writes each word of each call on a line of its own, then `--end`, and answers as Claude Code 2.1.339 was
+/// measured to: `add-json` exits 1 when there is a server kioku already, `remove` exits 1 when there is none, `get` exits 0 only
+/// when there is one; and it changes `.claude.json` when it adds the server and the file is there. When the test asks, every
+/// command but `get` fails.
 fn recording_claude(machine: &Machine) -> TestResult {
     let script = format!(
         "#!/bin/sh\nfor word in \"$@\"; do printf '%s\\n' \"$word\" >> '{calls}'; done\nprintf '%s\\n' --end >> '{calls}'\n\
-         if [ -f '{fails}' ]; then echo 'MCP server kioku already exists in user config' >&2; exit 1; fi\n\
-         if [ \"$2\" = add-json ] && [ -f \"$HOME/.claude.json\" ]; then printf '{{\"changed\": true}}\\n' > \"$HOME/.claude.json\"; fi\n",
+         if [ -f '{fails}' ] && [ \"$2\" != get ]; then echo 'Something went wrong' >&2; exit 1; fi\n\
+         case \"$2\" in\n\
+         add-json) if [ -s '{has}' ]; then echo 'MCP server kioku already exists in user config' >&2; exit 1; fi\n\
+         printf 1 > '{has}'\n\
+         if [ -f \"$HOME/.claude.json\" ]; then printf '{{\"changed\": true}}\\n' > \"$HOME/.claude.json\"; fi ;;\n\
+         remove) if [ ! -s '{has}' ]; then echo 'No MCP server named \"kioku\" in user scope' >&2; exit 1; fi\n\
+         : > '{has}' ;;\n\
+         get) if [ ! -s '{has}' ]; then echo 'No MCP server named \"kioku\".'; exit 1; fi ;;\n\
+         esac\nexit 0\n",
         calls = text(&calls_file(machine)),
+        has = text(&has_file(machine)),
         fails = text(&fails_file(machine)),
     );
     let path = machine.bin.join("claude");
     put(&path, script.as_bytes())?;
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
+    put(&has_file(machine), b"")?;
     Ok(())
 }
 
@@ -239,14 +255,15 @@ fn claude_adds_the_server_after_a_copy_of_its_file() -> TestResult {
     Ok(())
 }
 
-// P4: when the command fails the whole run goes back: every file is as it was, there is no manifest, the exit is 1 and the
-// refusal says what Claude Code answered and how to go on.
+// P4 and P5: when the command fails the whole run goes back: every file is as it was, there is no manifest, the exit is 1 and
+// the refusal says what Claude Code answered and how to go on. Here Claude Code already has a server named kioku that this
+// installer did not add, so `add-json` exits 1, as it was measured to.
 #[test]
 fn a_command_that_fails_puts_the_whole_run_back() -> TestResult {
     let machine = machine()?;
     let user = machine.user();
     put(&user.join(".claude/settings.json"), b"{\"model\": \"x\"}\n")?;
-    put(&fails_file(&machine), b"")?;
+    put(&has_file(&machine), b"1")?;
     let before = world(&[&user])?;
     let out = machine.install(&["--agent", "bo", "--yes"])?;
     assert_eq!(out.code, 1, "{out:?}");
@@ -266,6 +283,28 @@ fn a_command_that_fails_puts_the_whole_run_back() -> TestResult {
         out.stderr.contains("claude mcp remove kioku --scope user"),
         "{out:?}"
     );
+    Ok(())
+}
+
+// P4: files that are already in place, from a run of before that left the command of Claude Code to be pasted by hand, do not
+// stop the command: Claude Code adds the server and the manifest says that it ran.
+#[test]
+fn files_in_place_from_a_run_that_left_the_command_by_hand_get_the_server() -> TestResult {
+    let machine = machine()?;
+    let user = machine.user();
+    install(&machine, &["--agent", "bo", "--yes"])?;
+    let mut held = manifest(&user)?;
+    let by_hand =
+        json!([{"command": "claude mcp add-json kioku --scope user", "status": "to run by hand"}]);
+    *held.get_mut("commands").ok_or("no commands")? = by_hand;
+    put_json(&state(&user).join("install.json"), &held)?;
+    // The owner did not paste the command, so Claude Code has no server.
+    put(&has_file(&machine), b"")?;
+    let out = install(&machine, &["--agent", "bo", "--yes"])?;
+    assert!(out.stdout.contains(&format!("{ADD} | ran\n")), "{out:?}");
+    assert_eq!(calls(&machine)?.len(), 2);
+    let status = manifest(&user)?.pointer("/commands/0/status").cloned();
+    assert_eq!(status, Some(json!("ran")));
     Ok(())
 }
 
@@ -300,7 +339,8 @@ fn a_second_install_adds_no_paper_and_no_server() -> TestResult {
 }
 
 // P6: `uninstall --yes` takes away the papers that it put, the line of `instructions` and the server, by the command of Claude
-// Code, and nothing else: a paper that the owner edited stays, as every edited entry does, and the run exits 1.
+// Code, and nothing else: a paper that the owner edited stays, as every edited entry does, and the run exits 1; the manifest
+// that remembers that paper no longer has the server, which is gone.
 #[test]
 fn uninstall_takes_away_the_papers_the_line_and_the_server() -> TestResult {
     let machine = machine()?;
@@ -310,18 +350,18 @@ fn uninstall_takes_away_the_papers_the_line_and_the_server() -> TestResult {
         b"{\n  \"instructions\": [\"STYLE.md\"]\n}\n",
     )?;
     install(&machine, &["--agent", "bo", "--yes"])?;
-    let edited = format!("{}- My own line.\n", read(&user, AGY_PAPER)?);
-    put(&user.join(AGY_PAPER), edited.as_bytes())?;
+    let edited = format!("{}- My own line.\n", read(&user, CLAUDE_PAPER)?);
+    put(&user.join(CLAUDE_PAPER), edited.as_bytes())?;
     let out = machine.uninstall(&["--yes"])?;
     assert_eq!(out.code, 1, "{out:?}");
     let left = format!(
         "file {} | left | edited since it was written",
-        text(&user.join(AGY_PAPER))
+        text(&user.join(CLAUDE_PAPER))
     );
     assert!(out.stdout.contains(&left), "{out:?}");
-    assert_eq!(read(&user, AGY_PAPER)?, edited);
-    assert!(!user.join(CLAUDE_PAPER).exists());
-    assert!(!user.join(".claude/rules").exists());
+    assert_eq!(read(&user, CLAUDE_PAPER)?, edited);
+    assert!(!user.join(AGY_PAPER).exists());
+    assert!(!user.join(".gemini/config/rules").exists());
     assert!(!user.join(OPENCODE_PAPER).exists());
     assert_eq!(instructions(&user)?, json!(["STYLE.md"]));
     let all = calls(&machine)?;
@@ -329,11 +369,32 @@ fn uninstall_takes_away_the_papers_the_line_and_the_server() -> TestResult {
     assert_eq!(all[1], REMOVE);
     let removed = "command claude mcp remove kioku --scope user | ran\n";
     assert!(out.stdout.contains(removed), "{out:?}");
+    assert_eq!(manifest(&user)?.get("commands"), Some(&json!([])));
     Ok(())
 }
 
-// P6: when Claude Code does not take the server out (it may be gone already), the rest is taken away all the same: the line of
-// the command says what Claude Code answered, there is no manifest left and the run exits 1 with the way to check it.
+// P6: a server that the owner already took out of Claude Code is what `uninstall` wants: `remove` exits 1, `get` says there is
+// no server, the line says so with the answer of Claude Code, the rest is taken away and the run exits 0.
+#[test]
+fn a_server_that_is_gone_already_is_not_a_failure() -> TestResult {
+    let machine = machine()?;
+    let user = machine.user();
+    install(&machine, &["--agent", "bo", "--yes"])?;
+    put(&has_file(&machine), b"")?;
+    let out = machine.uninstall(&["--yes"])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    let line = "command claude mcp remove kioku --scope user | not there | No MCP server named \"kioku\" in user scope\n";
+    assert!(out.stdout.contains(line), "{out:?}");
+    let all = calls(&machine)?;
+    assert_eq!(all.len(), 3, "{all:?}");
+    assert_eq!(all[2], ["mcp", "get", "kioku"]);
+    assert!(!user.join(CLAUDE_PAPER).exists());
+    assert!(!state(&user).join("install.json").exists());
+    Ok(())
+}
+
+// P6: when Claude Code does not take the server out and still has it, the rest is taken away all the same: the line of the
+// command says what Claude Code answered, there is no manifest left and the run exits 1 with the way to check it.
 #[test]
 fn a_server_that_claude_does_not_take_out_is_said() -> TestResult {
     let machine = machine()?;
@@ -342,7 +403,7 @@ fn a_server_that_claude_does_not_take_out_is_said() -> TestResult {
     put(&fails_file(&machine), b"")?;
     let out = machine.uninstall(&["--yes"])?;
     assert_eq!(out.code, 1, "{out:?}");
-    let line = "command claude mcp remove kioku --scope user | failed | MCP server kioku already exists in user config\n";
+    let line = "command claude mcp remove kioku --scope user | failed | Something went wrong\n";
     assert!(out.stdout.contains(line), "{out:?}");
     assert!(
         out.stderr
@@ -367,7 +428,7 @@ fn sync_writes_the_papers_and_the_server_of_a_moved_program() -> TestResult {
     let out = Call::new(&machine.rig.sandbox, &moved.exe(), &args)
         .path(&text(&machine.bin))
         .run()?;
-    assert_eq!(out.code, 0, "{out:?}");
+    assert_eq!(out.code, 0, "{out:?} {:?}", calls(&machine)?);
     let exe = text(&moved.exe());
     assert_eq!(read(&user, CLAUDE_PAPER)?, paper("bo", &exe));
     assert_eq!(read(&user, OPENCODE_PAPER)?, paper("bo", &exe));

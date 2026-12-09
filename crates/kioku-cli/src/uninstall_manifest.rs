@@ -55,7 +55,7 @@ pub(crate) struct Loaded {
     pub(crate) house: String,
     pub(crate) executable: String,
     pub(crate) records: Vec<Record>,
-    /// Whether the manifest has the command of Claude Code that the owner runs by hand.
+    /// Whether the manifest has a command of Claude Code; when `server` is none, the owner runs it by hand.
     pub(crate) by_hand: bool,
     /// The server that a run had Claude Code add.
     pub(crate) server: Option<Added>,
@@ -187,7 +187,7 @@ pub(crate) fn open(dir: &Path) -> Result<Option<Loaded>, Failure> {
             .ok_or_else(odd)?
             .to_owned(),
         records,
-        by_hand: !commands.iter().all(ran),
+        by_hand: !commands.is_empty(),
         server,
         sha: sha_now(&path).map_err(|_| odd())?,
         top,
