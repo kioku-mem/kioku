@@ -2,7 +2,7 @@
 //! (the parser keeps the last), whether a number would not be written back exactly as it is, and how many hooks of the
 //! first version of Kioku the value holds.
 
-use crate::install_foreign::is_assignment;
+use crate::install_shell::{name, parts, simple_commands};
 use serde_json::{Map, Value};
 
 /// The name of the program of the first version of Kioku, which started its hooks.
@@ -34,14 +34,23 @@ pub(crate) fn first_version_at(top: &Map<String, Value>, place: &[String]) -> us
         .map_or(0, first_version)
 }
 
-/// Whether the program that a command starts, after the variables that come before it, is called `kioku.sh` in any folder.
+/// The shells that start the script of the first version when it is their first argument.
+const SHELLS: [&str; 4] = ["sh", "bash", "dash", "zsh"];
+
+/// Whether one of the simple commands of a command starts the program of the first version: its program, after the variables
+/// that come before it, is called `kioku.sh` in any folder, or it is a shell whose first argument is.
 fn starts_first_version(command: &str) -> bool {
-    command
-        .split_whitespace()
-        .find(|word| !is_assignment(word))
-        .map(|word| word.trim_matches(['"', '\'']))
-        .and_then(|program| program.rsplit('/').next())
-        == Some(FIRST_VERSION)
+    simple_commands(command)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|words| parts(words))
+        .any(|(_, program, after)| {
+            name(program) == FIRST_VERSION
+                || SHELLS.contains(&name(program))
+                    && after
+                        .first()
+                        .is_some_and(|first| name(first) == FIRST_VERSION)
+        })
 }
 
 /// What the layout of a text of JSON shows.

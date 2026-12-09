@@ -2421,9 +2421,11 @@ how to go on (`run again with --only <platforms> to leave the others out`, and t
   said), has a number that the installer cannot write back as it is (a whole number outside 64 bits, or a number with a
   point or an exponent and more than 15 digits; the line is said), or does not have the form that the installer needs (the
   top is not an object, `hooks` is not an object, an event is not a list): a person has to look at it;
-- the file has hooks of the first version of Kioku: hook commands whose program is called `kioku.sh`, in any folder, with
-  variables before it or without (the number is said, not the commands). A command that only has that name in its text, such
-  as an `echo` or a comment, does not count, and neither does a command that is not a hook. With or without `--yes`, and also
+- the file has hooks of the first version of Kioku: hook commands with a simple command (split as in "A Kioku that the
+  installer did not put" below) whose program is called `kioku.sh`, in any folder, with variables before it or without, or
+  whose program is a shell (`sh`, `bash`, `dash`, `zsh`) and its first argument is `kioku.sh`, with guards before it or
+  without (the number is said, not the commands). A command that only has that name in its text, such as an `echo` or a
+  comment, does not count, and neither does a command that is not a hook. With or without `--yes`, and also
   with `--adopt`, the run stops: that Kioku is not one of this program, and changing its hooks would not bring its memory. The
   owner takes them out by hand, or the opening arrives twice; the installer never changes them;
 - the file has hooks of a Kioku that this installer did not put (the number of commands is said, not the commands) and `--adopt`
@@ -2487,19 +2489,34 @@ A machine may have hooks of Kioku that this installer did not write: somebody pa
 without the variables of who calls (a launcher may set them), or another build of the program wrote them. Their text is not the
 one that the installer writes, so it would put its own beside them and each moment would call Kioku twice. It does not.
 
-A command is a hook of Kioku when, after the variables `NAME=value` that may come first, the program it starts is called `kioku`
-(in any folder) and its next words are `hook`, a platform of `kioku admin detect` and a moment; what comes after the moment is
-not looked at. An entry of a list of hooks (a group of Claude Code, a hook of Antigravity) is **foreign** when all its commands
-are hooks of Kioku, it is not equal to one that the installer writes and its SHA-256 is not in the manifest. These are not
-foreign: a command that only has the word in its text (`echo kioku hook claude-code stop`), a command of the program that is not
-a hook (`kioku brief`), a hook of a platform that Kioku does not have, and the entries of an earlier install of this installer
-(`kioku admin sync` brings those up to date).
+A command is a hook of Kioku when one of its simple commands is. The installer splits the command into simple commands at `;`,
+`&&`, `||`, `|`, `&`, a line break, parentheses and the braces of a group; what is in single or double quotes is not split and
+loses its quotes, and an `&` of a redirection (`>&2`, `2>&1`) does not split. A simple command is a hook of Kioku when, after
+the variables `NAME=value` that may come first, its program is called `kioku` (in any folder, in quotes or not) and its next
+words are `hook`, a platform of `kioku admin detect` and a moment; what comes after the moment is not looked at. The other
+simple commands of the command have to be guards, whose program is `[`, `test`, `cat`, `exit`, `echo`, `printf`, `true`, `false`
+or `:`. So a hook written by hand with guards before it is a hook of Kioku:
+
+```
+[ -n "$KIOKU_AGENT" ] || { cat >/dev/null; exit 0; }; "$HOUSE_ROOT/bin/kioku" hook claude-code stop
+```
+
+A command with a quote that is not closed is not understood, and is not a hook of Kioku. An entry of a list of hooks (a group
+of Claude Code, a hook of Antigravity) is **foreign** when all its commands are hooks of Kioku, it is not equal to one that the
+installer writes and its SHA-256 is not in the manifest. These are not foreign: a command that only has the words in its text
+(`echo kioku hook claude-code stop`, or the words inside quotes), a command of the program that is not a hook (`kioku brief`), a
+hook of a platform that Kioku does not have, and the entries of an earlier install of this installer (`kioku admin sync` brings
+those up to date).
 
 - **Without `--adopt` nothing is written**, with or without `--yes`. A file that has foreign entries is refused with `kioku:
   <path> has hooks of a Kioku that this installer did not put: <n> found; ...` and the hint `run again with --adopt ...`. It says
   how many commands there are and in which file, never what they say. The tools whose files are fine are not written either.
+  When none of the foreign commands of the file sets `KIOKU_AGENT` before the program, who calls comes from outside, as from a
+  launcher, and a second hint says so: with `--adopt` the installer writes who calls into each hook, so every agent of that
+  launcher would be called by the name of `--agent`.
 - An entry that holds a hook of Kioku together with other commands is refused with or without `--adopt`: the installer does not
-  take apart an entry of the user, and the hint says to take the hook out by hand.
+  take apart an entry of the user, and the hint says to take the hook out by hand. A command that starts a hook of Kioku and
+  another program that is not a guard (`python3 check.py; kioku hook claude-code stop`) counts as such an entry.
 - `--adopt` without `--yes` shows the plan and writes nothing; each file says how many hooks it loses:
   `file <path> | would update | adopt 6 hooks | hooks +7 groups | env +2 keys | would back up`.
 - `--adopt --yes` takes the foreign entries out and puts the ones of the installer in, with the code of every `install --yes`: the

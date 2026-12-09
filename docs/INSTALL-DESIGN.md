@@ -798,7 +798,7 @@ Detection reads only the files the installer already reads, and never opens a st
 
 | Evidence | Where | What the installer does |
 |---|---|---|
-| Kioku's own first version | Hook commands that start `kioku.sh` in `settings.json` or `hooks.json` `[readme: Hookup]` | Refuses, saying how many there are and in which file, and does not print the lines, because they are values of the user (question 9). |
+| Kioku's own first version | Hook commands that start `kioku.sh` in `settings.json` or `hooks.json` `[readme: Hookup]`: a simple command of the line (split as in "A Kioku that this installer did not put") whose program is `kioku.sh`, or a shell (`sh`, `bash`, `dash`, `zsh`) whose first argument is, with guards before it or without | Refuses, saying how many there are and in which file, and does not print the lines, because they are values of the user (question 9). |
 | A `kioku` entry that is not ours | `hooks.json`, `mcp_config.json`, `mcpServers`, `mcp.servers` | Refuses (section 4, rule 1). |
 | Another memory server | Any other entry of `mcpServers` or `mcp.servers` whose name or command contains a word of a short list kept in the program: `engram`, `memory`, `mem0`, `claude-mem` `[criterion]` | `note: another memory is set up in <file>: <name>`. Installs. |
 | Another memory's hooks | Any hook command containing a word of the same list | Same note. |
@@ -826,9 +826,27 @@ sets `KIOKU_AGENT`, or another build of Kioku (a fork) was installed before. The
 section 4, so the plan of today does not see them and would put its own beside them: each event would call Kioku twice.
 Measured on 2026-12-05 with the preview, against a house set up by hand `[ran]`.
 
-The rule: a hook command is Kioku's when the program it starts is called `kioku` and its arguments are
-`hook <platform> <event>`, whatever comes before it and whatever folder the program is in. An entry that is Kioku's, is
-not in the manifest and is not equal to the one the installer would write is `foreign` `[criterion]`.
+The rule: a hook command is Kioku's when one of its simple commands starts a program called `kioku` with the arguments
+`hook <platform> <event>`, whatever variables come before it, whatever folder the program is in and whether it is in quotes,
+and its other simple commands are guards. An entry that is Kioku's, is not in the manifest and is not equal to the one the
+installer would write is `foreign` `[criterion]`.
+
+A house set up by hand writes its hooks inside a line of the terminal: guards first, then the program in double quotes with a
+variable inside, for example
+`[ -n "$KIOKU_AGENT" ] || { cat >/dev/null; exit 0; }; "$HOUSE_ROOT/bin/kioku" hook claude-code stop`. With the rule of the
+first round, a file with six such lines, one for each moment, got a plan of `hooks +7 groups` beside them `[ran]`. So the line
+is split into simple commands at `;`, `&&`, `||`, `|`, `&`, a line break, parentheses and the braces of a
+group (a brace that opens a command and stands alone); what is in single or double quotes is one word and loses its quotes; an
+`&` next to `<` or `>` is a redirection and does not split. It is not a shell: no expansion, no comments, no redirection before
+the program. A line with a quote that is not closed is not understood and is not a hook of Kioku. A guard is a simple command
+whose program is `[`, `test`, `cat`, `exit`, `echo`, `printf`, `true`, `false` or `:` `[criterion]`.
+
+- A line that starts a hook of Kioku and another program that is not a guard counts as an entry that mixes a hook of Kioku with
+  other commands: refused with or without `--adopt`, and not touched.
+- When none of the `foreign` commands of a file sets `KIOKU_AGENT` before the program, who calls comes from outside (in such a
+  house a launcher decides it), and the hint of the refusal adds that with `--adopt` the installer writes who calls into each
+  hook. Adopting without knowing it would give every agent of the launcher the name of `--agent`. Reading the variable in a
+  guard (`[ -n "$KIOKU_AGENT" ]`) is not setting it.
 
 - With a `foreign` entry in a file, the plan adds nothing beside it. The file is `refused`; the output says how many
   `foreign` entries there are and in which file, never their text (it is a value of the user), and the hint names the
@@ -1149,6 +1167,13 @@ and compare the files, which do not change. (2) run with `--adopt`, parse before
 Second round of piece 12 (an install of its own): a file that has entries of an earlier install and that the install would write another way is
 `refused` and names `sync`, with one tool and with three; and after an adoption and `uninstall` no list or object is left empty
 where there was only a Kioku.
+
+Third round of piece 12 (hooks written by hand inside a line of the terminal): the hooks of a house set up by hand, with guards
+and the program in quotes, are refused as `foreign`, six counted and the file as it was; with `--adopt` the six are replaced and
+the hooks of the owner, the line that leaves the session and the lines of another script stay; the words of a hook inside quotes
+are not a hook; a line that starts another program beside Kioku is refused with and without `--adopt`; the hint says that
+`--adopt` writes who calls when no foreign hook sets it, and not when they do; a quote that is not closed is not a hook; and the
+script of the first version counts when a shell starts it.
 
 ### Not in this list
 

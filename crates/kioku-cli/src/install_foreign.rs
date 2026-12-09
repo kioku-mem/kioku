@@ -1,13 +1,15 @@
-//! A Kioku that this installer did not put: hooks that somebody pasted from `kioku admin hookup`, or that another build of the
-//! program wrote. A command is a hook of Kioku when the program it starts is called `kioku` and its words are `hook`, a
-//! platform and a moment, whatever comes before it (the variables of who calls) and whatever folder the program is in. An
-//! entry that is a hook of Kioku, that is not equal to one that the installer writes and whose fingerprint is not in the
+//! A Kioku that this installer did not put: hooks that somebody pasted from `kioku admin hookup`, wrote by hand with guards
+//! before them, or that another build of the program wrote. A command is a hook of Kioku when one of its simple commands is:
+//! after the variables of who calls, a program called `kioku` in any folder and without its quotes, and the words `hook`, a
+//! platform and a moment. Its other simple commands have to be guards; a command that starts another program beside it mixes.
+//! An entry that is a hook of Kioku, that is not equal to one that the installer writes and whose fingerprint is not in the
 //! manifest is foreign. This code never says what an entry holds: it says how many there are.
 
 use crate::admin_detect::platforms;
 use crate::install_file::{Body, Target, Want};
 use crate::install_other::{Watch, commands};
 use crate::install_sha::of_value;
+use crate::install_shell::{name, parts, simple_commands};
 use crate::uninstall_manifest::Loaded;
 use serde_json::{Map, Value};
 use std::path::Path;
@@ -16,12 +18,20 @@ use std::path::Path;
 const PROGRAM: &str = "kioku";
 /// The word after the program in a command that starts a hook.
 const HOOK: &str = "hook";
+/// The programs that a guard starts: they test, read the input, print or end, and start nothing else.
+const GUARDS: [&str; 9] = [
+    "[", "test", "cat", "exit", "echo", "printf", "true", "false", ":",
+];
+/// The variable that says who calls, when a hook sets it.
+const WHO: &str = "KIOKU_AGENT=";
 
 /// What a look at a file found.
 #[derive(Debug, Default)]
 pub(crate) struct Found {
     /// The commands that start a hook of Kioku, in entries that are foreign.
     pub(crate) foreign: usize,
+    /// How many of those set who calls.
+    named: usize,
     /// The entries that hold a hook of Kioku together with other commands.
     pub(crate) mixed: usize,
     /// Whether anything was taken out.
@@ -34,35 +44,58 @@ enum Class {
     Other,
     /// The entry is the one that the installer writes, or the manifest has it.
     Ours,
-    /// Only hooks of Kioku, so many.
-    Foreign(usize),
+    /// Only hooks of Kioku: so many, and so many of them set who calls.
+    Foreign(usize, usize),
     /// A hook of Kioku and something else.
     Mixed,
 }
 
-pub(crate) fn is_assignment(word: &str) -> bool {
-    word.split_once('=').is_some_and(|(name, _)| {
-        name.chars()
-            .next()
-            .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
-            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-    })
+/// What a hook command is.
+#[derive(PartialEq)]
+enum Kind {
+    /// It does not start a hook of Kioku.
+    Other,
+    /// It starts a hook of Kioku and only guards beside it; whether it sets who calls.
+    Hook(bool),
+    /// It starts a hook of Kioku and another program.
+    Mixed,
 }
 
-/// Whether a command starts a hook of Kioku: after the variables, if any, a program called `kioku`, the word `hook`, a platform
-/// and a moment. What comes after the moment is not looked at: the installer puts there the answer for a program that is
-/// not found.
-pub(crate) fn is_hook_command(command: &str) -> bool {
-    let mut words = command
-        .split_whitespace()
-        .skip_while(|word| is_assignment(word));
-    let program = words.next().and_then(|word| word.rsplit('/').next());
-    let rest: Vec<&str> = words.take(3).collect();
-    program == Some(PROGRAM)
-        && match rest.as_slice() {
-            [HOOK, platform, _moment] => platforms().iter().any(|known| known.name == *platform),
-            _ => false,
+/// Whether the words after a program called `kioku` are `hook`, a platform and a moment. What comes after the moment is not
+/// looked at: the installer puts there the answer for a program that is not found.
+fn is_hook_words(after: &[String]) -> bool {
+    match after {
+        [hook, platform, _moment, ..] => {
+            hook == HOOK && platforms().iter().any(|known| known.name == platform)
         }
+        _ => false,
+    }
+}
+
+/// What a command is, from its simple commands. A command that is not understood (a quote that is not closed) is not a hook.
+fn kind(command: &str) -> Kind {
+    let Some(all) = simple_commands(command) else {
+        return Kind::Other;
+    };
+    let (mut hook, mut named, mut other) = (false, false, false);
+    for (before, program, after) in all.iter().filter_map(|words| parts(words)) {
+        if name(program) == PROGRAM && is_hook_words(after) {
+            hook = true;
+            named |= before.iter().any(|word| word.starts_with(WHO));
+        } else if !GUARDS.contains(&name(program)) {
+            other = true;
+        }
+    }
+    match (hook, other) {
+        (false, _) => Kind::Other,
+        (true, false) => Kind::Hook(named),
+        (true, true) => Kind::Mixed,
+    }
+}
+
+/// Whether a command starts a hook of Kioku with only guards beside it.
+fn is_hook_command(command: &str) -> bool {
+    matches!(kind(command), Kind::Hook(_))
 }
 
 /// Whether an entry of a list holds hooks of Kioku and nothing else.
@@ -93,13 +126,16 @@ impl Ctx<'_> {
         }
         let mut all = Vec::new();
         commands(item, &mut all);
-        let mine = all
+        let kinds: Vec<Kind> = all.iter().map(|command| kind(command)).collect();
+        let named = kinds.iter().filter(|one| **one == Kind::Hook(true)).count();
+        let mine = kinds
             .iter()
-            .filter(|command| is_hook_command(command))
+            .filter(|one| matches!(one, Kind::Hook(_)))
             .count();
-        match (mine, all.len()) {
+        match (mine, kinds.len()) {
+            _ if kinds.contains(&Kind::Mixed) => Class::Mixed,
             (0, _) => Class::Other,
-            (some, total) if some == total => Class::Foreign(some),
+            (some, total) if some == total => Class::Foreign(some, named),
             _ => Class::Mixed,
         }
     }
@@ -128,8 +164,9 @@ fn strip_map(map: &mut Map<String, Value>, ctx: &Ctx<'_>, found: &mut Found) {
         match inner {
             Value::Object(object) => strip_map(object, ctx, &mut below),
             Value::Array(list) => list.retain(|item| match ctx.class(item) {
-                Class::Foreign(count) => {
+                Class::Foreign(count, setting) => {
                     below.foreign = below.foreign.saturating_add(count);
+                    below.named = below.named.saturating_add(setting);
                     below.changed = true;
                     false
                 }
@@ -146,6 +183,7 @@ fn strip_map(map: &mut Map<String, Value>, ctx: &Ctx<'_>, found: &mut Found) {
             _ => {}
         }
         found.foreign = found.foreign.saturating_add(below.foreign);
+        found.named = found.named.saturating_add(below.named);
         found.mixed = found.mixed.saturating_add(below.mixed);
         found.changed |= below.changed;
         if below.changed && is_empty(inner) {
@@ -230,8 +268,13 @@ pub(crate) fn stops(found: &Found, adopt: bool) -> Option<String> {
         ));
     }
     (found.foreign > 0 && !adopt).then(|| {
+        let who = if found.named == 0 {
+            "\nhint: none of them sets KIOKU_AGENT, so who calls comes from outside, as from a launcher; with --adopt the installer writes who calls into each hook"
+        } else {
+            ""
+        };
         format!(
-            "has hooks of a Kioku that this installer did not put: {} found; the installer adds nothing beside them\nhint: run again with --adopt to replace them with the ones of the installer; a copy of the file is kept first",
+            "has hooks of a Kioku that this installer did not put: {} found; the installer adds nothing beside them\nhint: run again with --adopt to replace them with the ones of the installer; a copy of the file is kept first{who}",
             found.foreign
         )
     })
