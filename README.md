@@ -12,6 +12,42 @@ description and list them with their work. A memory is never edited or deleted: 
 replaces it and the old one stays, with who, when and why. A task is never deleted either: it changes only through
 its steps, its edits and its handovers, each with its reason, and the history keeps what it said before.
 
+## Quick start
+
+For somebody who wants the memory working in the AI tools of the machine: Claude Code, Antigravity and OpenCode. Nothing
+is written before step 3.
+
+1. Put the two programs, `kioku` and `kioku-mcp`, in one folder, and have that folder in `PATH` (see "Build and run").
+2. Go to the folder that will be the house, the one above your projects, and look. `detect` says which tools it found,
+   and `install` without `--yes` says every file it would write:
+
+   ```
+   cd ~/work
+   kioku admin detect
+   kioku admin install --home . --owner <your name>
+   ```
+
+3. Write it. Every settings file that changes is copied first, and the same command can be said again: the second time
+   it writes nothing.
+
+   ```
+   kioku admin install --home . --owner <your name> --yes
+   ```
+
+4. Open one of the tools in the house and say hello. The house is new, so the agent runs a short first interview: it
+   looks at the names of your folders and opens no file, asks three questions one at a time, shows you one command for
+   each project to paste in your own terminal, from the house folder, and saves what the house is for.
+5. Work. The agent reads `kioku brief` when a session starts, searches with `kioku search <words>` and saves with
+   `kioku save`.
+
+Later:
+
+- The program moved or a new build replaced it: `kioku admin sync --yes`.
+- To take it out: `kioku admin uninstall --yes`. The memory (the `.kioku` folder of the house) and the copies stay.
+- Hooks of Kioku that somebody set up by hand are never doubled: the installer refuses and says how many it found.
+
+The rest of this file is the reference, and the design of the installer is in `docs/INSTALL-DESIGN.md`.
+
 ## Layout
 
 | Path | What it is |
@@ -1246,7 +1282,7 @@ without writing or waiting for the turn.
   wherever the brief is opened, the first line is `new house | nothing is saved yet | the first interview follows` and
   the text of the first interview comes after the foot. It tells the agent to look only at names of folders, to ask the
   owner three questions one at a time (what the house is for, which folders are projects, whether anything personal is
-  kept apart), to show the owner the `kioku admin drawer add` commands to paste, and to end with `kioku describe
+  kept apart), to show the owner the `kioku admin drawer add` commands to paste from the house folder, and to end with `kioku describe
   --drawer home "<text>"`. The house stops being new with that description, a first memory, task or jot, or a first
   drawer more; nothing is stored for an interview done. The brief of a house that is not new does not change.
 

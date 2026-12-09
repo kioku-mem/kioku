@@ -34,8 +34,8 @@ Every fact says where it comes from, in square brackets.
 5. **Two modes on one base.** Simple (every tool uses the same agent) and multi-agent (one agent per tool). Simple is
    the default.
 6. **Mechanics in the program, judgment in the agent.** The program does what is mechanical. After it, the agent
-   runs a first interview (it looks at which folders and repositories exist, proposes drawers and asks how the owner
-   works). The agent writes nothing without the owner's yes.
+   runs a first interview (it looks at which folders and repositories exist, asks what the house is for and which
+   folders are projects, and proposes drawers). The agent writes nothing without the owner's yes.
 
 ### The four hard rules (obligatory)
 
@@ -140,7 +140,7 @@ note: add these groups to the hooks that settings.json already has; do not repla
 | Modes and an agent for each tool | `hookup` takes one `--agent` for one platform; nothing registers agents or keeps the mapping. |
 | Who calls in the terminal | Without `KIOKU_AGENT` every command is refused (exit 2, `KIOKU_AGENT is not set; the launcher must say who is calling`) `[ran]`. Hooks carry it; the terminal of the agent does not. See section 5. |
 | A short paper for the agent | Nothing is written where the agent reads instructions. See section 4. |
-| A signal that a house is new | The first interview needs to know. See section 7. |
+| A signal that a house is new | The first interview needs to know. See section 8. |
 | Other memories | Nothing looks for them. See section 8. |
 | A static Linux executable | Built by `cargo xtask dist` since piece 11. Before it, the executables needed the system C library. See section 11. |
 | macOS and Windows | The trust check uses `/proc/self`, and the path rule refuses `C:\...`. The README says they are not built or tested `[readme: Limits]`. |
@@ -799,7 +799,7 @@ contents or keys. The interview text states it as rules `[criterion]`:
    and nothing more (no remote, no history, no branch).
 3. Do not go into folders that start with a dot (except to test for `.git`), or into `node_modules`, `target`, `vendor`,
    `dist`, `build` or a virtual environment.
-4. Never open `.env`, `secrets`, `.secrets`, `privado` or anything that looks like a key. Never print or save a value.
+4. Never open `.env`, `secrets`, `.secrets`, `private` or anything that looks like a key. Never print or save a value.
 5. If something is not clear from names, ask the owner. Do not open a file to find out.
 
 ### What the agent proposes, and who runs it
@@ -834,7 +834,7 @@ The owner chose three questions and no more (question 11). The text of the inter
      does not write it.
    - Is there anything personal to keep apart? Yes or no; the `personal` drawer is already there.
 3. To show the owner one `kioku admin drawer add` command for each project, ready to paste in a terminal of the owner,
-   because the agent cannot run it.
+   because the agent cannot run it. The owner runs them from the house folder.
 4. To save the description with `kioku describe --drawer home "<text>"`; with that the interview does not come back.
 5. When the owner does not want the interview, to propose a one-line description and save it when the owner says yes.
 
@@ -863,7 +863,8 @@ What the installer does and does not do:
 2. It does not stop. Two memories can run side by side. The note says what that costs: two openings in the model's
    context and two sets of instructions that may disagree.
 3. It does not import. The program does not read another memory's store.
-4. The interview asks the owner whether to bring memories across. If yes, the agent reads them through that memory's own
+4. The interview does not ask about another memory: its three questions are the ones of section 8. Bringing memories
+   across is not built. If the owner asks for it, the agent reads them through that memory's own
    tool and saves each one with `kioku save --origin engram:<number>`, so each is marked as brought from outside
    `[readme: save --origin]`. Only that origin exists today: "Any other origin is refused and points at `kioku adopt`"
    `[readme: Replacing, adopting and linking]`. Bringing memories from any other tool needs a new kind of origin
