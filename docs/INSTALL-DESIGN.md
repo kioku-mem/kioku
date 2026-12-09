@@ -845,8 +845,10 @@ whose program is `[`, `test`, `cat`, `exit`, `echo`, `printf`, `true`, `false` o
   other commands: refused with or without `--adopt`, and not touched.
 - When none of the `foreign` commands of a file sets `KIOKU_AGENT` before the program, who calls comes from outside (in such a
   house a launcher decides it), and the hint of the refusal adds that with `--adopt` the installer writes who calls into each
-  hook. Adopting without knowing it would give every agent of the launcher the name of `--agent`. Reading the variable in a
-  guard (`[ -n "$KIOKU_AGENT" ]`) is not setting it.
+  hook. When the installer also writes `KIOKU_AGENT` as a key of the same file (the `env` of the settings of Claude Code), the
+  hint says that too, because `env` reaches the whole session and not only the hooks. Adopting without knowing it would give
+  every agent of the launcher the name of `--agent`. Reading the variable in a guard (`[ -n "$KIOKU_AGENT" ]`) is not setting
+  it.
 
 - With a `foreign` entry in a file, the plan adds nothing beside it. The file is `refused`; the output says how many
   `foreign` entries there are and in which file, never their text (it is a value of the user), and the hint names the
@@ -1172,7 +1174,8 @@ Third round of piece 12 (hooks written by hand inside a line of the terminal): t
 and the program in quotes, are refused as `foreign`, six counted and the file as it was; with `--adopt` the six are replaced and
 the hooks of the owner, the line that leaves the session and the lines of another script stay; the words of a hook inside quotes
 are not a hook; a line that starts another program beside Kioku is refused with and without `--adopt`; the hint says that
-`--adopt` writes who calls when no foreign hook sets it, and not when they do; a quote that is not closed is not a hook; and the
+`--adopt` writes who calls when no foreign hook sets it (into each hook, and into `env` in the settings of Claude Code but
+not in the hooks of Antigravity), and not when they do; a quote that is not closed is not a hook; and the
 script of the first version counts when a shell starts it.
 
 ### Not in this list

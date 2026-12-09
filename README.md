@@ -2513,7 +2513,9 @@ those up to date).
   how many commands there are and in which file, never what they say. The tools whose files are fine are not written either.
   When none of the foreign commands of the file sets `KIOKU_AGENT` before the program, who calls comes from outside, as from a
   launcher, and a second hint says so: with `--adopt` the installer writes who calls into each hook, so every agent of that
-  launcher would be called by the name of `--agent`.
+  launcher would be called by the name of `--agent`. In the settings of Claude Code the hint adds that it also writes who
+  calls into `env` of the settings, which reaches the whole session and not only the hooks. The hooks of Antigravity have no
+  such `env`, so their hint does not name it.
 - An entry that holds a hook of Kioku together with other commands is refused with or without `--adopt`: the installer does not
   take apart an entry of the user, and the hint says to take the hook out by hand. A command that starts a hook of Kioku and
   another program that is not a guard (`python3 check.py; kioku hook claude-code stop`) counts as such an entry.

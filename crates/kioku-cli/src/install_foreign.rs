@@ -24,6 +24,8 @@ const GUARDS: [&str; 9] = [
 ];
 /// The variable that says who calls, when a hook sets it.
 const WHO: &str = "KIOKU_AGENT=";
+/// What the hint adds when the installer also writes who calls in the env of the same file.
+const ENV: &str = " and into env of the settings, which reaches the whole session";
 
 /// What a look at a file found.
 #[derive(Debug, Default)]
@@ -32,6 +34,8 @@ pub(crate) struct Found {
     pub(crate) foreign: usize,
     /// How many of those set who calls.
     named: usize,
+    /// Whether the installer also writes who calls in the env of the same file, which reaches the whole session.
+    env: bool,
     /// The entries that hold a hook of Kioku together with other commands.
     pub(crate) mixed: usize,
     /// Whether anything was taken out.
@@ -231,7 +235,12 @@ pub(crate) fn strip(root: &mut Map<String, Value>, target: &Target) -> Found {
     let mut wanted = Vec::new();
     for want in wants {
         match want {
-            Want::Keys { pairs, .. } => wanted.extend(pairs.iter().map(|(_, value)| value)),
+            Want::Keys { pairs, .. } => {
+                found.env |= pairs
+                    .iter()
+                    .any(|(name, _)| WHO.strip_suffix('=') == Some(name.as_str()));
+                wanted.extend(pairs.iter().map(|(_, value)| value));
+            }
             Want::Items { items, .. } => wanted.extend(items.iter()),
         }
     }
@@ -268,10 +277,13 @@ pub(crate) fn stops(found: &Found, adopt: bool) -> Option<String> {
         ));
     }
     (found.foreign > 0 && !adopt).then(|| {
+        let env = if found.env { ENV } else { "" };
         let who = if found.named == 0 {
-            "\nhint: none of them sets KIOKU_AGENT, so who calls comes from outside, as from a launcher; with --adopt the installer writes who calls into each hook"
+            format!(
+                "\nhint: none of them sets KIOKU_AGENT, so who calls comes from outside, as from a launcher; with --adopt the installer writes who calls into each hook{env}"
+            )
         } else {
-            ""
+            String::new()
         };
         format!(
             "has hooks of a Kioku that this installer did not put: {} found; the installer adds nothing beside them\nhint: run again with --adopt to replace them with the ones of the installer; a copy of the file is kept first{who}",

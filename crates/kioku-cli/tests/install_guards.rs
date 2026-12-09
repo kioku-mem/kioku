@@ -24,6 +24,8 @@ const FOREIGN: &str = "has hooks of a Kioku that this installer did not put";
 const MIXED: &str = "has entries that hold a hook of Kioku together with other commands";
 /// What the hint says when no foreign hook sets who calls.
 const WHO: &str = "with --adopt the installer writes who calls into each hook";
+/// What the hint adds when the file also holds the env of the session.
+const ENV: &str = "into each hook and into env of the settings, which reaches the whole session";
 const ROOT_SET: &str = r#"[ -n "$HOUSE_ROOT" ] || { echo 'HOUSE_ROOT is not set: open this session with the launcher.' >&2; exit 2; }"#;
 const AGENT_SET: &str = r#"[ -n "$KIOKU_AGENT" ] || { cat >/dev/null; exit 0; }"#;
 const ATTENDED: &str = r#"[ "${TOOL_ATTENDED:-}" != 0 ] || { cat >/dev/null; exit 0; }"#;
@@ -226,13 +228,27 @@ fn a_line_that_starts_another_program_beside_kioku_is_refused() -> TestResult {
 }
 
 // When no foreign hook of the file sets `KIOKU_AGENT`, who calls comes from outside (a launcher), and the hint says that
-// `--adopt` makes the installer write who calls into each hook. When they set it, the hint does not say it.
+// `--adopt` makes the installer write who calls into each hook, and into env of the settings of Claude Code, which reaches the
+// whole session; the hooks of Antigravity have no env, so their hint does not name it. When the hooks set it, the hint does
+// not say it.
 #[test]
 fn the_hint_warns_when_no_foreign_hook_sets_who_calls() -> TestResult {
-    let machine = with_hooks(&house(""))?;
+    let machine = Machine::new(&["claude", "agy"])?;
+    let user = machine.user();
+    put_json(&user.join(SETTINGS), &json!({"hooks": house("")}))?;
+    let gemini = format!("{AGENT_SET}; {PROGRAM} hook antigravity stop");
+    let hooks = json!({"x": {"Stop": [{"type": "command", "command": gemini}]}});
+    put_json(&user.join(".gemini/config/hooks.json"), &hooks)?;
     let out = machine.install(&["--agent", "bo"])?;
     refused_with(&out, &machine, &format!("{FOREIGN}: 6 found"));
-    assert!(out.stderr.contains(WHO), "{out:?}");
+    let lines = |text: &str| {
+        out.stderr
+            .lines()
+            .filter(|line| line.contains(text))
+            .count()
+    };
+    assert_eq!(lines(WHO), 2, "{out:?}");
+    assert_eq!(lines(ENV), 1, "{out:?}");
 
     let machine = with_hooks(&house("KIOKU_AGENT=ana "))?;
     let out = machine.install(&["--agent", "bo"])?;
