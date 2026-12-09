@@ -1193,7 +1193,8 @@ finds out the health after that, writes the question for the quiet tasks it show
 ends with status 0 unless the house cannot be reached (status 3, the message of `kioku health`). A worker's brief reads
 without writing or waiting for the turn.
 
-- Line 1 is the line of `kioku health`; when it fails the line ends with ` | tell <owner>` and the brief goes on.
+- Line 1 is the line of `kioku health` (in a new house all lines move one down: see the last point); when it fails the line ends
+  with ` | tell <owner>` and the brief goes on.
 - Line 2 says the drawer, how it was reached (`from the folder <path>`, with the folder of the drawer that was found,
   `from the root of the house` or `chosen with --drawer`), its long name, its aliases and who comes in, or `every
   drawer of the house | you enter as <agent>` with `--all`. Outside any drawer (a folder of none, or an agent tied elsewhere) it
@@ -1240,7 +1241,14 @@ without writing or waiting for the turn.
   and the ones of `ok from the owner, last 24 hours:` (the phrase after `ok:`); every other row has no note and is cut in
   its title, as it always was. What a person wrote is escaped.
 - The last line, the foot, names the commands to go on with: `kioku search <words> | kioku list --saved | kioku show
-  <number> | the rules live in the papers`.
+  <number> | the rules live in the papers`. In a new house the interview comes after it.
+- In a new house (no memory, task or jot, no drawer besides `home` and `personal`, and `home` without a description),
+  wherever the brief is opened, the first line is `new house | nothing is saved yet | the first interview follows` and
+  the text of the first interview comes after the foot. It tells the agent to look only at names of folders, to ask the
+  owner three questions one at a time (what the house is for, which folders are projects, whether anything personal is
+  kept apart), to show the owner the `kioku admin drawer add` commands to paste, and to end with `kioku describe
+  --drawer home "<text>"`. The house stops being new with that description, a first memory, task or jot, or a first
+  drawer more; nothing is stored for an interview done. The brief of a house that is not new does not change.
 
 ### Health
 

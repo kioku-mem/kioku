@@ -723,7 +723,7 @@ the agent runs a first interview. This section says how the agent learns that th
 
 ### How the agent knows the house is new
 
-Today there is no flag. What a new house looks like to an agent, as it ran `[ran]`:
+Before piece 9 there was no flag. What a new house looked like to an agent, as it ran `[ran]`:
 
 ```
 $ kioku brief
@@ -737,11 +737,12 @@ nothing alive
 and `kioku list --drawers` shows only `home` and `personal`. An agent can run `brief`, `list`, `health` and `describe`
 in a new house; every `admin` command is refused to it (`only the owner can do this; ask the owner`, exit 1) `[ran]`.
 
-Design: the program decides, each time `kioku brief` runs, that the house is new when all of these hold, read from the
+The program decides, each time `kioku brief` runs, that the house is new when all of these hold, read from the
 database and from no other file:
 
 1. There are no memories (current or replaced), no tasks in any state and no jots.
-2. The only drawers are `home` and `personal`.
+2. The only drawers are `home` and `personal`, besides the internal drawer `system` that every house is opened with and
+   that no list shows.
 3. `home` has no description.
 
 When they hold, `brief` prints first the line `new house | nothing is saved yet | the first interview follows`, and
@@ -752,6 +753,12 @@ The state ends by itself. The last step of the interview is `kioku describe --dr
 run, and the house is no longer new. Nothing is stored for "interview done", so a reinstall or a second machine with
 the same house does not repeat it. If the owner says no to the interview, the agent describes `home` with a line the
 owner approves, and the line stops appearing `[criterion]`.
+
+As built (piece 9): the state is the same wherever `brief` is opened (a drawer, `--all`, a folder of no drawer, the
+personal drawer). The interview comes after the foot of the opening, and the brief of a house that is not new does not
+change. The new house is read after the opening and not in its snapshot; when that read fails, the opening comes without
+the interview. The text is in `crates/kioku-core/src/brief_new.rs`; it has 17 lines and 1668 letters with their line
+breaks, and the whole brief of a new house opened at the root has 24 lines and 2093 letters.
 
 ### What the agent may look at
 
@@ -787,10 +794,26 @@ respect `[earlier test]`:
   from commit `5109b23` on.
 - A house with no git works only at the exact root unless drawers are added for the sub-folders.
 
-The questions the agent asks come from the owner. The owner's decision on them is open (question 11); the topics that
-the proposal would need are: how the owner works (alone or with others), what counts as a project for them, whether
-anything is personal and kept apart (the `personal` drawer exists), the language of the house
-(`kioku admin language spanish|english|none`), and whether another memory is set up (section 9).
+### The questions
+
+The owner chose three questions and no more (question 11). The text of the interview tells the agent, in this order:
+
+1. To look at names of folders only, with the five rules of "What the agent may look at".
+2. To ask one question at a time, in the language the owner answers in:
+   - What is this house for? One sentence; the description is written from it.
+   - Which of the folders it found are projects of the owner? The agent shows the list, and the owner corrects it and
+     does not write it.
+   - Is there anything personal to keep apart? Yes or no; the `personal` drawer is already there.
+3. To show the owner one `kioku admin drawer add` command for each project, ready to paste in a terminal of the owner,
+   because the agent cannot run it.
+4. To save the description with `kioku describe --drawer home "<text>"`; with that the interview does not come back.
+5. When the owner does not want the interview, to propose a one-line description and save it when the owner says yes.
+
+It does not ask:
+
+- The language: the agent takes it from how the owner answers.
+- Whether the owner works alone or with more agents: that was chosen at install (simple or multi mode).
+- Whether another memory is set up: the installer already said so.
 
 ## 9. A memory that is already there
 
@@ -1126,11 +1149,20 @@ Tests: (1) and (2) read the files. (3) a stub `claude` that records its argument
 
 ### Piece 9: the new-house signal
 
-1. In a new house `kioku brief` prints the `new house` line and then the interview text.
-2. After `kioku describe --drawer home "..."`, after a first memory, or after a first extra drawer, it does not.
-3. The interview text states the five rules of "What the agent may look at".
+1. In a new house `kioku brief` prints the `new house` line first and the interview text after the opening.
+2. After `kioku describe --drawer home "..."`, after a first memory, a first task, a first jot or a first extra drawer,
+   it does not. Nothing is stored for an interview done.
+3. The interview text states, in this order, the five rules of "What the agent may look at", the three questions, the
+   commands for the owner, the description that ends it and what to do when the owner does not want it.
+4. The interview text does not ask the language, whether the owner works alone or with more agents, or whether another
+   memory is set up.
+5. In a new house the answer of `kioku hook claude-code session-start` carries the interview.
+6. In a house that is not new, `kioku brief` comes out byte for byte as before.
 
-Tests: (1) and (2) a house in each state. (3) check that the text holds a fixed phrase for each rule.
+Tests (`crates/kioku-cli/tests/brief_new_house.rs`): (1) a new house, the line first and the text after the foot, within
+the shape of a brief. (2) one test with `describe`, and one with a house for each of the other four. (3) a fixed phrase
+for each rule and each step, found in order. (4) the phrases it must not hold. (5) the hook answer equals the brief.
+(6) a house with one jot, compared with the whole text of before.
 
 ### Piece 10: another memory
 
@@ -1222,8 +1254,8 @@ Each has a recommendation. The numbers are the ones the sections above use.
     removes the `.kioku` folder by hand and says that it cannot be undone. The rule "does not delete the memory unless
     asked" is then kept by having no way to ask.
 11. **What does the interview ask, in which language, and does its text live in the opening (as designed) or in a
-    file?** The topics in section 8 are a start. The opening works in all three tools and needs no file; a file works
-    when a hook fails. Recommended: the opening, plus the short paper, which says only "read `brief`".
+    file?** Decided by the owner: three questions (section 8, "The questions"), asked in the language the owner answers
+    in; the text is in English inside the program and comes in the opening. Built in piece 9.
 12. **Who runs the `admin` commands the interview proposes?** Recommended for now: the owner pastes them. The
     alternative is a new command by which an agent leaves a proposal that waits for the owner (the program already
     has tasks that wait for the owner, `kioku open --for owner`). It is new code and a new rule about what an agent may
