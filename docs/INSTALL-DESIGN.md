@@ -330,11 +330,31 @@ documented way to add a user-scope server is a command `[doc: https://code.claud
 claude mcp add-json kioku '{"type":"stdio","command":"<kioku-mcp>","args":[],"env":{"KIOKU_AGENT":"<agent>","KIOKU_HOME":"<house>"}}' --scope user
 ```
 
-and the way back is `claude mcp remove kioku --scope user` `[doc: mcp.md]`. The README says this command was read and
-not run `[readme: Hookup]`, and the installer would be its first caller, so its behavior is not verified: whether a
-second call with the same name fails, and what exit status `claude mcp get kioku` gives for a missing server
-`[not verified]`. A backup of `.claude.json` is copied before the command runs. When `claude` cannot be started
-the verdict is `manual` and the command is printed.
+and the way back is `claude mcp remove kioku --scope user` `[doc: mcp.md]`. What the commands do was measured with Claude
+Code 2.1.339 and a throwaway settings folder given by `CLAUDE_CONFIG_DIR`, by the person who merges the branches; the
+installer itself could not start `claude` where it was built `[ran]`:
+
+| Command | Server kioku | Exit | What it says, and what it changes |
+|---|---|---|---|
+| `claude mcp add-json kioku '<json>' --scope user` | absent | 0 | `Added stdio MCP server kioku to user config`; writes `mcpServers.kioku` into `.claude.json` of the settings folder with the JSON as given, and leaves its own copy in `backups/` of that folder |
+| the same, a second time | present | 1 | `MCP server kioku already exists in user config`; changes nothing |
+| `claude mcp get kioku` | absent | 1 | `No MCP server named "kioku".`, and a hint to run `claude mcp add` |
+| `claude mcp get kioku` | present | 0 | the server, its scope and its command |
+| `claude mcp remove kioku --scope user` | present | 0 | `Removed MCP server kioku from user config`; `mcpServers` is left `{}` |
+| the same | absent | 1 | `No MCP server named "kioku" in user scope` |
+
+None of them asked for a login, the network or an answer from the keyboard `[ran]`. So:
+
+- `install --yes` runs `add-json` after a copy of `.claude.json` (the file of `--claude-dir` or `CLAUDE_CONFIG_DIR` when one is
+  given, else the one in the home folder), after the files and before the manifest. The manifest records the command as `ran`,
+  with the SHA-256 of the JSON, the program of Claude Code and its settings folder.
+- A second `install --yes` whose JSON has the SHA-256 of the manifest says `unchanged` and starts nothing, because a second
+  `add-json` would exit 1. A server kioku that this installer did not add makes `add-json` exit 1 too: the whole run goes back,
+  and the hint names `claude mcp remove kioku --scope user`. The installer never takes out a server it did not add.
+- `remove` exits 1 both when it fails and when the server is gone; `uninstall` and `sync` ask `claude mcp get kioku` after an
+  exit 1 and take exit 1 of `get` as "not there" (section 6).
+
+When `claude` is not found the verdict is `manual` and the run is refused, as before.
 
 **`rules/kioku.md`**: the short paper (below). Claude Code loads every `.md` under `~/.claude/rules/` in every project,
 every session, when the file has no `paths` header `[doc: https://code.claude.com/docs/en/memory.md, "User-level rules"]`.
@@ -597,9 +617,12 @@ Reads the manifest, and for every entry in it, or in the named platforms only:
    show. A file that the installer wrote more than once never comes back from a copy and is never deleted by its SHA-256:
    see "A file written more than once" below.
 3. Removes a file or a folder the installer created only when it is empty after step 1.
-4. Does not run `claude mcp remove kioku --scope user`, because `install` does not run the `add` (it prints it for the owner
-   to run by hand, and the manifest holds that line as `to run by hand`). `uninstall` prints the `remove` line the same way.
-   The line of the `add` leaves the manifest with the last file of `claude-code`.
+4. Runs `claude mcp remove kioku --scope user` when the manifest says that a run added the server (`ran`), last, after the
+   manifest is written. The line says `ran`; `not there | <answer>` when `remove` exits 1 and `claude mcp get kioku` exits 1,
+   which is what the run wanted; and `failed | <answer>` when Claude Code still has the server or cannot say, and then the run
+   exits 1 with a hint that names `claude mcp list` and the `remove` command, and nothing else is put back. A manifest of an
+   older run, with the line `to run by hand`, gets the `remove` line to run by hand, as before. The line of the `add` leaves the
+   manifest with the server, or with the last file of `claude-code`.
 5. Takes the entries out of the manifest; deletes the manifest when it is empty.
 
 It does not delete the house, the `.kioku` folder, the registered agents, the backup folder or the state folder
@@ -644,6 +667,12 @@ the manifest and the files. It handles the entries that the manifest has, and no
   end, after the rest was written. The manifest keeps its old program and house while an entry is left, because an edited
   hook still starts the old program, and that is how `uninstall` and the next `sync` tell an edited hook from a removed one.
 - An entry missing from its file is written again; a file that is gone is made again.
+- The papers are whole files of the installer, so a moved executable rewrites them as it rewrites the plugin of OpenCode.
+- When the manifest says that a run added the server of Claude Code and its JSON changed (another program, another house),
+  `sync --yes` copies `.claude.json`, runs `claude mcp remove kioku --scope user` and then `claude mcp add-json` with the new
+  JSON, after the files and before the manifest. A server that is gone already (`remove` and `get` exit 1) is only added. A
+  failure puts the files back and exits 1; when `remove` worked and `add-json` failed, the server is gone and the hint gives the
+  `add-json` command to paste. A manifest with the line `to run by hand` gets the line to run by hand, as before.
 - A platform found now and not installed is not added. A line says `note: opencode found, not installed; run kioku
   admin install --only opencode`. A hook that a newer program has and the manifest has not is not added either.
 - Every entry up to date gives `unchanged`, no lock, no backup, the manifest is not touched, exit 0.
@@ -904,7 +933,9 @@ writes as it was written is written again as before. The same holds for a key an
   exist has no copy, and the manifest records that it was created.
 - Settings files may hold keys in `env`. The backup folder is mode 700 and its files 600, as the session notes are
   `[readme: Sessions]`. The plan and the output print the names of our entries and never the user's values.
-- `.claude.json` is copied before `claude mcp add-json` runs.
+- `.claude.json` is copied before `claude mcp add-json` runs, and before the `remove` and `add-json` of `sync`. The copy is not
+  put back when a later step fails: the file is Claude Code's, which rewrites it itself, so the installer only keeps it for
+  the owner. `uninstall` makes no copy before `remove`.
 - Backups are kept after uninstall (question 5). Uninstall says where they are.
 
 ### Running it twice gives the same
@@ -920,7 +951,9 @@ second prints `nothing is installed`, exit 0.
 2. With `--yes`: lock, backups, writes (each by temporary file and rename), commands, and the manifest last.
 3. If a write or a command fails, the files already changed in this run are put back from their backups, the files and
    folders created in this run are removed, and the exit is 1 with the cause. The manifest of before is untouched,
-   because it is written last.
+   because it is written last. Two gaps are left: a command that worked is not undone when the manifest that follows it
+   cannot be written (a second `install` then finds the server and its `add-json` exits 1, with the hint to take it out),
+   and the `remove` of `uninstall` comes after its manifest, so its failure is said and nothing is put back.
 4. A file that changed between the plan and its write is refused (its SHA-256 is checked just before the rename).
 
 ### When it refuses to run
@@ -1145,7 +1178,11 @@ unit test: run it with Claude Code, Antigravity and OpenCode on a bench machine,
 3. The installer runs `claude mcp add-json kioku ... --scope user` with the JSON of section 4, and `uninstall` runs
    `claude mcp remove kioku --scope user`; a failure of the command rolls the run back.
 
-Tests: (1) and (2) read the files. (3) a stub `claude` that records its arguments and, in one case, exits 1.
+Tests: (1) and (2) read the files. (3) a stub `claude` that records its arguments and answers as the measure of section 4:
+`add-json` exits 1 when it has a server kioku, `remove` exits 1 when it has none, `get` exits 0 only when it has one.
+
+Done in `crates/kioku-cli/tests/install_paper.rs`. The OpenCode line in `instructions` is an item of a list, as the hook groups
+are, so the plan says `instructions +1 item` and `uninstall` takes it out entry by entry.
 
 ### Piece 9: the new-house signal
 
@@ -1247,7 +1284,8 @@ Each has a recommendation. The numbers are the ones the sections above use.
    pastes it. Or add a parser that keeps comments (a new dependency). Recommended: `manual` in the first release.
 8. **Claude Code server: run `claude mcp add-json ... --scope user`, or show the command and write nothing?** Running it
    is the documented way and avoids editing `.claude.json`; it has never been run by this program, so it is the
-   piece to measure first. Recommended: run it, after the measurement of piece 8.
+   piece to measure first. Recommended: run it, after the measurement of piece 8. Done in piece 8: it is run, with the
+   measure of section 4.
 9. **Hooks of the first version of Kioku (`kioku.sh`): refuse, or offer `--remove-legacy`?** Recommended: refuse, saying how
    many there are and in which file, without printing the lines (they are values of the user). A flag can come when somebody needs it.
 10. **Should any command delete the memory?** Recommended: none in the first release. Uninstall prints the one line that
