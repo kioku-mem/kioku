@@ -102,7 +102,16 @@ fn looks_like_host(domain: &str) -> bool {
         .rsplit('.')
         .next()
         .is_some_and(|label| label.chars().any(|c| c.is_ascii_alphabetic()));
-    domain.chars().next().is_some_and(char::is_alphanumeric) && last_has_letter
+    domain.chars().next().is_some_and(char::is_alphanumeric)
+        && last_has_letter
+        && !version_tag(domain)
+}
+
+/// Whether the text after the `@` is a version tag, as in a pinned action (`checkout@v4`), and not a host.
+fn version_tag(domain: &str) -> bool {
+    domain.strip_prefix('v').is_some_and(|rest| {
+        !rest.is_empty() && rest.chars().all(|c| c.is_ascii_digit() || c == '.')
+    })
 }
 
 fn reserved_domain(domain: &str) -> bool {
@@ -218,6 +227,8 @@ mod tests {
             "x@y.test",
             "serde@1.0.0",
             "time@=0.1.45",
+            "uses: actions/checkout@v4",
+            "tool@v1.2.3",
             "n @ 1..=5",
         ] {
             assert!(!found(text, Kind::Email), "{text}");
