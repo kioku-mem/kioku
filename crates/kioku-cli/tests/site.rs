@@ -42,7 +42,13 @@ fn big_project() -> Result<Sandbox, Box<dyn Error>> {
 fn opening(sandbox: &Sandbox, dir: &Path) -> Result<String, Box<dyn Error>> {
     let out = sandbox.kioku(&["brief"]).agent("ana").dir(dir).run()?;
     assert_eq!(out.code, 0, "{out:?}");
-    Ok(out.stdout.lines().nth(1).unwrap_or_default().to_owned())
+    Ok(out
+        .stdout
+        .lines()
+        .skip_while(|line| line.starts_with("new house | "))
+        .nth(1)
+        .unwrap_or_default()
+        .to_owned())
 }
 
 // a subfolder of a drawer inside a repository is in that drawer and says which folder it found; a folder of the

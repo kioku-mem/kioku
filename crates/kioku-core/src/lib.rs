@@ -7,6 +7,7 @@ mod brief_areas;
 mod brief_decide;
 mod brief_extra;
 pub mod brief_layout;
+pub mod brief_new;
 mod brief_owner;
 mod brief_quiet;
 mod brief_read;

@@ -6,6 +6,7 @@ use crate::health::{ok_line, unreachable};
 use crate::notes::say;
 use crate::parsed::Parsed;
 use crate::session::{current_dir, locate_home, required_agent};
+use kioku_core::brief_new::with_interview;
 use kioku_core::render_brief::{brief_report, failing_line};
 use kioku_core::search::Scope;
 use kioku_core::{Store, Verdict};
@@ -40,7 +41,8 @@ pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
 
 /// Says in a few lines how the house is and what is alive in a drawer. It reads first, then finds out the health, then
 /// writes the question for the quiet tasks it shows, and it comes out whatever the health or the writing say; only a
-/// house that cannot be reached at all gives a status.
+/// house that cannot be reached at all gives a status. In a new house the brief comes with the line that says so first
+/// and the first interview after it.
 ///
 /// # Errors
 /// Returns the failure of the command.
@@ -65,5 +67,9 @@ pub fn run(drawer: Option<&str>, all: bool, out: &mut dyn Write) -> Result<(), F
         Verdict::Fails(fault) => failing_line(&fault, &brief.owner),
     };
     store.ask_quiet(&caller, &mut brief);
-    say(out, &brief_report(scope, &caller, &health, &brief))
+    let report = brief_report(scope, &caller, &health, &brief);
+    if matches!(store.is_new_house(), Ok(true)) {
+        return say(out, &with_interview(&report));
+    }
+    say(out, &report)
 }
