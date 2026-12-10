@@ -16,9 +16,13 @@ pub(crate) struct LinesFromEnd {
     file: File,
     unread: u64,
     left: u64,
-    carry: Vec<u8>,
+    /// The pieces of the line that is not whole yet, in the order they were read: the last one comes first in the file.
+    carry: Vec<Vec<u8>>,
     ready: VecDeque<Vec<u8>>,
     done: bool,
+    /// The bytes that were looked at for line breaks.
+    #[cfg(test)]
+    looked: u64,
 }
 
 impl LinesFromEnd {
@@ -38,6 +42,8 @@ impl LinesFromEnd {
             carry: Vec::new(),
             ready: VecDeque::new(),
             done: false,
+            #[cfg(test)]
+            looked: 0,
         })
     }
 
@@ -45,7 +51,7 @@ impl LinesFromEnd {
     fn fill(&mut self) {
         if self.unread == 0 {
             self.done = true;
-            let first = std::mem::take(&mut self.carry);
+            let first = self.take_carry();
             if !first.is_empty() {
                 self.ready.push_back(first);
             }
@@ -71,12 +77,31 @@ impl LinesFromEnd {
             self.done = true;
             return;
         }
-        block.extend_from_slice(&self.carry);
-        let mut parts = block.split(|byte| *byte == b'\n').map(<[u8]>::to_vec);
-        self.carry = parts.next().unwrap_or_default();
-        let mut found: Vec<Vec<u8>> = parts.filter(|line| !line.is_empty()).collect();
+        #[cfg(test)]
+        {
+            self.looked = self
+                .looked
+                .saturating_add(u64::try_from(block.len()).unwrap_or(u64::MAX));
+        }
+        let mut parts = block.split(|byte| *byte == b'\n');
+        let head = parts.next().unwrap_or_default();
+        let mut found: Vec<Vec<u8>> = parts.map(<[u8]>::to_vec).collect();
+        if let Some(last) = found.last_mut() {
+            last.append(&mut self.take_carry());
+        }
+        self.carry.push(head.to_vec());
+        found.retain(|line| !line.is_empty());
         found.reverse();
         self.ready.extend(found);
+    }
+
+    /// The pieces carried, joined in the order of the file; none is left.
+    fn take_carry(&mut self) -> Vec<u8> {
+        let mut whole = Vec::new();
+        for piece in self.carry.drain(..).rev() {
+            whole.extend_from_slice(&piece);
+        }
+        whole
     }
 }
 
@@ -140,6 +165,18 @@ mod tests {
         assert_eq!(found.get(3), Some(&mid));
         assert_eq!(found.get(4), Some(&long));
         assert_eq!(found.get(5).map(String::as_str), Some("first"));
+        std::fs::remove_file(&path).ok();
+    }
+
+    // each byte is looked at once for line breaks, however long the line: a line of many blocks is not gone over again
+    // with each block that is read.
+    #[test]
+    fn a_long_line_is_looked_at_once() {
+        let text = format!("first\n{}\nlast\n", "x".repeat(4_000_000));
+        let path = scratch("once", text.as_bytes());
+        let mut lines = LinesFromEnd::open_with_reach(&path, REACH).expect("opens");
+        assert_eq!(lines.by_ref().count(), 3);
+        assert_eq!(lines.looked, u64::try_from(text.len()).expect("fits"));
         std::fs::remove_file(&path).ok();
     }
 
