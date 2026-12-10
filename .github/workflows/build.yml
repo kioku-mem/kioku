@@ -59,7 +59,7 @@ jobs:
           rustup show active-toolchain || rustup toolchain install stable
           rustup target add x86_64-unknown-linux-musl
       - name: Build static
-        run: cargo build --locked --release -p kioku-cli -p kioku-mcp --target x86_64-unknown-linux-musl
+        run: cargo xtask dist
       - name: Check the binary
         run: |
           file target/x86_64-unknown-linux-musl/release/kioku target/x86_64-unknown-linux-musl/release/kioku-mcp
