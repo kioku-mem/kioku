@@ -207,22 +207,16 @@ fn one_left_after_another_brief_is_said_in_the_singular() -> TestResult {
     Ok(())
 }
 
-// with the turn held longer than a command waits, the brief says the questions were not written, shows the quiet
-// tasks all the same, and writes nothing.
+// with the turn held for as long as the brief runs, however long it waits, the brief says the questions were not
+// written, shows the quiet tasks all the same, and writes nothing.
 #[test]
 fn when_the_questions_cannot_be_written_the_brief_says_so_and_burns_none() -> TestResult {
     let sandbox = quiet_house()?;
     let order = idle_ids(&sandbox)?;
     let holder = sandbox.raw()?;
     holder.execute_batch("BEGIN IMMEDIATE")?;
-    let wait = thread::spawn(move || {
-        thread::sleep(Duration::from_secs(24));
-        holder
-            .execute_batch("ROLLBACK")
-            .map_err(|error| error.to_string())
-    });
     let out = brief(&sandbox, "ana", &[])?;
-    wait.join().map_err(|_| "the writer panicked")??;
+    holder.execute_batch("ROLLBACK")?;
     assert_eq!(
         header(&out),
         "quiet: 5 tasks, more than 14 days without moving | not written down"
