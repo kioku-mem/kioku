@@ -1777,7 +1777,8 @@ owner sends while the agent works does not run `UserPromptSubmit`, which is why 
   the agent in it (`"type":"assistant"`, with no `"isSidechain":true`) is an answer of the agent. The look may use the
   first 60 percent of the deadline of the moment; if it is not over by then the watch says nothing, so that a long record
   never costs the moment its answer (the warning of the window comes first). The same holds for the watch of
-  Antigravity.
+  Antigravity, which looks on its own thread while the opening is gathered: the hook waits for it until then and leaves
+  it behind if it is still looking, even in the middle of a line.
 - **What saving is.** One of these orders of Kioku: `save`, `supersede`, `open`, `pin`, `note` and `session agree`. It is
   seen as the moment `stop` sees the orders that move the ladder, with the same reader: by the terminal and by the plug-in,
   and an order of a call that ended with an error did not happen. Reading (`show`, `search`, `brief`...), `take`, `jot`,

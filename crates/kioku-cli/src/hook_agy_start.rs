@@ -75,15 +75,15 @@ pub(crate) fn start_work(work: &Work<'_>) -> Outcome {
 
 /// The own work of `pre-invocation`: the start again, with the notes, once the record says that the chat was summarized
 /// after the last time it was given; `{}` otherwise. The line of the watch, when it has one, goes behind what the moment
-/// answers.
+/// answers; the watch looks on its own thread while the start is gathered, and does not take from its time.
 pub(crate) fn invocation_work(work: &Work<'_>) -> Outcome {
-    let watched = crate::hook_agy_watch::line(work);
+    let watching = crate::hook_agy_watch::start(work);
     let opening = if compacted(work.fields) {
         gather(work, true)
     } else {
         Outcome::Made(Value::Object(Map::new()))
     };
-    crate::hook_agy_watch::joined(opening, watched)
+    crate::hook_agy_watch::joined(opening, watching.line())
 }
 
 /// When the commands must have said what they say: a second before the deadline of the hook (half a second when the

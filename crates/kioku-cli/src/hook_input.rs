@@ -19,7 +19,7 @@ pub(crate) struct FieldNames {
 }
 
 /// What the input told, each field only when it is good.
-#[derive(Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Fields {
     /// The folder of the work: an absolute path of a folder that exists.
     pub(crate) dir: Option<PathBuf>,

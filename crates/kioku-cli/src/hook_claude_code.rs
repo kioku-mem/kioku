@@ -20,7 +20,7 @@ mod watch_record;
 
 pub(crate) use mark::{rearm_here, with_notice};
 /// The watch of Antigravity lives here because it shares the phrases, the quotes and the text of the watch of Claude Code.
-pub(crate) use watch_agy::line as agy_watch_line;
+pub(crate) use watch_agy::{line as agy_watch_line, stop as agy_watch_stop};
 
 use crate::hook::{Moment, Outcome, Platform};
 use crate::hook_compact::{compact_answer, compact_work, end_answer, end_work};

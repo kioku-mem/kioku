@@ -52,9 +52,14 @@ struct Looked {
     since_line: usize,
 }
 
-/// The line of the watch for the moment that is working, or `None` when it has nothing to say or cannot work.
-pub(crate) fn line(given: &Work<'_>) -> Option<String> {
-    let fields = given.fields;
+/// When the look back of the watch must stop, for the moment that is working.
+pub(crate) fn stop(given: &Work<'_>) -> Instant {
+    cutoff(given)
+}
+
+/// The line of the watch for a call with `fields`, or `None` when it has nothing to say or cannot work. The look back
+/// ends at `stop`, and nothing is said once the deadline of the moment is over, at `ends`.
+pub(crate) fn line(fields: &Fields, stop: Instant, ends: Instant) -> Option<String> {
     if !first_call(fields) {
         return None;
     }
@@ -64,9 +69,9 @@ pub(crate) fn line(given: &Work<'_>) -> Option<String> {
     let home = locate_home().ok()?;
     Folder::of(&home).ok()?;
     let phrases = load(&home, CORRECTIONS).with(load(&home, DECISIONS));
-    let looked = look(&record, &phrases, cutoff(given))?;
+    let looked = look(&record, &phrases, stop)?;
     let (count, quotes) = speaks(&looked)?;
-    if given.is_late() {
+    if Instant::now() >= ends {
         return None;
     }
     Some(text_with(START, QUOTES_HEAD, count, &quotes))
