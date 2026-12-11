@@ -5,7 +5,10 @@
 
 use crate::failure::Failure;
 use crate::hookup_trust::plain;
+use crate::install_checks::{Check, read as read_checks};
+use crate::install_fill::check as check_filled;
 use crate::install_manifest::load;
+use crate::install_questions::{Answers, Question, read as read_questions};
 use crate::install_requires::{Requirement, read as read_requires};
 use crate::install_sha::of_bytes;
 use crate::install_state::folder_of;
@@ -37,6 +40,8 @@ pub(crate) struct Item {
     pub(crate) agents: Vec<String>,
     /// Where it goes, from the folder of the settings of each platform.
     pub(crate) target: PathBuf,
+    /// Whether its marks are filled with what the run knows and the answers.
+    pub(crate) fill: bool,
 }
 
 /// What one entry of the settings of a package adds: keys to an object, or items at the end of a list.
@@ -64,10 +69,21 @@ pub(crate) struct Package {
     pub(crate) files: Vec<Item>,
     pub(crate) settings: Vec<Setting>,
     pub(crate) requires: Vec<Requirement>,
+    pub(crate) questions: Vec<Question>,
+    pub(crate) checks: Vec<Check>,
+    /// The answers of the run, once they are taken.
+    pub(crate) answers: Answers,
 }
 
-/// What a list says, checked: the name, the files, the settings and the requirements.
-type Parsed = (String, Vec<Item>, Vec<Setting>, Vec<Requirement>);
+/// What a list says, checked: the name, the files, the settings, the requirements, the questions and the checks.
+type Parsed = (
+    String,
+    Vec<Item>,
+    Vec<Setting>,
+    Vec<Requirement>,
+    Vec<Question>,
+    Vec<Check>,
+);
 
 impl Package {
     /// The refusal of the whole package, with what is wrong.
@@ -156,14 +172,10 @@ fn file(root: &Path, raw: &Value, at: &str) -> Result<Item, String> {
     for name in &agents {
         agent(name)?;
     }
-    let mode = match raw.get("executable") {
-        None | Some(Value::Bool(false)) => FILE_MODE,
-        Some(Value::Bool(true)) => RUN_MODE,
-        Some(_) => {
-            return Err(format!(
-                "{at} has an `executable` that is not true or false"
-            ));
-        }
+    let mode = if flag(raw, "executable", at)? {
+        RUN_MODE
+    } else {
+        FILE_MODE
     };
     Ok(Item {
         source: source.to_owned(),
@@ -171,7 +183,17 @@ fn file(root: &Path, raw: &Value, at: &str) -> Result<Item, String> {
         mode,
         agents,
         target,
+        fill: flag(raw, "fill", at)?,
     })
+}
+
+/// A field that is true or false, false when it is missing.
+fn flag(raw: &Value, name: &str, at: &str) -> Result<bool, String> {
+    match raw.get(name) {
+        None | Some(Value::Bool(false)) => Ok(false),
+        Some(Value::Bool(true)) => Ok(true),
+        Some(_) => Err(format!("{at} has a `{name}` that is not true or false")),
+    }
 }
 
 fn setting(raw: &Value, at: &str) -> Result<Setting, String> {
@@ -237,7 +259,10 @@ fn parse(root: &Path, bytes: &[u8]) -> Result<Parsed, String> {
     let name = text_of(&list, "name", LIST)?.to_owned();
     let files = each(&list, "files", |raw, at| file(root, raw, at))?;
     let settings = each(&list, "settings", setting)?;
-    Ok((name, files, settings, read_requires(&list)?))
+    let questions = read_questions(&list)?;
+    check_filled(&files, &questions)?;
+    let (requires, checks) = (read_requires(&list)?, read_checks(&list)?);
+    Ok((name, files, settings, requires, questions, checks))
 }
 
 /// Reads the package in `dir` and checks it against the one that the manifest in the home `user` has, if any: the program puts
@@ -249,7 +274,8 @@ pub(crate) fn open(dir: &Path, user: &Path) -> Result<Package, Failure> {
     let refuse = |what: String| wrong(dir, &what);
     let root = std::fs::canonicalize(dir).map_err(|_| refuse("it is not a folder".to_owned()))?;
     let bytes = std::fs::read(root.join(LIST)).map_err(|_| refuse(format!("it has no {LIST}")))?;
-    let (name, files, settings, requires) = parse(&root, &bytes).map_err(refuse)?;
+    let (name, files, settings, requires, questions, checks) =
+        parse(&root, &bytes).map_err(refuse)?;
     let package = Package {
         name,
         sha: of_bytes(&bytes),
@@ -258,6 +284,9 @@ pub(crate) fn open(dir: &Path, user: &Path) -> Result<Package, Failure> {
         files,
         settings,
         requires,
+        questions,
+        checks,
+        answers: Answers::default(),
     };
     let manifest = load(&folder_of(user)).ok().flatten();
     match manifest.as_ref().and_then(|top| top.get("package")) {
@@ -267,24 +296,4 @@ pub(crate) fn open(dir: &Path, user: &Path) -> Result<Package, Failure> {
         ))),
         _ => Ok(package),
     }
-}
-
-/// A line for each platform that the package has something for and that the run does not take: none of it is written.
-pub(crate) fn skipped(package: &Package, chosen: &[&str]) -> Vec<String> {
-    let mut lines = Vec::new();
-    for (platform, _) in SETTINGS.iter().filter(|(name, _)| !chosen.contains(name)) {
-        let files = (package.files.iter())
-            .filter(|item| item.agents.iter().any(|agent| agent == platform))
-            .count();
-        let settings = (package.settings.iter())
-            .filter(|setting| setting.agent == *platform)
-            .count();
-        if files.saturating_add(settings) > 0 {
-            lines.push(plain(&format!(
-                "the package {} has {files} files and {settings} settings for {platform}, which this run does not take, so they are not written",
-                package.name
-            )));
-        }
-    }
-    lines
 }

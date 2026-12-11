@@ -96,6 +96,7 @@ fn target(path: PathBuf, body: Body, hooks: bool, shows: Vec<String>, watch: Wat
         watch,
         adopt: false,
         known: Vec::new(),
+        refill: false,
     }
 }
 

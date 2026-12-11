@@ -5,6 +5,7 @@ use crate::admin_relocate::Relocation;
 use crate::args::Command;
 use crate::failure::Failure;
 use crate::install_modes::read as read_modes;
+use crate::install_questions::given;
 use crate::parsed::Parsed;
 use kioku_core::render::escape_line;
 use kioku_core::{AgentKind, Language};
@@ -81,12 +82,15 @@ fn install(parsed: &Parsed) -> Result<Command, Failure> {
         "home",
         "claude-dir",
         "package",
+        "answer",
         "adopt",
         "yes",
     ];
     parsed.allow(&allowed, "admin install")?;
     parsed.exactly(0, "admin install")?;
     let agent = parsed.one("agent")?;
+    let package = parsed.one("package")?;
+    let answers = given(&parsed.values("answer"), package.is_some())?;
     let (mode, agent_for) = read_modes(
         (parsed.one("mode")?.as_deref(), agent.as_deref()),
         &parsed.values("agent-for"),
@@ -99,7 +103,8 @@ fn install(parsed: &Parsed) -> Result<Command, Failure> {
         owner: parsed.one("owner")?,
         home: parsed.one("home")?,
         claude_dir: parsed.one("claude-dir")?,
-        package: parsed.one("package")?,
+        package,
+        answers,
         adopt: parsed.flag("adopt"),
         yes: parsed.flag("yes"),
     }))

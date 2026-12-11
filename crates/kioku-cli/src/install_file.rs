@@ -64,6 +64,9 @@ pub(crate) struct Target {
     pub(crate) adopt: bool,
     /// The fingerprints of the entries that the manifest has of the file.
     pub(crate) known: Vec<String>,
+    /// Whether the file, when it is still what an earlier run wrote, is written again with its new bytes: a file of a package
+    /// that is filled with answers that may change.
+    pub(crate) refill: bool,
 }
 
 /// The one verdict of a file. A cause goes after the path of the file in the line that refuses.
@@ -220,7 +223,15 @@ pub(crate) fn judge(target: &Target) -> Judged {
             Judged::only(Verdict::Unchanged)
         }
         (Body::File { .. }, Some(found)) if target.known.contains(&of_bytes(&found)) => {
-            Judged::only(Verdict::Refused(cause(1)))
+            if target.refill {
+                Judged {
+                    verdict: Verdict::Update,
+                    added: vec!["filled again".to_owned()],
+                    sha: None,
+                }
+            } else {
+                Judged::only(Verdict::Refused(cause(1)))
+            }
         }
         (Body::File { .. }, Some(_)) => Judged::only(Verdict::Refused(
             "exists and is not from this installer".to_owned(),

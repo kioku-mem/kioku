@@ -10,6 +10,8 @@ pub const USAGE: u8 = 2;
 pub const NO_HOME: u8 = 3;
 /// Exit status for a command that stopped to ask before it wrote anything.
 pub const ASKED: u8 = 4;
+/// Exit status for an install whose checks did not all pass: what it wrote stays.
+pub const CHECKS: u8 = 5;
 
 /// A command that did not succeed.
 #[derive(Debug, Eq, PartialEq)]

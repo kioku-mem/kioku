@@ -55,7 +55,7 @@ impl Requirement {
 }
 
 /// A list of texts of the list.
-fn texts(raw: Option<&Value>, field: &str, at: &str) -> Result<Vec<String>, String> {
+pub(crate) fn texts(raw: Option<&Value>, field: &str, at: &str) -> Result<Vec<String>, String> {
     let words: Option<Vec<String>> = raw.and_then(Value::as_array).and_then(|all| {
         all.iter()
             .map(|word| word.as_str().map(str::to_owned))
@@ -65,7 +65,7 @@ fn texts(raw: Option<&Value>, field: &str, at: &str) -> Result<Vec<String>, Stri
 }
 
 /// A command of the list: a list of texts that is not empty.
-fn command(raw: Option<&Value>, field: &str, at: &str) -> Result<Vec<String>, String> {
+pub(crate) fn command(raw: Option<&Value>, field: &str, at: &str) -> Result<Vec<String>, String> {
     let words = texts(raw, field, at)?;
     if words.is_empty() {
         return Err(format!("{at} has an empty command `{field}`"));

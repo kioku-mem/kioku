@@ -37,6 +37,8 @@ pub(crate) struct Ask<'a> {
     pub(crate) package: Option<Value>,
     /// The names of the requirements of the package that the run put.
     pub(crate) put: Vec<String>,
+    /// The ids of the questions of the package that the run was given an answer to, when it has a package.
+    pub(crate) answered: Option<Vec<String>>,
 }
 
 /// A file that the plan says to make or to change, with the platform it belongs to.
@@ -184,6 +186,7 @@ pub(crate) fn install(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> 
         notes,
         package,
         put,
+        answered,
     } = ask;
     let owner = match &house {
         House::Opens { owner, .. } => Some(owner.clone()),
@@ -206,6 +209,7 @@ pub(crate) fn install(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> 
         agents: wanted.pairs(),
         package,
         put,
+        answered,
     };
     let (mut journal, mut settled) = (Journal::default(), Settled::default());
     let run = steps(

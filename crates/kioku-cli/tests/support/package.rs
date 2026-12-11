@@ -42,9 +42,14 @@ fn copy_tree(from: &Path, to: &Path) -> TestResult {
 
 /// A copy of the made-up package in the folder of the test, outside the home of the user, which the test may change.
 pub fn copy(machine: &Machine) -> Result<PathBuf, Box<dyn Error>> {
+    copy_of(machine, &fixture())
+}
+
+/// A copy of the made-up package in `from`, in the folder of the test, which the test may change.
+pub fn copy_of(machine: &Machine, from: &Path) -> Result<PathBuf, Box<dyn Error>> {
     let number = NEXT.fetch_add(1, Ordering::Relaxed);
     let dir = machine.rig.sandbox.root().join(format!("package-{number}"));
-    copy_tree(&fixture(), &dir)?;
+    copy_tree(from, &dir)?;
     Ok(dir)
 }
 

@@ -31,10 +31,15 @@ pub(crate) struct Facts<'a> {
     pub(crate) package: Option<Value>,
     /// The names of the requirements of the package that the run put; the manifest keeps the ones that it had too.
     pub(crate) put: Vec<String>,
+    /// The ids of the questions of the package that the run was given an answer to, never the answers; without a package, the
+    /// manifest keeps the ones that it had.
+    pub(crate) answered: Option<Vec<String>>,
 }
 
 /// The key of the manifest with the names of the requirements that the runs put.
 pub(crate) const PUT: &str = "requirements_put";
+/// The key of the manifest with the ids of the questions that the last run with the package was given an answer to.
+const ANSWERED: &str = "answered";
 
 /// The place of the manifest in the folder of the state.
 pub(crate) fn path_in(dir: &Path) -> PathBuf {
@@ -149,6 +154,11 @@ pub(crate) fn merged(
     }
     if let (Some(object), false) = (top.as_object_mut(), put.is_empty()) {
         object.insert(PUT.to_owned(), json!(put));
+    }
+    let answered = (facts.answered.as_ref().map(|ids| json!(ids)))
+        .or_else(|| old.and_then(|top| top.get(ANSWERED)).cloned());
+    if let (Some(object), Some(answered)) = (top.as_object_mut(), answered) {
+        object.insert(ANSWERED.to_owned(), answered);
     }
     top
 }

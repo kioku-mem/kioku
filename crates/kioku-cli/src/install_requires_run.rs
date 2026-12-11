@@ -21,12 +21,14 @@ pub(crate) struct Marks<'a> {
     pub(crate) house: &'a str,
     /// The home folder of the user.
     pub(crate) user: &'a str,
+    /// The name of the owner of the house.
+    pub(crate) owner: &'a str,
     pub(crate) folders: &'a Folders,
 }
 
-/// The words of a command with its marks changed: the folder of the package, the home of the user, the house and, for a
-/// requirement of one agent, the folder of the settings of that agent.
-fn words_of(
+/// The words of a command with its marks changed: the folder of the package, the home of the user, the house, for a
+/// requirement or a check of one agent the folder of the settings of that agent, and the answers.
+pub(crate) fn words_of(
     words: &[String],
     (package, marks): (&Package, &Marks<'_>),
     agent: Option<&str>,
@@ -40,15 +42,17 @@ fn words_of(
                 .replace("{{package_dir}}", &root)
                 .replace("{{user_dir}}", marks.user)
                 .replace("{{house_dir}}", marks.house);
-            match &dir {
+            let word = match &dir {
                 Some(dir) => word.replace(AGENT_MARK, dir),
                 None => word,
-            }
+            };
+            package.answers.put_in(&word)
         })
         .collect()
 }
 
-fn shown(words: &[String]) -> String {
+/// A command in a line.
+pub(crate) fn shown(words: &[String]) -> String {
     plain(&words.join(" "))
 }
 

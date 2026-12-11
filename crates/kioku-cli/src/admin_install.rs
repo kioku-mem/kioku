@@ -10,14 +10,17 @@ use crate::admin_modes::switch;
 use crate::failure::Failure;
 use crate::hookup_trust::{check_trusted, line_text, mcp_beside, running_executable};
 use crate::install_check::who_runs;
+use crate::install_checks_run::{checked, would};
 use crate::install_file::{Judged, Target, judge};
+use crate::install_fill::owner_of;
 use crate::install_foreign::known_in;
 use crate::install_house::find_house;
 use crate::install_modes::{Mode, Wanted, before, find_agents};
-use crate::install_package::{Package, open as open_package, skipped};
-use crate::install_package_plan::add;
+use crate::install_package::{Package, open as open_package};
+use crate::install_package_plan::{add, skipped};
 use crate::install_plan::{Folders, build};
 use crate::install_preview::{lead, render};
+use crate::install_questions::{answered, ids_answered};
 use crate::install_refusal::refusal;
 use crate::install_requires_run::{Marks, settle};
 use crate::install_rows::{Row, status_line};
@@ -51,6 +54,8 @@ pub struct Request {
     pub claude_dir: Option<String>,
     /// The folder of a package whose files and settings the run puts too.
     pub package: Option<String>,
+    /// The answers to the questions of the package, each as the id of its question and the answer.
+    pub answers: Vec<(String, String)>,
     /// Whether to replace the hooks of a Kioku that the installer did not put with its own.
     pub adopt: bool,
     /// Whether to write.
@@ -68,13 +73,13 @@ pub(crate) struct Planned {
 
 fn plan(
     row: &Row,
-    hookup: &Shown,
-    setup: &Setup<'_>,
-    (folders, adopt, loaded, package): (&Folders, bool, Option<&Loaded>, Option<&Package>),
+    (hookup, setup, marks): (&Shown, &Setup<'_>, &Marks<'_>),
+    (adopt, loaded, package): (bool, Option<&Loaded>, Option<&Package>),
 ) -> Result<Planned, Failure> {
+    let folders = marks.folders;
     let mut built = build(row.name, (hookup, setup), folders)?;
     if let Some(package) = package {
-        add(package, row.name, folders, &mut built.files)?;
+        add(package, (row.name, setup.agent), marks, &mut built.files)?;
     }
     let files = built.files.into_iter().map(|mut target| {
         target.adopt = adopt;
@@ -117,6 +122,19 @@ fn folders_of(request: &Request, around: &Surroundings, home: &Path) -> Folders 
     }
 }
 
+/// The package of the run, read and checked, with the answers of the run; none without `--package`.
+fn opened(
+    request: &Request,
+    around: &Surroundings,
+    user: &Path,
+) -> Result<Option<Package>, Failure> {
+    let Some(dir) = &request.package else {
+        return Ok(None);
+    };
+    let package = open_package(&around.cwd.join(dir), user)?;
+    answered(package, &request.answers).map(Some)
+}
+
 /// Shows the plan of an install and, with `--yes`, writes it.
 ///
 /// # Errors
@@ -150,9 +168,7 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
             return switch(request, (loaded, wanted), house, out);
         }
     }
-    let package = (request.package.as_ref())
-        .map(|dir| open_package(&around.cwd.join(dir), &user))
-        .transpose()?;
+    let package = opened(request, &around, &user)?;
     let exe = running_executable()?;
     let mcp = mcp_beside(&exe)?;
     check_trusted(&exe, mcp.as_deref())?;
@@ -164,9 +180,11 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
     let home = line_text("the house path", house.path())?;
     let folders = folders_of(request, &around, &user);
     let user_text = user.display().to_string();
+    let owner = owner_of(&house)?;
     let marks = Marks {
         house: &home,
         user: &user_text,
+        owner: &owner,
         folders: &folders,
     };
     let asked = (request.only.as_deref(), package.as_ref(), request.yes);
@@ -194,8 +212,8 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         {
             notes.push(NO_MCP_NOTE.to_owned());
         }
-        let seen = (&folders, request.adopt, manifest.as_ref(), package.as_ref());
-        planned.push(plan(row, &hookup, &setup, seen)?);
+        let seen = (request.adopt, manifest.as_ref(), package.as_ref());
+        planned.push(plan(row, (&hookup, &setup, &marks), seen)?);
     }
     notes.extend(package.iter().flat_map(|package| skipped(package, &chosen)));
     if let Some(failure) = refusal(&planned, &wanted) {
@@ -212,11 +230,14 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
             notes,
             package: package.as_ref().map(Package::record),
             put,
+            answered: package.as_ref().and_then(ids_answered),
         };
-        return install(ask, out);
+        install(ask, out)?;
+        return checked(package.as_ref(), (&planned, &chosen), &marks, out);
     }
     let lead = lead(&wanted, (&house, &home), &agents, planned.len());
     let mut text = render(&planned, &rows, (lead, notes));
+    text.push_str(&would(package.as_ref(), &chosen, &marks));
     text.push_str("nothing was changed: add --yes to do it\n");
     say(out, &text)
 }

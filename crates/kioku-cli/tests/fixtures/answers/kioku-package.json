@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "name": "greeter",
+  "questions": [
+    {
+      "id": "name",
+      "text": {"en": "What is your name?"}
+    },
+    {
+      "id": "language",
+      "text": {"en": "Which language should the agent speak?"},
+      "default": "en",
+      "choices": ["en", "es"]
+    }
+  ],
+  "files": [
+    {
+      "source": "paper/greeter.md",
+      "agents": ["claude-code", "opencode"],
+      "target": "greeter/greeter.md",
+      "fill": true
+    },
+    {
+      "source": "paper/raw.md",
+      "agents": ["claude-code"],
+      "target": "greeter/raw.md"
+    }
+  ],
+  "settings": [
+    {
+      "agent": "claude-code",
+      "file": "settings.json",
+      "place": ["env"],
+      "keys": {"GREETER_LANGUAGE": "{{answer.language}}"}
+    }
+  ],
+  "checks": [
+    {
+      "name": "greets",
+      "agents": ["claude-code"],
+      "command": ["/bin/sh", "{{package_dir}}/checks/greet.sh", "{{agent_dir}}/greeter/greeter.md"],
+      "input": "hello\n",
+      "status": 0,
+      "contains": "Greet"
+    }
+  ]
+}

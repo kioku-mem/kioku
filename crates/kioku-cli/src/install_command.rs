@@ -13,9 +13,9 @@ pub(crate) const DEADLINE_VAR: &str = "KIOKU_REQUIRE_DEADLINE";
 /// The deadline, in seconds, when the variable does not lower it.
 const DEADLINE: u64 = 600;
 /// How long the program waits between two looks at a command that runs.
-const TICK: Duration = Duration::from_millis(20);
+pub(crate) const TICK: Duration = Duration::from_millis(20);
 /// How long the program waits for the last lines of a command that ended.
-const LAST_LINES: Duration = Duration::from_millis(200);
+pub(crate) const LAST_LINES: Duration = Duration::from_millis(200);
 
 /// How a command that puts a requirement ended.
 pub(crate) enum Ended {
@@ -29,16 +29,27 @@ pub(crate) enum Ended {
 
 /// The seconds of the deadline.
 pub(crate) fn deadline() -> u64 {
-    let given = std::env::var(DEADLINE_VAR).ok();
+    lowered(DEADLINE_VAR, DEADLINE)
+}
+
+/// The seconds that the variable `var` says, whole seconds from 1 to `most` written with digits only, or `most`.
+pub(crate) fn lowered(var: &str, most: u64) -> u64 {
+    let given = std::env::var(var).ok();
     given
         .filter(|text| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()))
         .and_then(|text| text.parse::<u64>().ok())
-        .filter(|seconds| (1..=DEADLINE).contains(seconds))
-        .unwrap_or(DEADLINE)
+        .filter(|seconds| (1..=most).contains(seconds))
+        .unwrap_or(most)
+}
+
+/// What a command wrote, for a line: with its letters as they are, and with a control character, a line separator or a
+/// change of direction written as an escape, so that it cannot act on a terminal or look like another line.
+pub(crate) fn said(text: &str) -> String {
+    kioku_core::render::escape_line(text)
 }
 
 /// The moment at which a command that starts now is stopped.
-fn end_of(seconds: u64) -> Instant {
+pub(crate) fn end_of(seconds: u64) -> Instant {
     let now = Instant::now();
     now.checked_add(Duration::from_secs(seconds)).unwrap_or(now)
 }
@@ -51,7 +62,7 @@ fn command(words: &[String]) -> Option<Command> {
 }
 
 /// Stops a command that runs, and waits for it.
-fn stop(child: &mut Child) {
+pub(crate) fn stop(child: &mut Child) {
     child.kill().ok();
     child.wait().ok();
 }
@@ -116,7 +127,7 @@ pub(crate) fn run_shown(words: &[String], seconds: u64, out: &mut dyn Write) -> 
         writeln!(
             out,
             "  said | {}",
-            plain(text.trim_end_matches(['\n', '\r']))
+            said(text.trim_end_matches(['\n', '\r']))
         )
         .ok();
         out.flush().ok();

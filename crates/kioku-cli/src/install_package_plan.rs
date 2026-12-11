@@ -4,9 +4,12 @@
 use crate::failure::Failure;
 use crate::hookup_trust::plain;
 use crate::install_file::{Body, Target, Want};
+use crate::install_fill::fill;
 use crate::install_other::Watch;
-use crate::install_package::{Adds, Package, Setting};
+use crate::install_package::{Adds, Package, SETTINGS, Setting};
 use crate::install_plan::Folders;
+use crate::install_questions::ANSWER;
+use crate::install_requires_run::Marks;
 use serde_json::Value;
 use std::path::Path;
 
@@ -22,15 +25,26 @@ pub(crate) fn folder_of<'a>(platform: &str, folders: &'a Folders) -> &'a Path {
     }
 }
 
-/// The value with the mark in each of its texts changed for `dir`.
-fn marked(value: &Value, dir: &str) -> Value {
+/// The marks of the settings of a package, each with what it becomes: the folder of the platform, and each answer.
+pub(crate) fn pairs_of(package: &Package, dir: &Path) -> Vec<(String, String)> {
+    let mut pairs = vec![(MARK.to_owned(), dir.to_string_lossy().into_owned())];
+    for (id, value) in &package.answers.values {
+        pairs.push((format!("{{{{{ANSWER}{id}}}}}"), value.clone()));
+    }
+    pairs
+}
+
+/// The value with the marks in each of its texts changed for what they become.
+fn marked(value: &Value, pairs: &[(String, String)]) -> Value {
     match value {
-        Value::String(text) => Value::String(text.replace(MARK, dir)),
-        Value::Array(list) => Value::Array(list.iter().map(|item| marked(item, dir)).collect()),
+        Value::String(text) => Value::String(
+            (pairs.iter()).fold(text.clone(), |text, (mark, to)| text.replace(mark, to)),
+        ),
+        Value::Array(list) => Value::Array(list.iter().map(|item| marked(item, pairs)).collect()),
         Value::Object(object) => Value::Object(
             object
                 .iter()
-                .map(|(name, item)| (name.clone(), marked(item, dir)))
+                .map(|(name, item)| (name.clone(), marked(item, pairs)))
                 .collect(),
         ),
         other => other.clone(),
@@ -55,18 +69,22 @@ fn leaves(base: &Path, relative: &Path) -> bool {
     false
 }
 
-/// The want of one entry of the settings, with its texts marked for `dir`, and the lines that show it.
-fn want_of(setting: &Setting, name: &str, dir: &str) -> (Want, Vec<String>) {
+/// The want of one entry of the settings, with its texts marked by `pairs`, and the lines that show it.
+pub(crate) fn want_of(
+    setting: &Setting,
+    name: &str,
+    pairs: &[(String, String)],
+) -> (Want, Vec<String>) {
     let place = setting.place.clone();
     let line = |kind: &str, at: String, value: &Value| {
         plain(&format!("  package {name} | {kind} {at} | {value}"))
     };
     match &setting.adds {
-        Adds::Keys(pairs) => {
-            let pairs: Vec<(String, Value)> = (pairs.iter())
-                .map(|(key, value)| (key.clone(), marked(value, dir)))
+        Adds::Keys(found) => {
+            let found: Vec<(String, Value)> = (found.iter())
+                .map(|(key, value)| (key.clone(), marked(value, pairs)))
                 .collect();
-            let lines = (pairs.iter())
+            let lines = (found.iter())
                 .map(|(key, value)| {
                     let full: Vec<&str> = place
                         .iter()
@@ -76,10 +94,16 @@ fn want_of(setting: &Setting, name: &str, dir: &str) -> (Want, Vec<String>) {
                     line("key", full.join("."), value)
                 })
                 .collect();
-            (Want::Keys { place, pairs }, lines)
+            (
+                Want::Keys {
+                    place,
+                    pairs: found,
+                },
+                lines,
+            )
         }
         Adds::Items(items) => {
-            let items: Vec<Value> = items.iter().map(|item| marked(item, dir)).collect();
+            let items: Vec<Value> = items.iter().map(|item| marked(item, pairs)).collect();
             let lines = (items.iter())
                 .map(|item| line("item", place.join("."), item))
                 .collect();
@@ -88,19 +112,40 @@ fn want_of(setting: &Setting, name: &str, dir: &str) -> (Want, Vec<String>) {
     }
 }
 
-/// Adds to `files`, the plan of `platform`, what the package has for it.
+/// What the marks of a filled file become in the platform whose agent is `agent` and whose folder is `dir`.
+fn filled_by(
+    package: &Package,
+    (agent, dir): (&str, &Path),
+    marks: &Marks<'_>,
+) -> Vec<(String, String)> {
+    let mut values = vec![
+        ("package_dir".to_owned(), package.root.display().to_string()),
+        ("user_dir".to_owned(), marks.user.to_owned()),
+        ("house_dir".to_owned(), marks.house.to_owned()),
+        ("agent_dir".to_owned(), dir.display().to_string()),
+        ("owner_name".to_owned(), marks.owner.to_owned()),
+        ("agent_name".to_owned(), agent.to_owned()),
+    ];
+    for (id, value) in &package.answers.values {
+        values.push((format!("{ANSWER}{id}"), value.clone()));
+    }
+    values
+}
+
+/// Adds to `files`, the plan of `platform` whose agent is `agent`, what the package has for it.
 ///
 /// # Errors
 /// Refuses the whole package when a file of it goes out of the folder of the platform by a link, or to a place that another
 /// file of the plan goes to.
 pub(crate) fn add(
     package: &Package,
-    platform: &str,
-    folders: &Folders,
+    (platform, agent): (&str, &str),
+    marks: &Marks<'_>,
     files: &mut Vec<Target>,
 ) -> Result<(), Failure> {
-    let dir = folder_of(platform, folders);
+    let dir = folder_of(platform, marks.folders);
     let mine = |agents: &[String]| agents.iter().any(|agent| agent == platform);
+    let values = filled_by(package, (agent, dir), marks);
     for item in package.files.iter().filter(|item| mine(&item.agents)) {
         let shown = item.target.display();
         if leaves(dir, &item.target) {
@@ -112,10 +157,15 @@ pub(crate) fn add(
         if files.iter().any(|target| target.path == path) {
             return Err(package.refuse(&format!("two files go to {shown} in {platform}")));
         }
+        let bytes = if item.fill {
+            fill(&item.bytes, &values)
+        } else {
+            item.bytes.clone()
+        };
         files.push(Target {
             path,
             body: Body::File {
-                bytes: item.bytes.clone(),
+                bytes,
                 mode: Some(item.mode),
             },
             hooks: false,
@@ -127,15 +177,16 @@ pub(crate) fn add(
             watch: Watch::Nothing,
             adopt: false,
             known: Vec::new(),
+            refill: item.fill,
         });
     }
-    let text = dir.to_string_lossy();
+    let pairs = pairs_of(package, dir);
     for setting in package
         .settings
         .iter()
         .filter(|setting| setting.agent == platform)
     {
-        let (want, lines) = want_of(setting, &package.name, &text);
+        let (want, lines) = want_of(setting, &package.name, &pairs);
         let found = files
             .iter_mut()
             .find(|target| settings_of(platform, dir, target));
@@ -154,7 +205,7 @@ pub(crate) fn add(
 }
 
 /// Whether the file of the plan is the file of settings that the installer writes for `platform` in its folder `dir`.
-fn settings_of(platform: &str, dir: &Path, target: &Target) -> bool {
+pub(crate) fn settings_of(platform: &str, dir: &Path, target: &Target) -> bool {
     let names: &[&str] = match platform {
         "claude-code" => &["settings.json"],
         "antigravity" => &["hooks.json"],
@@ -162,4 +213,24 @@ fn settings_of(platform: &str, dir: &Path, target: &Target) -> bool {
     };
     let name = target.path.file_name().and_then(|name| name.to_str());
     target.path.parent() == Some(dir) && name.is_some_and(|name| names.contains(&name))
+}
+
+/// A line for each platform that the package has something for and that the run does not take: none of it is written.
+pub(crate) fn skipped(package: &Package, chosen: &[&str]) -> Vec<String> {
+    let mut lines = Vec::new();
+    for (platform, _) in SETTINGS.iter().filter(|(name, _)| !chosen.contains(name)) {
+        let files = (package.files.iter())
+            .filter(|item| item.agents.iter().any(|agent| agent == platform))
+            .count();
+        let settings = (package.settings.iter())
+            .filter(|setting| setting.agent == *platform)
+            .count();
+        if files.saturating_add(settings) > 0 {
+            lines.push(plain(&format!(
+                "the package {} has {files} files and {settings} settings for {platform}, which this run does not take, so they are not written",
+                package.name
+            )));
+        }
+    }
+    lines
 }

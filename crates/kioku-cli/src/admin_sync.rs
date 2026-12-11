@@ -199,6 +199,7 @@ fn sync(
         agents,
         package: None,
         put: Vec::new(),
+        answered: None,
     };
     write(
         &Ask {

@@ -108,6 +108,7 @@ fn item<'a>(target: &Target, record: &'a Record, program: &str) -> Result<Item<'
                 watch: Watch::Nothing,
                 adopt: false,
                 known: Vec::new(),
+                refill: false,
             };
             if let Verdict::Manual(cause) | Verdict::Refused(cause) = judge(&probe).verdict {
                 return Err(cause);
