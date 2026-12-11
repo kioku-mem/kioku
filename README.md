@@ -173,7 +173,7 @@ quoted, with control characters escaped.
 | `kioku hook opencode session-start` | What the plugin of OpenCode starts once for each session: the opening of the folder of its input, in `additionalContext`. See Hooks, the platform `opencode`. |
 | `kioku admin hookup <platform> --agent <name>` | Shows, without writing any file, what to put in the settings of `claude-code`, `antigravity` or `opencode` so that the platform starts the hooks and the program for assistants as that agent. See Hookup. |
 | `kioku admin detect` | Says, without writing anything, which of Claude Code, Antigravity and OpenCode are on the machine, each as `found`, `config-only` or `absent`, with the path that is the evidence. See Detect. |
-| `kioku admin install [--agent <name>] [--only <platforms>] [--home <folder> --owner <name>] [--claude-dir <folder>] [--adopt] [--yes]` | Shows, without writing any file and without starting any tool, what the installer would write in each platform that is on the machine: one verdict for each file and one line for each command. With `--yes` it writes it, after a copy of each file it changes, and all or nothing. See Install. |
+| `kioku admin install [--agent <name>] [--only <platforms>] [--home <folder> --owner <name>] [--claude-dir <folder>] [--package <folder>] [--adopt] [--yes]` | Shows, without writing any file and without starting any tool, what the installer would write in each platform that is on the machine: one verdict for each file and one line for each command. With `--yes` it writes it, after a copy of each file it changes, and all or nothing. `--package` adds the files and settings of a package. See Install. |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
 database does not answer, 4 a command stopped to ask before it wrote anything: `kioku close` and `kioku save --task` (its answer is on the standard output). `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
@@ -2422,6 +2422,8 @@ The options, all optional:
   the run is refused. After a good run, the command of the first time said again ends with status 0 and every file
   `unchanged`; after a run that stopped half way and left the house open, it writes the whole plan.
 - `--claude-dir <folder>`: the folder of the settings of Claude Code, instead of `CLAUDE_CONFIG_DIR` or `~/.claude`.
+- `--package <folder>`: puts the files and the settings of a package too, in the same run (see "A package" below). A change of
+  mode refuses it.
 - `--adopt`: replaces the hooks of a Kioku that this installer did not put with its own (see "A Kioku that the installer did not
   put" below). Only `install` knows it; `sync` and `uninstall` refuse it as badly written (status 2).
 - `--yes`: writes the plan. Without it nothing is written.
@@ -2528,7 +2530,8 @@ write leaves everything as it was:
    the plan said `would register`, with the same code as `kioku admin init` and `kioku admin agent add`.
 3. For each file that exists and will change, it keeps a copy byte for byte in
    `~/.config/kioku/backups/<UTC stamp>-<n>/<platform>/<file name>` (folders in mode 700, files in 600), and the line of the
-   file says `backup <path>`. A file that does not exist has no copy.
+   file says `backup <path>`. A file that does not exist has no copy. When a copy of another file of the same name is there
+   already (two `SKILL.md` of a package, in two folders), the copy is `<file name>.2`, then `.3`, and so on.
 4. It writes each file to a temporary file in the same folder and renames it over the file, right after checking that the
    file is still the one the plan read (its SHA-256); if somebody changed it, the run is refused and nothing of it is kept.
    A file that is a link stays a link and its target holds the change. The keys the user had keep their order and what is
@@ -2627,6 +2630,119 @@ ones it would write now: <n> found; ...` and it names the command `kioku admin s
 what they hold. What `install` did before does not change: the same command said again with the
 same program is `unchanged`, an entry of its own that is missing is written again as it was, `--only` with a tool that was left out
 adds it, and a change of mode rewrites.
+
+#### A package
+
+`kioku admin install --package <folder>` puts, in the same run as the files of Kioku, the files and the settings of a package:
+a folder of files with a list at its top, `kioku-package.json`, that says where each file goes in each platform and what goes
+into the file of settings of each platform. Another project uses it to put its own agent (papers, skills, scripts, hooks) on a
+machine, with one manifest and one uninstall. The program writes what the list says and judges none of it: it is not a guard.
+A relative folder is taken from the folder where the command runs.
+
+The list is JSON:
+
+```
+{
+  "format": 1,
+  "name": "review-kit",
+  "files": [
+    {
+      "source": "skills/review/SKILL.md",
+      "agents": ["claude-code", "antigravity", "opencode"],
+      "target": "skills/review/SKILL.md"
+    },
+    {
+      "source": "bin/gate.sh",
+      "agents": ["claude-code", "antigravity"],
+      "target": "review-kit/gate.sh",
+      "executable": true
+    }
+  ],
+  "settings": [
+    {
+      "agent": "claude-code",
+      "file": "settings.json",
+      "place": ["hooks", "PreToolUse"],
+      "items": [
+        {
+          "matcher": "Bash",
+          "hooks": [
+            {"type": "command", "command": "{{agent_dir}}/review-kit/gate.sh", "timeout": 10, "onFailure": "block"}
+          ]
+        }
+      ]
+    },
+    {
+      "agent": "antigravity",
+      "file": "hooks.json",
+      "place": [],
+      "keys": {
+        "review-kit": {
+          "PreToolUse": [
+            {"matcher": "run_command", "hooks": [{"type": "command", "command": "{{agent_dir}}/review-kit/gate.sh"}]}
+          ]
+        }
+      }
+    },
+    {
+      "agent": "opencode",
+      "file": "opencode.json",
+      "place": ["permissions"],
+      "items": [{"action": "shell", "resource": "rm *", "effect": "ask"}]
+    }
+  ]
+}
+```
+
+The fields, all of them needed unless the line says otherwise:
+
+- `format`: the form of the list, `1`. A bigger number is refused: it was written for a newer program.
+- `name`: the name of the package, as the manifest and the lines of the plan say it.
+- `files`: a list, empty or not. Each entry is one file (there is no kind for a folder): `source` is where it is in the package,
+  `target` where it goes, from the folder of the settings of each platform (`~/.claude` or `--claude-dir` for `claude-code`,
+  `~/.gemini/config` for `antigravity`, `~/.config/opencode` for `opencode`), and `agents` the platforms it goes to, from
+  `claude-code`, `antigravity` and `opencode`. Both paths are relative and made of names only: no `/` at the start, no `.`, no
+  `..`. Its bytes are copied as they are, text or not. `executable` is optional: `true` gives the file mode 755; without it, or
+  with `false`, the file gets 644, whatever the mode of the file in the package.
+- `settings`: a list, empty or not. Each entry is for one platform (`agent`) and one file of settings that the installer
+  already writes for it (`file`): `settings.json` for `claude-code`, `hooks.json` for `antigravity` and `opencode.json` for
+  `opencode` (which is the `opencode.json` or the `opencode.jsonc` that the installer uses). `place` is the list of the names of
+  the objects to go through from the top of the file, `[]` for the top itself. Then either `keys`, an object whose keys are put
+  in the object at `place`, or `items`, a list whose items are put at the end of the list at `place` (which cannot be the top).
+  A name of the place or of a key cannot be empty or have a dot, because the manifest writes places with dots. The values go
+  as they are, whole: a hook with a field that the program does not know is written with it.
+- In every text inside the values of `settings` (not in the names, and never in the files), `{{agent_dir}}` becomes the
+  absolute path of the folder of the settings of that platform, so a hook can name a script that the package put there. There
+  is no other substitution. Other fields of the list are not read.
+
+What the run does with it:
+
+- The plan shows each file of the package with the line of every file (`file <path> | would create`) and, under it,
+  `  package <name> | from <source>`. Each entry of the settings is a line under the file of settings:
+  `  package <name> | key <place>.<key> | <JSON>` or `  package <name> | item <place> | <JSON>`, with the mark already
+  replaced. The settings of the package are added to the entries of Kioku in that file, and the file is written once.
+- What the package has for a platform that the run does not take (not found, or left out by `--only`) is not written, and a
+  line says so: `note: the package <name> has <n> files and <n> settings for <platform>, which this run does not take, so
+  they are not written`.
+- What is there already is judged as for the files of Kioku: a file that is there with the same bytes is `unchanged`, is not
+  written and is not recorded, so `uninstall` leaves it; a file that is there with other bytes is refused with `exists and is
+  not from this installer`; a key that is there with another value is refused the same way.
+- With `--yes` the run is all or nothing: a file or an entry of the package that is refused stops the whole run before any
+  write, the files of Kioku included, and a write that fails puts everything back.
+- The manifest says which package was put, `"package": {"name": "<name>", "sha256": "<SHA-256 of the bytes of the list>"}`,
+  and records each file and each entry of the package as it records its own, without values. `uninstall` takes them away by
+  the same rules: a file or an entry that the owner changed stays, with its `left` line.
+- `sync` brings the entries of Kioku up to date and leaves the files and the settings of the package as they are. Bringing a
+  package up to date is not done: a run with a package whose name or list is not the one in the manifest is refused, with the
+  hint to uninstall first.
+
+A package that is not right is refused whole, with or without `--yes`, before anything else is planned, with one line:
+`kioku: the package in <folder> is refused: <what>`. The causes: the folder has no `kioku-package.json`; the list is not
+JSON; its `format` is bigger than 1; a field is missing or has the wrong kind; an agent is not one of the three; a file of
+settings is not the one of its platform; a name of a place or a key is empty or has a dot; a source is not in the package; a
+source or a target is absolute or has `.` or `..`; a source leads out of the package by a link, or a target leads out of the
+folder of its platform by a link; two files go to the same place in one platform (a file of Kioku included, like
+`settings.json`).
 
 #### Modes
 

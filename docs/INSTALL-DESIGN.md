@@ -242,7 +242,7 @@ this is the first-release choice for Linux) `[criterion]`:
 | File | What it is |
 |---|---|
 | `install.json` | The manifest: for every entry the installer wrote, the file, the place inside it, the SHA-256 of what was written, and whether the file or its folder was created by the installer, and whether the installer wrote the file more than once (`rewritten`). Also the mode, the agent of each platform, the house and the executable path. |
-| `backups/<UTC stamp>-<n>/<platform>/<file name>` | A byte-for-byte copy of each file, taken before the first change to it in a run. |
+| `backups/<UTC stamp>-<n>/<platform>/<file name>` | A byte-for-byte copy of each file, taken before the first change to it in a run. A second file of the same name in the platform gets `<file name>.2`, and so on (section 10). |
 | `lock` | Held during `install`, `uninstall` and `sync`; a second run that finds it held is refused. |
 
 The house is not used for these files, so that uninstalling never has to open the memory folder.
@@ -541,7 +541,7 @@ Read-only. Prints the list of section 3 and exits 0. It needs no house.
 ```
 kioku admin install [--mode simple|multi] [--agent <name>] [--agent-for <platform>=<name>]...
                     [--only <platform>[,<platform>]...] [--owner <name>] [--home <folder>]
-                    [--claude-dir <folder>] [--adopt] [--yes]
+                    [--claude-dir <folder>] [--package <folder>] [--adopt] [--yes]
 ```
 
 | Option | Meaning |
@@ -552,6 +552,7 @@ kioku admin install [--mode simple|multi] [--agent <name>] [--agent-for <platfor
 | `--only` | Limits the run to the named platforms. A `config-only` platform is configured only when named here. Without it, the run takes every `found` platform. |
 | `--owner`, `--home` | They say which house the run is for, so that the same command can be said again from anywhere. `--home` with a house in it is that house (the caller has to be its owner, as in every command) and `--owner`, if given, has to be its owner, or the run is refused (1) with a hint to leave it out. `--home` with no house in it opens one (`kioku admin init`) with this owner, and then both are needed. Inside a house, `--home` has to name that same house, or the run is refused (1) with a cause that names both folders. |
 | `--claude-dir` | The Claude Code configuration folder, when a wrapper sets `CLAUDE_CONFIG_DIR` where the installer cannot see it (section 3). |
+| `--package <folder>` | Puts the files and the settings of a package too, in the same run and the same manifest ("A package" below). A change of mode refuses it (1). |
 | `--adopt` | Replaces the hooks of a Kioku that the installer did not put with its own (section 9). Without it, a file that has them is refused, with or without `--yes`. Only `install` has it. |
 | `--yes` | Writes. Without it, nothing is written. |
 
@@ -601,6 +602,43 @@ kioku: <home>/.claude/settings.json is not valid JSON (line 12, column 3); Claud
 hint: fix the file, or run again with --only antigravity to leave claude-code out
 hint: the block that would be added is printed by `kioku admin hookup claude-code --agent assistant`
 ```
+
+#### A package
+
+`--package <folder>` names a folder from outside the repository with files and a list at its top, `kioku-package.json`. The
+list says, for each file, where it is in the package, for which platforms and where it goes, relative to the folder of the
+settings of each platform; and, for each entry of settings, which platform, which file of settings that the installer already
+writes (`settings.json` of Claude Code, `hooks.json` of Antigravity, the `opencode.json` or `.jsonc` of OpenCode), the place
+and what it adds there: keys in an object or items at the end of a list. The form of the list, field by field, with a whole
+example, is in the README ("A package"). This is the engine only: what a package holds is decided by whoever writes it, and
+the installer writes what the list says without judging it.
+
+How it goes into the plan `[code: install_package.rs, install_package_plan.rs]`:
+
+- The list is read and checked whole, with the bytes of every file, before the plan. A list that is not right refuses the
+  whole package with one line, `the package in <folder> is refused: <what>` (1): no list, not JSON, a `format` bigger than the
+  one the program reads (1), an unknown platform or file of settings, a missing source, a path that is absolute, has `.` or
+  `..`, or leads out of its folder by a link (the source out of the package, the target out of the folder of the platform),
+  a name of a place or a key that is empty or has a dot (the manifest writes places with dots), and two files that go to the
+  same place in one platform, a file of Kioku included.
+- Each file of the package is a file of the plan with the whole bytes and the mode it asks for: 755 with `executable`, 644
+  without. It is judged like the short paper: missing or empty is `create`, the same bytes are `unchanged` and not recorded,
+  other bytes are refused.
+- Each entry of settings becomes one more want of the file of settings that the plan already has for the platform, after the
+  wants of Kioku, so the file is written once and has one record. Two files of the plan on one path would not work: the second
+  write finds the file changed by the first, and before that its copy would take the name of the first copy. In every text of
+  the values, `{{agent_dir}}` becomes the folder of the settings of the platform; there is no other substitution, and the
+  values are written whole.
+- What is for a platform that the run does not take is not planned, and a `note:` line says it, one for each such platform.
+- The manifest keeps, besides the records of each file and entry (the same as for the files of Kioku, without values), a key
+  `package` with the name of the package and the SHA-256 of its list. A run without `--package` keeps it. A run with a package
+  whose name or list differs is refused: bringing a package up to date is not part of the engine, and `uninstall` first is the
+  way. The form of the manifest is still 1: a manifest without the key is one with no package.
+- `uninstall` takes the files and the entries of the package by the rules of section 4 (by SHA-256; what the owner changed
+  stays). An item of a list that the owner edited is dropped from the manifest without a `left` line, because the rule for a
+  doubtful item looks for the path of the program of Kioku in it.
+- `sync` handles the entries of Kioku only: it finds no file of the plan for a file of the package and passes over it, and in
+  a file of settings it rewrites the entries of Kioku and leaves the ones of the package.
 
 ### `kioku admin uninstall`
 
@@ -931,7 +969,9 @@ writes as it was written is written again as before. The same holds for a key an
 
 - Before the first change to a file in a run, a byte-for-byte copy goes to
   `~/.config/kioku/backups/<UTC stamp>-<n>/<platform>/<file name>`, and the plan line names it. A file that does not
-  exist has no copy, and the manifest records that it was created.
+  exist has no copy, and the manifest records that it was created. Two files of one platform may share a name (two
+  `SKILL.md` of a package, in two folders): the copy of the second is `<file name>.2`, then `.3`, and the manifest records
+  where each copy is. The same holds for the copies that `uninstall` makes before it changes or removes a file.
 - Settings files may hold keys in `env`. The backup folder is mode 700 and its files 600, as the session notes are
   `[readme: Sessions]`. The plan and the output print the names of our entries and never the user's values.
 - `.claude.json` is copied before `claude mcp add-json` runs, and before the `remove` and `add-json` of `sync`. The copy is not
