@@ -143,7 +143,7 @@ fn claude(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Failure
 /// The short paper at `kioku.md` in `folder`.
 fn paper(folder: &Path, text: String) -> Target {
     let path = folder.join("kioku.md");
-    target(path, Body::Text(text), false, Vec::new(), Watch::Nothing)
+    target(path, Body::text(text), false, Vec::new(), Watch::Nothing)
 }
 
 fn antigravity(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Failure> {
@@ -200,7 +200,7 @@ fn opencode(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Failu
     let place = dir.join("plugins").join("kioku").join("index.js");
     let mut files = vec![target(
         place,
-        Body::Text(plugin.body.clone()),
+        Body::text(plugin.body.clone()),
         false,
         Vec::new(),
         Watch::Nothing,
@@ -229,7 +229,7 @@ fn opencode(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Failu
     let text = install_paper::text(setup.agent, setup.exe);
     files.push(target(
         rules,
-        Body::Text(text),
+        Body::text(text),
         false,
         Vec::new(),
         Watch::Nothing,

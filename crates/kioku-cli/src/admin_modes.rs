@@ -61,6 +61,11 @@ pub(crate) fn switch(
             "a change of mode does not adopt, and --adopt asks for it\nhint: run the command without --adopt, or run it without --mode to adopt",
         ));
     }
+    if request.package.is_some() {
+        return Err(Failure::refused(
+            "a change of mode does not put a package, and --package asks for it\nhint: run the command without --package, or run it without --mode to put the package",
+        ));
+    }
     if !matches!(house, House::Exists { .. }) {
         return Err(Failure::refused(
             "there is no house to register the agents in, and a change of mode does not open one\nhint: run the command inside the house or with --home <folder of the house>",

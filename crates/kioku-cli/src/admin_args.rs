@@ -80,6 +80,7 @@ fn install(parsed: &Parsed) -> Result<Command, Failure> {
         "owner",
         "home",
         "claude-dir",
+        "package",
         "adopt",
         "yes",
     ];
@@ -98,6 +99,7 @@ fn install(parsed: &Parsed) -> Result<Command, Failure> {
         owner: parsed.one("owner")?,
         home: parsed.one("home")?,
         claude_dir: parsed.one("claude-dir")?,
+        package: parsed.one("package")?,
         adopt: parsed.flag("adopt"),
         yes: parsed.flag("yes"),
     }))

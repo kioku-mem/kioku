@@ -197,6 +197,7 @@ fn sync(
         executable: if stays { &loaded.executable } else { &exe_text },
         mode: wanted.map_or_else(|| loaded.mode(), |wanted| wanted.mode.as_str()),
         agents,
+        package: None,
     };
     write(
         &Ask {

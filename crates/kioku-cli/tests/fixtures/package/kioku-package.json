@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "name": "review-kit",
+  "files": [
+    {
+      "source": "skills/review/SKILL.md",
+      "agents": ["claude-code", "antigravity", "opencode"],
+      "target": "skills/review/SKILL.md"
+    },
+    {
+      "source": "skills/lint/SKILL.md",
+      "agents": ["claude-code", "antigravity", "opencode"],
+      "target": "skills/lint/SKILL.md"
+    },
+    {
+      "source": "bin/gate.sh",
+      "agents": ["claude-code", "antigravity"],
+      "target": "review-kit/gate.sh",
+      "executable": true
+    },
+    {
+      "source": "assets/logo.png",
+      "agents": ["claude-code"],
+      "target": "review-kit/logo.png"
+    }
+  ],
+  "settings": [
+    {
+      "agent": "claude-code",
+      "file": "settings.json",
+      "place": ["hooks", "PreToolUse"],
+      "items": [
+        {
+          "matcher": "Bash",
+          "hooks": [
+            {
+              "type": "command",
+              "command": "{{agent_dir}}/review-kit/gate.sh",
+              "timeout": 10,
+              "onFailure": "block"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "agent": "antigravity",
+      "file": "hooks.json",
+      "place": [],
+      "keys": {
+        "review-kit": {
+          "PreToolUse": [
+            {
+              "matcher": "run_command",
+              "hooks": [
+                {"type": "command", "command": "{{agent_dir}}/review-kit/gate.sh", "timeout": 10}
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "agent": "opencode",
+      "file": "opencode.json",
+      "place": ["permissions"],
+      "items": [
+        {"action": "shell", "resource": "rm *", "effect": "ask"}
+      ]
+    }
+  ]
+}

@@ -91,7 +91,7 @@ fn item<'a>(target: &Target, record: &'a Record, program: &str) -> Result<Item<'
         .map(of_bytes);
     let there = found.is_some();
     let edit = match &target.body {
-        Body::Text(wanted) => {
+        Body::File { bytes: wanted, .. } => {
             if !writable(&target.path) {
                 return Err("cannot be written".to_owned());
             }

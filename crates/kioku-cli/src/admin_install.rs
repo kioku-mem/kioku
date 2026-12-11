@@ -14,6 +14,8 @@ use crate::install_foreign::known_in;
 use crate::install_house::{House, find_house};
 use crate::install_modes::{Mode, Wanted, before, find_agents};
 use crate::install_other::others;
+use crate::install_package::{Package, open as open_package, skipped};
+use crate::install_package_plan::add;
 use crate::install_plan::{Folders, build};
 use crate::install_refusal::refusal;
 use crate::install_rows::{Row, choose, status_line};
@@ -46,6 +48,8 @@ pub struct Request {
     pub home: Option<String>,
     /// The folder of the settings of Claude Code.
     pub claude_dir: Option<String>,
+    /// The folder of a package whose files and settings the run puts too.
+    pub package: Option<String>,
     /// Whether to replace the hooks of a Kioku that the installer did not put with its own.
     pub adopt: bool,
     /// Whether to write.
@@ -65,9 +69,12 @@ fn plan(
     row: &Row,
     hookup: &Shown,
     setup: &Setup<'_>,
-    (folders, adopt, loaded): (&Folders, bool, Option<&Loaded>),
+    (folders, adopt, loaded, package): (&Folders, bool, Option<&Loaded>, Option<&Package>),
 ) -> Result<Planned, Failure> {
-    let built = build(row.name, (hookup, setup), folders)?;
+    let mut built = build(row.name, (hookup, setup), folders)?;
+    if let Some(package) = package {
+        add(package, row.name, folders, &mut built.files)?;
+    }
     let files = built.files.into_iter().map(|mut target| {
         target.adopt = adopt;
         target.known = known_in(loaded, &target.path);
@@ -210,6 +217,9 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         .map(|row| row.name)
         .collect();
     let wanted = Wanted::new(mode, given, &chosen)?;
+    let package = (request.package.as_ref())
+        .map(|dir| open_package(&around.cwd.join(dir), &user))
+        .transpose()?;
     let agents = find_agents(&wanted, &house)?;
     let exe = running_executable()?;
     let mcp = mcp_beside(&exe)?;
@@ -237,9 +247,10 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         {
             notes.push(NO_MCP_NOTE.to_owned());
         }
-        let seen = (&folders, request.adopt, manifest.as_ref());
+        let seen = (&folders, request.adopt, manifest.as_ref(), package.as_ref());
         planned.push(plan(row, &hookup, &setup, seen)?);
     }
+    notes.extend(package.iter().flat_map(|package| skipped(package, &chosen)));
     if let Some(failure) = refusal(&planned, &wanted) {
         return Err(failure);
     }
@@ -252,17 +263,31 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
             user: &user,
             shown: (&planned, &rows),
             notes,
+            package: package.as_ref().map(Package::record),
         };
         return install(ask, out);
     }
-    let mut lead = wanted.head(planned.len());
-    match &house {
+    let lead = lead(&wanted, (&house, &home), &agents, planned.len());
+    let mut text = render(&planned, &rows, (lead, notes));
+    text.push_str("nothing was changed: add --yes to do it\n");
+    say(out, &text)
+}
+
+/// The first lines of the preview: the mode, the house and the agents.
+fn lead(
+    wanted: &Wanted,
+    (house, home): (&House, &str),
+    agents: &[(String, bool)],
+    count: usize,
+) -> String {
+    let mut lead = wanted.head(count);
+    match house {
         House::Exists { .. } => writeln!(lead, "house | exists | {home}").ok(),
         House::Opens { owner, .. } => {
             writeln!(lead, "house | would open | {home} | owner {owner}").ok()
         }
     };
-    for (agent, registered) in &agents {
+    for (agent, registered) in agents {
         let verb = if *registered {
             "registered"
         } else {
@@ -270,7 +295,5 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         };
         writeln!(lead, "agent | {verb} | {agent}").ok();
     }
-    let mut text = render(&planned, &rows, (lead, notes));
-    text.push_str("nothing was changed: add --yes to do it\n");
-    say(out, &text)
+    lead
 }

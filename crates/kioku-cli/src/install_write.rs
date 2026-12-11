@@ -55,18 +55,21 @@ struct Content {
     bytes: Vec<u8>,
     marks: Vec<Value>,
     adopted: usize,
+    /// The mode that the file asks for, when it asks for one.
+    mode: Option<u32>,
 }
 
 /// What the file will hold, the entries it gets and the content it had that the entries come from. With `--adopt`, the content
 /// it had is without the foreign hooks of Kioku: what the file gets is all new, and every entry of it is ours.
 fn content(target: &Target, old: &[u8]) -> Option<Content> {
     match &target.body {
-        Body::Text(text) => {
-            let line = json!({"place": "", "kind": "file", "sha256": of_bytes(text.as_bytes()), "pre_existing": false});
+        Body::File { bytes, mode } => {
+            let line = json!({"place": "", "kind": "file", "sha256": of_bytes(bytes), "pre_existing": false});
             Some(Content {
-                bytes: text.clone().into_bytes(),
+                bytes: bytes.clone(),
                 marks: vec![line],
                 adopted: 0,
+                mode: *mode,
             })
         }
         Body::Json(wants) => {
@@ -91,6 +94,7 @@ fn content(target: &Target, old: &[u8]) -> Option<Content> {
                 bytes: text.into_bytes(),
                 marks: entries(wants, &before),
                 adopted,
+                mode: None,
             })
         }
     }
@@ -134,7 +138,7 @@ pub(crate) fn file(
     let mut done = put(
         platform,
         (&target.path, held),
-        (wrote.bytes, wrote.marks, judged.sha.as_deref()),
+        (wrote.bytes, wrote.marks, judged.sha.as_deref(), wrote.mode),
         (state, journal),
     )?;
     if let (true, Some(record)) = (wrote.adopted > 0, done.record.as_object_mut()) {
@@ -145,11 +149,12 @@ pub(crate) fn file(
 }
 
 /// Puts `new` in the file at `path`, which holds `held`: the copy of what it holds goes first, then the bytes go by a
-/// temporary file, if the file still has the SHA-256 `before` that was judged. `marks` are the entries it puts in the file.
+/// temporary file, if the file still has the SHA-256 `before` that was judged. `marks` are the entries it puts in the file, and
+/// `asked` the mode it gets, when it asks for one; without it the file keeps its mode, and a new file gets 0644.
 pub(crate) fn put(
     platform: &str,
     (path, held): (&Path, Now),
-    (new, marks, before): (Vec<u8>, Vec<Value>, Option<&str>),
+    (new, marks, before, asked): (Vec<u8>, Vec<Value>, Option<&str>, Option<u32>),
     (state, journal): (&mut State, &mut Journal),
 ) -> Result<Written, Failure> {
     let Now {
@@ -164,7 +169,8 @@ pub(crate) fn put(
         Some(_) => Some(state.back_up((platform, &name), &old, journal)?),
         None => None,
     };
-    let mode = meta.map_or(FILE_MODE, |meta| meta.permissions().mode() & MODE_BITS);
+    let had = meta.map_or(FILE_MODE, |meta| meta.permissions().mode() & MODE_BITS);
+    let mode = asked.unwrap_or(had);
     let folders_before = journal.folders_made();
     if let Some(parent) = real.parent() {
         journal
@@ -180,7 +186,7 @@ pub(crate) fn put(
     if created {
         journal.made_file(real);
     } else {
-        journal.changed_file(real, old, mode);
+        journal.changed_file(real, old, had);
     }
     let record = json!({
         "platform": platform,

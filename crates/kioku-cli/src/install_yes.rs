@@ -33,6 +33,8 @@ pub(crate) struct Ask<'a> {
     pub(crate) user: &'a Path,
     pub(crate) shown: (&'a [Planned], &'a [Row]),
     pub(crate) notes: Vec<String>,
+    /// What the manifest says of the package of the run, when it has one.
+    pub(crate) package: Option<Value>,
 }
 
 /// A file that the plan says to make or to change, with the platform it belongs to.
@@ -178,6 +180,7 @@ pub(crate) fn install(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> 
         user,
         shown: (planned, rows),
         notes,
+        package,
     } = ask;
     let owner = match &house {
         House::Opens { owner, .. } => Some(owner.clone()),
@@ -198,6 +201,7 @@ pub(crate) fn install(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> 
         executable: exe,
         mode: wanted.mode.as_str(),
         agents: wanted.pairs(),
+        package,
     };
     let (mut journal, mut settled) = (Journal::default(), Settled::default());
     let run = steps(

@@ -27,6 +27,8 @@ pub(crate) struct Facts<'a> {
     pub(crate) mode: &'a str,
     /// The platforms that the run took, each with the agent that it starts.
     pub(crate) agents: Vec<(&'a str, &'a str)>,
+    /// The name of the package of the run and the SHA-256 of its list; without one, the manifest keeps the package it had.
+    pub(crate) package: Option<Value>,
 }
 
 /// The place of the manifest in the folder of the state.
@@ -112,7 +114,7 @@ pub(crate) fn merged(
     all_files.extend(joined(old, files));
     let mut all_commands = kept(old, "commands", ("command", &texts(&commands, "command")));
     all_commands.extend(commands);
-    json!({
+    let mut top = json!({
         "format": FORMAT,
         "program": env!("CARGO_PKG_VERSION"),
         "mode": facts.mode,
@@ -121,7 +123,13 @@ pub(crate) fn merged(
         "agents": agents,
         "files": all_files,
         "commands": all_commands,
-    })
+    });
+    let package =
+        (facts.package.clone()).or_else(|| old.and_then(|top| top.get("package")).cloned());
+    if let (Some(object), Some(package)) = (top.as_object_mut(), package) {
+        object.insert("package".to_owned(), package);
+    }
+    top
 }
 
 /// Writes the manifest in place of the one that is there, if any. It is the last thing a run writes.

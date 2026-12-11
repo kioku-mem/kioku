@@ -6,6 +6,7 @@ use crate::install_atomic::create;
 use crate::install_file::shown;
 use crate::install_journal::Journal;
 use std::fs::{File, OpenOptions, TryLockError};
+use std::io::ErrorKind;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -18,6 +19,8 @@ const FILE_MODE: u32 = 0o600;
 const DAY: u64 = 86_400;
 /// How many copies of the same second a run looks for before it gives up.
 const MAX_SAME_SECOND: u32 = 1000;
+/// How many copies of files of the same name in one platform a run makes before it gives up.
+const MAX_SAME_NAME: u32 = 1000;
 
 /// The folder of the state in the home of the user.
 pub(crate) fn folder_of(user: &Path) -> PathBuf {
@@ -145,7 +148,8 @@ impl State {
         ))
     }
 
-    /// Keeps a copy of a file, byte for byte, in the folder of its platform.
+    /// Keeps a copy of a file, byte for byte, in the folder of its platform, under the name of the file; when a copy of another
+    /// file of the same name is there already, under the name followed by `.2`, `.3` and so on.
     pub(crate) fn back_up(
         &mut self,
         (platform, name): (&str, &str),
@@ -157,10 +161,20 @@ impl State {
             .map(|root| root.join(platform))
             .and_then(|folder| journal.make_folders(&folder, FOLDER_MODE).map(|()| folder))
             .map_err(|error| cannot("cannot make the copy in", &self.dir, &error))?;
-        let path = folder.join(name);
-        create(&path, bytes, FILE_MODE)
-            .map_err(|error| cannot("cannot make the copy", &path, &error))?;
-        journal.made_file(path.clone());
-        Ok(path)
+        let mut path = folder.join(name);
+        for number in 2..=MAX_SAME_NAME {
+            match create(&path, bytes, FILE_MODE) {
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+                    path = folder.join(format!("{name}.{number}"));
+                }
+                Err(error) => return Err(cannot("cannot make the copy", &path, &error)),
+                Ok(()) => {
+                    journal.made_file(path.clone());
+                    return Ok(path);
+                }
+            }
+        }
+        let error = std::io::Error::from(ErrorKind::AlreadyExists);
+        Err(cannot("cannot make the copy", &path, &error))
     }
 }

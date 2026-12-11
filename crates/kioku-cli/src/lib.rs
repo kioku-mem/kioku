@@ -58,6 +58,8 @@ mod install_manifest;
 mod install_marks;
 mod install_modes;
 mod install_other;
+mod install_package;
+mod install_package_plan;
 mod install_paper;
 mod install_plan;
 mod install_record;

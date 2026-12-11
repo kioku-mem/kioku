@@ -196,12 +196,12 @@ pub(crate) fn json(
 }
 
 /// The edit of a file that is one whole entry, the plugin of `OpenCode`: `found` is what it holds, none when it is not there.
-pub(crate) fn text(wanted: &str, found: Option<&[u8]>, entry: Option<&Entry>) -> Edit {
+pub(crate) fn text(wanted: &[u8], found: Option<&[u8]>, entry: Option<&Entry>) -> Edit {
     let mut edit = Edit::default();
     let Some(entry) = entry.filter(|entry| !entry.pre_existing) else {
         return edit;
     };
-    let new = of_bytes(wanted.as_bytes());
+    let new = of_bytes(wanted);
     match found {
         None => edit.again = 1,
         Some(held) if of_bytes(held) == entry.sha && new != entry.sha => edit.rewritten = 1,
@@ -211,7 +211,7 @@ pub(crate) fn text(wanted: &str, found: Option<&[u8]>, entry: Option<&Entry>) ->
         }
         Some(_) => return edit,
     }
-    edit.bytes = Some(wanted.as_bytes().to_vec());
+    edit.bytes = Some(wanted.to_vec());
     edit.marks = vec![json!({"place": "", "kind": "file", "sha256": new, "pre_existing": false})];
     edit
 }

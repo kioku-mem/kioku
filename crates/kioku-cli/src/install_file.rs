@@ -34,8 +34,18 @@ pub(crate) enum Want {
 pub(crate) enum Body {
     /// JSON, edited in the places that the wants say.
     Json(Vec<Want>),
-    /// A whole file of text.
-    Text(String),
+    /// A whole file, byte for byte, with the mode it asks for (none keeps the mode of a file that is there, or 0644).
+    File { bytes: Vec<u8>, mode: Option<u32> },
+}
+
+impl Body {
+    /// A whole file of text, with the usual mode.
+    pub(crate) fn text(text: String) -> Self {
+        Self::File {
+            bytes: text.into_bytes(),
+            mode: None,
+        }
+    }
 }
 
 /// One file of the plan.
@@ -205,14 +215,14 @@ pub(crate) fn judge(target: &Target) -> Judged {
     let sha = bytes.as_deref().map(of_bytes);
     let judged = match (&target.body, bytes) {
         (Body::Json(wants), found) => judge_json(target, wants, found.as_deref()),
-        (Body::Text(_), None) => Judged::only(Verdict::Create),
-        (Body::Text(wanted), Some(found)) if found == wanted.as_bytes() => {
+        (Body::File { .. }, None) => Judged::only(Verdict::Create),
+        (Body::File { bytes, .. }, Some(found)) if &found == bytes => {
             Judged::only(Verdict::Unchanged)
         }
-        (Body::Text(_), Some(found)) if target.known.contains(&of_bytes(&found)) => {
+        (Body::File { .. }, Some(found)) if target.known.contains(&of_bytes(&found)) => {
             Judged::only(Verdict::Refused(cause(1)))
         }
-        (Body::Text(_), Some(_)) => Judged::only(Verdict::Refused(
+        (Body::File { .. }, Some(_)) => Judged::only(Verdict::Refused(
             "exists and is not from this installer".to_owned(),
         )),
     };

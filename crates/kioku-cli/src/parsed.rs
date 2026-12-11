@@ -210,15 +210,15 @@ fn is_admin(words: &[String], command: &str) -> bool {
 }
 
 /// Whether the option is one that only `admin hookup`, `admin install`, `admin uninstall` and `admin sync` know, given the
-/// words so far: `--agent` is of the first two, `--only` of the last three, and `--home`, `--claude-dir`, `--mode` and
-/// `--agent-for` are of `admin install`.
+/// words so far: `--agent` is of the first two, `--only` of the last three, and `--home`, `--claude-dir`, `--mode`,
+/// `--agent-for` and `--package` are of `admin install`.
 fn is_installer_option(name: &str, words: &[String]) -> bool {
     match name {
         "agent" => is_admin(words, "hookup") || is_admin(words, "install"),
         "only" => {
             is_admin(words, "install") || is_admin(words, "uninstall") || is_admin(words, "sync")
         }
-        "home" | "claude-dir" | "mode" | "agent-for" => is_admin(words, "install"),
+        "home" | "claude-dir" | "mode" | "agent-for" | "package" => is_admin(words, "install"),
         _ => false,
     }
 }

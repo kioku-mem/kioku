@@ -94,7 +94,7 @@ fn steps(
         written.push(put(
             &item.record.platform,
             (&item.record.path, held),
-            (new, marks, item.sha.as_deref()),
+            (new, marks, item.sha.as_deref(), None),
             (&mut state, journal),
         )?);
     }
