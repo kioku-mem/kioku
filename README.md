@@ -173,10 +173,10 @@ quoted, with control characters escaped.
 | `kioku hook opencode session-start` | What the plugin of OpenCode starts once for each session: the opening of the folder of its input, in `additionalContext`. See Hooks, the platform `opencode`. |
 | `kioku admin hookup <platform> --agent <name>` | Shows, without writing any file, what to put in the settings of `claude-code`, `antigravity` or `opencode` so that the platform starts the hooks and the program for assistants as that agent. See Hookup. |
 | `kioku admin detect` | Says, without writing anything, which of Claude Code, Antigravity and OpenCode are on the machine, each as `found`, `config-only` or `absent`, with the path that is the evidence. See Detect. |
-| `kioku admin install [--agent <name>] [--only <platforms>] [--home <folder> --owner <name>] [--claude-dir <folder>] [--package <folder>] [--adopt] [--yes]` | Shows, without writing any file and without starting any tool, what the installer would write in each platform that is on the machine: one verdict for each file and one line for each command. With `--yes` it writes it, after a copy of each file it changes, and all or nothing. `--package` adds the files and settings of a package. See Install. |
+| `kioku admin install [--agent <name>] [--only <platforms>] [--home <folder> --owner <name>] [--claude-dir <folder>] [--package <folder> [--answer <id>=<value>]...] [--adopt] [--yes]` | Shows, without writing any file and without starting any tool, what the installer would write in each platform that is on the machine: one verdict for each file and one line for each command. With `--yes` it writes it, after a copy of each file it changes, and all or nothing. `--package` adds the files and settings of a package, `--answer` answers its questions, and the checks of the package run after the write. See Install. |
 
 Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written, 3 there is no house or the
-database does not answer, 4 a command stopped to ask before it wrote anything: `kioku close` and `kioku save --task` (its answer is on the standard output). `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
+database does not answer, 4 a command stopped to ask before it wrote anything: `kioku close` and `kioku save --task` (its answer is on the standard output), 5 `kioku admin install --package --yes` wrote everything and a check of the package failed. `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs
 past 30 seconds is stopped and refused with status 1; the message says not to retry and to tell the owner.
 
 In every command `--` ends the options: what comes after it is text, even when it starts with a dash.
@@ -2426,6 +2426,8 @@ The options, all optional:
 - `--claude-dir <folder>`: the folder of the settings of Claude Code, instead of `CLAUDE_CONFIG_DIR` or `~/.claude`.
 - `--package <folder>`: puts the files and the settings of a package too, in the same run (see "A package" below). A change of
   mode refuses it.
+- `--answer <id>=<value>`: the answer to the question `<id>` of the package, once for each question (see "What a package asks,
+  and how it checks itself" below). Only with `--package`.
 - `--adopt`: replaces the hooks of a Kioku that this installer did not put with its own (see "A Kioku that the installer did not
   put" below). Only `install` knows it; `sync` and `uninstall` refuse it as badly written (status 2).
 - `--yes`: writes the plan. Without it nothing is written.
@@ -2705,7 +2707,8 @@ The fields, all of them needed unless the line says otherwise:
   `~/.gemini/config` for `antigravity`, `~/.config/opencode` for `opencode`), and `agents` the platforms it goes to, from
   `claude-code`, `antigravity` and `opencode`. Both paths are relative and made of names only: no `/` at the start, no `.`, no
   `..`. Its bytes are copied as they are, text or not. `executable` is optional: `true` gives the file mode 755; without it, or
-  with `false`, the file gets 644, whatever the mode of the file in the package.
+  with `false`, the file gets 644, whatever the mode of the file in the package. `fill` is optional: `true` fills the marks of
+  the file before it is written (see "What a package asks, and how it checks itself" below).
 - `settings`: a list, empty or not. Each entry is for one platform (`agent`) and one file of settings that the installer
   already writes for it (`file`): `settings.json` for `claude-code`, `hooks.json` for `antigravity` and `opencode.json` for
   `opencode` (which is the `opencode.json` or the `opencode.jsonc` that the installer uses). `place` is the list of the names of
@@ -2713,9 +2716,10 @@ The fields, all of them needed unless the line says otherwise:
   in the object at `place`, or `items`, a list whose items are put at the end of the list at `place` (which cannot be the top).
   A name of the place or of a key cannot be empty or have a dot, because the manifest writes places with dots. The values go
   as they are, whole: a hook with a field that the program does not know is written with it.
-- In every text inside the values of `settings` (not in the names, and never in the files), `{{agent_dir}}` becomes the
-  absolute path of the folder of the settings of that platform, so a hook can name a script that the package put there. There
-  is no other substitution. Other fields of the list are not read.
+- In every text inside the values of `settings` (not in the names), `{{agent_dir}}` becomes the absolute path of the folder
+  of the settings of that platform, so a hook can name a script that the package put there, and `{{answer.<id>}}` becomes an
+  answer (see "What a package asks, and how it checks itself" below). In a file, a mark is replaced only when the file asks to
+  be filled. Other fields of the list are not read.
 
 What the run does with it:
 
@@ -2795,6 +2799,7 @@ replaced, inside a longer text too:
 | `{{user_dir}}` | The home folder of the user who runs the command (`HOME`). |
 | `{{house_dir}}` | The house of the run: the one of `--home`, or the one that the command finds. |
 | `{{agent_dir}}` | The folder of the settings of the platform, only in a requirement for one platform (one name in `agents`, or `provides`). In any other requirement it is refused. |
+| `{{answer.<id>}}` | The answer to the question `<id>` of the package (see "What a package asks, and how it checks itself" below). |
 
 What the run does with them, before it plans any file:
 
@@ -2826,6 +2831,161 @@ A list of requirements that is not right refuses the whole package, as any other
 `requires` that is not a list; a requirement without `name` or without `check`; a command that is not a list of texts, or is
 empty; a system or a platform that is not known; `agents` together with `provides`; `{{agent_dir}}` in a requirement that is
 not for one platform; two requirements with one name.
+
+#### What a package asks, and how it checks itself
+
+A package can ask the person who installs it a few things (a name, a language, a folder) and put the answers in its files,
+and it can say how to check, once everything is written, that what it put works. The program asks nothing on the screen: the
+answers come on the command line, one `--answer <id>=<value>` for each question. It does not know what a check tries: it runs
+the command that the list gives and compares what comes out with what the list wants.
+
+The list has two more keys, `questions` and `checks`, both of them lists that may be missing (`format` stays 1), and a file of
+`files` may ask to be filled with `"fill": true`. A whole example, the made-up package of the tests
+(`crates/kioku-cli/tests/fixtures/answers`):
+
+```
+{
+  "format": 1,
+  "name": "greeter",
+  "questions": [
+    {
+      "id": "name",
+      "text": {"en": "What is your name?"}
+    },
+    {
+      "id": "language",
+      "text": {"en": "Which language should the agent speak?"},
+      "default": "en",
+      "choices": ["en", "es"]
+    }
+  ],
+  "files": [
+    {
+      "source": "paper/greeter.md",
+      "agents": ["claude-code", "opencode"],
+      "target": "greeter/greeter.md",
+      "fill": true
+    },
+    {
+      "source": "paper/raw.md",
+      "agents": ["claude-code"],
+      "target": "greeter/raw.md"
+    }
+  ],
+  "settings": [
+    {
+      "agent": "claude-code",
+      "file": "settings.json",
+      "place": ["env"],
+      "keys": {"GREETER_LANGUAGE": "{{answer.language}}"}
+    }
+  ],
+  "checks": [
+    {
+      "name": "greets",
+      "agents": ["claude-code"],
+      "command": ["/bin/sh", "{{package_dir}}/checks/greet.sh", "{{agent_dir}}/greeter/greeter.md"],
+      "input": "hello\n",
+      "status": 0,
+      "contains": "Greet"
+    }
+  ]
+}
+```
+
+The fields of a question, all of them needed unless the line says otherwise:
+
+- `id`: letters, digits and dashes, and no other question of the list has it. `--answer <id>=<value>` answers it, and the mark
+  `{{answer.<id>}}` becomes the answer.
+- `text`: an object with the question in one language or more, each as the code of the language and the text.
+- `default`, optional: the answer when the command line gives none.
+- `choices`, optional: the answers that are valid, a list of texts. The default has to be one of them.
+
+The answers:
+
+- `--answer <id>=<value>` goes once for each question, and only with `--package`. Without `=`, or without `--package`, the
+  command is badly written (status 2).
+- A question without an answer and without a default refuses the run, the preview too, before any command of the package
+  runs, with one line for each, with its texts:
+
+  ```
+  kioku: the package greeter asks questions that have no answer and no default
+  question name | en: What is your name?
+  hint: give each one with --answer <id>=<value>
+  ```
+
+- An answer to a question that the package does not ask (`--answer <id> names no question of the package <name>`), an answer
+  out of the choices of its question (`--answer <id> is <value>, which is not one of <choices>`), and an answer given twice
+  are refused (status 1).
+
+A file with `"fill": true` is filled before it is written; without it, or with `false`, its bytes are copied as they are,
+whatever they hold. A filled file has to be text in UTF-8. A mark is `{{`, a name made of letters, digits, `_`, `.` and `-`,
+and `}}`; anything else between braces is left as text. The marks of a filled file:
+
+| Mark | Becomes |
+|---|---|
+| `{{package_dir}}` | The absolute path of the folder of the package, once its links are followed. |
+| `{{user_dir}}` | The home folder of the user (`HOME`). |
+| `{{house_dir}}` | The house of the run. |
+| `{{agent_dir}}` | The folder of the settings of the platform that the file goes to; in a file that goes to several platforms, the folder of each one. |
+| `{{owner_name}}` | The name of the owner of the house. |
+| `{{agent_name}}` | The agent that the platform starts (in the multi mode, the agent of each platform). |
+| `{{answer.<id>}}` | The answer to the question `<id>`, or its default. |
+
+A mark in a filled file that is none of these, or a filled file that is not text in UTF-8, refuses the whole package, with the
+mark and the file: `the file <source> has the mark {{<name>}}, which is not a mark of a filled file`. In the values of
+`settings` and in the commands of `requires` and `checks`, `{{answer.<id>}}` becomes the answer too, after the other marks;
+there a mark that is not known is left as it is.
+
+What is kept, and a second run:
+
+- The record of a filled file in the manifest has the SHA-256 of what was written, as for any file.
+- The manifest says which questions were given an answer on the command line, never the answers: `"answered": ["name"]`. A run
+  with the package writes it; a run that writes nothing leaves the manifest as it is.
+- The same answers again write nothing: every file is `unchanged`. Other answers write again a filled file that the installer
+  wrote and that nobody changed since: the plan says `would update | filled again | would back up`, and the copy is taken
+  first. A filled file that the owner changed is refused with `exists and is not from this installer`, as any file.
+  `uninstall` takes a filled file that was written again as any file written more than once, and `sync` does not touch it.
+
+The fields of a check, all of them needed unless the line says otherwise:
+
+- `name`: a text that is not empty. The line of the check says it.
+- `agents`, optional: the platforms it is for. Without it, it is for any run; a check for a platform that the run does not take
+  does not run.
+- `command`: a list of texts that is not empty, as a command of a requirement, with the same marks (`{{agent_dir}}` only in a
+  check for one platform) and the answers.
+- `input`, optional: a text that the command gets on its input. Without it, the input is empty.
+- `status`: the number that the command has to end with.
+- `contains` and `lacks`, optional: a text that the output of the command has to have, and a text that it cannot have. The
+  output is what the command writes on its output and on its errors, together.
+
+When they run:
+
+- The preview says which checks the run would run, one line each, just before `nothing was changed`:
+  `check <name> | would run <command>`.
+- With `--yes`, after everything is written (and also when nothing needed writing), each check runs, in the order of the list,
+  and one line says how it went, with what was wanted and what came out:
+  `check <name> | passed | wanted status 0, with "<contains>", without "<lacks>" | got status 0 | said <output>`, or the same
+  with `failed`. The output is in one line, cut after 300 letters (with ` ...`), and `said nothing` when there is none. A check
+  that does not end in a minute is stopped and fails (`got no status: it did not end in 60 seconds and was stopped`);
+  `KIOKU_CHECK_DEADLINE`, whole seconds from 1 to 60, lowers that minute. A check that cannot start fails too.
+- Then each file of settings that has entries of the package is read back from the disk, and one line says whether each entry
+  of the package is where it has to be: `read back | in place | <n> entries of the package in <n> files of settings`, or
+  `read back | failed | <file> | lacks <entry>`. It comes after the checks, so it also sees a file that a check changed. A read
+  back that fails counts as a check that failed.
+- The last line counts them: `checks | passed <n> | failed <n>`. When a check failed, what was installed stays, so that it can
+  be mended, and the run ends with status 5, which is not the status of a refusal. A run whose package has no check and no
+  settings for the platforms of the run has none of these lines.
+
+What a command of a requirement or of a check writes comes out with its letters as they are: an accented letter is written as
+it is, not as `\u{e9}`. Only a control character, a line separator or a change of direction is written as an escape, so that
+the output cannot act on the terminal or look like another line. Every other line of the program stays in ASCII, the line
+that shows a command included.
+
+Questions or checks that are not right refuse the whole package, as any other fault of the list: `questions` or `checks` that
+is not a list; a question without an id of letters, digits and dashes, without its texts, with a default out of its choices,
+or with the id of another one; a check without a name, a command or a status; an unknown platform; `{{agent_dir}}` in a check
+that is not for one platform; a `fill` that is not true or false.
 
 #### Modes
 

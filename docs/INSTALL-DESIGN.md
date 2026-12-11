@@ -528,8 +528,9 @@ Conventions taken from the README, each of them already in use:
 - A refusal prints `kioku: <cause>` on the error output, then `hint: ` lines with the way forward, and keeps
   nothing written `[readme: What a refusal says]`.
 - Output is English and ASCII, one fact per line, parts separated by ` | `, with no control byte.
-- Exit statuses: 0 done, 1 refused with its cause, 2 badly written, 3 the house does not answer. Status 4 ("stopped
-  to ask") is not used: the dry run already is the question.
+- Exit statuses: 0 done, 1 refused with its cause, 2 badly written, 3 the house does not answer, 5 an install with a package
+  wrote everything and a check of the package failed. Status 4 ("stopped to ask") is not used: the dry run already is the
+  question.
 - `--` ends options.
 
 ### `kioku admin detect`
@@ -541,7 +542,7 @@ Read-only. Prints the list of section 3 and exits 0. It needs no house.
 ```
 kioku admin install [--mode simple|multi] [--agent <name>] [--agent-for <platform>=<name>]...
                     [--only <platform>[,<platform>]...] [--owner <name>] [--home <folder>]
-                    [--claude-dir <folder>] [--package <folder>] [--adopt] [--yes]
+                    [--claude-dir <folder>] [--package <folder> [--answer <id>=<value>]...] [--adopt] [--yes]
 ```
 
 | Option | Meaning |
@@ -553,6 +554,7 @@ kioku admin install [--mode simple|multi] [--agent <name>] [--agent-for <platfor
 | `--owner`, `--home` | They say which house the run is for, so that the same command can be said again from anywhere. `--home` with a house in it is that house (the caller has to be its owner, as in every command) and `--owner`, if given, has to be its owner, or the run is refused (1) with a hint to leave it out. `--home` with no house in it opens one (`kioku admin init`) with this owner, and then both are needed. Inside a house, `--home` has to name that same house, or the run is refused (1) with a cause that names both folders. |
 | `--claude-dir` | The Claude Code configuration folder, when a wrapper sets `CLAUDE_CONFIG_DIR` where the installer cannot see it (section 3). |
 | `--package <folder>` | Puts the files and the settings of a package too, in the same run and the same manifest ("A package" below). A change of mode refuses it (1). |
+| `--answer <id>=<value>` | The answer to a question of the package, once for each question ("What a package asks, and how it checks itself" below). Without `--package`, or without `=`, it is badly written (2). |
 | `--adopt` | Replaces the hooks of a Kioku that the installer did not put with its own (section 9). Without it, a file that has them is refused, with or without `--yes`. Only `install` has it. |
 | `--yes` | Writes. Without it, nothing is written. |
 
@@ -625,7 +627,8 @@ How it goes into the plan `[code: install_package.rs, install_package_plan.rs]`:
   same place in one platform, a file of Kioku included.
 - Each file of the package is a file of the plan with the whole bytes and the mode it asks for: 755 with `executable`, 644
   without. It is judged like the short paper: missing or empty is `create`, the same bytes are `unchanged` and not recorded,
-  other bytes are refused.
+  other bytes are refused; a filled file that is still what the installer wrote is written again ("What a package asks, and
+  how it checks itself" below).
 - Each entry of settings becomes one more want of the file of settings that the plan already has for the platform, after the
   wants of Kioku, so the file is written once and has one record. Two files of the plan on one path would not work: the second
   write finds the file changed by the first, and before that its copy would take the name of the first copy. In every text of
@@ -678,6 +681,39 @@ installer is in the program `[code: install_requires.rs, install_requires_run.rs
   those names are only in its output.
 - The requirements do not touch `PATH` or the start files of the terminal of the user. A command may: what it does is the
   package's.
+
+#### What a package asks, and how it checks itself
+
+The list may have `questions` (what the person who installs the package answers) and `checks` (what the package runs after the
+write to see that what it put works), and a file may ask to be filled with `"fill": true`. The form, field by field, with a
+whole example, is in the README ("What a package asks, and how it checks itself"). The engine asks nothing on the screen and
+knows nothing of what a check tries `[code: install_questions.rs, install_fill.rs, install_checks.rs, install_checks_run.rs]`.
+
+- The answers come by `--answer <id>=<value>`, one for each question. They are taken right after the list is read, before the
+  requirements: a question with neither an answer nor a default refuses the run (1), the preview too, with a line for each and
+  its texts; an answer to a question that is not asked, out of the choices, or given twice, is refused (1).
+- A filled file is text in UTF-8 whose marks become the folder of the package, the home, the house, the folder of the
+  settings of the platform, the owner, the agent of the platform and the answers. It is filled for each platform, so
+  `{{agent_dir}}` and `{{agent_name}}` are the ones of each platform. Any other mark refuses the whole package, with the mark
+  and the file. A file that does not ask to be filled is copied byte for byte. In the settings and in the commands of the
+  requirements and of the checks, the marks of the answers are replaced after the other ones.
+- The record of a filled file has the SHA-256 of what was written. The manifest keeps `answered`, the ids of the questions
+  that the run was given an answer to, and never an answer; a run without a package keeps it, and a run that writes nothing
+  does not touch the manifest.
+- The same answers give the same bytes, so a second run is `unchanged`. A filled file whose SHA-256 is still the one of the
+  manifest and whose new bytes differ is `update` (`filled again`), with its copy first; one that the owner changed is refused
+  as any file. The record then says `rewritten`, so `uninstall` takes it entry by entry ("A file written more than once").
+- With `--yes`, after the manifest is written, each check of the platforms of the run runs with its input and a deadline of a
+  minute (`KIOKU_CHECK_DEADLINE` lowers it, 1 to 60 seconds, so that a test does not wait a minute), and one line says
+  whether it passed, with what was wanted and what came out. Then each file of settings with entries of the package is read
+  back from the disk and the entries of the package are looked for in it, with the same code that puts them; a missing one
+  counts as a failed check. The read back comes after the checks, so it also sees a file that a check changed. The preview
+  only names the checks.
+- A failed check leaves everything installed and ends the run with status 5, after a last line with the counts. Status 1
+  would say that the run was refused and nothing kept, which is not the case.
+- What a command of a requirement or of a check writes is shown with its letters as they are (`escape_line`, which still
+  writes controls, line separators and changes of direction as escapes). The cleaning of every other line (`plain`) stays
+  ASCII: a test of `hookup` reads its escapes, and the lines of paths and of refusals are ASCII by the conventions above.
 
 ### `kioku admin uninstall`
 
@@ -771,6 +807,7 @@ refused the same way.
 | 1 | Refused with its cause; or finished while leaving something (`edited`, `manual`); or rolled back. Everything written in a refused or rolled-back run is undone. |
 | 2 | The command line is badly written. Nothing is written. |
 | 3 | The house exists and does not answer. |
+| 5 | `install --package --yes` wrote everything, and a check of the package failed ("What a package asks, and how it checks itself"). What was written stays. |
 
 ## 7. Modes
 
@@ -1022,7 +1059,8 @@ writes as it was written is written again as before. The same holds for a key an
 
 The plan is a pure function of: the files as they are, the manifest, the program's own constants, the mode and agents.
 A second `install --yes` finds every entry already equal to what it would write, prints `unchanged`, writes nothing,
-makes no backup, does not touch the manifest and exits 0. `sync` after `install` is the same. `uninstall` twice: the
+makes no backup, does not touch the manifest and exits 0; the checks of a package still run. `sync` after `install` is the
+same. With other answers to the questions of a package, a filled file that nobody changed is written again. `uninstall` twice: the
 second prints `nothing is installed`, exit 0.
 
 ### One run, all or nothing
@@ -1035,6 +1073,8 @@ second prints `nothing is installed`, exit 0.
    cannot be written (a second `install` then finds the server and its `add-json` exits 1, with the hint to take it out),
    and the `remove` of `uninstall` comes after its manifest, so its failure is said and nothing is put back.
 4. A file that changed between the plan and its write is refused (its SHA-256 is checked just before the rename).
+5. The checks of a package run after the manifest is written, so a check that fails takes nothing back: the run ends with
+   status 5 and everything stays.
 
 ### When it refuses to run
 
@@ -1056,8 +1096,9 @@ second prints `nothing is installed`, exit 0.
 
 At most these files, and the state folder: for each platform the files named in section 4. A test takes a snapshot of
 the whole user folder before and after and compares: the difference is exactly the plan (section 12, piece 3). The commands of
-the requirements of a package are the one exception: they write what they write, the installer does not record it and
-`uninstall` does not take it away (section 6, "What a package needs on the machine").
+the requirements and of the checks of a package are the one exception: they write what they write, the installer does not
+record it and `uninstall` does not take it away (section 6, "What a package needs on the machine" and "What a package asks,
+and how it checks itself").
 
 ## 11. Static executable
 
