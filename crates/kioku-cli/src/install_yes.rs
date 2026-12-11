@@ -35,6 +35,8 @@ pub(crate) struct Ask<'a> {
     pub(crate) notes: Vec<String>,
     /// What the manifest says of the package of the run, when it has one.
     pub(crate) package: Option<Value>,
+    /// The names of the requirements of the package that the run put.
+    pub(crate) put: Vec<String>,
 }
 
 /// A file that the plan says to make or to change, with the platform it belongs to.
@@ -75,7 +77,7 @@ fn steps(
         .filter_map(|platform| platform.command.as_ref())
         .filter(|server| !server.added)
         .collect();
-    let mut state = if todo.is_empty() && adds.is_empty() {
+    let mut state = if todo.is_empty() && adds.is_empty() && facts.put.is_empty() {
         None
     } else {
         Some(State::take(user, journal)?)
@@ -181,6 +183,7 @@ pub(crate) fn install(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> 
         shown: (planned, rows),
         notes,
         package,
+        put,
     } = ask;
     let owner = match &house {
         House::Opens { owner, .. } => Some(owner.clone()),
@@ -202,6 +205,7 @@ pub(crate) fn install(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> 
         mode: wanted.mode.as_str(),
         agents: wanted.pairs(),
         package,
+        put,
     };
     let (mut journal, mut settled) = (Journal::default(), Settled::default());
     let run = steps(

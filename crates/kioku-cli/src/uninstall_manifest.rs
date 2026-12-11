@@ -4,7 +4,7 @@
 
 use crate::failure::Failure;
 use crate::install_atomic::sha_now;
-use crate::install_manifest::{load, not_understood, path_in};
+use crate::install_manifest::{PUT, load, not_understood, path_in, texts_of};
 use crate::install_record::REWRITTEN;
 use crate::install_server::{Added, RAN};
 use serde_json::{Map, Value};
@@ -201,6 +201,11 @@ impl Loaded {
             .iter()
             .filter(|record| only.is_empty() || only.contains(&record.platform))
             .collect()
+    }
+
+    /// The names of the requirements of a package that the runs put.
+    pub(crate) fn put(&self) -> Vec<String> {
+        texts_of(self.top.get(PUT))
     }
 
     /// The agent that the platform starts, as the manifest says.

@@ -6,6 +6,7 @@
 use crate::failure::Failure;
 use crate::hookup_trust::plain;
 use crate::install_manifest::load;
+use crate::install_requires::{Requirement, read as read_requires};
 use crate::install_sha::of_bytes;
 use crate::install_state::folder_of;
 use serde_json::{Value, json};
@@ -58,9 +59,15 @@ pub(crate) struct Package {
     pub(crate) sha: String,
     /// The folder of the package, as the command line gave it.
     pub(crate) dir: PathBuf,
+    /// The absolute path of the folder, once its links are followed.
+    pub(crate) root: PathBuf,
     pub(crate) files: Vec<Item>,
     pub(crate) settings: Vec<Setting>,
+    pub(crate) requires: Vec<Requirement>,
 }
+
+/// What a list says, checked: the name, the files, the settings and the requirements.
+type Parsed = (String, Vec<Item>, Vec<Setting>, Vec<Requirement>);
 
 impl Package {
     /// The refusal of the whole package, with what is wrong.
@@ -105,7 +112,7 @@ fn texts(raw: &Value, name: &str, at: &str) -> Result<Vec<String>, String> {
 }
 
 /// A platform that the installer knows.
-fn agent(name: &str) -> Result<(), String> {
+pub(crate) fn agent(name: &str) -> Result<(), String> {
     if SETTINGS.iter().any(|(known, _)| *known == name) {
         Ok(())
     } else {
@@ -218,7 +225,7 @@ fn each<T>(
     Ok(found)
 }
 
-fn parse(root: &Path, bytes: &[u8]) -> Result<(String, Vec<Item>, Vec<Setting>), String> {
+fn parse(root: &Path, bytes: &[u8]) -> Result<Parsed, String> {
     let list: Value = serde_json::from_slice(bytes).map_err(|_| format!("{LIST} is not JSON"))?;
     let format = (list.get("format").and_then(Value::as_u64))
         .ok_or_else(|| format!("{LIST} has no number `format`"))?;
@@ -230,7 +237,7 @@ fn parse(root: &Path, bytes: &[u8]) -> Result<(String, Vec<Item>, Vec<Setting>),
     let name = text_of(&list, "name", LIST)?.to_owned();
     let files = each(&list, "files", |raw, at| file(root, raw, at))?;
     let settings = each(&list, "settings", setting)?;
-    Ok((name, files, settings))
+    Ok((name, files, settings, read_requires(&list)?))
 }
 
 /// Reads the package in `dir` and checks it against the one that the manifest in the home `user` has, if any: the program puts
@@ -242,13 +249,15 @@ pub(crate) fn open(dir: &Path, user: &Path) -> Result<Package, Failure> {
     let refuse = |what: String| wrong(dir, &what);
     let root = std::fs::canonicalize(dir).map_err(|_| refuse("it is not a folder".to_owned()))?;
     let bytes = std::fs::read(root.join(LIST)).map_err(|_| refuse(format!("it has no {LIST}")))?;
-    let (name, files, settings) = parse(&root, &bytes).map_err(refuse)?;
+    let (name, files, settings, requires) = parse(&root, &bytes).map_err(refuse)?;
     let package = Package {
         name,
         sha: of_bytes(&bytes),
         dir: dir.to_path_buf(),
+        root,
         files,
         settings,
+        requires,
     };
     let manifest = load(&folder_of(user)).ok().flatten();
     match manifest.as_ref().and_then(|top| top.get("package")) {

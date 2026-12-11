@@ -14,7 +14,7 @@ use std::path::Path;
 pub(crate) const MARK: &str = "{{agent_dir}}";
 
 /// The folder of the settings of a platform.
-fn folder_of<'a>(platform: &str, folders: &'a Folders) -> &'a Path {
+pub(crate) fn folder_of<'a>(platform: &str, folders: &'a Folders) -> &'a Path {
     match platform {
         "claude-code" => &folders.claude,
         "antigravity" => &folders.gemini,

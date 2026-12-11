@@ -1,6 +1,7 @@
 //! `kioku admin install`: shows what the installer would write in each platform that is on the machine, one verdict for each
 //! file. Without `--yes` it only reads: it writes nothing, starts no tool, opens no house and never prints a value of the
-//! user. With `--yes` the plan is the same and `install_yes` writes it.
+//! user; the only commands that it runs are the checks of the requirements of a package. With `--yes` the requirements that are
+//! missing are put first, the plan is the same and `install_yes` writes it.
 
 use crate::admin::say;
 use crate::admin_detect::{Status, Surroundings};
@@ -9,23 +10,23 @@ use crate::admin_modes::switch;
 use crate::failure::Failure;
 use crate::hookup_trust::{check_trusted, line_text, mcp_beside, running_executable};
 use crate::install_check::who_runs;
-use crate::install_file::{Judged, Target, Verdict, judge, shown};
+use crate::install_file::{Judged, Target, judge};
 use crate::install_foreign::known_in;
-use crate::install_house::{House, find_house};
+use crate::install_house::find_house;
 use crate::install_modes::{Mode, Wanted, before, find_agents};
-use crate::install_other::others;
 use crate::install_package::{Package, open as open_package, skipped};
 use crate::install_package_plan::add;
 use crate::install_plan::{Folders, build};
+use crate::install_preview::{lead, render};
 use crate::install_refusal::refusal;
-use crate::install_rows::{Row, choose, status_line};
+use crate::install_requires_run::{Marks, settle};
+use crate::install_rows::{Row, status_line};
 use crate::install_server::Server;
 use crate::install_sha::of_value;
 use crate::install_state::folder_of;
 use crate::install_yes::{Ask, install};
 use crate::session::declared_agent;
 use crate::uninstall_manifest::{Loaded, open};
-use std::fmt::Write;
 use std::path::Path;
 
 /// The command that adds the server for assistants to Claude Code.
@@ -100,67 +101,6 @@ fn plan(
     })
 }
 
-fn file_lines(target: &Target, judged: &Judged) -> String {
-    let path = shown(&target.path);
-    let mut text = match &judged.verdict {
-        Verdict::Create => format!("file {path} | would create\n"),
-        Verdict::Update => format!(
-            "file {path} | would update | {} | would back up\n",
-            judged.added.join(" | ")
-        ),
-        _ => format!("file {path} | unchanged\n"),
-    };
-    for line in &target.shows {
-        writeln!(text, "{line}").ok();
-    }
-    text
-}
-
-/// The platforms of the plan, then the notes and the counts.
-fn render(planned: &[Planned], rows: &[Row], (lead, mut notes): (String, Vec<String>)) -> String {
-    let (mut update, mut create, mut keep, mut run) = (0_usize, 0_usize, 0_usize, 0_usize);
-    let mut text = lead;
-    for row in rows {
-        let Some(platform) = planned.iter().find(|platform| platform.name == row.name) else {
-            writeln!(text, "{} | skipped", status_line(row.name, &row.status)).ok();
-            continue;
-        };
-        writeln!(text, "{}", platform.line).ok();
-        for (target, judged) in &platform.files {
-            text.push_str(&file_lines(target, judged));
-            match judged.verdict {
-                Verdict::Create => create = create.saturating_add(1),
-                Verdict::Update => update = update.saturating_add(1),
-                _ => keep = keep.saturating_add(1),
-            }
-            for name in others(target) {
-                notes.push(format!(
-                    "another memory is set up in {}: {name}",
-                    shown(&target.path)
-                ));
-            }
-        }
-        if let Some(server) = &platform.command {
-            let verb = if server.added {
-                "unchanged"
-            } else {
-                run = run.saturating_add(1);
-                "would run"
-            };
-            writeln!(text, "{MCP_COMMAND} | {verb}\n  server {}", server.value).ok();
-        }
-    }
-    for note in notes {
-        writeln!(text, "note: {note}").ok();
-    }
-    writeln!(
-        text,
-        "plan | update {update} | create {create} | unchanged {keep} | run {run}"
-    )
-    .ok();
-    text
-}
-
 /// The folders where the platforms keep their settings.
 fn folders_of(request: &Request, around: &Surroundings, home: &Path) -> Folders {
     let given = request
@@ -210,17 +150,9 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
             return switch(request, (loaded, wanted), house, out);
         }
     }
-    let rows = choose(request.only.as_deref(), &around)?;
-    let chosen: Vec<&str> = rows
-        .iter()
-        .filter(|row| row.chosen)
-        .map(|row| row.name)
-        .collect();
-    let wanted = Wanted::new(mode, given, &chosen)?;
     let package = (request.package.as_ref())
         .map(|dir| open_package(&around.cwd.join(dir), &user))
         .transpose()?;
-    let agents = find_agents(&wanted, &house)?;
     let exe = running_executable()?;
     let mcp = mcp_beside(&exe)?;
     check_trusted(&exe, mcp.as_deref())?;
@@ -231,6 +163,21 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         .transpose()?;
     let home = line_text("the house path", house.path())?;
     let folders = folders_of(request, &around, &user);
+    let user_text = user.display().to_string();
+    let marks = Marks {
+        house: &home,
+        user: &user_text,
+        folders: &folders,
+    };
+    let asked = (request.only.as_deref(), package.as_ref(), request.yes);
+    let (rows, put) = settle(asked, &around, &marks, out)?;
+    let chosen: Vec<&str> = rows
+        .iter()
+        .filter(|row| row.chosen)
+        .map(|row| row.name)
+        .collect();
+    let wanted = Wanted::new(mode, given, &chosen)?;
+    let agents = find_agents(&wanted, &house)?;
     let manifest = open(&folder_of(&user)).ok().flatten();
     let (mut planned, mut notes) = (Vec::new(), Vec::new());
     for row in rows.iter().filter(|row| row.chosen) {
@@ -264,6 +211,7 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
             shown: (&planned, &rows),
             notes,
             package: package.as_ref().map(Package::record),
+            put,
         };
         return install(ask, out);
     }
@@ -271,29 +219,4 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
     let mut text = render(&planned, &rows, (lead, notes));
     text.push_str("nothing was changed: add --yes to do it\n");
     say(out, &text)
-}
-
-/// The first lines of the preview: the mode, the house and the agents.
-fn lead(
-    wanted: &Wanted,
-    (house, home): (&House, &str),
-    agents: &[(String, bool)],
-    count: usize,
-) -> String {
-    let mut lead = wanted.head(count);
-    match house {
-        House::Exists { .. } => writeln!(lead, "house | exists | {home}").ok(),
-        House::Opens { owner, .. } => {
-            writeln!(lead, "house | would open | {home} | owner {owner}").ok()
-        }
-    };
-    for (agent, registered) in agents {
-        let verb = if *registered {
-            "registered"
-        } else {
-            "would register"
-        };
-        writeln!(lead, "agent | {verb} | {agent}").ok();
-    }
-    lead
 }

@@ -102,6 +102,8 @@ pub struct Call<'a> {
     path: OsString,
     stdin: Vec<u8>,
     user: UserHome,
+    /// Other variables of the run.
+    vars: Vec<(OsString, OsString)>,
 }
 
 /// What `HOME` is in a run.
@@ -127,6 +129,7 @@ impl<'a> Call<'a> {
             path: OsString::new(),
             stdin: Vec::new(),
             user: UserHome::Sandbox,
+            vars: Vec::new(),
         }
     }
 
@@ -161,6 +164,13 @@ impl<'a> Call<'a> {
         self
     }
 
+    /// Runs with the variable `name` set to `value` too.
+    pub fn var(mut self, name: &str, value: &str) -> Self {
+        self.vars
+            .push((OsString::from(name), OsString::from(value)));
+        self
+    }
+
     pub fn stdin(mut self, bytes: &[u8]) -> Self {
         self.stdin = bytes.to_vec();
         self
@@ -184,6 +194,7 @@ impl<'a> Call<'a> {
         if let Some(home) = &self.home {
             command.env("KIOKU_HOME", home);
         }
+        command.envs(self.vars.iter().map(|(name, value)| (name, value)));
         if let Some(agent) = &self.agent {
             command.env("KIOKU_AGENT", agent);
         }

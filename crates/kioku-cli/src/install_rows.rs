@@ -14,8 +14,13 @@ pub(crate) struct Row {
 }
 
 /// The platforms of the machine, with the ones that the run takes marked: the ones that `--only` names, or else the ones that
-/// are found. A platform that is named and is not on the machine, or no platform at all, is a refusal.
-pub(crate) fn choose(only: Option<&str>, around: &Surroundings) -> Result<Vec<Row>, Failure> {
+/// are found. A platform that is named and is not on the machine, or no platform at all, is a refusal, except a platform of
+/// `provided`, whose program a requirement of the package puts.
+pub(crate) fn choose(
+    only: Option<&str>,
+    around: &Surroundings,
+    provided: &[&str],
+) -> Result<Vec<Row>, Failure> {
     let wanted: Option<Vec<&str>> = only.map(|text| text.split(',').collect());
     for word in wanted.iter().flatten() {
         if !platforms().iter().any(|platform| platform.name == *word) {
@@ -37,10 +42,9 @@ pub(crate) fn choose(only: Option<&str>, around: &Surroundings) -> Result<Vec<Ro
             }
         })
         .collect();
-    if let Some(row) = rows
-        .iter()
-        .find(|row| row.chosen && matches!(row.status, Status::Absent))
-    {
+    if let Some(row) = rows.iter().find(|row| {
+        row.chosen && matches!(row.status, Status::Absent) && !provided.contains(&row.name)
+    }) {
         return Err(Failure::refused(format!(
             "{} was not found on this machine, so there is nothing to configure\nhint: `kioku admin detect` says what is found",
             row.name

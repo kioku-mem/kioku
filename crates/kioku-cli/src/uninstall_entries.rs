@@ -72,13 +72,21 @@ fn take_item(root: &mut Map<String, Value>, entry: &Entry) -> Found {
     }
 }
 
-/// Whether an item of the list of an entry still starts the program of the installer: a hook that was edited and still runs
-/// Kioku is the entry edited, and one that does not any more is not ours.
-fn still_calls(root: &mut Map<String, Value>, entry: &Entry, program: &str) -> bool {
-    list_at(root, &entry.place).is_some_and(|list| {
-        list.iter()
-            .any(|item| item.to_string().contains(&json_text(program)))
-    })
+/// The paths of `names` that an item of the list of an entry still names: a hook that was edited and still runs the program of
+/// Kioku, or a file that the installer wrote whole, is the entry edited, and one that names none of them is not ours.
+pub(crate) fn still_names(
+    root: &mut Map<String, Value>,
+    entry: &Entry,
+    names: &[String],
+) -> Vec<String> {
+    let Some(list) = list_at(root, &entry.place) else {
+        return Vec::new();
+    };
+    let items: Vec<String> = list.iter().map(Value::to_string).collect();
+    (names.iter())
+        .filter(|name| items.iter().any(|item| item.contains(&json_text(name))))
+        .cloned()
+        .collect()
 }
 
 /// The text of a string as it is inside a value of JSON, without its quotes.
@@ -93,11 +101,12 @@ pub(crate) fn json_text(text: &str) -> String {
 
 /// Takes out the entries of `entries` that are still as they were written. An entry that the user already had is not ours and
 /// is not looked at. A key with another value is left. An item that is not there as it was written is left when the list
-/// still has an item that starts `program`, and is gone when it has not.
+/// still has an item that names one of `names` (the program of Kioku and the files that the installer wrote whole), and is
+/// gone when it has not.
 pub(crate) fn remove<'a>(
     root: &mut Map<String, Value>,
     entries: &'a [Entry],
-    program: &str,
+    names: &[String],
 ) -> Removal<'a> {
     let (mut removed, mut left, mut doubtful) = (Vec::new(), Vec::new(), Vec::new());
     for entry in entries.iter().filter(|entry| !entry.pre_existing) {
@@ -114,7 +123,7 @@ pub(crate) fn remove<'a>(
         }
     }
     for entry in doubtful {
-        if still_calls(root, entry, program) {
+        if !still_names(root, entry, names).is_empty() {
             left.push(entry);
         }
     }

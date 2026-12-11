@@ -48,6 +48,8 @@ pub(crate) struct Plan<'a> {
     pub(crate) removed: usize,
     /// The entries that stay because the user edited them.
     pub(crate) left: Vec<&'a Entry>,
+    /// Whether the file stays because an entry that stays names it by its path.
+    pub(crate) held: bool,
 }
 
 /// The content of a file as an object of JSON, when the installer can write it back without changing a value.
@@ -65,7 +67,7 @@ fn read_object(old: &[u8]) -> Option<Map<String, Value>> {
 
 /// What to do with a file that is not exactly what the installer left, or whose copy is not there: take out the entries that
 /// are as they were written. Says the act, how many entries it took out and the ones that stay.
-fn edit<'a>(record: &'a Record, old: &[u8], program: &str) -> (Act, usize, Vec<&'a Entry>) {
+fn edit<'a>(record: &'a Record, old: &[u8], names: &[String]) -> (Act, usize, Vec<&'a Entry>) {
     let ours: Vec<&Entry> = record
         .entries
         .iter()
@@ -76,7 +78,7 @@ fn edit<'a>(record: &'a Record, old: &[u8], program: &str) -> (Act, usize, Vec<&
     let Some(mut root) = read_object(old).filter(|_| !wrote_whole) else {
         return whole;
     };
-    let taken = remove(&mut root, &record.entries, program);
+    let taken = remove(&mut root, &record.entries, names);
     if taken.removed.is_empty() {
         return (Act::Keep, 0, taken.left);
     }
@@ -108,8 +110,9 @@ fn edit<'a>(record: &'a Record, old: &[u8], program: &str) -> (Act, usize, Vec<&
     }
 }
 
-/// Reads the file of a record and decides what is done with it.
-pub(crate) fn plan<'a>(record: &'a Record, program: &str) -> Result<Plan<'a>, Failure> {
+/// Reads the file of a record and decides what is done with it. `names` are the paths that an edited item of a list may still
+/// name: the program of Kioku and the files that the installer wrote whole.
+pub(crate) fn plan<'a>(record: &'a Record, names: &[String]) -> Result<Plan<'a>, Failure> {
     let real = resolve(&record.path)?;
     let (old, mode) = match std::fs::read(&real) {
         Ok(bytes) => {
@@ -142,7 +145,7 @@ pub(crate) fn plan<'a>(record: &'a Record, program: &str) -> Result<Plan<'a>, Fa
         (true, true, false, Some(bytes)) if !record.rewritten => {
             (Act::Restore(bytes), 0, Vec::new())
         }
-        _ => edit(record, &old, program),
+        _ => edit(record, &old, names),
     };
     Ok(Plan {
         record,
@@ -153,6 +156,7 @@ pub(crate) fn plan<'a>(record: &'a Record, program: &str) -> Result<Plan<'a>, Fa
         mode,
         removed,
         left,
+        held: false,
     })
 }
 

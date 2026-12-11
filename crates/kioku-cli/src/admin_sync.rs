@@ -198,6 +198,7 @@ fn sync(
         mode: wanted.map_or_else(|| loaded.mode(), |wanted| wanted.mode.as_str()),
         agents,
         package: None,
+        put: Vec::new(),
     };
     write(
         &Ask {

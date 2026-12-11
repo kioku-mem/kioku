@@ -29,7 +29,12 @@ pub(crate) struct Facts<'a> {
     pub(crate) agents: Vec<(&'a str, &'a str)>,
     /// The name of the package of the run and the SHA-256 of its list; without one, the manifest keeps the package it had.
     pub(crate) package: Option<Value>,
+    /// The names of the requirements of the package that the run put; the manifest keeps the ones that it had too.
+    pub(crate) put: Vec<String>,
 }
+
+/// The key of the manifest with the names of the requirements that the runs put.
+pub(crate) const PUT: &str = "requirements_put";
 
 /// The place of the manifest in the folder of the state.
 pub(crate) fn path_in(dir: &Path) -> PathBuf {
@@ -88,6 +93,13 @@ fn kept(
         .collect()
 }
 
+/// The texts of a list of texts, none when it is not one.
+pub(crate) fn texts_of(list: Option<&Value>) -> Vec<String> {
+    (list.and_then(Value::as_array).into_iter().flatten())
+        .filter_map(|item| item.as_str().map(str::to_owned))
+        .collect()
+}
+
 fn texts(items: &[Value], key: &str) -> Vec<String> {
     items
         .iter()
@@ -128,6 +140,15 @@ pub(crate) fn merged(
         (facts.package.clone()).or_else(|| old.and_then(|top| top.get("package")).cloned());
     if let (Some(object), Some(package)) = (top.as_object_mut(), package) {
         object.insert("package".to_owned(), package);
+    }
+    let mut put = texts_of(old.and_then(|top| top.get(PUT)));
+    for name in &facts.put {
+        if !put.contains(name) {
+            put.push(name.clone());
+        }
+    }
+    if let (Some(object), false) = (top.as_object_mut(), put.is_empty()) {
+        object.insert(PUT.to_owned(), json!(put));
     }
     top
 }

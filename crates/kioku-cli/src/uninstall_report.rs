@@ -21,6 +21,8 @@ pub(crate) struct Lines<'a> {
     pub(crate) copies: Option<&'a [Option<PathBuf>]>,
     pub(crate) house: &'a str,
     pub(crate) state: &'a Path,
+    /// The names of the requirements of a package that the runs of `install` put.
+    pub(crate) put: &'a [String],
 }
 
 /// What the line of the command says when the owner runs it.
@@ -72,17 +74,18 @@ fn file_line(plan: &Plan<'_>, preview: bool, copy: Option<&PathBuf>) -> Option<S
 fn left_lines(plan: &Plan<'_>) -> String {
     let path = shown(&plan.record.path);
     let mut text = String::new();
+    let why = if plan.held {
+        "named by an entry that was left"
+    } else {
+        "edited since it was written"
+    };
     for entry in &plan.left {
         let place = if entry.kind == Kind::File {
             "whole file".to_owned()
         } else {
             plain(&entry.place)
         };
-        writeln!(
-            text,
-            "file {path} | left | edited since it was written | {place}"
-        )
-        .ok();
+        writeln!(text, "file {path} | left | {why} | {place}").ok();
     }
     text
 }
@@ -97,6 +100,7 @@ pub(crate) fn text(lines: &Lines<'_>) -> String {
         copies,
         house,
         state,
+        put,
     } = lines;
     let mut names: Vec<&str> = Vec::new();
     for plan in *plans {
@@ -144,6 +148,14 @@ pub(crate) fn text(lines: &Lines<'_>) -> String {
     }
     if let Some(said) = command {
         writeln!(text, "command {REMOVE} | {said}").ok();
+    }
+    if !put.is_empty() {
+        let names = plain(&put.join(", "));
+        writeln!(
+            text,
+            "requirements | left on the machine | {names} | uninstall takes no program away"
+        )
+        .ok();
     }
     let count = |wanted: fn(&Act) -> bool| plans.iter().filter(|plan| wanted(&plan.act)).count();
     let left: usize = plans.iter().map(|plan| plan.left.len()).sum();

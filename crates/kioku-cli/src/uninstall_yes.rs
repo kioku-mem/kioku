@@ -13,7 +13,8 @@ use crate::install_server::{REMOVE, remove};
 use crate::install_state::{State, folder_of};
 use crate::install_write::failed;
 use crate::uninstall_manifest::{Entry, Record, open};
-use crate::uninstall_plan::{Act, Plan, folders_of, plan};
+use crate::uninstall_named::plans_of;
+use crate::uninstall_plan::{Act, Plan, folders_of};
 use crate::uninstall_report::{BY_HAND, Lines, text};
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
@@ -99,10 +100,7 @@ fn steps(user: &Path, only: &[String], journal: &mut Journal) -> Result<Option<D
     if chosen.is_empty() {
         return Ok(None);
     }
-    let plans = chosen
-        .iter()
-        .map(|record| plan(record, &loaded.executable))
-        .collect::<Result<Vec<_>, _>>()?;
+    let plans = plans_of(&loaded, &chosen)?;
     let mut copies = Vec::new();
     for one in &plans {
         copies.push(apply(one, (&mut state, journal))?);
@@ -136,6 +134,7 @@ fn steps(user: &Path, only: &[String], journal: &mut Journal) -> Result<Option<D
         copies: Some(&copies),
         house: &loaded.house,
         state: &dir,
+        put: &loaded.put(),
     };
     Ok(Some(Done {
         text: text(&lines),

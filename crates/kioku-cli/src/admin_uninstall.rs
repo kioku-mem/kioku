@@ -10,7 +10,8 @@ use crate::install_check::{folders, who_runs};
 use crate::install_manifest::path_in;
 use crate::install_state::folder_of;
 use crate::uninstall_manifest::open;
-use crate::uninstall_plan::{plan, would_go};
+use crate::uninstall_named::plans_of;
+use crate::uninstall_plan::would_go;
 use crate::uninstall_report::{BY_HAND, Lines, text};
 use crate::uninstall_yes::{NOTHING, run as write};
 use std::path::{Path, PathBuf};
@@ -68,10 +69,7 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         folders(&places)?;
         return write(&user, &only, out);
     }
-    let plans = chosen
-        .iter()
-        .map(|record| plan(record, &loaded.executable))
-        .collect::<Result<Vec<_>, _>>()?;
+    let plans = plans_of(&loaded, &chosen)?;
     let gone = would_go(&plans);
     let manifest = path_in(&dir);
     let lines = Lines {
@@ -85,6 +83,7 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         copies: None,
         house: &loaded.house,
         state: &dir,
+        put: &loaded.put(),
     };
     say(out, &text(&lines))
 }
