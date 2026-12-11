@@ -208,7 +208,7 @@ tool was started]`. So the order is: `PATH`, then the default place, then the co
 
 | System | Program | Configuration folder |
 |---|---|---|
-| Linux | `opencode` in `PATH`. The install page names several routes (a script, Homebrew, npm and others) and states no fixed folder for the binary `[doc: https://opencode.ai/docs/]` | `~/.config/opencode/` `[doc: https://opencode.ai/docs/config/]`; `opencode debug paths config` prints it `[doc: https://opencode.ai/docs/cli/]` |
+| Linux | `opencode` in `PATH`, or `~/.opencode/bin/opencode`. The install page names several routes (a script, Homebrew, npm and others) and states no fixed folder for the binary `[doc: https://opencode.ai/docs/]`; its install script puts it in `~/.opencode/bin` and adds that folder to `PATH` only in the start files of the terminal `[read: the install script]` | `~/.config/opencode/` `[doc: https://opencode.ai/docs/config/]`; `opencode debug paths config` prints it `[doc: https://opencode.ai/docs/cli/]` |
 | macOS | `opencode` in `PATH` | Same page, same `~/.config/opencode/`; the page does not say it differs on macOS |
 | Windows | A standalone zip; "Windows package managers are not supported" `[doc: https://opencode.ai/docs/]`; no fixed folder | The user path is not on the pages read `[not verified]`. Only the managed folder is named: `%ProgramData%\opencode` |
 
@@ -561,7 +561,9 @@ Order of work, and where each check sits (the first refusal is the answer, nothi
 1. The shape of the command line (2).
 2. The owner (1) and the house: found, or to be opened (3 when it exists and does not answer).
 3. Detection and the choice of platforms; `--only` names that do not exist are refused (1) with the list of the three
-   names in `hint:` lines, as `hookup` does `[ran]`.
+   names in `hint:` lines, as `hookup` does `[ran]`. With `--package`, the list is read and the executable is trusted first;
+   then the requirements of the package are looked at and, with `--yes`, put, and detection runs again ("What a package needs
+   on the machine" below).
 4. The agents: valid names, none is the owner `[readme: Hookup]`.
 5. The program: the checks `hookup` already makes (trusted path, allowed characters) `[readme]`.
 6. The plan: every file and command gets its verdict (section 4). Any `manual` or `refused` stops here (1).
@@ -635,10 +637,47 @@ How it goes into the plan `[code: install_package.rs, install_package_plan.rs]`:
   whose name or list differs is refused: bringing a package up to date is not part of the engine, and `uninstall` first is the
   way. The form of the manifest is still 1: a manifest without the key is one with no package.
 - `uninstall` takes the files and the entries of the package by the rules of section 4 (by SHA-256; what the owner changed
-  stays). An item of a list that the owner edited is dropped from the manifest without a `left` line, because the rule for a
-  doubtful item looks for the path of the program of Kioku in it.
+  stays). The rule for a doubtful item of a list looks in the list for the path of the program of Kioku and for the paths of
+  the files that the installer wrote whole `[code: uninstall_entries.rs, uninstall_named.rs]`: an item of the package that
+  the owner edited and that still names its script stays with its `left` line, the run exits 1, and the script stays too,
+  with its own `left` line (`named by an entry that was left`) and its record in the manifest. An edited item that names no
+  such path (a rule of OpenCode, say) cannot be told from one that the owner took out, and is dropped from the manifest.
 - `sync` handles the entries of Kioku only: it finds no file of the plan for a file of the package and passes over it, and in
   a file of settings it rewrites the entries of Kioku and leaves the ones of the package.
+
+#### What a package needs on the machine
+
+The list may have `requires`: what has to be on the machine before the package is installed, each with a `name`, a `check`
+command that ends with 0 when it is there, an `install` object with the command that puts it for each system (`linux`, `macos`,
+`windows`), and, optionally, `agents` (the platforms it is for) or `provides` (the platform whose program it puts, which makes
+it for that platform alone). The form, field by field, with an example, is in the README ("What a package needs on the
+machine"). The engine runs what the list says and knows nothing of what it runs: no requirement and no address of any
+installer is in the program `[code: install_requires.rs, install_requires_run.rs, install_command.rs]`.
+
+- A command is a list of words, run with no shell and nothing on its input. In its texts `{{package_dir}}` (the folder of the
+  package, links followed), `{{user_dir}}` (the home of the user) and `{{house_dir}}` (the house of the run) are replaced, and
+  `{{agent_dir}}` (the folder of the settings of the platform) in a requirement for one platform; elsewhere that mark is a fault
+  of the list. The names avoid `home`, which in this program is the house.
+- The requirements are looked at after the package is read and the executable is trusted, and before the agents of the run are
+  checked and the files are planned (step 3 of the order of work). Only the requirements of the platforms that the run takes
+  are looked at, in the order of the list.
+- Without `--yes` only the checks run; each requirement has one line, `there` or `missing | would run <command>`. A requirement
+  that has no command for this system refuses the run here too, because `--yes` would.
+- With `--yes` each missing requirement has its command run, with its output shown line by line, and its check run again. Still
+  missing, or no command for this system, refuses the run there (1): nothing of Kioku or of the package is written, and the
+  refusal names what the run put before, which stays. The installer does not take back a program that a command put: it cannot
+  know what the command did.
+- Every command has ten minutes; one that does not end is stopped and counts as missing. `KIOKU_REQUIRE_DEADLINE` lowers it
+  (1 to 600 seconds), as `KIOKU_HOOK_DEADLINE` does for the hooks, so that a test does not wait ten minutes. Only the process of
+  the command is stopped, not what it started.
+- A platform that `--only` names and that is absent is taken when a requirement `provides` it: the preview plans its files
+  without a program, and with `--yes` detection runs again after the requirements, so the platform is found where the command
+  put the program, or refused as before.
+- The manifest keeps `requirements_put`, the names of the requirements that runs put, joined with the ones it had. `uninstall`
+  says them in one line and removes no program. A run that is refused after its requirements were put writes no manifest, so
+  those names are only in its output.
+- The requirements do not touch `PATH` or the start files of the terminal of the user. A command may: what it does is the
+  package's.
 
 ### `kioku admin uninstall`
 
@@ -1016,7 +1055,9 @@ second prints `nothing is installed`, exit 0.
 ### What it writes, and nothing else
 
 At most these files, and the state folder: for each platform the files named in section 4. A test takes a snapshot of
-the whole user folder before and after and compares: the difference is exactly the plan (section 12, piece 3).
+the whole user folder before and after and compares: the difference is exactly the plan (section 12, piece 3). The commands of
+the requirements of a package are the one exception: they write what they write, the installer does not record it and
+`uninstall` does not take it away (section 6, "What a package needs on the machine").
 
 ## 11. Static executable
 

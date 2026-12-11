@@ -2364,7 +2364,8 @@ The first line says how many platforms there are and how many are `found`. Then 
 - `absent`: neither.
 
 The program is a file called `claude`, `agy` or `opencode`, with a permission to run (links are followed), in a folder of
-`PATH` or in the default place of the platform (`~/.local/bin/claude`, `~/.local/bin/agy`; OpenCode has none). The order
+`PATH` or in the default place of the platform (`~/.local/bin/claude`, `~/.local/bin/agy`, and `~/.opencode/bin/opencode`,
+where the installer of OpenCode leaves it and which it adds to `PATH` only in the start files of the terminal). The order
 is `PATH`, then the default place, then the configuration folder; the first program found is the one shown. A folder of
 `PATH` that is not an absolute path is skipped. The configuration folder is `CLAUDE_CONFIG_DIR` for Claude Code when it is
 set and not empty (a relative path is taken from the folder where the command runs; if that folder does not exist there is
@@ -2409,8 +2410,9 @@ The options, all optional:
   platform without it starts an agent that has the name of the platform. It cannot be the owner. Without `--mode multi` it
   is badly written (status 2), and a platform that the run does not take is refused.
 - `--only <platform>[,<platform>...]`: the platforms to take, from `claude-code`, `antigravity` and `opencode`. Without it the
-  run takes the ones that `kioku admin detect` says are `found`. A platform that is named and is `absent` is refused (a
-  `config-only` one is taken, but for `claude-code` it stops the run, see below). If no platform is taken the run is
+  run takes the ones that `kioku admin detect` says are `found`. A platform that is named and is `absent` is refused, unless a
+  requirement of the package puts its program (see "What a package needs on the machine" below); a `config-only` one is
+  taken, but for `claude-code` it stops the run, see below. If no platform is taken the run is
   refused. A platform that is not taken is shown as `skipped`.
 - `--home <folder>` and `--owner <name>`: they say which house the run is for, so that the command can be said again from
   anywhere, with the same words each time. If the folder has a house, it is that house, found as if the command ran inside
@@ -2744,6 +2746,87 @@ source or a target is absolute or has `.` or `..`; a source leads out of the pac
 folder of its platform by a link; two files go to the same place in one platform (a file of Kioku included, like
 `settings.json`).
 
+#### What a package needs on the machine
+
+A package can say what has to be on the machine before it is installed (a program that its scripts run, or the program of a
+platform itself), and how to put it when it is missing. With that, one command on an empty machine leaves everything in place.
+The program does not know what a requirement is: it runs the commands that the list gives. It holds no address of any installer
+and asks nothing.
+
+The list has one more key, `requires`, which may be missing (a list without it works as before, and `format` stays 1):
+
+```
+"requires": [
+  {
+    "name": "node",
+    "check": ["/bin/sh", "{{package_dir}}/requires/node.sh", "--check"],
+    "install": {
+      "linux": ["/bin/sh", "{{package_dir}}/requires/node.sh"],
+      "macos": ["/bin/sh", "{{package_dir}}/requires/node.sh"]
+    }
+  },
+  {
+    "name": "opencode",
+    "provides": "opencode",
+    "check": ["/bin/sh", "{{package_dir}}/requires/opencode.sh", "--check", "{{user_dir}}"],
+    "install": {"linux": ["/bin/sh", "{{package_dir}}/requires/opencode.sh", "{{user_dir}}"]}
+  }
+]
+```
+
+The fields of each requirement, all of them needed unless the line says otherwise:
+
+- `name`: a text that is not empty, and that no other requirement of the list has. The lines and the manifest say it.
+- `check`: the command that says whether it is there: it is there when the command ends with status 0.
+- `install`: an object with, for each system, the command that puts it: `linux`, `macos` or `windows` (the program reads
+  `windows` and does not run on Windows yet). A system that is not there means the requirement cannot be put on it.
+- `agents`, optional: the platforms it is for, from `claude-code`, `antigravity` and `opencode`. Without it, it is for any run.
+- `provides`, optional: the platform whose program it puts. The requirement is then for that platform alone, and cannot have
+  `agents` too.
+
+A command is a list of texts that is not empty: the first is the program, the rest its words. No shell reads it, so a pipe or
+a `~` means nothing unless the command starts a shell itself. The program is looked for in the `PATH` of the run, so a path
+that starts with `/` is the sure way. The command gets nothing on its input. In each text of a command these marks are
+replaced, inside a longer text too:
+
+| Mark | Becomes |
+|---|---|
+| `{{package_dir}}` | The absolute path of the folder of the package, once its links are followed. |
+| `{{user_dir}}` | The home folder of the user who runs the command (`HOME`). |
+| `{{house_dir}}` | The house of the run: the one of `--home`, or the one that the command finds. |
+| `{{agent_dir}}` | The folder of the settings of the platform, only in a requirement for one platform (one name in `agents`, or `provides`). In any other requirement it is refused. |
+
+What the run does with them, before it plans any file:
+
+- It looks only at the requirements of the platforms that it takes (and at the ones for any platform); a requirement for a
+  platform that is not taken is not looked at, and has no line. They go in the order of the list.
+- Without `--yes` it runs only each `check`, and says one line for each: `require <name> | there`, or
+  `require <name> | missing | would run <command>`. No command that puts runs.
+- With `--yes`, for each one that is missing it says `require <name> | missing | running <command>`, runs the command of this
+  system with each line that it writes (on its output or on its errors) shown as `  said | <line>`, and runs `check` again:
+  `require <name> | put` when it is there now.
+- A requirement that is still missing after its command, or that has no command for this system, stops the run there:
+  `kioku: the requirement <name> is still missing after <command> ran`, or `kioku: the requirement <name> is missing and has no
+  command to put it on <system>` (the second one without `--yes` too), status 1, and nothing of Kioku or of the package is
+  written. What the commands of the requirements before it put stays, and a `hint:` line names them.
+- A command that does not end in ten minutes is stopped and counts as missing (`... did not end in 600 seconds and was
+  stopped`). `KIOKU_REQUIRE_DEADLINE`, whole seconds from 1 to 600, lowers it; any other value of it is not read. Only the
+  program that the list names is stopped: a program that it started and left running is not.
+- The requirements come before the plan, so their lines come before the line `install | ...`, and a run that is refused later
+  (a file that is not the installer's) keeps what they put.
+- A platform that `--only` names and that is not on the machine is taken when a requirement `provides` it: the preview says what
+  would put it and plans its files, and with `--yes` the machine is looked at again after the requirements, so the platform is
+  found where the command left its program (in `PATH` or in its default place, see Detect). Without such a requirement it is
+  refused as before.
+- The manifest keeps the name of each requirement that a run put, `"requirements_put": ["<name>", ...]`. A second run finds
+  them there and runs no command that puts. `kioku admin uninstall` takes no program away: it says
+  `requirements | left on the machine | <names> | uninstall takes no program away`.
+
+A list of requirements that is not right refuses the whole package, as any other fault of the list, before any command runs:
+`requires` that is not a list; a requirement without `name` or without `check`; a command that is not a list of texts, or is
+empty; a system or a platform that is not known; `agents` together with `provides`; `{{agent_dir}}` in a requirement that is
+not for one platform; two requirements with one name.
+
 #### Modes
 
 Both modes write the same files, with the same marks, and differ in one thing: the agent that each entry starts.
@@ -2856,7 +2939,10 @@ What it does with each file of the manifest:
 - An entry that the user edited stays. The run takes away the rest, says `file <path> | left | edited since it was written |
   <place>` (the place of the entry, never its value; `whole file` for the plugin of OpenCode) and ends with status 1 and a
   refusal that counts the entries left. The entry stays in the manifest, so a later run says it again. A hook that was edited
-  is told from a hook that was taken out by whether an item of its list still starts the program of the installer.
+  is told from a hook that was taken out by whether an item of its list still starts the program of the installer, or still
+  names, by its path, a file that the installer wrote whole (the script of a hook of a package). Such a file stays too, with
+  the line `file <path> | left | named by an entry that was left | whole file`, and stays in the manifest, so that the hook
+  that stays does not start a file that is gone. An edited item that names neither is taken for one that the owner took out.
 - A folder that the install made goes away when it is empty after that. A folder that was there before, or that holds a
   file of the user, stays.
 - The papers are files of the installer: one still as it was written goes, with the folder `rules` that the install made,
