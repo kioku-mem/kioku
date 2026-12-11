@@ -43,7 +43,7 @@ static LINUX: [Platform; 3] = [
     Platform {
         name: "opencode",
         program: "opencode",
-        default_programs: &[],
+        default_programs: &[".opencode/bin/opencode"],
         config_var: None,
         config_dirs: &[".config/opencode"],
     },

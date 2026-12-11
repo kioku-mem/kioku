@@ -275,3 +275,16 @@ fn the_owner_runs_it_and_another_agent_is_refused() -> TestResult {
     assert_eq!(lines(&no_house).len(), 4, "{no_house:?}");
     Ok(())
 }
+
+// R11. The program of OpenCode is found where its own installer leaves it, `~/.opencode/bin/opencode`, when PATH does not have
+// it.
+#[test]
+fn opencode_is_found_where_its_own_installer_leaves_it() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let program = sandbox.user_home().join(".opencode/bin/opencode");
+    stub(&program)?;
+    let out = detect(&sandbox, "").run()?;
+    let wanted = format!("opencode | found | program {}", text(&program));
+    assert_eq!(line_of(&out, "opencode"), wanted);
+    Ok(())
+}
