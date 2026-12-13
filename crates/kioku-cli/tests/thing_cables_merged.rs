@@ -333,7 +333,21 @@ fn a_moved_thing_shows_its_cables_and_is_retired_with_its_new_drawer() -> TestRe
     house.done(&["move", "Pottery Kiln", "--from", "app", "--to", "yard"])?;
 
     let after = thing_of(&house, "bo", &["Pottery Kiln", "--drawer", "yard"])?;
-    assert_eq!(after, before.replace("drawer app", "drawer yard"));
+    // The memory of app names the thing by its title while it lives in app, and no longer once it lives in yard (rule
+    // N2: a text names the things of the drawer of its memory and of home).
+    let named = format!(
+        "memories (1):\n  #{denial} | {} | drawer app | Pottery Kiln no longer feeds Rack\n",
+        house.cell(&format!(
+            "SELECT substr(created_at, 1, 10) FROM memory WHERE id = {denial}"
+        ))?
+    );
+    assert!(before.ends_with(&named), "{before}");
+    assert_eq!(
+        after,
+        before
+            .replace(&named, "memories: none\n")
+            .replace("drawer app", "drawer yard")
+    );
     let spec = "Pottery Kiln | uses | Rack | Pottery Kiln no longer feeds Rack";
     let number = denial.to_string();
     let lost = house

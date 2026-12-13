@@ -149,7 +149,8 @@ fn a_retired_mention_neither_shows_nor_counts() -> TestResult {
     assert_eq!(memory_numbers(&out), vec![live]);
     assert!(!out.stdout.contains("Cooling racks"), "{out:?}");
     let link = house.thing("app", "Dead Link", "dead link", "machine", "bo")?;
-    let only = house.save("bo", "app", "Dead link note")?;
+    // Its title does not hold the name of the thing: a text that holds it names the thing (rule N2).
+    let only = house.save("bo", "app", "Loose wire note")?;
     house.cable_mention(only, &link, true)?;
     let none = house.shows("bo", "app", &["Dead Link"])?;
     assert!(

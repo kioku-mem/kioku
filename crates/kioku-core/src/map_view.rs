@@ -11,8 +11,10 @@ use crate::map_name::ThingName;
 use crate::map_reach::{DrawerClass, DrawerPlace, MapRow, MapViewer, map_reach};
 use crate::map_scope::{Looking, locate};
 use crate::map_several::{all_cables_order, nothing, several};
+use crate::map_text_read::TextReader;
 use crate::search::Scope;
 use rusqlite::Connection;
+use std::collections::HashSet;
 
 /// How many memories of a thing are shown.
 pub const MEMORIES_SHOWN: usize = 5;
@@ -105,35 +107,104 @@ fn aliases_of(
         .collect())
 }
 
-/// The memories that talk about the thing and are seen, newest first: how many, and the first `MEMORIES_SHOWN`. A mention that was
-/// retired does not count. The limit is put after the rows that are not seen are gone.
-fn memories_of(
-    conn: &Connection,
-    viewer: &MapViewer<'_>,
-    thing: (i64, DrawerPlace<'_>),
-) -> Result<(usize, Vec<MemoryLine>)> {
+/// A memory that names the thing, with the moment it was saved and the class of its drawer.
+type Row = (MemoryLine, String, String);
+
+/// The memories with a live mention of the thing.
+fn mentioned(conn: &Connection, thing: i64) -> Result<Vec<Row>> {
     let mut statement = conn.prepare(
         "SELECT m.id, m.created_at, m.drawer, d.class, m.title, m.state FROM mention AS n \
          JOIN memory AS m ON m.id = n.memory JOIN drawer AS d ON d.id = m.drawer \
-         WHERE n.thing = ?1 AND n.retired_at IS NULL ORDER BY m.created_at DESC, m.id DESC",
+         WHERE n.thing = ?1 AND n.retired_at IS NULL",
     )?;
     let rows = statement
-        .query_map([thing.0], |row| {
+        .query_map([thing], |row| {
+            let created: String = row.get(1)?;
             Ok((
                 MemoryLine {
                     id: row.get(0)?,
-                    day: row.get::<_, String>(1)?.chars().take(10).collect(),
+                    day: created.chars().take(10).collect(),
                     drawer: row.get(2)?,
                     title: row.get(4)?,
                     state: row.get(5)?,
                 },
-                row.get::<_, String>(3)?,
+                created,
+                row.get(3)?,
             ))
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Adds the memories whose text names the thing and that have no mention of it: the index of words finds the ones that
+/// hold its name or an alias, and the catalog of the drawer of each says whether its text names it.
+fn named_by_text(
+    conn: &Connection,
+    agent: &AgentInfo,
+    thing: i64,
+    rows: &mut Vec<Row>,
+) -> Result<()> {
+    let mut reader = TextReader::only(conn, agent, &[thing])?;
+    let phrases = reader.phrases();
+    if phrases.is_empty() {
+        return Ok(());
+    }
+    let mut statement = conn.prepare(
+        "SELECT m.id, m.created_at, m.drawer, d.class, m.title, m.state, m.title || char(10) || m.body \
+         FROM memory AS m JOIN drawer AS d ON d.id = m.drawer \
+         WHERE m.id IN (SELECT rowid FROM memory_fts WHERE memory_fts MATCH ?1)",
+    )?;
+    let found = statement
+        .query_map([&phrases], |row| {
+            let created: String = row.get(1)?;
+            Ok((
+                MemoryLine {
+                    id: row.get(0)?,
+                    day: created.chars().take(10).collect(),
+                    drawer: row.get(2)?,
+                    title: row.get(4)?,
+                    state: row.get(5)?,
+                },
+                created,
+                row.get::<_, String>(3)?,
+                row.get::<_, String>(6)?,
+            ))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let mentioned: HashSet<i64> = rows.iter().map(|(line, _, _)| line.id).collect();
+    for (line, created, class, text) in found {
+        if mentioned.contains(&line.id) {
+            continue;
+        }
+        let Some(place) = memory_place(Some(&line.drawer), Some(&class)) else {
+            continue;
+        };
+        if reader
+            .names(place, &text)?
+            .iter()
+            .any(|named| named.id == thing)
+        {
+            rows.push((line, created, class));
+        }
+    }
+    Ok(())
+}
+
+/// The memories that name the thing by a mention or by their text (rule N) and are seen, each once, newest first: how
+/// many, and the first `MEMORIES_SHOWN`. A mention that was retired does not count. The limit is put after the rows that
+/// are not seen are gone.
+fn memories_of(
+    conn: &Connection,
+    agent: &AgentInfo,
+    viewer: &MapViewer<'_>,
+    thing: (i64, DrawerPlace<'_>),
+) -> Result<(usize, Vec<MemoryLine>)> {
+    let mut rows = mentioned(conn, thing.0)?;
+    named_by_text(conn, agent, thing.0, &mut rows)?;
+    rows.sort_by(|(one, at, _), (other, other_at, _)| (other_at, other.id).cmp(&(at, one.id)));
     let seen: Vec<MemoryLine> = rows
         .into_iter()
-        .filter(|(line, class)| {
+        .filter(|(line, _, class)| {
             memory_place(Some(&line.drawer), Some(class)).is_some_and(|memory| {
                 map_reach(
                     viewer,
@@ -144,7 +215,7 @@ fn memories_of(
                 )
             })
         })
-        .map(|(line, _)| line)
+        .map(|(line, _, _)| line)
         .collect();
     let total = seen.len();
     Ok((total, seen.into_iter().take(MEMORIES_SHOWN).collect()))
@@ -168,7 +239,7 @@ fn view_of(
     let aliases = aliases_of(conn, &viewer, (found.id, place))?;
     let cables = cables_of(conn, &viewer, found, all_cables)?;
     let cables_order = all_cables_order(conn, &viewer, found)?;
-    let (memories_seen, memories) = memories_of(conn, &viewer, (found.id, place))?;
+    let (memories_seen, memories) = memories_of(conn, agent, &viewer, (found.id, place))?;
     Ok(ThingView {
         name: found.name.clone(),
         kind: found.kind.clone(),

@@ -225,6 +225,8 @@ for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
   drawer of the memory or in `home` when its title or its body holds the name or an alias of the thing, of 4 letters or
   more, as whole words of the plain form (what is right before and after is not a letter or a digit), and no other live
   thing of those two drawers has that same form. A corrected name or a new alias reaches every memory at once.
+  `save` and `supersede` (the line below), `search` (its `names:` line and `connected by the map:`) and `kioku thing`
+  read both ways with this one rule, each thing once; what the reader does not see is neither named nor counted.
 - After a memory is saved, `save` and `supersede` say what it names in the line `names: <name> (<kind or no kind>), ...`:
   what `--thing` said and then what the text names, in the order it comes, each thing once. With none, the line says
   where it looked: `names: none of its words is a thing of <drawer> or of <home>` (one drawer when both are the same).
@@ -383,8 +385,9 @@ memories (7; newest 5):
 - The first line is `thing <name> | <kind or no kind> | drawer <id>`, with ` | fixed` at the end when the owner fixed it.
   The name is the one stored, not what was typed or the alias that found it. A line `aliases:` follows when the thing has
   aliases the caller sees, by their plain form. Then `memories: none`, or `memories (<n>):` (`memories (<n>; newest 5):`
-  when there are more than five) with a line for each of the newest five: number, day, drawer and title, and `| superseded`
-  or `| archived` when the memory no longer counts. A mention that was retired does not count, and one that entered by a
+  when there are more than five), which counts the memories that name the thing, by a mention or by their text, each
+  once (see The map), with a line for each of the newest five: number, day, drawer and title, and `| superseded` or
+  `| archived` when the memory no longer counts. A mention that was retired does not count, and one that entered by a
   cable counts like any other. What a person wrote comes with its control characters escaped.
 - The cables of the thing come between the aliases and the memories: `cables: none`, or `cables (<n>):` with one header
   for each kind and way (`<kind> <thing>:` when the cable goes to the thing, `<thing> <kind>:` when it leaves from it)
@@ -719,17 +722,18 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
   memory whose body does not fit in what is left comes as its first line only, after the others, under `titles only,
   no room for their text here; read one with: kioku show <number>`. A memory written whole never says `cut here`.
 - Under each memory written whole, `  names: <thing> (<kind>), <thing> (<kind>)` says the things of the map it
-  mentions that the caller sees, in the order of their plain names, eight at most and then `and <N> more`; a thing
-  with no kind says `no kind`. A memory that mentions none has no such line. A retired mention and a merged thing do
-  not count.
+  names, by a mention or by its text, that the caller sees (see The map), each once, in the order of their plain
+  names, eight at most and then `and <N> more`; a thing with no kind says `no kind`. A memory that names none has no
+  such line. A retired mention and a merged thing do not count.
 - Five memories come by default. When there are more, a line after them says how many and gives the command with
   `--limit` that shows them; a group goes between quotes in it (`-- '3-dec'`), so that typed as it stands it looks for
   the same. A search that started in the drawer of the folder gives it with `--all`.
-- After them, `connected by the map:` brings at most five current memories that do not match the words but mention a
-  thing of the blocks above (by its name, an alias or a wire), in the place searched, the newest first. Each is its
-  first line followed by `| names <thing>`: `| names Kiln`. A memory that only mentions a thing one cable away is not
-  brought: its cable is already in the block of the thing. A memory, a thing or a mention that the caller does not see
-  is neither shown nor counted, the personal drawer included. No block comes when nothing is connected.
+- After them, `connected by the map:` brings at most five current memories that do not match the words but name a
+  thing of the blocks above, by a mention or by their text (see The map), in the place searched, the newest first,
+  each once. Each is its first line followed by `| names <thing>`: `| names Kiln`. A memory that only mentions a thing
+  one cable away is not brought: its cable is already in the block of the thing. A memory, a thing or a mention that
+  the caller does not see is neither shown nor counted, the personal drawer included. No block comes when nothing is
+  connected.
 - The block of the common areas (see Common areas) comes after them; a memory already printed above as a hit is not in it.
 - The unverified jots that match come after the memories, in a block headed `unverified jots, not memories`. Each is
   a line `jot #<number> | <author> | <day> | drawer <id>`, with ` | job <name>` when it has one, and under it its
