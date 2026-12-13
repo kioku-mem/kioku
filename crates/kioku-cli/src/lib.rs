@@ -10,6 +10,7 @@ mod admin_relocate;
 mod admin_sync;
 mod admin_thing;
 mod admin_uninstall;
+mod admin_wire_text;
 mod args;
 mod bounce_keys;
 mod bounce_plan;

@@ -117,6 +117,7 @@ quoted, with control characters escaped.
 | `kioku admin relocate --undo <number> [--yes]`, `kioku admin relocate` | Undoes a relocation (a dry run without `--yes`), or lists the relocations. |
 | `kioku admin thing merge <name> --into <name>` | Merges a thing into another one: its cables, mentions and aliases pass to the other, its name stays as an alias of the other, and it is marked as merged (see Merging and moving things). |
 | `kioku admin thing move <name> --from <drawer> --to <drawer>` | Moves a thing to another drawer with all that is its own. |
+| `kioku admin wire-text [--drawer <id> \| --all] [--since <day>] [--yes]` | Wires the current memories already saved to the things their words name, as `save` does, in the name of the owner: of one drawer (the drawer of the folder when none is named), or of every drawer but the personal one, saved on `--since` or later. Without `--yes` it only says what it would wire, with the count of each thing (see The map). |
 | `kioku list --drawers` | Lists the drawers with their alive work of the first level. |
 | `kioku describe [--drawer <id>] [<text>]` | Writes the description of a drawer, or shows it. A text of `-` is read from the input. |
 | `kioku admin doctor` | Prints the settings of the connection and the result of the health checks. It always runs the quick check of the whole file (see The check of the whole file). |
@@ -224,6 +225,12 @@ for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
   `not wired, a name that several things share: <name> (<kind> in <drawer>, ...); pick one with: kioku wire <number>
   --thing "<name>:<kind>" or --thing "<name>@<drawer>"`. When a step fails the memory stays saved and a `note:` line says
   why, as for `--thing`.
+- `kioku admin wire-text` does the same for the memories already saved, in the name of the owner, and only the owner runs
+  it. Each memory is wired to the things of its drawer and of `home`; the personal drawer counts only when it is named with
+  `--drawer`. The answer is `admin wire-text | <drawer <id> or every drawer>[ | since <day>] | <n> memories looked at`, then
+  `would wire <n> memories with <m> mentions:` (`wired` with `--yes`, `no memory` when there is none) and one line per
+  thing, `  <name> (<kind>, drawer <id>): <count>`, the most wired first; without `--yes` it ends with `nothing is written
+  without --yes`.
 
 - `--thing <name>[:<kind>]` names a thing. The name is read without capitals, accents or quotes, so `Pottery Kiln`
   and `pottery kiln` are the same name. The kind is the word after the last `:` when it is one of the kinds of the list; a

@@ -164,7 +164,7 @@ fn a_loose_memory_passes_the_door() -> TestResult {
     Ok(())
 }
 
-// the README and the usage that `save` prints say that `--new` takes the ticket.
+// the README and the usage that `save` prints say that `--new` takes the ticket, and the README names `admin wire-text`.
 #[test]
 fn the_readme_and_the_usage_say_the_new_forms() -> TestResult {
     let (sandbox, _) = ready()?;
@@ -181,6 +181,12 @@ fn the_readme_and_the_usage_say_the_new_forms() -> TestResult {
     assert!(
         readme.contains("| `kioku save [--drawer <id> \\| --task <task>] [--new <ticket>] --kind <task\\|lesson\\|knowledge\\|decision>"),
         "the README row of save"
+    );
+    assert!(
+        readme.contains(
+            "| `kioku admin wire-text [--drawer <id> \\| --all] [--since <day>] [--yes]` |"
+        ),
+        "the README row of admin wire-text"
     );
     Ok(())
 }

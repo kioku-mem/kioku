@@ -233,6 +233,9 @@ pub fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure> {
             admin_relocate::run(relocation, caller.as_deref(), &mut store, out)
         }
         Command::ThingOrders(order) => admin_thing::run(order, caller.as_deref(), &mut store, out),
+        Command::WireText(order) => {
+            crate::admin_wire_text::run(order, caller.as_deref(), &mut store, out)
+        }
         Command::Hookup { platform, agent } => {
             admin_hookup::run((platform, agent), &home, &store, out)
         }

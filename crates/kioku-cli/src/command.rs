@@ -3,6 +3,7 @@
 use crate::admin_install::Request;
 use crate::admin_relocate::Relocation;
 use crate::admin_thing::ThingOrder;
+use crate::admin_wire_text::WireTextOrder;
 use crate::session_args::SessionCommand;
 use crate::task_args::TaskCommand;
 use kioku_core::{AgentKind, AliasSpec, CableSpec, RetireSpec, ThingRef};
@@ -49,6 +50,8 @@ pub enum Command {
     Relocate(Relocation),
     /// Merge a thing into another one, or move a thing to another drawer.
     ThingOrders(ThingOrder),
+    /// Wire the memories already saved to the things their words name.
+    WireText(WireTextOrder),
     /// Report the settings of the connection.
     Doctor,
     /// Save a loose memory.

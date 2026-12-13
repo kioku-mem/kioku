@@ -54,6 +54,7 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
         }
         (Some("relocate"), _) => relocate(parsed),
         (Some("thing"), _) => crate::admin_thing::parse(parsed),
+        (Some("wire-text"), _) => crate::admin_wire_text::parse(parsed),
         (Some("search"), Some("tokenizer")) => tokenizer(parsed),
         (Some("language"), _) => language(parsed),
         (Some("common"), _) => crate::common_args::admin(parsed),
@@ -67,7 +68,7 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
             Ok(Command::Detect)
         }
         _ => Err(Failure::usage(
-            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | thing merge|move | search tokenizer | language | common | detect | install | uninstall | sync | hookup",
+            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | thing merge|move | wire-text | search tokenizer | language | common | detect | install | uninstall | sync | hookup",
         )),
     }
 }
