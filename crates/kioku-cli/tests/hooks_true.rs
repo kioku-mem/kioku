@@ -82,13 +82,19 @@ fn turn(world: &World, last: impl FnOnce(&mut Rec, &World)) -> Rec {
     rec
 }
 
-// H1: a call to a tool of the server named after an order counts as that order, whatever the name of the server: the
-// close of the turn says the same after it as after the order through the terminal. A tool whose name is not one of
-// them is not an order, even when the terminal has an order of that name.
+// H1: a call to a tool named after an order counts as that order when the name of its server holds `kioku`: the close of
+// the turn says the same after it as after the order through the terminal. A tool whose name is not one of them is not
+// an order, even when the terminal has an order of that name; a tool of the same name on another server is not either.
+// The generic tool `kioku` counts on any server.
 #[test]
 fn a_call_to_a_named_tool_is_the_order_of_its_name() -> TestResult {
     let world = World::new()?;
-    for server in ["kioku", "plugin_kioku_kioku"] {
+    for server in [
+        "kioku",
+        "kioku-test",
+        "plugin_x_kioku",
+        "plugin_kioku_kioku",
+    ] {
         for (tool, input, typed) in named_and_typed() {
             let name = format!("mcp__{server}__{tool}");
             let by_tool = turn(&world, |rec, w| {
@@ -117,6 +123,26 @@ fn a_call_to_a_named_tool_is_the_order_of_its_name() -> TestResult {
         );
     });
     assert!(world.bounces(&not_named)?);
+    for name in ["mcp__drive__save", "mcp__notes__close", "mcp__drive__open"] {
+        let other_server = turn(&world, |rec, w| {
+            rec.tool(
+                name,
+                &json!({"kind": "lesson", "title": "t", "body": "b", "task": "forge-1"}),
+                &w.forge,
+                None,
+            );
+        });
+        assert!(world.bounces(&other_server)?, "{name}");
+    }
+    let generic = turn(&world, |rec, w| {
+        rec.tool(
+            "mcp__drive__kioku",
+            &json!({"args": ["save", "--kind", "lesson", "--", "t", "b"]}),
+            &w.forge,
+            None,
+        );
+    });
+    assert!(!world.bounces(&generic)?);
     Ok(())
 }
 

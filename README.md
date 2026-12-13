@@ -1565,7 +1565,9 @@ It judges a fact and asks; it does not judge what was said.
   after the closed list above, followed by one of the eleven; it is looked for also inside `$( )`, backquotes and the
   string of `bash -c` and `sh -c`, where only orders of Kioku are looked for and no writes) and by the plug-in (a call of
   a tool whose name begins with `mcp__` and ends with `__kioku`, whatever the server is called, whose `args` begin with
-  one of the eleven; or a call of a tool `mcp__<server>__<tool>` whose `<tool>` is one of the named tools of the server,
+  one of the eleven; or a call of a tool `mcp__<server>__<tool>` whose `<server>` holds `kioku` (`mcp__kioku__save`,
+  `mcp__kioku-test__save`, `mcp__plugin_x_kioku__save`; a tool of the same name on any other server is not an order)
+  and whose `<tool>` is one of the named tools of the server,
   `brief`, `search`, `show`, `thing`, `save`, `supersede`, `jot`, `open`, `take`, `note`, `park`, `close`, `session` and
   `session_close`, which counts as the order of its name; `session` and `session_close` are the order `session`, whatever
   the word of `do`). `echo kioku save`, a `kioku` between quotes, in a comment or in a heredoc, and anything behind `ssh`

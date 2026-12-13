@@ -74,14 +74,15 @@ const NAMED: [&str; 14] = [
 ];
 
 /// The order of Kioku that a call to a tool of the plug-in holds: a tool called `mcp__<server>__kioku` whose `args`
-/// start with the word of the order, or a tool called `mcp__<server>__<order>` named after one.
+/// start with the word of the order, or a tool called `mcp__<server>__<order>` named after one, on a server whose name
+/// holds `kioku`.
 pub(crate) fn plug_in_order(name: &str, input: Option<&Value>) -> Option<Order> {
-    let (_, tool) = name.strip_prefix("mcp__")?.rsplit_once("__")?;
+    let (server, tool) = name.strip_prefix("mcp__")?.rsplit_once("__")?;
     if tool == "kioku" {
         let first = input?.get("args")?.as_array()?.first()?.as_str()?;
         return Some(classify(first));
     }
     // `session` and `session_close` are the order `session`, whatever the word of `do`: none of its words moves the
     // ladder or takes a task, and neither name is one that does.
-    NAMED.contains(&tool).then(|| classify(tool))
+    (server.contains("kioku") && NAMED.contains(&tool)).then(|| classify(tool))
 }
