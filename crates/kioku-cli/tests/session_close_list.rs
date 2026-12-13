@@ -115,7 +115,8 @@ fn a_task_with_nothing_written_stops(sandbox: &Sandbox, app: &Path, gate: &str) 
     Ok(())
 }
 
-/// An agreement kept in the task is not told and is not a write on the task; a memory of the task settles it.
+/// An agreement kept in the task is not told and is not a write on the task; a memory of the task settles it; a task
+/// closed by the session is not open.
 fn a_memory_settles_the_task(sandbox: &Sandbox, app: &Path) -> TestResult {
     let fence = work_on(sandbox, "bo", "s2", app, "Paint the fence")?;
     fine(
@@ -137,6 +138,16 @@ fn a_memory_settles_the_task(sandbox: &Sandbox, app: &Path) -> TestResult {
     ];
     fine(sandbox, app, "s2", &save)?;
     assert_eq!(close(sandbox, app, "s2", 0)?, ARCHIVED);
+    let shed = work_on(sandbox, "bo", "s3", app, "Sweep the shed")?;
+    let gave_up = [
+        "close",
+        &shed,
+        "--abandoned",
+        "--reason",
+        "The shed was sold.",
+    ];
+    fine(sandbox, app, "s3", &gave_up)?;
+    assert_eq!(close(sandbox, app, "s3", 0)?, ARCHIVED);
     Ok(())
 }
 

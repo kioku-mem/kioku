@@ -47,8 +47,8 @@ fn a_dead_process() -> Result<u32, Box<dyn std::error::Error>> {
 
 // the id of Claude Code is the session when nothing else is given; the hook of a start of any kind leaves a pointer for
 // the process that launched it, which a command launched by the same process reads before that id; a pointer whose
-// process is not the one alive with that number is not read, and the stale pointers go when one is written;
-// KIOKU_SESSION wins over both.
+// process is not the one alive with that number is not read, and the stale pointers go when one is written; a shell
+// between the launcher and the command is skipped; KIOKU_SESSION wins over both.
 #[test]
 fn the_session_comes_from_kioku_session_then_the_pointer_then_claude_code() -> TestResult {
     let (sandbox, app) = ready()?;
@@ -87,6 +87,25 @@ fn the_session_comes_from_kioku_session_then_the_pointer_then_claude_code() -> T
             format!("session {session} | 0 of 8 | rung none")
         );
     }
+    let through_a_shell = std::process::Command::new("/bin/sh")
+        .args(["-c", "kioku session show; true"])
+        .env_clear()
+        .env(
+            "PATH",
+            Path::new(env!("CARGO_BIN_EXE_kioku"))
+                .parent()
+                .ok_or("a folder")?,
+        )
+        .env("KIOKU_HOME", sandbox.house())
+        .env("KIOKU_AGENT", "bo")
+        .env(id[0].0, id[0].1)
+        .current_dir(&app)
+        .output()?;
+    let said = String::from_utf8_lossy(&through_a_shell.stdout);
+    assert!(
+        said.starts_with("session p-back | 0 of 8 | rung none\n"),
+        "{through_a_shell:?}"
+    );
     let wins = show(&sandbox, &app, &[id[0], ("KIOKU_SESSION", "k-wins")])?;
     assert_eq!(first_line(&wins), "session k-wins | 0 of 8 | rung none");
     Ok(())

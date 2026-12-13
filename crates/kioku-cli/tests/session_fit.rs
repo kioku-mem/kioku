@@ -15,7 +15,8 @@ use std::process::Command;
 use tasks::ready;
 
 // the refusal names the letters and the most, and its command, run by a shell as it is printed, notes the cut text;
-// a text with no space is cut at the most letters.
+// a text with no space is cut at the most letters, a word that ends at the most letters stays whole, and a text with a
+// line break is refused for that and gets no command.
 #[test]
 fn a_note_that_does_not_fit_comes_back_cut_as_a_command() -> TestResult {
     let (sandbox, _) = ready()?;
@@ -74,6 +75,30 @@ fn a_note_that_does_not_fit_comes_back_cut_as_a_command() -> TestResult {
     assert!(
         out.all()
             .contains(&format!("kioku session agree solid '{}'", "x".repeat(200))),
+        "{out:?}"
+    );
+
+    let exact = format!("{}defg", "abc ".repeat(49));
+    let out = go(
+        &sandbox,
+        Some("ana"),
+        Some("s1"),
+        &["session", "agree", "exact", &format!("{exact} tail")],
+    )?;
+    assert!(
+        out.all()
+            .contains(&format!("kioku session agree exact '{exact}'\n")),
+        "{out:?}"
+    );
+    let broken = format!("{}\n{}", "y".repeat(150), "z".repeat(100));
+    let out = go(
+        &sandbox,
+        Some("ana"),
+        Some("s1"),
+        &["session", "agree", "broken", &broken],
+    )?;
+    assert!(
+        out.stderr.contains("one line") && !out.all().contains("kioku session agree"),
         "{out:?}"
     );
     Ok(())

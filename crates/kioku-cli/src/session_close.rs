@@ -2,8 +2,8 @@
 //! the pending lines of the session and the task the session holds when the caller wrote nothing on it since the
 //! session began; while one is there it archives nothing and stops with status 4. The agreements that did not reach a
 //! task are told and do not stop it. The session began at its first take in the database or, when it took nothing,
-//! at the take that made the task active. A note (also the one that parks), a memory that is not an agreement, and a
-//! close count as written.
+//! at the take that made the task active. A note and a memory that is not an agreement count as written; a task that
+//! was parked or closed is no longer held, so it is not open.
 
 use crate::failure::{ASKED, Failure};
 use crate::notes::say;
@@ -37,8 +37,7 @@ const BEGAN: &str = "SELECT coalesce(
     (SELECT min(at) FROM task_step WHERE session = ?1 AND agent = ?2 AND action = 'take'),
     (SELECT s.at FROM task AS t JOIN task_step AS s ON s.id = t.step WHERE t.id = ?3))";
 const WRITTEN: &str = "SELECT EXISTS (SELECT 1 FROM task_note WHERE task = ?1 AND author = ?2 AND created_at >= ?3)
-    OR EXISTS (SELECT 1 FROM memory WHERE task = ?1 AND owner = ?2 AND created_at >= ?3 AND instr(title, ?4) <> 1)
-    OR EXISTS (SELECT 1 FROM task_step WHERE task = ?1 AND agent = ?2 AND action = 'close' AND at >= ?3)";
+    OR EXISTS (SELECT 1 FROM memory WHERE task = ?1 AND owner = ?2 AND created_at >= ?3 AND instr(title, ?4) <> 1)";
 const KEPT: &str =
     "SELECT EXISTS (SELECT 1 FROM memory WHERE owner = ?1 AND title = ?2 AND body = ?3
     AND state = 'current' AND task IS NOT NULL)";

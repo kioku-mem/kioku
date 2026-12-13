@@ -1188,7 +1188,8 @@ kioku session pending <key> '<the text, cut>' --from <who>
   - the task the session holds (its rung) when it is active, the caller holds it and the caller wrote nothing on it
     since the session began, with `kioku note <task> '<where it stands>'` and `kioku park <task> --note '<where it
     stands>'`. The session began at its first take in the database or, when it took nothing, at the take that made the
-    task active. A note (the note that parks too), a memory that is not an agreement and a close count as written.
+    task active. A note and a memory that is not an agreement count as written; a task that was parked or closed is
+    no longer held, so it is not open.
   While one of these is there it archives nothing, its last line is `then run kioku session close again` and it exits
   with 4, the status of a command that stopped to ask. Under the heading `told, it does not stop the close:` it also
   tells each agreement that is not kept as a memory of a task and dies with the session, with the command that keeps it
