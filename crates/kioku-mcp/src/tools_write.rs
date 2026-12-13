@@ -57,7 +57,7 @@ fn save(values: &Values) -> Run {
 pub const SAVE: Spec = Spec {
     command: "save",
     title: "Save a memory",
-    description: "Saves a memory for later sessions: call it as soon as something is decided, corrected or learned that will be needed again, without waiting for the end. If a memory that looks alike exists, it saves nothing and shows it whole: correct that one with memory_supersede or, if yours is another matter, call again with the ticket it printed in new. The answer says which things of the map the memory names. (command `kioku save`)",
+    description: "Saves a memory for later sessions: call it as soon as something is decided, corrected or learned that will be needed again, without waiting for the end. It stops a memory with nearly the same words as one that is kept and shows that one: correct it with memory_supersede or, if yours is another matter, call again with the ticket it printed in new. A memory that says the same in other words passes, so when the matter may already be kept, call memory_search first. The answer says which things of the map the memory names. (command `kioku save`)",
     fields: &SAVE_FIELDS,
     reads: false,
     always: true,

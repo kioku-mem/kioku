@@ -17,6 +17,8 @@ pub enum Kind {
     Boolean,
     /// A list of texts.
     Texts,
+    /// A command: a list of its words, or one line split as a shell splits it.
+    Line,
     /// A list of whole numbers, each also given as its digits.
     Integers,
     /// One text of a closed list.
@@ -77,28 +79,6 @@ impl Values {
     }
 }
 
-/// Values that fill the fields of a tool with a sample, to see which options its command gets from them: every field
-/// when `all` is true and else only the needed ones; a field of a closed list takes the value number `pick` of it,
-/// counted around.
-#[must_use]
-pub fn sample(fields: &[Field], all: bool, pick: usize) -> Values {
-    let mut values = Values::default();
-    for field in fields.iter().filter(|field| all || field.required) {
-        let value = match field.kind {
-            Kind::Text | Kind::Texts => "x",
-            Kind::Integer | Kind::Integers => "1",
-            Kind::Boolean => "true",
-            Kind::OneOf(list) => pick
-                .checked_rem(list.len())
-                .and_then(|at| list.get(at))
-                .copied()
-                .unwrap_or("x"),
-        };
-        values.0.insert(field.name, vec![value.to_owned()]);
-    }
-    values
-}
-
 /// A text with the double quote, the bar and everything that is not printable ASCII written as an escape, so that a
 /// name or a value written by a person cannot fake a line, a hint or a control sequence.
 pub fn escaped(name: &str) -> String {
@@ -125,6 +105,7 @@ fn field_schema(field: &Field) -> Value {
         Kind::Integer => number,
         Kind::Boolean => json!({"type": ["boolean", "string"]}),
         Kind::Texts => json!({"type": "array", "items": text}),
+        Kind::Line => json!({"type": ["array", "string"], "items": text}),
         Kind::Integers => json!({"type": "array", "items": number}),
         Kind::OneOf(values) => json!({"type": "string", "enum": values}),
     };
@@ -196,7 +177,7 @@ fn read_one(field: &Field, value: &Value) -> Result<Vec<String>, String> {
             Ok(vec![text.clone()])
         }
         (Kind::Boolean, _) => Err(wrong("true or false")),
-        (Kind::Texts, Value::Array(items)) => items
+        (Kind::Texts | Kind::Line, Value::Array(items)) => items
             .iter()
             .map(|item| item.as_str().map(str::to_owned))
             .collect::<Option<Vec<_>>>()
@@ -206,6 +187,8 @@ fn read_one(field: &Field, value: &Value) -> Result<Vec<String>, String> {
             .map(digits)
             .collect::<Option<Vec<_>>>()
             .ok_or_else(|| wrong("a list of whole numbers")),
+        (Kind::Line, Value::String(text)) => crate::line::split(text),
+        (Kind::Line, _) => Err(wrong("a list of words or one line")),
         (Kind::Texts, _) => Err(wrong("a list of texts")),
         (Kind::Integers, _) => Err(wrong("a list of whole numbers")),
         (Kind::OneOf(values), Value::String(text)) if values.contains(&text.as_str()) => {
@@ -224,7 +207,44 @@ fn read_one(field: &Field, value: &Value) -> Result<Vec<String>, String> {
     }
 }
 
-/// Reads the arguments of a call closed. A null value is the same as a field left out.
+/// The value given in place of a field: a number given for a text is its digits, and the rest is read as the field says.
+fn read_in_place(field: &Field, value: &Value) -> Result<Vec<String>, String> {
+    match (field.kind, value) {
+        (Kind::Text, Value::Number(number)) => Ok(vec![number.to_string()]),
+        _ => read_one(field, value),
+    }
+}
+
+/// The one field of a call that the tool does not have, read as the one required field that the call leaves out, with
+/// that field; `None` when every field of the call is one of the tool.
+///
+/// # Errors
+///
+/// The first field the tool does not have, when the call does not make such a pair.
+fn stand_in<'a>(
+    fields: &'a [Field],
+    map: &'a JsonObject,
+) -> Result<Option<(&'a str, &'a Field)>, String> {
+    let mut strangers = map
+        .keys()
+        .filter(|key| !fields.iter().any(|field| field.name == key.as_str()));
+    let Some(stranger) = strangers.next() else {
+        return Ok(None);
+    };
+    let mut missing = fields
+        .iter()
+        .filter(|field| field.required && matches!(map.get(field.name), None | Some(Value::Null)));
+    match (strangers.next(), missing.next(), missing.next()) {
+        (None, Some(field), None) => Ok(Some((stranger.as_str(), field))),
+        _ => Err(format!(
+            "the field \"{}\" is not allowed",
+            escaped(stranger)
+        )),
+    }
+}
+
+/// Reads the arguments of a call closed. A null value is the same as a field left out. When the call has exactly one
+/// field the tool does not have and leaves out exactly one required field, the one is read as the other.
 ///
 /// # Errors
 ///
@@ -233,23 +253,30 @@ fn read_one(field: &Field, value: &Value) -> Result<Vec<String>, String> {
 pub fn read(fields: &[Field], arguments: Option<&JsonObject>) -> Result<Values, String> {
     let empty = JsonObject::new();
     let map = arguments.unwrap_or(&empty);
-    if let Some(name) = map
-        .keys()
-        .find(|key| !fields.iter().any(|field| field.name == key.as_str()))
-    {
-        return Err(format!("the field \"{}\" is not allowed", escaped(name)));
-    }
+    let stand_in = stand_in(fields, map)?;
     let mut values = Values::default();
     for field in fields {
-        match map.get(field.name) {
-            None | Some(Value::Null) if field.required => {
+        let (value, given) = match (map.get(field.name), stand_in) {
+            (None | Some(Value::Null), Some((name, wanted))) if wanted.name == field.name => {
+                (map.get(name), Some(name))
+            }
+            (value, _) => (value, None),
+        };
+        let read = match (value, given) {
+            (None | Some(Value::Null), _) if field.required => {
                 return Err(format!("the field {} is missing", field.name));
             }
-            None | Some(Value::Null) => {}
-            Some(value) => {
-                values.0.insert(field.name, read_one(field, value)?);
-            }
-        }
+            (None | Some(Value::Null), _) => continue,
+            (Some(value), None) => read_one(field, value)?,
+            (Some(value), Some(name)) => read_in_place(field, value).map_err(|cause| {
+                format!(
+                    "the field \"{}\" was read as {}, and {cause}",
+                    escaped(name),
+                    field.name
+                )
+            })?,
+        };
+        values.0.insert(field.name, read);
     }
     Ok(values)
 }

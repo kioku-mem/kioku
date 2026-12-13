@@ -126,7 +126,7 @@ quoted, with control characters escaped.
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
 | `kioku link <number> <number>` | Joins two current memories with "see also". |
 | `kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--alias "<other name> = <thing>"]... [--cable "<from> \| <cable kind> \| <to> \| <state> \| <phrase>[ \| <second phrase>]"]... [--retire "<from> \| <cable kind> \| <to>[ \| <phrase>[ \| <second phrase>]]"]... [--here] [--new]` | Says what a memory talks about: the things it names (made when they do not exist), the other names it gives them, the cables that join them, the cables it no longer holds, and the mention of each thing. It stops, with status 4 and nothing written, when a thing it would make looks like one that exists; `--new` makes it anyway. Without a number it shows how to write all that, with the lists of cable kinds, states and thing kinds. See The map. |
-| `kioku thing <name>[:<kind>] [--drawer <id> \| --all] [--all-cables]` | Shows a thing with its kind, its drawer, its aliases, its cables (twenty live lines at most, and the retired ones only counted; `--all-cables` shows all of them) and the memories that talk about it. It only reads. See Seeing a thing. |
+| `kioku thing <name>[:<kind>] [--drawer <id> \| --all] [--all-cables]` | Shows a thing with its kind, its drawer, its aliases, its cables (every live line up to 300, and the retired ones only counted; `--all-cables` shows all of them) and the memories that talk about it. It only reads. See Seeing a thing. |
 | `kioku history <number>` | Lists the replacements around a memory, with who, when and why. |
 | `kioku pin <number> <paper>` | Says in which paper the rule of a memory lives. Pinning it again changes the paper. |
 | `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, in the whole house with the drawer of the folder weighing more: the things of the map the words name with their cables, the memories whole, what each one names and the memories the map connects, and apart from them the unverified jots and the tasks that match. |
@@ -403,7 +403,7 @@ memories (7; newest 5):
   when the caller sees both things and, for a cable of a memory, that memory, by the same rule as everything else, and
   every count is of what the caller sees. The lines go first for the things of kind `flow`, `paper`, `channel`,
   `person` and `agent`, then the rest, then `program` and `data`; inside, the union with the newest cable first.
-  At most twenty live lines show: with more, the header says `cables (<n>; first 20 shown):` and a last line says how
+  Every live line shows, up to 300: with more, the header says `cables (<n>; first 300 shown):` and a last line says how
   many more cables there are and gives the order that shows them all (`kioku thing '<name>' --drawer <id>
   --all-cables`), written to be typed as it is. The retired cables do not show: a line `retired cables: <n>; <order>
   shows them` counts them. With `--all-cables` all the cables show, with no limit, the header is `cables (<l> live, <r>
@@ -713,7 +713,7 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
   most. Its first line is the one of `kioku thing`: `thing <name> | <kind or no kind> | drawer <id>`, with ` | fixed`
   at the end when the owner fixed it. Then one line for each kind and way of its live cables, with the names of the
   things on the other side, each once, in the order of `kioku thing`: `  <kind> <thing>: <name>, <name>` when the
-  cable goes to the thing and `  <thing> <kind>: <name>` when it leaves from it, eight names at most and then `and <N>
+  cable goes to the thing and `  <thing> <kind>: <name>` when it leaves from it, forty names at most and then `and <N>
   more`; `  cables: none` when it has none. The last line gives the order that shows all of it: `  all of it: kioku
   thing '<name>:<kind>' --drawer <id> --all-cables`. The longer run of words goes first, then the one typed first;
   among the things of one run, the drawer of the folder, then `home`, then the others. The things are looked for in
@@ -3414,7 +3414,7 @@ are for, each of which turns its fields into the words of one command of the `ki
 the other commands; each gives back what that program would have printed. It calls the same function that `kioku`
 calls, so both have the same reader of commands, the same rules and the same refusals. Before it calls that function
 the server does three things and no more: it runs nothing when nobody said who calls, it reads the fields of the tool
-closed, and the generic tool refuses the command `hook` and every command that its tool with a name can say.
+closed, and the generic tool refuses the command `hook`.
 
 The server is the same for every client: nothing in it looks at which client it talks to, and the answer of a tool is
 the answer of its command with nothing put before it. The names, the descriptions and the answers carry the way to use
@@ -3448,19 +3448,21 @@ word of its command; the five of tasks add `_task`. The names and the command ea
 | `memory_close_task` | `task`, `outcome` (`done` or `abandoned`), `reason`; `proof`, `close_children` | `kioku close <task> --done` or `--abandoned`, `--reason <why> [--proof <proof>] [--close-children]` |
 | `memory_session` | `do` (`show`, `agree`, `pending` or `drop`); `key`, `text`, `from`, `session` | `kioku session <do> [<key>] [<text>] [--from <who>]` |
 | `memory_close_session` | `session` | `kioku session close` |
-| `memory_command` | `words`; `input` | the words, for what no tool with a name can say: `["list", "--all"]` |
+| `memory_command` | `words`; `input` | the words of any command but `hook`, as a list (`["list", "--all"]`) or as one line (`kioku list --all`) |
 
-Every field is a text but these: `limit` and `number` are whole numbers, `merge` a list of whole numbers, `things` and
-`words` lists of texts, and `all`, `all_cables`, `for_owner`, `idea`, `new` (of `memory_open_task`) and
+Every field is a text but these: `limit` and `number` are whole numbers, `merge` a list of whole numbers, `things` a
+list of texts, `words` a list of texts or one line (see The generic tool), and `all`, `all_cables`, `for_owner`, `idea`, `new` (of `memory_open_task`) and
 `close_children` true or false. A whole number may also come as its digits in a text and true or false as the text
 `true` or `false`, because some clients send them so; a null is a field left out. `kind`, `outcome` and `do` take only
-the words of their list. Each value is one word of the command: no shell and no interpreter reads it, and a line break,
-a quote or a text that looks like a command or an option is data. No tool has a field for another caller, another house
+the words of their list. Each value is one word of the command, but a line in `words`, which the server splits into
+words itself: no shell and no interpreter reads it, and a line break, a quote or a text that looks like a command or an
+option is data. No tool has a field for another caller, another house
 or another folder.
 
 Each tool has a title, a description and the four hints: `memory_search`, `memory_show` and `memory_thing` only read and
-say so, the others do not, none deletes anything and none reaches outside. `memory_brief`, `memory_search` and
-`memory_save` carry `"_meta": {"anthropic/alwaysLoad": true}`, so that a client that knows the key loads them without
+say so, the others do not, none deletes anything and none reaches outside. `memory_brief`, `memory_search`,
+`memory_show`, `memory_thing` and `memory_save`, the way of reading and saving, carry `"_meta": {"anthropic/alwaysLoad":
+true}`, and no other tool does, so that a client that knows the key loads them without
 being asked; a client that does not know it ignores it. Each description says first what the tool does and when to call
 it, then which tool to call instead when it is confused with another, then what comes back, and ends with the command
 it runs: `(command `kioku save`)`. Each field says what goes in it and where its value comes from. The instructions the
@@ -3470,7 +3472,12 @@ command: `kioku show 5` is `memory_show`.
 
 The fields are read closed: a field the tool does not have, a value of another type or outside its list, and a field the
 tool needs that is missing come back as a refusal of the server (below), whose second line names the fields of that
-tool, and nothing runs. Two refusals are the protocol's, not a result: a tool that does not exist and `arguments` that
+tool, and nothing runs. One field with another name is read, not refused: when a call carries exactly one field the tool
+does not have and leaves out exactly one field the tool needs, the one is read as the other, so `memory_show` with
+`number`, `id` or `words` is `memory_show` with `what`. Its value is read as that field says, and a number given for a
+text is its digits; a value that does not fit is refused with the name the caller wrote and the field it was read as.
+Two fields the tool does not have, or one beside every field the tool needs, are refused as before. Two refusals are
+the protocol's, not a result: a tool that does not exist and `arguments` that
 are not an object. After them the server goes on.
 
 The names, the descriptions, the schemas and the instructions are fixed in the code. They never hold text of the memory,
@@ -3478,17 +3485,21 @@ and a test compares them with a copy kept in the repository.
 
 ### The generic tool
 
-`memory_command` runs the commands that have no tool of its own (`list`, `wire`, `link`, `pin`, `edit`, `move`,
-`reopen`, `describe` and the rest) from a list of words without the word `kioku`, with `input` as what the terminal would
-read from its input when a text of the command is `-`. The list may be empty; the terminal then says what it says
-without a command (status 2). It also runs a command that has a tool of its own when one of its options has no field in
-that tool (`search --all`, `close <task> --keep-all`, `take <task> --relay`), so that a hint a command prints can
-always be run. Called with a command whose options all have a field in its tool it runs nothing and answers a refusal
-of the server that names that tool: `search has its own tool: memory_search`. An option is a word that begins with
-`--` and comes before the first lone `--`; what comes after it is data, and `--limit=3` counts as `--limit`. The
-options a tool can say are read from the words that its own fields make, not from a second list. A first `--` is
-skipped as the terminal skips it, and `session close` is `memory_close_session` while the other words of `session` are
-`memory_session`.
+`memory_command` runs any command of the `kioku` program but `hook`: the commands that have no tool of their own
+(`list`, `wire`, `link`, `pin`, `edit`, `move`, `reopen`, `describe` and the rest), and also the ones that have one,
+with any of their options (`search --all gate`, `close <task> --keep-all`, `save --kind lesson -- <title> <body>`), so
+that a hint a command prints can always be run by copying it. It runs with the same house, caller and session as the
+tools with a name, and answers what the terminal answers. `input` is what the terminal would read from its input when a
+text of the command is `-`.
+
+`words` is the command without the word `kioku`, as a list of words (`["list", "--all"]`), or the command as one line,
+as a hint prints it, with or without the first word `kioku` (`kioku thing 'Kiln:machine' --drawer app`). The server
+splits the line itself, as a shell splits it, and no shell runs: blanks split, single quotes keep every letter up to the
+next single quote, double quotes group, and a backslash outside single quotes keeps the next letter as it is (one that
+ends the line is kept). Nothing is expanded: `$HOME`, `~`, `*` and a command between backquotes are letters. A quote
+that does not close is a refusal of the server that says so, and nothing runs. The list, or the line, may be empty; the
+terminal then says what it says without a command (status 2). With a field of another name (see above), a call that
+gives only `command` set to such a line runs.
 
 ### What comes back
 
@@ -3536,7 +3547,8 @@ by a hook wins over the one the server made.
 ### The command `hook`
 
 The generic tool refuses the command `hook` (`kioku hook <platform> <event>`, described above): when the first word of
-`words` is `hook`, or is `--` and the second is `hook` (the terminal skips a first `--`). Platform hooks are launched by
+`words` is `hook`, or is `--` and the second is `hook` (the terminal skips a first `--`), in a list or in a line once it
+is split and its first word `kioku` left out. Platform hooks are launched by
 the platform from the `kioku` program, not by an assistant, and a hook that runs past its time would leave a thread
 alive in the server. The refusal is a refusal of the server itself, and it runs and writes nothing. The word `hook`
 anywhere else is a word like any other: a jot or a search of the word `hook` runs.

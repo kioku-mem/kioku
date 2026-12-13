@@ -1,5 +1,5 @@
-//! How a call of a named tool is refused or answered: a wrong field, a call without a caller, a command that has its own
-//! tool asked of the generic one, and a stop that asks; and the section of the server in the README.
+//! How a call of a named tool is refused or answered: a wrong field, a call without a caller and a stop that asks; and
+//! the section of the server in the README.
 
 #[path = "support/house.rs"]
 mod house;
@@ -52,8 +52,9 @@ fn good_calls() -> Vec<(&'static str, Value)> {
     ]
 }
 
-// M4: a field the tool does not have, a value outside its list, a field of the wrong type and a required field left out
-// each answer two lines, the second naming the fields of that tool, and nothing runs.
+// M4: fields the tool does not have (two, since one alone may stand for a required field left out, F2), a value outside
+// its list, a field of the wrong type and a required field left out each answer two lines, the second naming the fields of
+// that tool, and nothing runs.
 #[test]
 fn m4_a_wrong_field_answers_two_lines_that_name_the_fields_of_the_tool() -> TestResult {
     let sandbox = Sandbox::new()?;
@@ -65,8 +66,8 @@ fn m4_a_wrong_field_answers_two_lines_that_name_the_fields_of_the_tool() -> Test
         (
             2,
             "memory_search",
-            json!({"palabras": "gate"}),
-            "palabras",
+            json!({"palabras": "gate", "idioma": "en"}),
+            "is not allowed",
             vec!["words", "drawer", "task", "limit"],
         ),
         (
@@ -146,137 +147,6 @@ fn m5_without_a_caller_no_tool_runs_and_hook_stays_refused() -> TestResult {
         2,
         "memory_command",
         &json!({"words": ["hook", "claude-code", "stop"]}),
-    )?;
-    let (cause, _) = own_refusal(&hook, "hook")?;
-    assert!(cause.contains("hook"), "{cause}");
-    server.finish()?;
-    assert_eq!(
-        dump(&sandbox.house())?,
-        before,
-        "a refused call wrote something"
-    );
-    Ok(())
-}
-
-// M9: the generic tool runs nothing for a command of the table and names the tool that runs it; a command with no tool
-// of its own runs.
-#[test]
-fn m9_the_generic_tool_names_the_tool_of_a_command_that_has_one() -> TestResult {
-    let sandbox = Sandbox::new()?;
-    sandbox.full_house()?;
-    let before = dump(&sandbox.house())?;
-    let mut server = sandbox.launch().agent("bo").session("s1").start()?;
-    server.handshake()?;
-    for (id, words, tool) in [
-        (2, json!(["search", "gate"]), "memory_search"),
-        (
-            3,
-            json!(["save", "--kind", "lesson", "--", "t", "b"]),
-            "memory_save",
-        ),
-        (4, json!(["--", "jot", "x"]), "memory_jot"),
-        (5, json!(["open", "--why", "w", "t"]), "memory_open_task"),
-        (6, json!(["session", "agree", "k", "x"]), "memory_session"),
-        (7, json!(["session", "close"]), "memory_close_session"),
-    ] {
-        let answer = server.tool_raw(id, "memory_command", &json!({ "words": words }))?;
-        let (cause, _) = own_refusal(&answer, tool)?;
-        let first = words
-            .pointer("/0")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let command = if first == "--" { "jot" } else { first };
-        assert!(
-            cause.contains(&format!("{command} has its own tool: {tool}")),
-            "{cause}"
-        );
-    }
-    let list = server.call(
-        8,
-        "memory_command",
-        &json!({"words": ["list", "--drawers"]}),
-    )?;
-    assert_eq!(list.status(), Some(0), "{list:?}");
-    server.finish()?;
-    assert_eq!(
-        dump(&sandbox.house())?,
-        before,
-        "a refused call wrote something"
-    );
-    Ok(())
-}
-
-// M9: the generic tool runs a command of the table when one of its options has no field in its tool, and answers what
-// the terminal answers; when every option has a field it runs nothing and names the tool. An option is a word that
-// begins with `--` before the first lone `--`, what comes after is data, and `--limit=3` counts as `--limit`.
-#[test]
-fn m9_the_generic_tool_runs_what_the_named_tool_cannot_say() -> TestResult {
-    let sandbox = Sandbox::new()?;
-    sandbox.full_house()?;
-    let task = sandbox
-        .ok("bo", &["open", "--why", "The gate sags", "Mend the gate"])?
-        .task_id();
-    let close = [
-        "close",
-        task.as_str(),
-        "--done",
-        "--reason",
-        "x",
-        "--keep-all",
-    ];
-    let skipped = ["--", "search", "--all", "gate"];
-    for words in [&["search", "--all", "gate"][..], &skipped[..], &close[..]] {
-        let both = run_twin(
-            &sandbox,
-            (Some("bo"), None, None),
-            (words, None),
-            &Call::words(words, None),
-        )?;
-        assert!(
-            !both.server.text().starts_with("kioku-mcp:"),
-            "{words:?}: {:?}",
-            both.server
-        );
-    }
-    let before = dump(&sandbox.house())?;
-    let mut server = sandbox.launch().agent("bo").session("s1").start()?;
-    server.handshake()?;
-    for (id, words, tool) in [
-        (
-            2,
-            json!(["search", "--limit", "1", "gate"]),
-            "memory_search",
-        ),
-        (3, json!(["search", "--", "--all", "gate"]), "memory_search"),
-        (4, json!(["search", "--limit=3", "gate"]), "memory_search"),
-        (
-            5,
-            json!(["save", "--kind", "knowledge", "t", "b"]),
-            "memory_save",
-        ),
-        (6, json!(["thing", "gate", "--all"]), "memory_thing"),
-        (
-            7,
-            json!(["--", "close", "x", "--done", "--reason", "r"]),
-            "memory_close_task",
-        ),
-    ] {
-        let answer = server.tool_raw(id, "memory_command", &json!({ "words": words }))?;
-        let (cause, hint) = own_refusal(&answer, tool)?;
-        assert!(
-            cause.ends_with(&format!("has its own tool: {tool}")),
-            "{cause}"
-        );
-        // the hint says both things the generic tool is for, so that the next call is not a guess.
-        assert!(
-            hint.contains("an option that the tool of a command has no field for"),
-            "{hint}"
-        );
-    }
-    let hook = server.tool_raw(
-        8,
-        "memory_command",
-        &json!({"words": ["hook", "claude-code", "stop", "--keep-all"]}),
     )?;
     let (cause, _) = own_refusal(&hook, "hook")?;
     assert!(cause.contains("hook"), "{cause}");

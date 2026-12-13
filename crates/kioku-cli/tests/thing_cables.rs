@@ -224,36 +224,44 @@ fn the_same_union_of_several_origins_is_one_line() -> TestResult {
     Ok(())
 }
 
-// at most twenty live lines show, after what is not seen is gone; with more the header and a last line say how many are left and
-// how to see them, in an order that can be typed as it is; exactly twenty give no notice; with --all-cables all show.
+/// Writes `count` things of the drawer app named `Spoke 000` and up, each at the end of a cable `uses` from `hub`.
+fn spokes(house: &Seeing, hub: &str, memory: i64, count: usize) -> TestResult {
+    house.sql(&format!(
+        "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < {count}) \
+         INSERT INTO thing (drawer, name, plain, kind, fixed, agent) \
+         SELECT 'app', printf('Spoke %03d', i), printf('spoke %03d', i), 'machine', 0, 'bo' FROM n"
+    ))?;
+    house.sql(&format!(
+        "INSERT INTO cable (from_thing, kind, to_thing, state, memory, phrase, said_on, agent) \
+         SELECT {hub}, 'uses', id, 'done', {memory}, (SELECT substr(body, 1, 12) FROM memory WHERE id = {memory}), \
+         (SELECT substr(created_at, 1, 10) FROM memory WHERE id = {memory}), 'bo' FROM thing WHERE plain LIKE 'spoke %'"
+    ))
+}
+
+fn spoke_lines(out: &str) -> usize {
+    out.lines()
+        .filter(|line| line.starts_with("    Spoke "))
+        .count()
+}
+
+// F5: every live line shows up to 300, after what is not seen is gone; with more the header and a last line say how many
+// are left and how to see them, in an order that can be typed as it is; with --all-cables all show. The block of the thing
+// in a search names the things on the other side up to 40 for each kind and way, then how many more.
 #[test]
-fn only_twenty_live_lines_show_and_the_rest_are_counted() -> TestResult {
+fn f5_a_thing_shows_its_cables_up_to_300_lines_and_a_search_names_40_per_kind() -> TestResult {
     let house = Seeing::new()?;
     let hub = house.thing("app", "Hub Unit", "hub unit", "machine", "bo")?;
     let memory = house.save("bo", "app", "Hub notes")?;
-    let mut others = Vec::new();
-    for at in 0..21 {
-        let name = format!("Spoke {at:02}");
-        others.push(house.thing("app", &name, &name.to_lowercase(), "machine", "bo")?);
-    }
-    for other in others.iter().take(20) {
-        cable(&house, (&hub, "uses", other, "done"), memory, "bo")?;
-    }
-    let twenty = out_of(&house, "bo", &["Hub Unit", "--drawer", "app"])?;
-    assert!(twenty.contains("cables (20):\n"), "{twenty}");
-    assert!(!twenty.contains("more cable"), "{twenty}");
-    assert!(!twenty.contains("first 20 shown"), "{twenty}");
-    if let Some(last) = others.last() {
-        cable(&house, (&hub, "uses", last, "done"), memory, "bo")?;
-    }
+    spokes(&house, &hub, memory, 300)?;
+    let whole = out_of(&house, "bo", &["Hub Unit", "--drawer", "app"])?;
+    assert!(whole.contains("cables (300):\n"), "{whole}");
+    assert!(!whole.contains("more cable"), "{whole}");
+    assert_eq!(spoke_lines(&whole), 300);
+    let last = house.thing("app", "Spoke 300", "spoke 300", "machine", "bo")?;
+    cable(&house, (&hub, "uses", &last, "done"), memory, "bo")?;
     let cut = out_of(&house, "bo", &["Hub Unit", "--drawer", "app"])?;
-    assert!(cut.contains("cables (21; first 20 shown):\n"), "{cut}");
-    assert_eq!(
-        cut.lines()
-            .filter(|line| line.starts_with("    Spoke "))
-            .count(),
-        20
-    );
+    assert!(cut.contains("cables (301; first 300 shown):\n"), "{cut}");
+    assert_eq!(spoke_lines(&cut), 300);
     let order = cut
         .lines()
         .find_map(|line| line.strip_prefix("  and 1 more cable: "))
@@ -265,15 +273,24 @@ fn only_twenty_live_lines_show_and_the_rest_are_counted() -> TestResult {
     let words = seeing::words_of(order.strip_prefix("kioku thing ").ok_or("not an order")?);
     let args: Vec<&str> = words.iter().map(String::as_str).collect();
     let all = house.shows("bo", "outside", &args)?;
-    assert!(all.stdout.contains("cables (21):\n"), "{all:?}");
-    assert_eq!(
-        all.stdout
-            .lines()
-            .filter(|line| line.starts_with("    Spoke "))
-            .count(),
-        21
-    );
+    assert!(all.stdout.contains("cables (301):\n"), "{all:?}");
+    assert_eq!(spoke_lines(&all.stdout), 301);
     assert!(!all.stdout.contains("more cable"), "{all:?}");
+    let found = house
+        .sandbox
+        .kioku(&["search", "--", "hub", "unit"])
+        .agent("bo")
+        .dir(&house.folder("app"))
+        .run()?;
+    let names = found
+        .stdout
+        .lines()
+        .find_map(|line| line.strip_prefix("  Hub Unit uses: "))
+        .ok_or("no block of the hub")?;
+    let shown = names
+        .strip_suffix(", and 261 more")
+        .ok_or("no count of the rest")?;
+    assert_eq!(shown.split(", ").count(), 40, "{names}");
     Ok(())
 }
 

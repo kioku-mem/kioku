@@ -1,6 +1,6 @@
 //! The cables of a thing as `kioku thing` shows them: the ones that the viewer sees, with the memory that retired a cable looked at
 //! like any other memory, joined into one line for each union, state, live or retired, and memory that denied it, in a fixed order,
-//! and cut after twenty live lines unless all of them are asked for. Every number is counted after what is not seen is gone.
+//! and cut after 300 live lines unless all of them are asked for. Every number is counted after what is not seen is gone.
 
 use crate::error::Result;
 use crate::map_cables_rows::{Key, Row, seen_cables};
@@ -10,7 +10,7 @@ use rusqlite::Connection;
 use std::cmp::Ordering;
 
 /// How many live lines are shown unless all of them are asked for.
-pub const CABLES_SHOWN: usize = 20;
+pub const CABLES_SHOWN: usize = 300;
 
 /// One line of the cables of a thing.
 #[derive(Clone, Debug, Eq, PartialEq)]

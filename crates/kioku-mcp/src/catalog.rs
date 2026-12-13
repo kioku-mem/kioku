@@ -91,28 +91,4 @@ mod tests {
         assert!(find("search").is_none());
         assert!(find("kioku").is_none());
     }
-
-    #[test]
-    fn the_options_of_a_tool_are_read_from_the_words_its_fields_make() {
-        let options = |name: &str| -> Vec<String> {
-            find(name).map_or_else(Vec::new, |(_, spec)| spec.options().into_iter().collect())
-        };
-        assert_eq!(options("memory_search"), ["--drawer", "--limit", "--task"]);
-        assert_eq!(
-            options("memory_thing"),
-            ["--all", "--all-cables", "--drawer"]
-        );
-        assert_eq!(
-            options("memory_close_task"),
-            [
-                "--abandoned",
-                "--close-children",
-                "--done",
-                "--proof",
-                "--reason"
-            ]
-        );
-        assert_eq!(options("memory_take_task"), Vec::<String>::new());
-        assert_eq!(options("memory_session"), ["--from"]);
-    }
 }

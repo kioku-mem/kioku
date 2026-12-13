@@ -1,9 +1,8 @@
 //! The tools of the session and the generic tool: `memory_session`, `memory_close_session` and `memory_command`.
 
 use crate::fields::{Field, Kind, Values, escaped, needed, optional};
-use crate::spec::{Build, Refused, Run, Spec, Words, options_of};
+use crate::spec::{Build, Refused, Run, Spec, Words};
 use kioku_cli::served::is_session_name;
-use kioku_cli::tool_names::tool_of_words;
 
 const SESSION: &str = "The name of a session that an earlier answer printed (session <name> | ...), to keep its notes when the server was started again; leave it out for the session of this server.";
 
@@ -96,8 +95,8 @@ pub const CLOSE_SESSION: Spec = Spec {
 const COMMAND_FIELDS: [Field; 2] = [
     needed(
         "words",
-        Kind::Texts,
-        "The words of the command without the word kioku, one word per item, for example [\"list\", \"--all\"].",
+        Kind::Line,
+        "The command: a list of its words without the word kioku, for example [\"list\", \"--all\"], or one line as a hint printed it, for example kioku list --all, split as a shell splits it (quotes group) with nothing expanded.",
     ),
     optional(
         "input",
@@ -116,33 +115,12 @@ fn is_hook(words: &[String]) -> bool {
     }
 }
 
-/// True when every option of the words has a field in `tool`, so that the tool with a name can say the command. The
-/// terminal skips a first `--`, so it is not the lone `--` that ends the options.
-fn its_tool_says_it(tool: &str, words: &[String]) -> bool {
-    let words = words.strip_prefix(&["--".to_owned()]).unwrap_or(words);
-    let Some((_, spec)) = crate::catalog::find(tool) else {
-        return false;
-    };
-    let known = spec.options();
-    options_of(words).all(|option| known.contains(option))
-}
-
 fn command(values: &Values) -> Result<Run, Refused> {
     let words = values.list("words");
     if is_hook(words) {
         return Err(Refused {
             cause: "the hook command does not run through this server".to_owned(),
             hint: r#"platform hooks run from the kioku terminal command; this tool runs the other commands, for example {"words": ["list"]}"#.to_owned(),
-        });
-    }
-    if let Some(tool) = tool_of_words(words).filter(|tool| its_tool_says_it(tool, words)) {
-        let command = kioku_cli::tool_names::command_of(tool).unwrap_or_default();
-        let word = command.split(' ').next().unwrap_or_default();
-        return Err(Refused {
-            cause: format!("{word} has its own tool: {tool}"),
-            hint: format!(
-                "call {tool} with its fields; this tool runs the commands that have no tool of their own, and an option that the tool of a command has no field for, for example {{\"words\": [\"list\"]}}"
-            ),
         });
     }
     Ok(Run {
@@ -156,7 +134,7 @@ fn command(values: &Values) -> Result<Run, Refused> {
 pub const COMMAND: Spec = Spec {
     command: "",
     title: "Run another command",
-    description: "Runs a command of Kioku, given as a list of words, that no tool with a name can say: list, wire, link, pin, edit, move, reopen and the rest, or an option that a tool has no field for. A hint that prints such an option, as --keep-all or --relay, runs here. A command whose tool can say all of it is refused with the name of that tool. (command `kioku <words>`)",
+    description: "Runs any command of Kioku from its words: a list, as [\"list\", \"--all\"], or one line as a hint printed it, as kioku list --all. The tools with a name are the way for what they say; this one runs the rest (list, wire, link, pin, edit, move, reopen) and any line a hint printed, copied as it is, in the same session. Only hook does not run here. (command `kioku <words>`)",
     fields: &COMMAND_FIELDS,
     reads: false,
     always: false,
