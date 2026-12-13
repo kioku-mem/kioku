@@ -1770,8 +1770,9 @@ command, option, dependency or migration for it: the table of moments, the limit
 - **What a write is.** Anything that the agent of the call wrote in the house since the count began: an entry of the
   history of the house with its name (a memory saved or superseded, a jot, a task opened, taken, parked, noted, closed,
   reopened, edited or moved, a pin, a link and the rest), except the question that the opening asks by itself about a task
-  that is quiet; a change of the map (a cable, a thing, an alias, a mention, a move or a merge of a thing, made or
-  retired); and a note of the session of the call (the time its file was last written). The newest of them is the last
+  that is quiet; a change of the map (a cable made or retired, an alias, a memory that starts to talk about a thing, which
+  is also how a thing is made, and a thing merged or moved; a mention retired goes with its cable, and a mention that comes
+  back after it was retired keeps its first time and does not count); and a note of the session of the call (the time its file was last written). The newest of them is the last
   write. Two sessions of the same agent share their writes: the house does not keep which session wrote.
 - **What is a message of the person**, in the record of the conversation (`transcript_path`), read from its end with the
   reader and the limits of the warning: a `user` line that the moment `stop` takes for a line of the person (the same rule

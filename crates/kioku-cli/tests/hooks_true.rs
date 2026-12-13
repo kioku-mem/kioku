@@ -256,6 +256,119 @@ fn every_write_of_the_caller_in_the_house_counts() -> Res<()> {
     Ok(())
 }
 
+/// The number of the memory that `kioku save` printed.
+fn saved_number(out: &str) -> Res<String> {
+    let word = out.split_whitespace().nth(1).ok_or("no memory")?;
+    Ok(word.trim_start_matches('#').to_owned())
+}
+
+// H2, the map: each change of the map that leaves no entry in the history silences the line alone, each one written by an
+// order that touches only its table or its column: a cable, a cable retired, a thing merged (into a thing of the same name
+// in another drawer, so that no alias is kept), an alias, a memory that talks about a thing that exists, and a thing moved.
+// Of the newest times of the map, only the one of that change moves, a new thing and a retired mention never move alone,
+// and the history of the caller does not grow.
+#[test]
+fn every_change_of_the_map_counts_alone() -> Res<()> {
+    let mut win = Window::new()?;
+    win.agent = Some("pat".to_owned());
+    let far_drawer = "yard";
+    let yard = win.sandbox.add_drawer(far_drawer, far_drawer)?;
+    let lines = talk(17, PAST);
+    let save = |dir: &std::path::Path, title: &str, body: &str| -> Res<String> {
+        let out = win
+            .sandbox
+            .kioku(&["save", "--kind", "lesson", "--", title, body])
+            .agent("pat")
+            .env("KIOKU_SESSION", "m0")
+            .dir(dir)
+            .run()?;
+        assert_eq!(out.code, 0, "{out:?}");
+        saved_number(&out.stdout)
+    };
+    let house = win.sandbox.house();
+    let first = save(&house, "Workshop", "Lathe uses Kiln every night.")?;
+    let second = save(&house, "Heat", "The Kiln is hot.")?;
+    let far = save(&yard, "Yard", "The Kiln of the yard.")?;
+    write_as(
+        &win,
+        "pat",
+        "m0",
+        &[
+            "wire",
+            &first,
+            "--thing",
+            "Lathe:machine",
+            "--thing",
+            "Kiln:machine",
+            "--thing",
+            "Crane:machine",
+        ],
+    )?;
+    let made = win
+        .sandbox
+        .kioku(&["wire", &far, "--here", "--thing", "Kiln:machine"])
+        .agent("pat")
+        .env("KIOKU_SESSION", "m0")
+        .dir(&yard)
+        .run()?;
+    assert_eq!(made.code, 0, "{made:?}");
+    let db = rusqlite::Connection::open(house.join(".kioku").join("kioku.db"))?;
+    let home: String = db.query_row("SELECT id FROM drawer WHERE class = 'home'", [], |row| {
+        row.get(0)
+    })?;
+    let newest = || -> Res<Vec<String>> {
+        let mut found = Vec::new();
+        for query in [
+            "SELECT max(at) FROM cable WHERE agent = 'pat'",
+            "SELECT max(retired_at) FROM cable WHERE retired_by = 'pat'",
+            "SELECT max(merged_at) FROM thing WHERE merged_by = 'pat'",
+            "SELECT max(at) FROM thing_alias WHERE agent = 'pat'",
+            "SELECT max(at) FROM mention WHERE agent = 'pat'",
+            "SELECT max(at) FROM thing_move WHERE agent = 'pat'",
+            "SELECT max(at) FROM thing WHERE agent = 'pat'",
+            "SELECT max(retired_at) FROM mention WHERE retired_by = 'pat'",
+            "SELECT count(*) FROM event WHERE agent = 'pat'",
+        ] {
+            let value: Option<String> = db.query_row(query, [], |row| {
+                row.get::<_, Option<rusqlite::types::Value>>(0)
+                    .map(|value| value.map(|value| format!("{value:?}")))
+            })?;
+            found.push(value.unwrap_or_default());
+        }
+        Ok(found)
+    };
+    let (kiln_home, kiln_far) = (format!("Kiln@{home}"), format!("Kiln@{far_drawer}"));
+    let changes: Vec<Vec<&str>> = vec![
+        vec![
+            "wire",
+            &first,
+            "--cable",
+            "Lathe | uses | Kiln | done | Lathe uses Kiln every night.",
+        ],
+        vec!["wire", &first, "--retire", "Lathe | uses | Kiln"],
+        vec!["admin", "thing", "merge", &kiln_far, "--into", &kiln_home],
+        vec!["wire", &first, "--alias", "Big Oven = Kiln"],
+        vec!["wire", &second, "--thing", "Kiln"],
+        vec![
+            "admin", "thing", "move", "Crane", "--from", &home, "--to", "yard",
+        ],
+    ];
+    for (at, args) in changes.iter().enumerate() {
+        let session = format!("map-{at}");
+        let before = said_in(&win, PROMPT, &session, &lines)?.ok_or("no line before")?;
+        assert!(before.starts_with(START), "{before}");
+        let was = newest()?;
+        write_as(&win, "pat", &session, args)?;
+        let now = newest()?;
+        let moved: Vec<usize> = (0..now.len())
+            .filter(|&i| was.get(i) != now.get(i))
+            .collect();
+        assert_eq!(moved, [at], "{args:?}: {was:?} -> {now:?}");
+        assert_eq!(said_in(&win, PROMPT, &session, &lines)?, None, "{args:?}");
+    }
+    Ok(())
+}
+
 // H3: the line states the fact: with nothing written, how many messages and since when the count of the session runs;
 // after a write, only the messages newer than it are counted, and the line names the write with its time.
 #[test]

@@ -35,15 +35,14 @@ const HISTORY: &str = "SELECT at, action || coalesce(' #' || memory, '') || coal
     || CASE WHEN action IN ('superseded', 'jotted') THEN coalesce(' (' || detail || ')', '') ELSE '' END \
     FROM event WHERE agent = ?1 AND action <> 'asked' AND at >= ?2 ORDER BY at DESC LIMIT 1";
 /// The newest change of the map that a caller (`?1`) made at or after a time (`?2`): the map has no entries in the
-/// history.
+/// history. A new thing and a retired mention are not looked at: a thing is made only with its mention, by the same
+/// caller in the same order, and a mention is retired only with the cable that held it.
 const MAP: &str = "SELECT at, 'wired' FROM ( \
     SELECT at FROM cable WHERE agent = ?1 AND at >= ?2 \
     UNION ALL SELECT retired_at FROM cable WHERE retired_by = ?1 AND retired_at >= ?2 \
-    UNION ALL SELECT at FROM thing WHERE agent = ?1 AND at >= ?2 \
     UNION ALL SELECT merged_at FROM thing WHERE merged_by = ?1 AND merged_at >= ?2 \
     UNION ALL SELECT at FROM thing_alias WHERE agent = ?1 AND at >= ?2 \
     UNION ALL SELECT at FROM mention WHERE agent = ?1 AND at >= ?2 \
-    UNION ALL SELECT retired_at FROM mention WHERE retired_by = ?1 AND retired_at >= ?2 \
     UNION ALL SELECT at FROM thing_move WHERE agent = ?1 AND at >= ?2 \
     ) ORDER BY at DESC LIMIT 1";
 /// The time now, and a time given in milliseconds since 1970, as the database writes a time.
