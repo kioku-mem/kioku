@@ -187,7 +187,7 @@ fn read_one(field: &Field, value: &Value) -> Result<Vec<String>, String> {
             .map(digits)
             .collect::<Option<Vec<_>>>()
             .ok_or_else(|| wrong("a list of whole numbers")),
-        (Kind::Line, Value::String(text)) => crate::line::split(text),
+        (Kind::Line, Value::String(text)) => kioku_cli::tool_line::split(text),
         (Kind::Line, _) => Err(wrong("a list of words or one line")),
         (Kind::Texts, _) => Err(wrong("a list of texts")),
         (Kind::Integers, _) => Err(wrong("a list of whole numbers")),

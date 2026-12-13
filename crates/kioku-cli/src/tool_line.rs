@@ -1,4 +1,5 @@
-//! One line of a command, as a hint prints it, split into its words as a shell splits it, with nothing expanded.
+//! One line of a command, as a hint prints it, split into its words as a shell splits it, with nothing expanded. The
+//! server reads the generic tool with it, and the hooks read a call to that tool the same way.
 
 /// The cause of a line whose quote does not close.
 fn open(quote: char) -> String {

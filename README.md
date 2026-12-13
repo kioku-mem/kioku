@@ -1702,8 +1702,8 @@ It judges a fact and asks; it does not judge what was said.
   name on any other server is not an order) and whose `<tool>` is one of the tools of the server, read in the table of
   names that the server reads (see The server for assistants): a named tool counts as the order of the command it runs,
   so `memory_close_task` is `close` and `memory_session` and `memory_close_session` are `session`, whatever the word of
-  `do`; `memory_command` counts as the first word of its `words`). `echo kioku save`, a `kioku` between quotes, in a
-  comment or in a heredoc, and anything behind `ssh`
+  `do`; `memory_command` counts as the first word of its `words`, a list or one line, read as the server reads
+  them). `echo kioku save`, a `kioku` between quotes, in a comment or in a heredoc, and anything behind `ssh`
   are not orders. Reading (`show`, `ladder`, `list`, `search`, `brief`, `health`, `history`...), `take`, `jot`,
   `session`, `admin` and the rest do not move it. An order of a call that ended with an error did not happen. Moving
   the ladder at any point of the turn covers the notice, before or after the writing.

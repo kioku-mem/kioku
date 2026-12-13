@@ -160,17 +160,34 @@ fn a_call_to_a_named_tool_is_the_order_of_its_name() -> TestResult {
         );
     });
     assert!(!world.bounces(&generic)?);
-    let edit = json!({"words": ["edit", "forge-1", "--title", "t", "--reason", "r"]});
-    for (server, moves) in [("kioku", true), ("drive", false)] {
-        let named_generic = turn(&world, |rec, w| {
-            rec.tool(
-                &format!("mcp__{server}__memory_command"),
-                &edit,
-                &w.forge,
-                None,
-            );
+    // The generic tool takes its words as a list, as one line with or without the word `kioku`, or in the one field
+    // that a call gives in their place: the three are the same order. `input` is what a command reads, never its words.
+    for edit in [
+        json!({"words": ["edit", "forge-1", "--title", "t", "--reason", "r"]}),
+        json!({"words": "kioku edit forge-1 --title 'a title' --reason r"}),
+        json!({"command": "edit forge-1 --title t --reason r", "input": "x"}),
+    ] {
+        for (server, moves) in [("kioku", true), ("drive", false)] {
+            let named_generic = turn(&world, |rec, w| {
+                rec.tool(
+                    &format!("mcp__{server}__memory_command"),
+                    &edit,
+                    &w.forge,
+                    None,
+                );
+            });
+            assert_eq!(world.bounces(&named_generic)?, !moves, "{server} {edit}");
+        }
+    }
+    for not_an_order in [
+        json!({"words": "kioku 'edit"}),
+        json!({"command": "edit forge-1", "line": "edit forge-1"}),
+        json!({"input": "edit forge-1 --title t --reason r"}),
+    ] {
+        let unread = turn(&world, |rec, w| {
+            rec.tool("mcp__kioku__memory_command", &not_an_order, &w.forge, None);
         });
-        assert_eq!(world.bounces(&named_generic)?, !moves, "{server}");
+        assert!(world.bounces(&unread)?, "{not_an_order}");
     }
     Ok(())
 }

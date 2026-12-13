@@ -55,9 +55,32 @@ pub(crate) fn is_person(object: &Map<String, Value>) -> bool {
         }
 }
 
+/// The first word of the command in a call to the generic tool, read as the server reads it: its `words`, a list or one
+/// line, or the one other field that the call gives in their place. `input` is what a command reads, never its words.
+fn generic_first(input: &Value) -> Option<String> {
+    let object = input.as_object()?;
+    let words = match object.get("words") {
+        None | Some(Value::Null) => {
+            let mut others = object
+                .iter()
+                .filter(|(name, _)| !matches!(name.as_str(), "words" | "input"));
+            match (others.next(), others.next()) {
+                (Some((_, value)), None) => value,
+                _ => return None,
+            }
+        }
+        Some(words) => words,
+    };
+    match words {
+        Value::Array(items) => items.first()?.as_str().map(str::to_owned),
+        Value::String(line) => crate::tool_line::split(line).ok()?.into_iter().next(),
+        _ => None,
+    }
+}
+
 /// The order of Kioku that a call to a tool of the plug-in holds: a tool called `mcp__<server>__kioku` whose `args`
 /// start with the word of the order; or, on a server whose name holds `kioku`, the generic tool of the table of names
-/// whose `words` start with it, or a named tool of that table, which is the order of its command.
+/// whose words start with it, or a named tool of that table, which is the order of its command.
 pub(crate) fn plug_in_order(name: &str, input: Option<&Value>) -> Option<Order> {
     let (server, tool) = name.strip_prefix("mcp__")?.rsplit_once("__")?;
     if tool == "kioku" {
@@ -68,8 +91,7 @@ pub(crate) fn plug_in_order(name: &str, input: Option<&Value>) -> Option<Order> 
         return None;
     }
     if tool == crate::tool_names::GENERIC {
-        let first = input?.get("words")?.as_array()?.first()?.as_str()?;
-        return Some(classify(first));
+        return Some(classify(&generic_first(input?)?));
     }
     // `memory_session` and `memory_close_session` are the order `session`, whatever the word of `do`: none of its
     // words moves the ladder or takes a task.
