@@ -16,7 +16,7 @@ use rusqlite::Connection;
 /// The most things a search starts with.
 pub const MAX_THINGS: usize = 3;
 /// The most names shown for one kind and way of cable.
-pub const NAMES_PER_KIND: usize = 8;
+pub const NAMES_PER_KIND: usize = 40;
 
 /// The live cables of a thing of one kind and one way, as the names of the other side.
 #[derive(Clone, Debug, Eq, PartialEq)]

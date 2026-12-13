@@ -126,7 +126,7 @@ quoted, with control characters escaped.
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
 | `kioku link <number> <number>` | Joins two current memories with "see also". |
 | `kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--alias "<other name> = <thing>"]... [--cable "<from> \| <cable kind> \| <to> \| <state> \| <phrase>[ \| <second phrase>]"]... [--retire "<from> \| <cable kind> \| <to>[ \| <phrase>[ \| <second phrase>]]"]... [--here] [--new]` | Says what a memory talks about: the things it names (made when they do not exist), the other names it gives them, the cables that join them, the cables it no longer holds, and the mention of each thing. It stops, with status 4 and nothing written, when a thing it would make looks like one that exists; `--new` makes it anyway. Without a number it shows how to write all that, with the lists of cable kinds, states and thing kinds. See The map. |
-| `kioku thing <name>[:<kind>] [--drawer <id> \| --all] [--all-cables]` | Shows a thing with its kind, its drawer, its aliases, its cables (twenty live lines at most, and the retired ones only counted; `--all-cables` shows all of them) and the memories that talk about it. It only reads. See Seeing a thing. |
+| `kioku thing <name>[:<kind>] [--drawer <id> \| --all] [--all-cables]` | Shows a thing with its kind, its drawer, its aliases, its cables (every live line up to 300, and the retired ones only counted; `--all-cables` shows all of them) and the memories that talk about it. It only reads. See Seeing a thing. |
 | `kioku history <number>` | Lists the replacements around a memory, with who, when and why. |
 | `kioku pin <number> <paper>` | Says in which paper the rule of a memory lives. Pinning it again changes the paper. |
 | `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, in the whole house with the drawer of the folder weighing more: the things of the map the words name with their cables, the memories whole, what each one names and the memories the map connects, and apart from them the unverified jots and the tasks that match. |
@@ -403,7 +403,7 @@ memories (7; newest 5):
   when the caller sees both things and, for a cable of a memory, that memory, by the same rule as everything else, and
   every count is of what the caller sees. The lines go first for the things of kind `flow`, `paper`, `channel`,
   `person` and `agent`, then the rest, then `program` and `data`; inside, the union with the newest cable first.
-  At most twenty live lines show: with more, the header says `cables (<n>; first 20 shown):` and a last line says how
+  Every live line shows, up to 300: with more, the header says `cables (<n>; first 300 shown):` and a last line says how
   many more cables there are and gives the order that shows them all (`kioku thing '<name>' --drawer <id>
   --all-cables`), written to be typed as it is. The retired cables do not show: a line `retired cables: <n>; <order>
   shows them` counts them. With `--all-cables` all the cables show, with no limit, the header is `cables (<l> live, <r>
@@ -713,7 +713,7 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
   most. Its first line is the one of `kioku thing`: `thing <name> | <kind or no kind> | drawer <id>`, with ` | fixed`
   at the end when the owner fixed it. Then one line for each kind and way of its live cables, with the names of the
   things on the other side, each once, in the order of `kioku thing`: `  <kind> <thing>: <name>, <name>` when the
-  cable goes to the thing and `  <thing> <kind>: <name>` when it leaves from it, eight names at most and then `and <N>
+  cable goes to the thing and `  <thing> <kind>: <name>` when it leaves from it, forty names at most and then `and <N>
   more`; `  cables: none` when it has none. The last line gives the order that shows all of it: `  all of it: kioku
   thing '<name>:<kind>' --drawer <id> --all-cables`. The longer run of words goes first, then the one typed first;
   among the things of one run, the drawer of the folder, then `home`, then the others. The things are looked for in

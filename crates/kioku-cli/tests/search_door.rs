@@ -200,7 +200,7 @@ fn a_search_looks_in_the_whole_house_and_the_drawer_of_the_folder_weighs_more() 
 }
 
 // S2: a word or a run of words that names a thing the caller sees starts the answer with its block: the header of
-// `kioku thing`, its live cables by kind with the names of the other side (8 at most, then `and N more`), and the
+// `kioku thing`, its live cables by kind with the names of the other side (40 at most, F5, then `and N more`), and the
 // command that shows all of it; at most three things; a word that names nothing brings no block; when no memory
 // matches, one line under the blocks says so.
 #[test]
@@ -225,7 +225,7 @@ fn the_things_the_words_name_come_first_with_their_cables() -> TestResult {
         [
             "  uses Kiln: Dock Crane",
             "  runs_on Kiln: Glaze Mixer",
-            "  part_of Kiln: Part 01, Part 02, Part 03, Part 04, Part 05, Part 06, Part 07, Part 08, and 2 more",
+            "  part_of Kiln: Part 01, Part 02, Part 03, Part 04, Part 05, Part 06, Part 07, Part 08, Part 09, Part 10",
             &format!("  all of it: kioku thing 'Kiln:machine' --drawer {home} --all-cables"),
         ],
         "{out:?}"
