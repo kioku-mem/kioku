@@ -67,7 +67,8 @@ fn place<'a>(drawer: &'a str, class: &str) -> Option<DrawerPlace<'a>> {
     DrawerClass::from_stored(class).map(|class| DrawerPlace { drawer, class })
 }
 
-/// The memories connected to the things of a search, newest first, at most `MAX_NEIGHBOURS`.
+/// The memories connected to the things of a search, at most `MAX_NEIGHBOURS`: first the ones that name a thing the
+/// words name, newest first, then in the room left the ones that name a thing a cable away, newest first.
 pub(crate) fn find(
     conn: &Connection,
     agent: &AgentInfo,
@@ -117,13 +118,13 @@ pub(crate) fn find(
         if !seen {
             continue;
         }
-        let full = chosen.len() >= MAX_NEIGHBOURS;
         match chosen.iter_mut().find(|(other, _)| other.id == hit.id) {
             Some((_, best)) => *best = (*best).min(rank),
-            None if !full => chosen.push((hit, rank)),
-            None => {}
+            None => chosen.push((hit, rank)),
         }
     }
+    chosen.sort_by_key(|(_, rank)| links.get(*rank).is_some_and(|(_, via)| via.cable.is_some()));
+    chosen.truncate(MAX_NEIGHBOURS);
     let mut hits: Vec<Hit> = chosen.iter().map(|(hit, _)| hit.clone()).collect();
     pin::attach(conn, &mut hits)?;
     Ok(hits

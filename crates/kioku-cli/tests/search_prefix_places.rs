@@ -130,13 +130,20 @@ fn a_long_word_finds_a_memory_a_common_memory_a_task_and_a_jot() -> Res<()> {
     )?;
     assert!(has_line(&out, &format!("#{} | ", p.memory)), "{out:?}");
     assert!(has_line(&out, &format!("#{} | ", p.common)), "{out:?}");
-    assert!(has_line(&out, "from the common area Clients"), "{out:?}");
+    assert_eq!(
+        out.stdout
+            .lines()
+            .filter(|line| line.starts_with(&format!("#{} | ", p.common)))
+            .count(),
+        1,
+        "{out:?}"
+    );
     assert!(has_line(&out, &format!("{} | ", p.task)), "{out:?}");
     assert!(has_line(&out, "jot #"), "{out:?}");
     assert!(!out.stdout.contains("nothing found"), "{out:?}");
     assert_eq!(
         out.stdout.lines().next().unwrap_or_default(),
-        "search for \"relocating\" in drawer motos, then in the rest of the house"
+        "search for \"relocating\" in the whole house, drawer motos weighted"
     );
     Ok(())
 }

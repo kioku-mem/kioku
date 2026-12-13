@@ -230,7 +230,7 @@ fn a_write_and_a_read_use_the_drawer_that_was_found() -> TestResult {
         .run()?;
     assert_eq!(
         elsewhere.stdout.lines().next(),
-        Some("search for \"pagoda\" in drawer web, then in the rest of the house"),
+        Some("search for \"pagoda\" in the whole house, drawer web weighted"),
         "{elsewhere:?}"
     );
     Ok(())

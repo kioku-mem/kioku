@@ -164,7 +164,7 @@ fn a_memory_with_no_hops_shows_no_extra_line() -> TestResult {
     assert_eq!(
         out.stdout,
         format!(
-            "search for \"plainword\" in drawer home, then in the rest of the house\n#1 | lesson | yours | {} | drawer home | Plain\n> plainword body\n",
+            "search for \"plainword\" in the whole house, drawer home weighted\n#1 | lesson | yours | {} | drawer home | Plain\n> plainword body\n",
             out.stdout.split(" | ").nth(3).unwrap_or_default()
         )
     );

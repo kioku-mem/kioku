@@ -41,8 +41,8 @@ fn by_origin(
         .map_err(|error| Failure::refused(format!("cannot write the output: {error}")))
 }
 
-/// Searches the memories by words and prints what was found. Without `--drawer` the search starts in the drawer of the
-/// folder and goes on in the rest of the house; `--all` means the same.
+/// Searches the memories by words and prints what was found. Without `--drawer` the search looks in the whole house, with
+/// the drawer of the folder weighing more; `--all` means the same.
 ///
 /// # Errors
 /// Returns the failure of the command.

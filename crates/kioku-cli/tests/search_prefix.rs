@@ -143,13 +143,13 @@ fn the_first_line_says_the_words_as_they_were_typed() -> TestResult {
     let out = ask(&sandbox, &["spoolers"])?;
     assert_eq!(
         first_line(&out),
-        "search for \"spoolers\" in drawer home, then in the rest of the house",
+        "search for \"spoolers\" in the whole house, drawer home weighted",
         "{out:?}"
     );
     let two = ask(&sandbox, &["Relocating", "relocation", "printer"])?;
     assert_eq!(
         first_line(&two),
-        "search for \"relocating\" or \"relocation\" or \"printer\" in drawer home, then in the rest of the house",
+        "search for \"relocating\" or \"relocation\" or \"printer\" in the whole house, drawer home weighted",
         "{two:?}"
     );
     assert_eq!(numbers(&two), [1], "{two:?}");

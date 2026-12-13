@@ -1,4 +1,4 @@
-//! `kioku search` as the reading door: it looks in the drawer of the folder and then in the rest of the house, starts
+//! `kioku search` as the reading door: it looks in the whole house with the drawer of the folder weighing more, starts
 //! with the things of the map that the words name, prints the memories whole within a budget of letters, says what
 //! each memory names, and adds the memories that the map connects to the things named. Nothing the caller cannot see
 //! is counted or named.
@@ -164,12 +164,12 @@ fn world() -> Res<World> {
     })
 }
 
-// S1: with no option the search looks in the drawer of the folder first and then in the rest of the house, and the
-// first line says so; --all is the same; --drawer looks only there; outside every drawer it looks in the whole house;
-// the personal drawer never comes without being asked for.
+// S1: with no option the search looks in the whole house, and the match of a memory of the drawer of the folder counts
+// a quarter better: it goes first among equals, and a clearly better match of another drawer goes before it; the first
+// line says so; --all is the same; --drawer looks only there; outside every drawer there is no weight; the personal
+// drawer never comes without being asked for.
 #[test]
-fn a_search_looks_in_the_drawer_of_the_folder_first_and_then_in_the_rest_of_the_house() -> TestResult
-{
+fn a_search_looks_in_the_whole_house_and_the_drawer_of_the_folder_weighs_more() -> TestResult {
     let house = Seeing::new()?;
     let app = note(&house, "bo", "app", "Gamma in app", "gamma body")?;
     let yard = note(&house, "bo", "yard", "Gamma in yard", "gamma body")?;
@@ -179,13 +179,9 @@ fn a_search_looks_in_the_drawer_of_the_folder_first_and_then_in_the_rest_of_the_
     let first = inside.stdout.lines().next().unwrap_or_default();
     assert_eq!(
         first,
-        "search for \"gamma\" in drawer app, then in the rest of the house"
+        "search for \"gamma\" in the whole house, drawer app weighted"
     );
-    let found = numbers(&inside);
-    assert_eq!(found.first(), Some(&app), "{inside:?}");
-    let mut rest: Vec<i64> = found.iter().skip(1).copied().collect();
-    rest.sort_unstable();
-    assert_eq!(rest, [yard, home], "{inside:?}");
+    assert_eq!(numbers(&inside), [app, home, yard], "{inside:?}");
     let all = search(&house, "bo", "app", &["--all", "gamma"])?;
     assert_eq!(all.stdout, inside.stdout);
     let only = search(&house, "bo", "app", &["--drawer", "yard", "gamma"])?;
@@ -195,15 +191,18 @@ fn a_search_looks_in_the_drawer_of_the_folder_first_and_then_in_the_rest_of_the_
         Some("search for \"gamma\" in drawer yard")
     );
     let outside = search(&house, "ana", "outside", &["gamma"])?;
-    let mut everywhere = numbers(&outside);
-    everywhere.sort_unstable();
-    assert_eq!(everywhere, [app, yard, home], "{outside:?}");
+    assert_eq!(numbers(&outside), [home, yard, app], "{outside:?}");
+    let near = note(&house, "bo", "app", "Delta note", "delta body")?;
+    let best = note(&house, "bo", "yard", "Delta epsilon", "delta epsilon")?;
+    let weighed = search(&house, "bo", "app", &["delta", "epsilon"])?;
+    assert_eq!(numbers(&weighed), [best, near], "{weighed:?}");
     Ok(())
 }
 
 // S2: a word or a run of words that names a thing the caller sees starts the answer with its block: the header of
 // `kioku thing`, its live cables by kind with the names of the other side (8 at most, then `and N more`), and the
-// command that shows all of it; at most three things; a word that names nothing brings no block.
+// command that shows all of it; at most three things; a word that names nothing brings no block; when no memory
+// matches, one line under the blocks says so.
 #[test]
 fn the_things_the_words_name_come_first_with_their_cables() -> TestResult {
     let w = world()?;
@@ -271,6 +270,17 @@ fn the_things_the_words_name_come_first_with_their_cables() -> TestResult {
         "{shed:?}"
     );
     assert!(!shed.stdout.contains("nothing found"), "{shed:?}");
+    let shed_lines: Vec<&str> = shed.stdout.lines().collect();
+    let last = shed_lines
+        .iter()
+        .rposition(|line| line.starts_with("  all of it: "))
+        .unwrap_or(usize::MAX);
+    assert_eq!(
+        shed_lines.get(last.saturating_add(1)).copied(),
+        Some("no memory matches the words"),
+        "{shed:?}"
+    );
+    assert!(!out.stdout.contains("no memory matches"), "{out:?}");
     let none = search(&w.house, "bo", "app", &["wiring"])?;
     assert!(!none.stdout.contains("\nthing "), "{none:?}");
     Ok(())
@@ -399,8 +409,9 @@ fn each_whole_memory_says_which_things_it_names() -> TestResult {
 }
 
 // S5: after the hits, `connected by the map:` brings at most five memories that did not match the words and name a
-// thing named in the query or one a cable away from it, newest first, each with the thing that links it; nothing the
-// caller cannot see is counted or named, and a caller who cannot see the thing gets no block.
+// thing named in the query or one a cable away from it, each with the thing that links it: first the ones that name
+// the thing itself, newest first, then in the room left the ones a cable away, newest first; nothing the caller cannot
+// see is counted or named, and a caller who cannot see the thing gets no block.
 #[test]
 fn the_map_brings_the_memories_connected_to_what_the_words_name() -> TestResult {
     let w = world()?;
@@ -413,7 +424,7 @@ fn the_map_brings_the_memories_connected_to_what_the_words_name() -> TestResult 
     });
     assert_eq!(
         shown,
-        [w.belts, w.by_crane, w.by_mixer, w.direct],
+        [w.direct, w.belts, w.by_crane, w.by_mixer],
         "{out:?}"
     );
     assert!(
@@ -450,7 +461,7 @@ fn the_map_brings_the_memories_connected_to_what_the_words_name() -> TestResult 
         stderr: String::new(),
     });
     let mut newest: Vec<i64> = more.iter().rev().copied().collect();
-    newest.extend([w.belts, w.by_crane]);
+    newest.extend([w.direct, w.belts]);
     assert_eq!(numbers_shown, newest, "{full:?}");
     let only = search(&w.house, "bo", "app", &["--drawer", "app", "kiln"])?;
     let block = block_after(&only, "connected by the map:");
@@ -569,7 +580,9 @@ fn the_readme_says_the_new_shape() -> TestResult {
         .ok_or("no section Searching")?
         .replace("\n  ", " ");
     for piece in [
-        "in drawer <id>, then in the rest of the house",
+        "in the whole house, drawer <id> weighted",
+        "its score times 1.25",
+        "no memory matches the words",
         "thing <name> | <kind or no kind> | drawer <id>",
         "and <N> more",
         "  all of it: kioku thing",
@@ -578,9 +591,12 @@ fn the_readme_says_the_new_shape() -> TestResult {
         "  names: <thing> (<kind>)",
         "connected by the map:",
         "| names <thing>",
+        "and in the room left the ones that mention a thing one cable away",
+        "a memory already printed above as a hit is not in it",
     ] {
         assert!(section.contains(piece), "the section lacks: {piece}");
     }
     assert!(!section.contains("Outside a drawer it exits with 1"));
+    assert!(!section.contains("then in the rest of the house"));
     Ok(())
 }

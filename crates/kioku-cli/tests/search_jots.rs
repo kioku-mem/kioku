@@ -144,7 +144,7 @@ fn a_search_with_only_jots_finds_something_and_reviewed_jots_are_not_shown() -> 
     Ok(())
 }
 
-// the jots are bounded like the memories: the drawer of the folder and the rest of the house, one drawer asked for, or
+// the jots are bounded like the memories: the whole house with the drawer of the folder weighing more, one drawer asked for, or
 // every drawer but the personal one; the personal ones come only when asked for.
 #[test]
 fn the_jots_are_bounded_by_drawer_like_the_memories() -> TestResult {

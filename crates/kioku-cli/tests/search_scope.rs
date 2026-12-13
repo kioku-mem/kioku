@@ -35,7 +35,7 @@ fn ready() -> Result<(Sandbox, std::path::PathBuf), Box<dyn Error>> {
     Ok((sandbox, app))
 }
 
-// by default a search looks in the drawer where the caller stands first, then in the rest of the house, and says so.
+// by default a search looks in the whole house, the drawer where the caller stands weighing more, and says so.
 #[test]
 fn by_default_a_search_looks_in_the_drawer_where_the_caller_stands() -> TestResult {
     let (sandbox, app) = ready()?;
@@ -43,7 +43,9 @@ fn by_default_a_search_looks_in_the_drawer_where_the_caller_stands() -> TestResu
     assert_eq!(numbers(&home), [1, 2], "{home:?}");
     let first = home.stdout.lines().next().unwrap_or_default();
     assert!(
-        first.contains("drawer home") && first.contains("rest of the house"),
+        first.contains("drawer home")
+            && first.contains("whole house")
+            && first.contains("weighted"),
         "{home:?}"
     );
     let inside = sandbox
@@ -54,7 +56,7 @@ fn by_default_a_search_looks_in_the_drawer_where_the_caller_stands() -> TestResu
     assert_eq!(numbers(&inside), [2, 1], "{inside:?}");
     let first = inside.stdout.lines().next().unwrap_or_default();
     assert!(
-        first.contains("drawer app") && first.contains("rest of the house"),
+        first.contains("drawer app") && first.contains("whole house") && first.contains("weighted"),
         "{inside:?}"
     );
     Ok(())

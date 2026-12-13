@@ -43,7 +43,7 @@ fn the_answer_says_where_it_searched_and_whose_each_memory_is() -> TestResult {
     assert_eq!(out.code, 0, "{out:?}");
     assert_eq!(out.stderr, "");
     let expected = format!(
-        "search for \"printer\" in drawer home, then in the rest of the house\n\
+        "search for \"printer\" in the whole house, drawer home weighted\n\
          #1 | lesson | yours | {day} | drawer home | Printer setup\n\
          > The printer needs a driver.\n\
          #2 | decision | bo | {day} | drawer home | Budget notes\n\

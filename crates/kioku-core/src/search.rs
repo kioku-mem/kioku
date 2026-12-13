@@ -61,10 +61,10 @@ pub enum Searched {
         /// The id of the drawer.
         id: String,
     },
-    /// The drawer of the folder the caller is in first, then the rest of the house but the personal drawer and the
-    /// internal one.
+    /// Every drawer but the personal one and the internal one, with the match of a memory of the drawer of the folder
+    /// the caller is in counting a quarter better.
     House {
-        /// The id of the drawer of the folder.
+        /// The id of the drawer of the folder, the one that weighs more.
         first: String,
     },
     /// Every drawer but the personal one and the internal one.
@@ -189,10 +189,10 @@ macro_rules! matching {
 
 impl Store {
     /// Searches the memories for `caller`. Every registered agent reads what everyone saved, except an agent
-    /// tied to some drawers, who does not see the others. The memories of the drawer of the folder come first, when
-    /// the search starts there; then the current ones; then the best match, with the title weighing three times the
-    /// body; then the newest. The things the words name, the things each memory names and the memories the map
-    /// connects come with them.
+    /// tied to some drawers, who does not see the others. The current ones come first; then the best match, with the
+    /// title weighing three times the body and the match of a memory of the drawer of the folder, when the search
+    /// starts there, counting a quarter better (its score times 1.25); then the newest. The things the words name, the
+    /// things each memory names and the memories the map connects come with them.
     ///
     /// # Errors
     /// Returns an error when the caller is not registered or the drawer cannot be used.
@@ -211,7 +211,8 @@ impl Store {
             "SELECT m.id, m.kind, m.drawer, m.owner, m.state, m.created_at, m.title, \
              substr(m.body, 1, ?6), length(m.body) > ?6, m.task ",
             matching!(),
-            " ORDER BY (m.drawer <> ?7), (m.state <> 'current'), bm25(memory_fts, 3.0, 1.0), m.id DESC LIMIT ?5"
+            " ORDER BY (m.state <> 'current'), \
+             bm25(memory_fts, 3.0, 1.0) * (CASE WHEN m.drawer = ?7 THEN 1.25 ELSE 1.0 END), m.id DESC LIMIT ?5"
         ))?;
         let mut hits = statement
             .query_map(
@@ -244,7 +245,7 @@ impl Store {
             search_jots::find(&self.conn, &agent, &searched, &expression, limit)?;
         let (tasks, more_tasks) =
             search_tasks::find(&self.conn, &agent, &searched, &expression, limit)?;
-        let common = search_common::find(&self.conn, &agent, &searched, &expression)?;
+        let common = search_common::find(&self.conn, &agent, &searched, &expression, &hits)?;
         let personal = if hits.is_empty()
             && jots.is_empty()
             && tasks.is_empty()

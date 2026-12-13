@@ -154,7 +154,7 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
         .join(" or ");
     let mut out = match &found.searched {
         Searched::House { first } => {
-            format!("search for {quoted} in drawer {first}, then in the rest of the house\n")
+            format!("search for {quoted} in the whole house, drawer {first} weighted\n")
         }
         Searched::Drawer { id } => format!("search for {quoted} in drawer {id}\n"),
         Searched::Everywhere => {
@@ -182,6 +182,9 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
         return out;
     }
     write_things(&mut out, &found.things);
+    if found.hits.is_empty() && !found.things.is_empty() {
+        out.push_str("no memory matches the words\n");
+    }
     write_hits(&mut out, &found.hits, viewer);
     write_more(&mut out, found, &typed_words(words));
     write_neighbours(&mut out, &found.neighbours, viewer);

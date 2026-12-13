@@ -129,7 +129,7 @@ quoted, with control characters escaped.
 | `kioku thing <name>[:<kind>] [--drawer <id> \| --all] [--all-cables]` | Shows a thing with its kind, its drawer, its aliases, its cables (twenty live lines at most, and the retired ones only counted; `--all-cables` shows all of them) and the memories that talk about it. It only reads. See Seeing a thing. |
 | `kioku history <number>` | Lists the replacements around a memory, with who, when and why. |
 | `kioku pin <number> <paper>` | Says in which paper the rule of a memory lives. Pinning it again changes the paper. |
-| `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, in the drawer of the folder first and then in the rest of the house: the things of the map the words name with their cables, the memories whole, what each one names and the memories the map connects, and apart from them the unverified jots and the tasks that match. |
+| `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, in the whole house with the drawer of the folder weighing more: the things of the map the words name with their cables, the memories whole, what each one names and the memories the map connects, and apart from them the unverified jots and the tasks that match. |
 | `kioku jot [--drawer <id> \| --task <task>] [--] <text>` | Leaves a jot: a note that is not a memory. A text of `-` is read from the input. |
 | `kioku health` | Says in one line whether the memory works. |
 | `kioku brief [--drawer <id> \| --all]` | Opens a drawer in a few lines: the health, which drawer it is, what is active, parked and open, the areas, what waits for the owner and the owner's last oks, the quiet tasks, what to decide and what changed, and the last commits of its repository. |
@@ -603,8 +603,8 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
     area> | common | <title>` with their body quoted and without the task they hang from, at most three in all, and
     `<N> more in the common area | kioku show <area>` when all that match come from one area, and `<N> more
     in the common areas | kioku common --drawer <drawer>` when they come from several. The loose memories of the drawer of the area, the jots and the
-    personal drawer are not in it, the limit of the search is not spent on it, and a drawer that finds nothing of its
-    own but something common does not say `nothing found`.
+    personal drawer are not in it, a memory already printed above as a hit is not in it, the limit of the search is
+    not spent on it, and a drawer that finds nothing of its own but something common does not say `nothing found`.
   - `kioku save --task` is stopped, with status 4 and nothing written, by a current memory of a common area that is as
     alike as one of the drawer is (the same floor): its line ends with `| common area <area> | drawer <drawer of the
     area>`, and `--new` saves. Taking the mark away takes the stop away.
@@ -674,10 +674,10 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
   shows each group as it was typed, in lower case and with its signs (`search for "3-dec"`), not its words one by one
   and not their first letters; a character that could act on a terminal inside the signs of a group is shown as a
   hyphen.
-- Without options a search looks in the drawer of the folder where it runs first and then in the rest of the house,
-  every drawer but `personal` and `system`, and the first line says so: `search for "<group>" in drawer <id>, then in
-  the rest of the house`. Outside every drawer it looks in the whole house and the first line ends `in every drawer
-  except personal and system`. `--all` is accepted and means the same as no option. `--drawer <id>` looks only in that
+- Without options a search looks in the whole house, every drawer but `personal` and `system`, and the first line
+  says so and names the drawer of the folder where it runs, the one that weighs more (see the order below): `search
+  for "<group>" in the whole house, drawer <id> weighted`. Outside every drawer nothing weighs more and the first
+  line ends `in every drawer except personal and system`. `--all` is accepted and means the same as no option. `--drawer <id>` looks only in that
   drawer. `personal` comes out only with `--drawer personal`; `system` never. An agent tied to some drawers searches
   only those, and from the folder of a drawer it is not tied to it searches all of them.
 - When a word or a run of words of the search is the name or an alias of a thing of the map that the caller sees
@@ -690,7 +690,8 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
   thing '<name>:<kind>' --drawer <id> --all-cables`. The longer run of words goes first, then the one typed first;
   among the things of one run, the drawer of the folder, then `home`, then the others. The things are looked for in
   every drawer the caller sees, or with `--drawer` and `--task` in that drawer and in `home`. A word that names no
-  thing brings no block.
+  thing brings no block. When the words name a thing and no memory matches them, one line under the blocks says so:
+  `no memory matches the words`.
 - Then each memory has a line that starts with its number and says its type, whose it is (`yours` or the name of the
   agent), its date and its title, with its whole body quoted underneath, every line with `> `, while the bodies
   written stay within 6000 letters. The first current memory always comes whole up to 3000 letters: a longer one is
@@ -705,17 +706,21 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
   `--limit` that shows them; a group goes between quotes in it (`-- '3-dec'`), so that typed as it stands it looks for
   the same. A search that started in the drawer of the folder gives it with `--all`.
 - After them, `connected by the map:` brings at most five current memories that do not match the words but mention a
-  thing of the blocks above or a thing one live cable away from one, in the place searched, the newest first. Each is
+  thing of the blocks above or a thing one live cable away from one, in the place searched: first the ones that
+  mention a thing of the blocks above, the newest first, and in the room left the ones that mention a thing one cable
+  away, the newest first. Each is
   its first line followed by `| names <thing>`, and, for a thing one cable away, by the cable in brackets: `| names
   Glaze Mixer (Glaze Mixer runs_on Kiln)`. A memory, a thing, a mention or a cable that the caller does not see is
   neither shown nor counted, the personal drawer included. No block comes when nothing is connected.
+- The block of the common areas (see Common areas) comes after them; a memory already printed above as a hit is not in it.
 - The unverified jots that match come after the memories, in a block headed `unverified jots, not memories`. Each is
   a line `jot #<number> | <author> | <day> | drawer <id>`, with ` | job <name>` when it has one, and under it its
   whole text, every line quoted with `> ` and control characters escaped. The jot of whoever searches says `yours`.
   Accepted and discarded jots never show. They are bounded like the memories (the whole house without the personal
   drawer, `--drawer` or `--task`), count five by default apart from the memories, and say how many more there are. A search that finds only jots does not say `nothing found`.
-- The memories of the drawer of the folder come first when the search starts there; then the current memories;
-  then the best match with the title weighing three times the body; then the newest. A superseded memory comes
+- The current memories come first; then the best match, with the title weighing three times the body and, when the
+  search starts in the drawer of a folder, the match of a memory of that drawer counting a quarter better (its score
+  times 1.25), so it goes first only when it matches about as well; then the newest. A superseded memory comes
   without its body and with the command to read the memory that counts today.
 - Under each memory come the memories one hop away, at most five: the one that replaced it and the ones it is
   linked to. A line counts the rest and says how to see them. A hop the agent cannot see is neither shown nor

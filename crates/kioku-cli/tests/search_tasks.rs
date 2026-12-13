@@ -115,7 +115,7 @@ fn world() -> Result<World, Box<dyn std::error::Error>> {
 }
 
 // the tasks that have the word in their title, their reason or a note come out, alive or closed, as lines of a
-// list; the closed one says how it ended; with no option the drawer of the folder and the rest of the house are searched.
+// list; the closed one says how it ended; with no option the whole house is searched.
 #[test]
 fn tasks_are_found_by_title_reason_and_notes_in_the_drawer_searched() -> TestResult {
     let w = world()?;
