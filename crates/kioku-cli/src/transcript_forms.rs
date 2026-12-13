@@ -55,34 +55,24 @@ pub(crate) fn is_person(object: &Map<String, Value>) -> bool {
         }
 }
 
-/// The tools of the server that are named after an order of Kioku: a call to one of them is that order.
-const NAMED: [&str; 14] = [
-    "brief",
-    "search",
-    "show",
-    "thing",
-    "save",
-    "supersede",
-    "jot",
-    "open",
-    "take",
-    "note",
-    "park",
-    "close",
-    "session",
-    "session_close",
-];
-
 /// The order of Kioku that a call to a tool of the plug-in holds: a tool called `mcp__<server>__kioku` whose `args`
-/// start with the word of the order, or a tool called `mcp__<server>__<order>` named after one, on a server whose name
-/// holds `kioku`.
+/// start with the word of the order; or, on a server whose name holds `kioku`, the generic tool of the table of names
+/// whose `words` start with it, or a named tool of that table, which is the order of its command.
 pub(crate) fn plug_in_order(name: &str, input: Option<&Value>) -> Option<Order> {
     let (server, tool) = name.strip_prefix("mcp__")?.rsplit_once("__")?;
     if tool == "kioku" {
         let first = input?.get("args")?.as_array()?.first()?.as_str()?;
         return Some(classify(first));
     }
-    // `session` and `session_close` are the order `session`, whatever the word of `do`: none of its words moves the
-    // ladder or takes a task, and neither name is one that does.
-    (server.contains("kioku") && NAMED.contains(&tool)).then(|| classify(tool))
+    if !server.contains("kioku") {
+        return None;
+    }
+    if tool == crate::tool_names::GENERIC {
+        let first = input?.get("words")?.as_array()?.first()?.as_str()?;
+        return Some(classify(first));
+    }
+    // `memory_session` and `memory_close_session` are the order `session`, whatever the word of `do`: none of its
+    // words moves the ladder or takes a task.
+    let command = crate::tool_names::command_of(tool)?;
+    Some(classify(command.split(' ').next().unwrap_or(command)))
 }

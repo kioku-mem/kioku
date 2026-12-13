@@ -30,48 +30,60 @@ const FUTURE: &str = "2999-01-01T00:00:00.000Z";
 /// Each tool of the server with a name, a good input for it, and the same order through the terminal.
 fn named_and_typed() -> Vec<(&'static str, Value, &'static str)> {
     vec![
-        ("brief", json!({}), "kioku brief"),
-        ("search", json!({"words": "gate"}), "kioku search gate"),
-        ("show", json!({"what": "1"}), "kioku show 1"),
-        ("thing", json!({"name": "gate"}), "kioku thing gate --all"),
+        ("memory_brief", json!({}), "kioku brief"),
         (
-            "save",
+            "memory_search",
+            json!({"words": "gate"}),
+            "kioku search gate",
+        ),
+        ("memory_show", json!({"what": "1"}), "kioku show 1"),
+        (
+            "memory_thing",
+            json!({"name": "gate"}),
+            "kioku thing gate --all",
+        ),
+        (
+            "memory_save",
             json!({"kind": "lesson", "title": "t", "body": "b"}),
             "kioku save --kind lesson -- t b",
         ),
         (
-            "supersede",
+            "memory_supersede",
             json!({"number": 1, "reason": "r", "title": "t", "body": "b"}),
             "kioku supersede 1 --reason r -- t b",
         ),
-        ("jot", json!({"text": "x"}), "kioku jot x"),
+        ("memory_jot", json!({"text": "x"}), "kioku jot x"),
         (
-            "open",
+            "memory_open_task",
             json!({"title": "t", "why": "w"}),
             "kioku open t --why w",
         ),
-        ("take", json!({"task": "forge-1"}), "kioku take forge-1"),
         (
-            "note",
+            "memory_take_task",
+            json!({"task": "forge-1"}),
+            "kioku take forge-1",
+        ),
+        (
+            "memory_note_task",
             json!({"task": "forge-1", "text": "x"}),
             "kioku note forge-1 x",
         ),
         (
-            "park",
+            "memory_park_task",
             json!({"task": "forge-1", "note": "x"}),
             "kioku park forge-1 --note x",
         ),
         (
-            "close",
+            "memory_close_task",
             json!({"task": "forge-1", "outcome": "done", "reason": "r"}),
             "kioku close forge-1 --done --reason r",
         ),
         (
-            "session",
+            "memory_session",
             json!({"do": "agree", "key": "k", "text": "x"}),
             "kioku session agree k x",
         ),
-        ("session_close", json!({}), "kioku session close"),
+        ("memory_close_session", json!({}), "kioku session close"),
     ]
 }
 
@@ -82,10 +94,11 @@ fn turn(world: &World, last: impl FnOnce(&mut Rec, &World)) -> Rec {
     rec
 }
 
-// H1: a call to a tool named after an order counts as that order when the name of its server holds `kioku`: the close of
+// H1: a call to a tool of the table of names counts as the order it runs when the name of its server holds `kioku`: the close of
 // the turn says the same after it as after the order through the terminal. A tool whose name is not one of them is not
 // an order, even when the terminal has an order of that name; a tool of the same name on another server is not either.
-// The generic tool `kioku` counts on any server.
+// The generic tool `kioku` counts on any server; the generic tool of the table, `memory_command`, only on a server whose
+// name holds `kioku`.
 #[test]
 fn a_call_to_a_named_tool_is_the_order_of_its_name() -> TestResult {
     let world = World::new()?;
@@ -123,7 +136,11 @@ fn a_call_to_a_named_tool_is_the_order_of_its_name() -> TestResult {
         );
     });
     assert!(world.bounces(&not_named)?);
-    for name in ["mcp__drive__save", "mcp__notes__close", "mcp__drive__open"] {
+    for name in [
+        "mcp__drive__memory_save",
+        "mcp__notes__memory_close_task",
+        "mcp__drive__memory_open_task",
+    ] {
         let other_server = turn(&world, |rec, w| {
             rec.tool(
                 name,
@@ -143,6 +160,18 @@ fn a_call_to_a_named_tool_is_the_order_of_its_name() -> TestResult {
         );
     });
     assert!(!world.bounces(&generic)?);
+    let edit = json!({"words": ["edit", "forge-1", "--title", "t", "--reason", "r"]});
+    for (server, moves) in [("kioku", true), ("drive", false)] {
+        let named_generic = turn(&world, |rec, w| {
+            rec.tool(
+                &format!("mcp__{server}__memory_command"),
+                &edit,
+                &w.forge,
+                None,
+            );
+        });
+        assert_eq!(world.bounces(&named_generic)?, !moves, "{server}");
+    }
     Ok(())
 }
 

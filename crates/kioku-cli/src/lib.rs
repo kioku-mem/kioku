@@ -128,6 +128,7 @@ mod terminal_reader;
 #[cfg(test)]
 mod test_child;
 mod thing;
+pub mod tool_names;
 mod transcript;
 mod transcript_forms;
 mod transcript_lines;

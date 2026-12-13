@@ -7,12 +7,16 @@ const MARKER: &str = "<!-- kioku-managed v1 -->\n";
 /// The header that Antigravity needs at the top of a rule, or it drops the rule.
 const ALWAYS_ON: &str = "---\ntrigger: always_on\n---\n";
 
-/// The lines that say how to reach the memory and the map: the tools of the server when `server` is true, else the program.
+/// The lines that say how to reach the memory and the map: the tools of the server when `server` is true, named as the
+/// table of names names them, else the program.
 fn reach(exe: &str, server: bool) -> String {
     if server {
-        "- Its tools come from the server `kioku`. At the start of a session call `brief`. Before building something, call `search` with its words. When something is decided or learned, call `save`. A hint written as `kioku show 5` is the tool `show`.\n\
-         - The memory has a map of things (machines, programs, people, companies) and what is connected to them. `search` answers with the things its words name, and `thing` shows one.\n"
-            .to_owned()
+        let [brief, search, save, show, thing] =
+            ["brief", "search", "save", "show", "thing"].map(crate::tool_names::name_of);
+        format!(
+            "- Its tools come from the server `kioku`. At the start of a session call `{brief}`. Before building something, call `{search}` with its words. When something is decided or learned, call `{save}`. The answers print hints as commands: `kioku show 5` is the tool `{show}`.\n\
+             - The memory has a map of things (machines, programs, people, companies) and what is connected to them. `{search}` answers with the things its words name, and `{thing}` shows one.\n"
+        )
     } else {
         format!(
             "- The program is `{exe}`. Use that full path; it may not be in PATH.\n\
