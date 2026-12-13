@@ -33,7 +33,8 @@ pub const TOOLS: [ToolName; 15] = [
     tool(GENERIC, ""),
 ];
 
-/// The generic tool: it runs a command given as a list of words, for the commands that have no tool of their own.
+/// The generic tool: it runs a command given as a list of words, for the commands that have no tool of their own and for
+/// an option that the tool of a command has no field for.
 pub const GENERIC: &str = "memory_command";
 
 /// The name of a tool for one command, as the table gives it.

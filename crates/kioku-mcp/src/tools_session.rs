@@ -141,7 +141,7 @@ fn command(values: &Values) -> Result<Run, Refused> {
         return Err(Refused {
             cause: format!("{word} has its own tool: {tool}"),
             hint: format!(
-                "call {tool} with its fields; this tool runs the commands that have no tool of their own, for example {{\"words\": [\"list\"]}}"
+                "call {tool} with its fields; this tool runs the commands that have no tool of their own, and an option that the tool of a command has no field for, for example {{\"words\": [\"list\"]}}"
             ),
         });
     }

@@ -262,10 +262,15 @@ fn m9_the_generic_tool_runs_what_the_named_tool_cannot_say() -> TestResult {
         ),
     ] {
         let answer = server.tool_raw(id, "memory_command", &json!({ "words": words }))?;
-        let (cause, _) = own_refusal(&answer, tool)?;
+        let (cause, hint) = own_refusal(&answer, tool)?;
         assert!(
             cause.ends_with(&format!("has its own tool: {tool}")),
             "{cause}"
+        );
+        // the hint says both things the generic tool is for, so that the next call is not a guess.
+        assert!(
+            hint.contains("an option that the tool of a command has no field for"),
+            "{hint}"
         );
     }
     let hook = server.tool_raw(
