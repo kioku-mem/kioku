@@ -236,6 +236,17 @@ pub fn memory_card(memory: &MemoryView, viewer: &str) -> String {
     if let Some(today) = memory.valid_today {
         writeln!(out, "valid today: #{today}").ok();
     }
+    for correction in &memory.corrected {
+        writeln!(
+            out,
+            "corrected by {} in #{} | {} | {}",
+            correction.agent,
+            correction.id,
+            correction.day,
+            escape_line(&correction.reason)
+        )
+        .ok();
+    }
     if !memory.see_also.is_empty() {
         writeln!(out, "see also: {}", numbers(&memory.see_also)).ok();
     }

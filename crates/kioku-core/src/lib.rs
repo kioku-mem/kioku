@@ -19,6 +19,7 @@ mod common_read;
 pub mod connection;
 pub mod context;
 mod corpus;
+pub mod corrected;
 mod create;
 mod dispute;
 mod doctor;

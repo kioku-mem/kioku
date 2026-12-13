@@ -119,6 +119,8 @@ pub struct Hit {
     pub more_names: usize,
     /// For a replaced memory, the memory that counts today.
     pub valid_today: Option<i64>,
+    /// For a current memory of another agent, the corrections of it that the caller sees.
+    pub corrected: Vec<crate::corrected::Correction>,
     /// The id of the task the memory lives in, if it does.
     pub task: Option<String>,
     /// The paper where the rule of the memory lives, when it is pinned.
@@ -172,6 +174,7 @@ pub(crate) fn hit_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Hit> {
         names: Vec::new(),
         more_names: 0,
         valid_today: None,
+        corrected: Vec::new(),
         pinned: None,
     })
 }
@@ -234,6 +237,7 @@ impl Store {
             |row| row.get(0),
         )?;
         hops::attach(&self.conn, &agent, &mut hits)?;
+        crate::corrected::attach(&self.conn, &agent, &mut hits)?;
         pin::attach(&self.conn, &mut hits)?;
         search_names::attach(&self.conn, &agent, &mut hits)?;
         let things = search_things::find(&self.conn, &agent, &searched, request.terms)?;

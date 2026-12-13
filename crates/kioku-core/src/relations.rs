@@ -96,6 +96,7 @@ pub(crate) fn fill(conn: &Connection, agent: &AgentInfo, view: &mut MemoryView) 
         }
     }
     view.see_also = also;
+    view.corrected = crate::corrected::of_memory(conn, agent, view.id, &view.owner)?;
     Ok(())
 }
 
