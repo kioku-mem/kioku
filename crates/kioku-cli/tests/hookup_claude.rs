@@ -58,7 +58,7 @@ fn only_the_events_that_deliver_something_are_tied() -> TestResult {
 }
 
 // each moment is one group with one hook {type, command, timeout}: `SessionStart` has three groups in their order, the
-// first two with their matcher and the third with no `matcher` key at all, and the others have no matcher.
+// first with its matcher and the other two with no `matcher` key at all, and the others have no matcher.
 #[test]
 fn each_moment_is_a_group_with_its_command_and_its_timeout() -> TestResult {
     let rig = Rig::new(false)?;
@@ -93,14 +93,10 @@ fn each_moment_is_a_group_with_its_command_and_its_timeout() -> TestResult {
         .collect();
     assert_eq!(
         keys,
-        [
-            vec!["hooks", "matcher"],
-            vec!["hooks", "matcher"],
-            vec!["hooks"]
-        ]
+        [vec!["hooks", "matcher"], vec!["hooks"], vec!["hooks"]]
     );
     assert_eq!(start[0]["matcher"], "startup|clear");
-    assert_eq!(start[1]["matcher"], "compact");
+    assert!(start[1].get("matcher").is_none());
     assert_eq!(
         start[1]["hooks"],
         json!([hook("session-start-compact", 30)])

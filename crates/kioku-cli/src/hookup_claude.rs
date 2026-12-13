@@ -24,11 +24,12 @@ const SESSION_TIMEOUT: u64 = 5;
 /// session name (1 to 128 letters, digits, `-` and `_`) is written, so nothing that comes in the input is run.
 pub(crate) const SESSION_COMMAND: &str = r#"{ [ -n "$CLAUDE_ENV_FILE" ] && id="$(sed -n -E 's/.*"session_id" *: *"([A-Za-z0-9_-]{1,128})".*/\1/p' | head -n 1)" && [ -n "$id" ] && printf 'export KIOKU_SESSION=%s\n' "$id" >> "$CLAUDE_ENV_FILE"; } 2>/dev/null; exit 0"#;
 
-/// The matcher of a moment: only the two that share `SessionStart` have one.
+/// The matcher of a moment: only the opening has one. `session-start-compact` has none, so that it runs on every way
+/// of starting and leaves the pointer from the process of the session to the session; it gives back the ladder only
+/// after a compact.
 fn matcher(moment: &str) -> Option<&'static str> {
     match moment {
         "session-start" => Some("startup|clear"),
-        "session-start-compact" => Some("compact"),
         _ => None,
     }
 }

@@ -163,7 +163,7 @@ quoted, with control characters escaped.
 | `kioku session agree <key> <text>` | Notes an agreement of the session; the same key replaces the line. |
 | `kioku session pending <key> <text> [--from <who>]` | Notes something that is left to review; `--from` says who it comes from. |
 | `kioku session drop <key>` | Takes one line out of the notes. |
-| `kioku session close` | Ends the session: its notes go to the archive and its tasks are free to be taken. |
+| `kioku session close` | Ends the session: its notes go to the archive and its tasks are free to be taken. Before that it lists what the session leaves open, each with the command that settles it, and stops with 4 while something is. |
 | `kioku admin search tokenizer [unicode61\|trigram]` | Says or changes how the search index cuts text into pieces. |
 | `kioku admin language [spanish\|english\|none]` | Says or changes the language of the house, which decides what a word is when two texts are compared (see Tasks). |
 | `kioku admin common [<area> (--folder <path>\|--drawer <drawer>) [--remove]]` | Marks an area as common to the drawers under a folder, or to one drawer; with `--remove` takes that mark away; with no arguments lists the marked areas (see Common areas). |
@@ -1147,14 +1147,59 @@ stops them with `kioku admin language`. The program holds no list of words of an
 ### Sessions
 
 A session is one run of an agent. Whoever launches the program gives the session in `KIOKU_SESSION`: 1 to 128
-letters, digits, `-` and `_`. The program never guesses it. When it is missing, empty or not of that form, the
-`session` commands exit with 2 and say so, and every other command works as always and writes nothing about a session.
+letters, digits, `-` and `_`. The program never makes one up. It takes the session from the first of these that
+gives one:
+
+1. The session of the call: the `session_id` of the input of a hook, when it is a session name.
+2. `KIOKU_SESSION`, when it is set and not empty. A value that is not a session name is refused; it is not skipped.
+3. The pointer of Claude Code. The hook `session-start-compact` runs on every start of a session of Claude Code
+   (`startup`, `resume`, `clear`, `compact` and `fork`) and leaves in the house one private file,
+   `<house>/.kioku/session/process/<pid>`, for the process that launched it, with that start time and the `session_id`
+   of its input. A command reads the file of the process that launched it. That process is the first one above the
+   command that is not a shell (`sh`, `bash`, `dash`, `zsh` and the like), so a hook, a command of the terminal of the
+   agent and the server of the tools all name the process of Claude Code. A pointer counts only while a process with
+   that number and that start time is alive, and writing one takes away the pointers of processes that are gone. This
+   way the server, which keeps the environment it started with, follows the session after a `/clear`. Where the system
+   has no `/proc`, nothing is written and nothing is read.
+4. `CLAUDE_CODE_SESSION_ID`, which Claude Code gives to its hooks, to the commands of its terminal and to the server of
+   the tools, when it has the shape of a session id of Claude Code: 32 hexadecimal digits in groups of 8, 4, 4, 4 and
+   12 joined by `-`.
+
+With none of them the `session` commands exit with 2 and say that `KIOKU_SESSION` is not set, and every other command
+works as always and writes nothing about a session.
 
 - The notes of a session are one private file, `<house>/.kioku/session/<session>.json` (the folder is mode 700 and the
   file 600), outside the database. They hold 8 lines at most: an agreement or a pending item, each with a key of 24
   letters at most (kept in lowercase) and a text of 200 letters at most on one line. The rung takes no line.
 - The same key replaces the line and the answer says `was:` with the old one. A ninth line is refused and says how to
   make room with `kioku session drop`.
+- A text that does not fit exits with 2. The refusal says how many letters the text has and the most that fit, and
+  gives the same command again, ready to run, with the text cut at its last whole word that fits (at the first 200
+  letters when no word ends there) and put in single quotes for the shell:
+
+```
+kioku: the text does not fit (<n> letters, 200 at most): say it shorter, or run it again cut at its last whole word that fits:
+kioku session pending <key> '<the text, cut>' --from <who>
+```
+- `kioku session close` asks before it archives. It lists, numbered, what the session leaves open, each with the
+  command that settles it:
+  - every pending line, with `kioku open --why 'left to check at the end of a session' -- '<text>'` to make it a task
+    and `kioku session drop <key>` to take it out;
+  - the task the session holds (its rung) when it is active, the caller holds it and the caller wrote nothing on it
+    since the session began, with `kioku note <task> '<where it stands>'` and `kioku park <task> --note '<where it
+    stands>'`. The session began at its first take in the database or, when it took nothing, at the take that made the
+    task active. A note (the note that parks too), a memory that is not an agreement and a close count as written.
+  While one of these is there it archives nothing, its last line is `then run kioku session close again` and it exits
+  with 4, the status of a command that stopped to ask. Under the heading `told, it does not stop the close:` it also
+  tells each agreement that is not kept as a memory of a task and dies with the session, with the command that keeps it
+  (`kioku session agree <key> '<text>'` with a task taken), and when the base does not answer it says so in one line and
+  only the pending lines stop the close. With nothing open it archives as it always did. The first line of a stop:
+
+```
+session <session> | not archived: <n> things are open
+```
+- The hook `session-end` of Claude Code archives the notes by itself, without the list: when Claude Code closes there is
+  nobody left to ask. No command of an agent reaches that path.
 - The notes are written whole to a temporary file and renamed, under a lock, so two runs at once do not mix. A file
   that cannot be read is moved aside as `<session>.damaged-<stamp>-<n>`, the answer says where, and the notes start
   again; when it cannot be moved aside, the command stops and says so. `kioku session close` moves the file to
@@ -1332,14 +1377,14 @@ on `cell_size_check`. Those run on every command. What does not run on every com
 ### Hooks
 
 `kioku hook <platform> <event>` is what a platform runs by itself at a moment of a session. It takes two words and no
-option, and inside it runs the commands that an agent would type (`kioku brief`, `kioku list`, `kioku ladder`, `kioku session show` and `kioku session close`) or does its own work (`stop`, `user-prompt-submit` and `post-tool-batch` of `claude-code`; `pre-invocation` and `pre-tool-use` of `antigravity`; `opencode` has one moment, which runs `kioku brief`). A platform has its table of
+option, and inside it runs the commands that an agent would type (`kioku brief`, `kioku list`, `kioku ladder` and `kioku session show`) or does its own work (`session-end`, `stop`, `user-prompt-submit` and `post-tool-batch` of `claude-code`; `pre-invocation` and `pre-tool-use` of `antigravity`; `opencode` has one moment, which runs `kioku brief`). A platform has its table of
 moments, and a moment has its row. Nothing else of the program changes with a hook. It reads the standard input of the
 process itself and not an input that a caller of the library hands over, so it only works from the executable.
 
 | Platform | Moment | Event of the platform | Limit of the input | Deadline when none is given | Timeout of the hookup | Answer |
 |---|---|---|---|---|---|---|
 | `claude-code` | `session-start` | `SessionStart` | 1 MiB | 20 s | 30 s | one JSON object in one line |
-| `claude-code` | `session-start-compact` | `SessionStart`, with the matcher `compact` | 1 MiB | 20 s | 30 s | one JSON object in one line |
+| `claude-code` | `session-start-compact` | `SessionStart`, with no matcher (it gives back only after a compact) | 1 MiB | 20 s | 30 s | one JSON object in one line |
 | `claude-code` | `session-end` | `SessionEnd` | 1 MiB | 3 s | 5 s | `{}` always |
 | `claude-code` | `stop` | `Stop` | 8 MiB | 5 s | 10 s | `{}` or the bounce, one JSON object in one line |
 | `claude-code` | `user-prompt-submit` | `UserPromptSubmit` | 32 MiB | 5 s | 10 s | `{}` or the warning of a full window and the line of the watch, one JSON object in one line |
@@ -1418,8 +1463,9 @@ Kioku could not prepare the opening (the hook itself failed): this session runs 
 ### After a compact and at the end of a session
 
 `PostCompact` is an event of Claude Code that delivers nothing to the model, so `kioku hook claude-code post-compact`
-does not exist. What comes back after a compact comes by `SessionStart` with the matcher `compact`, and its moment is
-`session-start-compact`. `SessionEnd` throws away what a hook says and, when no setting gives it a longer wait, it waits
+does not exist. What comes back after a compact comes by `SessionStart`, and its moment is `session-start-compact`. Its
+group has no matcher, so it runs on every start of a session, and it gives back only when the start is a compact.
+`SessionEnd` throws away what a hook says and, when no setting gives it a longer wait, it waits
 1.5 seconds: the hookup sets the `timeout` of 5 seconds of `session-end` in the settings of Claude Code, because the
 `timeout` of a hook that a plugin gives does not raise that wait.
 
@@ -1427,6 +1473,9 @@ does not exist. What comes back after a compact comes by `SessionStart` with the
   is a session name and, if not, `KIOKU_SESSION`; with neither the hook does nothing, runs no command and answers `{}`.
   It gives something only when `source` is the text `compact`, exactly; any other value, another type or no field
   answers `{}`.
+- **The pointer.** On every start, whatever `source` says, when the `session_id` of the input is a session name and
+  there is a house, it first leaves the pointer from the process of Claude Code to that session (see Sessions). A
+  pointer that cannot be written changes nothing else and is not said.
 - **What it asks** is `kioku ladder` and then `kioku session show`, with the folder and the session of the call, the
   house and the agent of the environment. A worker, which has no rung and writes nothing, is not asked for the ladder.
   The kind of whoever calls is the one the house says; when it cannot be read (the base does not answer, the agent is
@@ -1457,18 +1506,19 @@ does not exist. What comes back after a compact comes by `SessionStart` with the
   `Kioku does not answer: the ladder and the notes of the session did not arrive in <n> s after the compact`. When the hook
   itself fails the model reads the eighth text and the person `Kioku could not prepare what comes back after the compact:
   the hook itself failed`.
-- **What it writes** is what the commands inside write, and the rearming: `kioku ladder` writes nothing and
-  `kioku session show` writes only when it takes a filed session up again or sets damaged notes aside; the rearming only
-  takes a mark away.
+- **What it writes** is the pointer, what the commands inside write, and the rearming: `kioku ladder` writes nothing
+  and `kioku session show` writes only when it takes a filed session up again or sets damaged notes aside; the rearming
+  only takes a mark away.
 - **Rearming.** Before it asks for anything, `session-start-compact` takes away the mark of the warning of a full window of
   its session (see that section), so that the session can be warned again. It does so when `source` is `compact` and there is
   a session and a house, and it does not depend on the database. When the mark cannot be taken away (a folder is in its
   place), the person reads `the context warning could not be rearmed (<cause>), so it will not warn again in this
   session` added to the one line `Kioku: <a>; <b>` that the moment already says, or alone as `Kioku: <notice>`, and what was
-  in the place of the mark is left as it was. Without the setting of `SessionStart` with the matcher `compact` the warning
+  in the place of the mark is left as it was. Without the setting of `SessionStart` of `session-start-compact` the warning
   is never rearmed.
-- **`session-end`** runs `kioku session close` with the folder and the session of the call, files the notes away so that
-  the tasks of the session are free for another session of the same agent, and drops what it said. It does not look at
+- **`session-end`** archives the notes by itself, with the folder and the session of the call, without the list that
+  `kioku session close` gives an agent (see Sessions): it files the notes away so that the tasks of the session are free
+  for another session of the same agent, also when a pending line or a task is left open. It does not look at
   `source` or `reason`. It answers `{}` with status 0 and nothing on the errors whatever happens: no session, no house,
   notes that are empty or damaged, a broken input or a deadline of its own (3 s) that ran out. Taking the session up again
   later brings the notes back.
@@ -2126,7 +2176,7 @@ stop an action.
 | Event | `matcher` | Moment (`kioku hook claude-code ...`) | `timeout` |
 |---|---|---|---|
 | `SessionStart` | `startup\|clear` | `session-start` | 30 |
-| `SessionStart` | `compact` | `session-start-compact` | 30 |
+| `SessionStart` | none, the key is absent | `session-start-compact` | 30 |
 | `SessionStart` | none, the key is absent | the command of the session of the terminal (below) | 5 |
 | `SessionEnd` | none | `session-end` | 5 |
 | `Stop` | none | `stop` | 10 |
@@ -2135,7 +2185,9 @@ stop an action.
 
 `SessionStart` has its three groups in that order. `session-start` goes with `startup|clear` because a new session and a
 `/clear` start with no context (in `resume` and `fork` the model already has the conversation) and its hook does not look at
-`source`, so the matcher is the only thing that ties it. There is no `PostCompact`: it delivers nothing to the model.
+`source`, so the matcher is the only thing that ties it. `session-start-compact` has no matcher: it runs on every start to
+leave the pointer from the process of Claude Code to the session (see Sessions), and it looks at `source` to give back
+only after a compact. There is no `PostCompact`: it delivers nothing to the model.
 
 **The opening that answers when the program is not there.** The command of `session-start`, and only the one of
 `session-start`, ends in ` || printf '%s\n' '<json>'`. `<json>` is one line with only `hookSpecificOutput` (with
@@ -3300,8 +3352,10 @@ program that launches the server sets it. The terminal without an agent is the o
 must not give that to an assistant by mistake. When the agent that launches it is the owner, the assistant has the
 power of the owner. What the terminal denies to an agent, the server denies, the `admin` commands included.
 
-The server does not invent a session. Without `KIOKU_SESSION` in its environment, the commands that need one
-(`session`, `ladder` and the step of `take` that asks for it) say what the terminal says without a session.
+The server does not invent a session. It finds it as the terminal does (see Sessions): `KIOKU_SESSION` in its
+environment, then the pointer of the process of Claude Code that launched it, then `CLAUDE_CODE_SESSION_ID`. With none
+of them, the commands that need one (`session`, `ladder` and the step of `take` that asks for it) say what the terminal
+says without a session.
 
 ### The command `hook`
 

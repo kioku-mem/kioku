@@ -245,7 +245,7 @@ pub fn agree(
 }
 
 /// Every file and folder of the house with its size and its time, without the database and its lock: what a hook must
-/// leave as it was.
+/// leave as it was. The pointers of the processes of Claude Code, which every start leaves, are not in it.
 pub fn outside_the_database(sandbox: &Sandbox) -> Result<Vec<String>, Box<dyn Error>> {
     let mut found = Vec::new();
     let mut pending: Vec<PathBuf> = vec![sandbox.house()];
@@ -255,7 +255,7 @@ pub fn outside_the_database(sandbox: &Sandbox) -> Result<Vec<String>, Box<dyn Er
             let name = path
                 .file_name()
                 .map_or_default(|name| name.to_string_lossy().into_owned());
-            if name.starts_with("kioku.db") || name == ".lock" {
+            if name.starts_with("kioku.db") || name == ".lock" || name == "process" {
                 continue;
             }
             let meta = std::fs::metadata(&path)?;
@@ -278,7 +278,9 @@ pub fn outside_the_database(sandbox: &Sandbox) -> Result<Vec<String>, Box<dyn Er
 
 /// The names in the folder where the house keeps the notes of its sessions.
 pub fn session_files(sandbox: &Sandbox) -> Vec<String> {
-    crate::sessions::names(&crate::sessions::folder(sandbox))
+    let mut names = crate::sessions::names(&crate::sessions::folder(sandbox));
+    names.retain(|name| name != "process");
+    names
 }
 
 /// Runs a plain Kioku command with a session in the environment, used to prepare a scene.

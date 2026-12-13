@@ -4,6 +4,7 @@ use crate::args::Command;
 use crate::failure::Failure;
 use crate::nucleus;
 use crate::parsed::Parsed;
+use crate::session_fit;
 
 /// What the person asked for about the notes of the session.
 #[derive(Debug, Eq, PartialEq)]
@@ -41,10 +42,9 @@ pub(crate) fn session(parsed: &Parsed) -> Result<Command, Failure> {
             let [key, text] = parsed.exactly(2, "session agree <key> <text>")? else {
                 return Err(Failure::usage("usage: kioku session agree <key> <text>"));
             };
-            Ok(session_command(SessionCommand::Agree {
-                key: nucleus::key(key)?,
-                text: nucleus::text(text)?,
-            }))
+            let key = nucleus::key(key)?;
+            let text = session_fit::text(text, &format!("session agree {key}"), "")?;
+            Ok(session_command(SessionCommand::Agree { key, text }))
         }
         Some("pending") => {
             parsed.allow(&["from"], "session pending")?;
@@ -54,11 +54,14 @@ pub(crate) fn session(parsed: &Parsed) -> Result<Command, Failure> {
                 ));
             };
             let key = nucleus::key(key)?;
-            let text = nucleus::text(text)?;
             let from = parsed
                 .one("from")?
                 .map(|who| nucleus::who(&who))
                 .transpose()?;
+            let tail = from
+                .as_ref()
+                .map_or_else(String::new, |who| format!(" --from {who}"));
+            let text = session_fit::text(text, &format!("session pending {key}"), &tail)?;
             Ok(session_command(SessionCommand::Pending { key, text, from }))
         }
         Some("drop") => {

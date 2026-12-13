@@ -179,7 +179,11 @@ fn closing_archives_and_picking_the_session_up_brings_it_back() -> TestResult {
     )?;
     let closed = said_in(&sandbox, "ana", "s1", 0, &["session", "close"])?;
     assert!(
-        first_line(&closed).starts_with("session archived"),
+        closed
+            .stdout
+            .lines()
+            .last()
+            .is_some_and(|line| line.starts_with("session archived")),
         "{closed:?}"
     );
     let archive = folder(&sandbox).join("archive");

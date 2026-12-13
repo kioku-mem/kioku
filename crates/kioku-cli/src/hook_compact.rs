@@ -1,13 +1,18 @@
 //! Two moments of Claude Code that come after the start of a session. `session-start-compact` gives the model, after a
-//! compact, the ladder of its session (`kioku ladder`) and, behind it, the notes of the session (`kioku session show`).
-//! `session-end` files the notes away (`kioku session close`) and says nothing. Both run the commands that a person
-//! would type, with the folder and the session of the call.
+//! compact, the ladder of its session (`kioku ladder`) and, behind it, the notes of the session (`kioku session show`),
+//! and on every start it leaves the pointer from the process of the session to the session (`session_process`).
+//! `session-end` files the notes away by itself, without the list of `kioku session close`, and says nothing. Both
+//! work with the folder and the session of the call.
 
 use crate::hook::{Inner, Moment, Outcome, first_line};
 use crate::hook_claude_code::{rearm_here, with_notice};
 use crate::hook_fit::{Fitted, Pieces, fit};
 use crate::hook_own::Work;
-use crate::session::{declared_session, open_store, required_agent};
+use crate::nucleus_disk::Folder;
+use crate::session::{
+    declared_session, locate_home, open_store, required_agent, session_of_the_call,
+};
+use crate::session_process;
 use kioku_core::AgentKind;
 use serde_json::{Map, Value};
 
@@ -212,6 +217,7 @@ fn caller_is_worker() -> bool {
 /// The own work of `session-start-compact`: nothing unless the session started with a compact and there is a session.
 /// The warning of a full window is rearmed first, and a rearming that fails is added to what the person reads.
 pub(crate) fn compact_work(work: &Work<'_>) -> Outcome {
+    point_here();
     let is_compact = work.fields.own_text(SOURCE) == Some(COMPACT);
     if !is_compact || declared_session().is_none() {
         return Outcome::Made(object(work.moment.event, None, None));
@@ -258,11 +264,25 @@ pub(crate) fn compact_answer(moment: &Moment, outcome: &Outcome) -> Value {
     }
 }
 
-/// The own work of `session-end`: files the notes of the session away when there is a session, and drops what the
-/// command said.
+/// Leaves, for every way of starting, the pointer from the process that runs the session to the session of the input,
+/// in the house of the folder of the input. A pointer that cannot be written changes nothing else.
+fn point_here() {
+    let Some(session) = session_of_the_call() else {
+        return;
+    };
+    if let Ok(folder) = locate_home().and_then(|home| Folder::of(&home)) {
+        session_process::leave(&folder, &session).ok();
+    }
+}
+
+/// The own work of `session-end`: files the notes of the session away when there is a session, by itself and not by
+/// the command of an agent, which stops while something is open; what happened is not said.
 pub(crate) fn end_work(work: &Work<'_>) -> Outcome {
-    if declared_session().is_some() && !work.is_late() {
-        drop((work.stage)(work.moment.inner));
+    if let Some(session) = declared_session()
+        && !work.is_late()
+        && let Ok(folder) = locate_home().and_then(|home| Folder::of(&home))
+    {
+        drop(folder.close(&session));
     }
     Outcome::Made(Value::Object(Map::new()))
 }
@@ -423,7 +443,7 @@ mod tests {
         let end = work_with(moment("session-end"), &fields, pretend, Instant::now());
         within(
             Call {
-                dir: None,
+                dir: Some(std::env::temp_dir()),
                 session: Some("s1".to_owned()),
             },
             || end_work(&end),
@@ -431,18 +451,18 @@ mod tests {
         assert!(calls().is_empty());
     }
 
-    // the end files the notes away with `session close` when there is a session, and its answer is always `{}`.
+    // the end files the notes away by itself, never by the command `session close`, and its answer is always `{}`.
     #[test]
     fn the_end_closes_the_session_and_says_nothing() {
         let fields = Fields::default();
         let moment = moment("session-end");
         let work = work_with(moment, &fields, pretend, in_a_year());
         let call = Call {
-            dir: None,
+            dir: Some(std::env::temp_dir()),
             session: Some("s1".to_owned()),
         };
         let outcome = within(call, || end_work(&work));
-        assert_eq!(calls(), ["session close"]);
+        assert!(calls().is_empty());
         let empty = Value::Object(Map::new());
         assert_eq!(outcome, Outcome::Made(empty.clone()));
         for outcome in [

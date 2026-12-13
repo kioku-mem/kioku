@@ -112,7 +112,11 @@ fn drop_line(
     )
 }
 
-fn close(folder: &Folder, session: &str, out: &mut dyn Write) -> Result<(), Failure> {
+/// Archives the notes of the session and says what happened.
+///
+/// # Errors
+/// Returns the refusal for notes that cannot be read or moved.
+pub(crate) fn close(folder: &Folder, session: &str, out: &mut dyn Write) -> Result<(), Failure> {
     let answer = match folder.close(session)? {
         Closed::Archived => format!("session archived | {COMES_BACK}\n"),
         Closed::AlreadyArchived => format!("session already archived | {COMES_BACK}\n"),
@@ -154,6 +158,6 @@ pub fn run(command: &SessionCommand, out: &mut dyn Write) -> Result<(), Failure>
             put(&home, &folder, &session, line, out)
         }
         SessionCommand::Drop { key } => drop_line(&folder, &session, key, out),
-        SessionCommand::Close => close(&folder, &session, out),
+        SessionCommand::Close => crate::session_close::run(&home, &folder, &session, out),
     }
 }

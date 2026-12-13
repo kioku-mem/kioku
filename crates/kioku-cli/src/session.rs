@@ -59,10 +59,17 @@ fn call_session() -> Option<String> {
     CALL.with(|slot| slot.borrow().session.clone())
 }
 
-/// The session as it is given: the one of the call and, when the call has none, the one of the environment. Every
-/// read of the session goes through here.
+/// The session as it is given: the one of the call and, when the call has none, the one of the environment; with
+/// neither, the one that Claude Code gives. Every read of the session goes through here.
 fn given_session() -> Option<OsString> {
     choose_session(call_session(), std::env::var_os(SESSION_VAR))
+        .filter(|value| !value.is_empty())
+        .or_else(|| crate::session_process::of_claude_code().map(OsString::from))
+}
+
+/// The session that the input of a hook gave, when it is a session name and the input gave its folder too.
+pub(crate) fn session_of_the_call() -> Option<String> {
+    call_dir().and(call_session())
 }
 
 fn choose_session(call: Option<String>, environment: Option<OsString>) -> Option<OsString> {
@@ -70,7 +77,7 @@ fn choose_session(call: Option<String>, environment: Option<OsString>) -> Option
 }
 
 /// The session the caller gave; `None` when there is none, it is empty or it is not a session name. A call gives it
-/// first and the launcher in `KIOKU_SESSION` after; nothing about the calling process gives a session.
+/// first, the launcher in `KIOKU_SESSION` after, and Claude Code last (see `session_process`).
 #[must_use]
 pub fn declared_session() -> Option<String> {
     session_from(given_session())

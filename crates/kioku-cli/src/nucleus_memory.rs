@@ -7,6 +7,14 @@ use std::path::Path;
 
 /// How many letters of the session go in the title of the memory.
 const SESSION_LETTERS: usize = 8;
+/// How the title of the memory of an agreement starts.
+pub(crate) const AGREEMENT_TITLE: &str = "Session agreement: ";
+
+/// The title of the memory of the agreement `key` of a session.
+pub(crate) fn title(session: &str, key: &str) -> String {
+    let short: String = session.chars().take(SESSION_LETTERS).collect();
+    format!("{AGREEMENT_TITLE}{key} ({short})")
+}
 
 fn unreached(error: &Error) -> String {
     format!(
@@ -48,12 +56,12 @@ pub(crate) fn line_after(
     let Some(task) = rung else {
         return Some(dies_with_session());
     };
-    let short: String = session.chars().take(SESSION_LETTERS).collect();
-    let title = format!("Session agreement: {key} ({short})");
-    Some(match store.note_agreement(&agent, task, &title, text) {
-        Ok(agreement) => memory_line(task, agreement),
-        Err(error) => unreached(&error),
-    })
+    Some(
+        match store.note_agreement(&agent, task, &title(session, key), text) {
+            Ok(agreement) => memory_line(task, agreement),
+            Err(error) => unreached(&error),
+        },
+    )
 }
 
 fn dies_with_session() -> String {

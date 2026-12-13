@@ -128,6 +128,7 @@ fn a_closed_session_shows_its_archived_rung_and_stays_closed() -> TestResult {
     let hinge = open_plain(&sandbox, Some(&gate), "Oil the hinge")?;
     let ruling = decide(&sandbox, &gate, "Hinge ruling", "Grease, never paint")?;
     said_in(&sandbox, "ana", "s1", 0, &["take", &hinge])?;
+    said_in(&sandbox, "ana", "s1", 0, &["note", &hinge, "Oiled once."])?;
     said_in(&sandbox, "ana", "s1", 0, &["session", "close"])?;
     let archived = folder(&sandbox).join("archive").join("s1.json");
     assert!(archived.exists() && !folder(&sandbox).join("s1.json").exists());

@@ -166,12 +166,20 @@ fn a_closed_session_is_dead() -> TestResult {
         open(&sandbox, "ana", "Paint the shed")?,
     );
     said_in(&sandbox, "ana", "s1", 0, &["take", &a])?;
+    said_in(&sandbox, "ana", "s1", 0, &["note", &a, "The hinge is in."])?;
     said_in(&sandbox, "ana", "s1", 0, &["session", "close"])?;
     let new = said_in(&sandbox, "ana", "s2", 0, &["take", &b])?;
     assert!(
         new.stdout.contains(&format!("parked {a}: took {b}")),
         "{new:?}"
     );
+    said_in(
+        &sandbox,
+        "ana",
+        "s2",
+        0,
+        &["note", &b, "The first coat is on."],
+    )?;
     said_in(&sandbox, "ana", "s2", 0, &["session", "close"])?;
     let taken = said_in(&sandbox, "ana", "s5", 0, &["take", &b])?;
     assert!(taken.stdout.starts_with(&format!("taken {b}")), "{taken:?}");
