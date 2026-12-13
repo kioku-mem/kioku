@@ -1,7 +1,7 @@
-//! The seven gaps that the review of the watch of Claude Code found, each with the case that showed it: a message with
-//! several blocks of text, the lines of more than 2 MiB, the size of a command, a call of the batch without an id, the file
-//! of phrases with a mark of order or with other line ends, a queued message that is meta, and the commands that look like
-//! an order that saves and are not one.
+//! The gaps that the review of the watch of Claude Code found and that still hold now that the house says what was
+//! written, each with the case that showed it: a message with several blocks of text, the lines of more than 2 MiB, a huge
+//! command in the batch, the file of phrases with a mark of order or with other line ends, and a queued message that is
+//! meta.
 
 #[path = "support/harness.rs"]
 mod harness;
@@ -12,7 +12,7 @@ mod window;
 
 use serde_json::{Value, json};
 use watch::{
-    START, both_say, context_of, done, order, owner, pairs, phrases, phrases_bytes, queued_text,
+    START, both_say, context_of, done, owner, pairs, phrases, phrases_bytes, queued_text,
     record_of, say, sidechain,
 };
 use window::{BATCH, PROMPT, Res, Window, said};
@@ -45,21 +45,6 @@ fn calling(calls: &[(&str, &str, Value)]) -> Value {
         )
         .collect();
     json!({"type": "assistant", "isSidechain": false, "message": {"role": "assistant", "content": list}})
-}
-
-/// A line of results, each one `(id, text, failed)`.
-fn results(list: &[(&str, &str, bool)]) -> Value {
-    let items: Vec<Value> = list
-        .iter()
-        .map(|(id, text, failed)| json!({"type": "tool_result", "tool_use_id": id, "content": text, "is_error": failed}))
-        .collect();
-    json!({"type": "user", "message": {"role": "user", "content": items}})
-}
-
-/// A command that saves, with exactly `len` bytes.
-fn save_of(len: usize) -> String {
-    let head = "kioku save a ";
-    format!("{head}{}", "x".repeat(len.saturating_sub(head.len())))
 }
 
 // gap 1: each block of text is judged alone. A block that is not the owner (a notice of the system) is dropped, and the
@@ -138,40 +123,6 @@ fn only_the_blocks_of_text_are_the_words_of_the_owner() -> Res<()> {
     Ok(())
 }
 
-// gap 2: a result that failed and sits in a line of more than 2 MiB is still a failure: the order did not happen. A result
-// that sits in such a line is never taken as a good one (the safe side is the line), and a big line that holds no result
-// of the order does not take its cover away.
-#[test]
-fn a_failed_save_in_a_huge_line_is_not_a_save() -> Res<()> {
-    let win = house()?;
-    let big = "X".repeat(BIG);
-    let save = json!({"command": "kioku save --kind decision a b"});
-    let calls = calling(&[
-        ("t_big", "Read", json!({"file_path": "/tmp/big"})),
-        ("t_save", "Bash", save.clone()),
-    ]);
-    for failed in [true, false] {
-        let lines = [
-            owner("do not rush ahead"),
-            calls.clone(),
-            results(&[("t_big", &big, false), ("t_save", "exit 4", failed)]),
-            say(),
-        ];
-        let text = both_say(&win, &lines)?;
-        assert!(text.is_some_and(|text| text.starts_with(START)), "{failed}");
-    }
-    let pad = json!({"type": "system", "subtype": "info", "pad": big});
-    let lines = [
-        owner("do not rush ahead"),
-        calling(&[("t1", "Bash", save)]),
-        done("t1"),
-        pad,
-        say(),
-    ];
-    assert_eq!(both_say(&win, &lines)?, None);
-    Ok(())
-}
-
 // gap 2: a line of the agent of more than 2 MiB is still an answer: the message before it had its turn. A line of a
 // subagent is not.
 #[test]
@@ -191,33 +142,8 @@ fn a_huge_line_of_the_agent_is_an_answer() -> Res<()> {
     Ok(())
 }
 
-// gap 3: a command of exactly 64 KiB is read, and one byte more is not read at all: it is not an order that saves. It
-// holds in the record and in the batch of the input.
-#[test]
-fn a_command_of_sixty_four_kib_is_read_and_one_byte_more_is_not() -> Res<()> {
-    let win = house()?;
-    for (len, saved) in [(65_536, true), (65_537, false)] {
-        let command = save_of(len);
-        assert_eq!(command.len(), len);
-        let lines = [
-            owner("do not rush ahead"),
-            order("t1", &command),
-            done("t1"),
-            say(),
-        ];
-        assert_eq!(both_say(&win, &lines)?.is_none(), saved, "record {len}");
-        let path = win.record(&record_of(&[owner("do not rush ahead"), say()]))?;
-        let mut call = win.call(BATCH, &path);
-        call.extra = json!({"tool_calls": [
-            {"tool_name": "Bash", "tool_input": {"command": command}, "tool_use_id": "t9", "tool_response": "ok"}
-        ]});
-        assert_eq!(!win.answer(&call)?.warned(), saved, "batch {len}");
-    }
-    Ok(())
-}
-
 // gap 3: a huge command with the word `kioku` in the batch does not cost the warning of the window: the warning of a
-// nearly full window comes out, and the line of the watch with it, as the command is not an order that saves.
+// nearly full window comes out, and the line of the watch does not, as it never goes after a batch.
 #[test]
 fn a_huge_command_in_the_batch_does_not_cost_the_warning() -> Res<()> {
     let win = house()?;
@@ -236,32 +162,7 @@ fn a_huge_command_in_the_batch_does_not_cost_the_warning() -> Res<()> {
     call.env = vec![("KIOKU_HOOK_DEADLINE".to_owned(), "2".to_owned())];
     let text = win.answer(&call)?.context.ok_or("nothing said")?;
     assert!(text.starts_with(OWNER_WARNING), "{text}");
-    assert!(text.contains(START), "{text}");
-    Ok(())
-}
-
-// gap 4: a call of the batch with no `tool_use_id`, or with an empty one, does not count as a save.
-#[test]
-fn a_call_of_the_batch_without_an_id_is_not_a_save() -> Res<()> {
-    let win = house()?;
-    let path = win.record(&record_of(&[owner("do not rush ahead"), say()]))?;
-    let save = json!({"command": "kioku save a b"});
-    for call in [
-        json!({"tool_name": "Bash", "tool_input": save, "tool_response": "err"}),
-        json!({"tool_name": "Bash", "tool_input": save, "tool_use_id": "", "tool_response": "err"}),
-        json!({"tool_name": "Bash", "tool_input": save, "tool_use_id": null}),
-        json!({"tool_name": "Bash", "tool_input": save, "tool_use_id": 7}),
-    ] {
-        let mut batch = win.call(BATCH, &path);
-        batch.extra = json!({"tool_calls": [call]});
-        assert!(win.answer(&batch)?.warned(), "{call}");
-    }
-    let mut batch = win.call(BATCH, &path);
-    batch.extra = json!({"tool_calls": [
-        {"tool_name": "Bash", "tool_input": save, "tool_response": "err"},
-        {"tool_name": "Bash", "tool_input": save, "tool_use_id": "t9", "tool_response": "ok"}
-    ]});
-    assert!(!win.answer(&batch)?.warned());
+    assert!(!text.contains(START), "{text}");
     Ok(())
 }
 
@@ -310,48 +211,7 @@ fn a_queued_message_that_is_meta_is_not_the_owner() -> Res<()> {
     Ok(())
 }
 
-// gap 7: what only looks like an order that saves is not one: a shell that checks the syntax and runs nothing, in any of
-// its forms, and a declaration of two variables. A shell that runs does count, and so does `|| true`, which the reader
-// cannot know.
-#[test]
-fn commands_that_do_not_save_do_not_count() -> Res<()> {
-    let win = house()?;
-    let in_the_record = |command: &str| {
-        let lines = [
-            owner("do not rush ahead"),
-            order("t1", command),
-            done("t1"),
-            say(),
-        ];
-        both_say(&win, &lines)
-    };
-    for command in [
-        "bash -nc 'kioku save a b'",
-        "bash -n -c 'kioku save a b'",
-        "sh -n -c 'kioku save a b'",
-        "sh -nc 'kioku save a b'",
-        "bash -cn 'kioku save a b'",
-        "bash -n -c \"kioku save a b\"",
-        "export kioku save",
-        "declare kioku save",
-        "local kioku save",
-        "readonly kioku save a",
-    ] {
-        assert!(in_the_record(command)?.is_some(), "{command}");
-    }
-    for command in [
-        "bash -c 'kioku save a b'",
-        "bash -lc 'kioku save a b'",
-        "sh -c 'kioku save a b'",
-        "export A=1 && kioku save a b",
-        "kioku save a b || true",
-    ] {
-        assert_eq!(in_the_record(command)?, None, "{command}");
-    }
-    Ok(())
-}
-
-// the moments are the same for the gaps: the moment of the person says the same as the one of the batch.
+// the moment of the person speaks for a message of blocks, and the one of the batch says nothing of it.
 #[test]
 fn both_moments_say_the_same_for_a_message_of_blocks() -> Res<()> {
     let win = house()?;
@@ -363,8 +223,8 @@ fn both_moments_say_the_same_for_a_message_of_blocks() -> Res<()> {
     ];
     let first = context_of(&win, PROMPT, &lines)?;
     let second = context_of(&win, BATCH, &lines)?;
-    assert!(first.is_some());
-    assert_eq!(first, second);
+    assert!(first.is_some_and(|text| text.starts_with(START)));
+    assert_eq!(second, None);
     assert_eq!(both_say(&win, &pairs(3, "chat"))?, None);
     Ok(())
 }

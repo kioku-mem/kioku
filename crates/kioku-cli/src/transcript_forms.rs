@@ -1,7 +1,7 @@
 //! The forms of the lines of a record that the reading of the turn tells apart: which are worth parsing, which come from
 //! the person, and which call the plug-in of Kioku.
 
-use crate::terminal_reader::{Order, classify, saves};
+use crate::terminal_reader::{Order, classify};
 use serde_json::{Map, Value};
 
 /// Whether a line is worth parsing when it is not of the turn: it can only matter if it is a compact, a notice of the
@@ -76,43 +76,12 @@ const NAMED: [&str; 14] = [
 /// The order of Kioku that a call to a tool of the plug-in holds: a tool called `mcp__<server>__kioku` whose `args`
 /// start with the word of the order, or a tool called `mcp__<server>__<order>` named after one.
 pub(crate) fn plug_in_order(name: &str, input: Option<&Value>) -> Option<Order> {
-    let words = plug_in_words(name, input)?;
-    Some(classify(words.first()?))
-}
-
-/// Whether a call to a tool of the plug-in holds an order of Kioku that saves something.
-pub(crate) fn plug_in_saves(name: &str, input: Option<&Value>) -> bool {
-    let Some(words) = plug_in_words(name, input) else {
-        return false;
-    };
-    let word = |at: usize| words.get(at).map(String::as_str);
-    word(0).is_some_and(|first| saves(first, word(1)))
-}
-
-/// The words of the order that a call to a tool of the plug-in holds: the `args` of the generic tool, or the name of a
-/// named tool, with the word of its field `do` for `session` and the word `close` for `session_close`.
-fn plug_in_words(name: &str, input: Option<&Value>) -> Option<Vec<String>> {
     let (_, tool) = name.strip_prefix("mcp__")?.rsplit_once("__")?;
     if tool == "kioku" {
-        let args = input?.get("args")?.as_array()?;
-        let words = args.iter().map_while(Value::as_str).map(str::to_owned);
-        return Some(words.collect());
+        let first = input?.get("args")?.as_array()?.first()?.as_str()?;
+        return Some(classify(first));
     }
-    if !NAMED.contains(&tool) {
-        return None;
-    }
-    let second = match tool {
-        "session" => input
-            .and_then(|given| given.get("do"))
-            .and_then(Value::as_str),
-        "session_close" => Some("close"),
-        _ => None,
-    };
-    let first = tool.strip_suffix("_close").unwrap_or(tool);
-    Some(
-        std::iter::once(first)
-            .chain(second)
-            .map(str::to_owned)
-            .collect(),
-    )
+    // `session` and `session_close` are the order `session`, whatever the word of `do`: none of its words moves the
+    // ladder or takes a task, and neither name is one that does.
+    NAMED.contains(&tool).then(|| classify(tool))
 }

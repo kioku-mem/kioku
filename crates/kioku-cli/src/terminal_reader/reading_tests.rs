@@ -516,47 +516,6 @@ mod tests {
         }
     }
 
-    // the orders that save are `save`, `supersede`, `open`, `pin`, `note` and `session agree`, seen in the same places
-    // as the orders that move the ladder; reading, `take`, `jot` and `session pending` do not save.
-    #[test]
-    fn six_orders_save_and_the_rest_do_not() {
-        for words in [
-            "save x",
-            "supersede 1 a b",
-            "open t",
-            "pin 3",
-            "note a",
-            "session agree k v",
-        ] {
-            for text in [
-                format!("kioku {words}"),
-                format!("/usr/local/bin/kioku {words}"),
-                format!("cd /a && kioku {words}"),
-                format!("echo $(kioku {words})"),
-                format!("bash -c \"kioku {words}\""),
-                format!("uv run kioku {words}"),
-                format!("echo a | kioku {words}"),
-            ] {
-                assert!(go(&text).saves, "{text}");
-            }
-        }
-        for text in [
-            "kioku show 1",
-            "kioku take x",
-            "kioku jot a",
-            "kioku session pending k v",
-            "kioku session show",
-            "kioku session",
-            "kioku close x",
-            "kioku edit x",
-            "echo kioku save x",
-            "ssh host kioku save x",
-            "kioku",
-        ] {
-            assert!(!go(text).saves, "{text}");
-        }
-    }
-
     // a command of 64 KiB is read and one byte more is not read at all, whatever it holds: no write, no commit, no order.
     #[test]
     fn a_command_of_sixty_four_kib_is_read_and_one_byte_more_is_not() {
@@ -564,7 +523,7 @@ mod tests {
         for (len, read_it) in [(65_535, true), (65_536, true), (65_537, false)] {
             let text = format!("{head}{}", "x".repeat(len - head.len()));
             assert_eq!(text.len(), len);
-            assert_eq!(go(&text).saves, read_it, "{len}");
+            assert_eq!(go(&text).moves, read_it, "{len}");
         }
         let pad = |head: &str, len: usize| format!("{head}; {}", "x".repeat(len - head.len() - 2));
         for (len, read_it) in [(65_536, true), (65_537, false)] {
@@ -578,7 +537,6 @@ mod tests {
             );
             assert_eq!(go(&pad("kioku close x", len)).moves, read_it);
             assert_eq!(go(&pad("kioku take x", len)).takes, read_it);
-            assert_eq!(go(&pad("kioku jot x", len)).jots, usize::from(read_it));
         }
         assert_eq!(go(&"x".repeat(2_000_000)), Reading::default());
     }
@@ -605,7 +563,7 @@ mod tests {
             "export S=/s kioku save a",
         ] {
             let reading = go(text);
-            assert!(!reading.saves && !reading.moves, "{text}");
+            assert!(!reading.moves, "{text}");
         }
         for text in [
             "bash -c 'kioku save a b'",
@@ -616,40 +574,11 @@ mod tests {
             "export A=1; kioku save a b",
             "bash -c 'kioku save a b' -n",
         ] {
-            assert!(go(text).saves, "{text}");
+            assert!(go(text).moves, "{text}");
         }
         assert_eq!(
             written("export S=/s && echo a > ${S}/one.rs"),
             ["/s/one.rs"]
         );
-    }
-
-    // `jot` is seen in the same places as the orders that save, and it is not one of them; nothing else is a jot.
-    #[test]
-    fn jot_is_read_and_does_not_save() {
-        for text in [
-            "kioku jot a",
-            "/usr/local/bin/kioku jot a",
-            "cd /a && kioku jot a",
-            "echo $(kioku jot a)",
-            "bash -c \"kioku jot a\"",
-            "uv run kioku jot a",
-            "echo a | kioku jot a",
-        ] {
-            let reading = go(text);
-            assert!(reading.jots == 1 && !reading.saves, "{text}");
-        }
-        for text in [
-            "kioku save x",
-            "kioku show 1",
-            "echo kioku jot a",
-            "ssh host kioku jot a",
-            "kioku",
-            "jot a",
-            "ls jot",
-            "git jot a",
-        ] {
-            assert_eq!(go(text).jots, 0, "{text}");
-        }
     }
 }

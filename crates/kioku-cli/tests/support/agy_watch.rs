@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 pub type Res<T> = Result<T, Box<dyn Error>>;
 
 /// How every line of the watch of Antigravity begins; the reading of the record looks for it.
-pub const START: &str = "Nothing was saved in Kioku since the last note of this chat";
+pub const START: &str = "Kioku watch of this chat:";
 
 /// A message of the owner of the house, as the platform keeps it: inside `USER_REQUEST`, with its metadata behind.
 pub fn owner(text: &str) -> Value {
@@ -46,7 +46,7 @@ pub fn injected(text: &str) -> Value {
 /// The line that the watch itself leaves when it speaks.
 pub fn own_step() -> Value {
     injected(&format!(
-        "{START} (3 messages of the owner of the house since then)."
+        "{START} 3 messages of the person and no write of yours in Kioku since this chat began (2000-01-01 00:00 UTC)."
     ))
 }
 

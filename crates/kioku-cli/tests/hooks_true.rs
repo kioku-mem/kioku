@@ -1,13 +1,31 @@
-//! The hooks, few and true: a call to a tool of the server named after an order is that order.
+//! The hooks, few and true: a call to a tool of the server named after an order is that order, the line of the watch
+//! asks the house what the caller wrote, says the fact, speaks only when the person writes and rests after it, and the
+//! watch of Antigravity counts the same writes.
 
+#[path = "support/agy.rs"]
+mod agy;
+#[path = "support/agy_watch.rs"]
+mod agy_watch;
 #[path = "support/harness.rs"]
 mod harness;
 #[path = "support/stop.rs"]
 mod stops;
+#[path = "support/tasks.rs"]
+mod tasks;
+#[path = "support/watch.rs"]
+mod watch;
+#[path = "support/window.rs"]
+mod window;
 
 use harness::TestResult;
 use serde_json::{Value, json};
 use stops::{Rec, World};
+use watch::{START, own_line, owner, phrases, record_of, say};
+use window::{BATCH, PROMPT, Res, Window};
+
+/// A time before any write of a test, and one after all of them.
+const PAST: &str = "2001-01-01T00:00:00.000Z";
+const FUTURE: &str = "2999-01-01T00:00:00.000Z";
 
 /// Each tool of the server with a name, a good input for it, and the same order through the terminal.
 fn named_and_typed() -> Vec<(&'static str, Value, &'static str)> {
@@ -100,4 +118,217 @@ fn a_call_to_a_named_tool_is_the_order_of_its_name() -> TestResult {
     });
     assert!(world.bounces(&not_named)?);
     Ok(())
+}
+
+/// `n` messages of the person, each with its answer, all at the time `at`.
+fn talk(n: usize, at: &str) -> Vec<Value> {
+    let mut lines = Vec::new();
+    for number in 0..n {
+        for mut line in [owner(&format!("plain talk {number}")), say()] {
+            if let Some(object) = line.as_object_mut() {
+                object.insert("timestamp".to_owned(), json!(at));
+            }
+            lines.push(line);
+        }
+    }
+    lines
+}
+
+/// What the moment `moment` says in `session` for a record made of `lines`.
+fn said_in(win: &Window, moment: &str, session: &str, lines: &[Value]) -> Res<Option<String>> {
+    let path = win.record(&record_of(lines))?;
+    let mut call = win.call(moment, &path);
+    call.session = Some(session.to_owned());
+    Ok(win.answer(&call)?.context)
+}
+
+/// Runs a command of Kioku as `agent` in the folder of the house, in `session`, and gives what it printed.
+fn write_as(win: &Window, agent: &str, session: &str, args: &[&str]) -> Res<String> {
+    let out = win
+        .sandbox
+        .kioku(args)
+        .agent(agent)
+        .env("KIOKU_SESSION", session)
+        .run()?;
+    assert_eq!(out.code, 0, "{args:?}: {out:?}");
+    Ok(out.stdout)
+}
+
+// H2: whether something was written is asked to the house. After the count of a session began, every kind of write of the
+// caller silences the line, though the record shows no call at all: a jot, a memory, a supersede, a task opened, taken,
+// noted, parked and closed, a wire and a note of the session. A write of another agent, and the question that the
+// opening asks by itself, do not.
+#[test]
+fn every_write_of_the_caller_in_the_house_counts() -> Res<()> {
+    let win = Window::new()?;
+    let lines = talk(17, PAST);
+    let task = write_as(
+        &win,
+        "pat",
+        "s0",
+        &["open", "Mend the gate", "--why", "it squeaks"],
+    )?;
+    let task = task.split_whitespace().nth(1).ok_or("no task")?.to_owned();
+    let saved = write_as(
+        &win,
+        "pat",
+        "s0",
+        &["save", "--kind", "lesson", "--", "Oil", "Oil it."],
+    )?;
+    let memory = saved
+        .split_whitespace()
+        .nth(1)
+        .ok_or("no memory")?
+        .trim_start_matches('#')
+        .to_owned();
+    let writes: Vec<Vec<&str>> = vec![
+        vec!["jot", "the hinge is loose"],
+        vec![
+            "save",
+            "--kind",
+            "lesson",
+            "--",
+            "Grease",
+            "Grease the hinge.",
+        ],
+        vec![
+            "supersede",
+            &memory,
+            "--reason",
+            "more oil",
+            "--",
+            "Oil",
+            "Oil it twice.",
+        ],
+        vec!["open", "Buy blue paint", "--why", "the shop closes soon"],
+        vec!["take", &task],
+        vec!["note", &task, "half done"],
+        vec!["park", &task, "--note", "waiting for paint"],
+        vec![
+            "close", &task, "--done", "--reason", "mended", "--proof", &memory,
+        ],
+        vec!["wire", &memory, "--thing", "Garden Gate:site"],
+        vec!["session", "agree", "short", "answer short"],
+    ];
+    for (at, args) in writes.iter().enumerate() {
+        let session = format!("h2-{at}");
+        let first = said_in(&win, PROMPT, &session, &lines)?.ok_or("no line before")?;
+        assert!(first.starts_with(START), "{first}");
+        write_as(&win, "bo", &session, args)?;
+        assert_eq!(said_in(&win, PROMPT, &session, &lines)?, None, "{args:?}");
+    }
+    let session = "h2-other";
+    said_in(&win, PROMPT, session, &lines)?.ok_or("no line")?;
+    write_as(&win, "pat", session, &["jot", "not the caller"])?;
+    let db = rusqlite::Connection::open(win.sandbox.house().join(".kioku").join("kioku.db"))?;
+    db.execute(
+        "INSERT INTO event (agent, action, task, detail) VALUES ('bo', 'asked', ?1, 'quiet for a while: is this task dead? close it or leave a note')",
+        [&task],
+    )?;
+    let still = said_in(&win, PROMPT, session, &lines)?.ok_or("silenced")?;
+    assert!(still.starts_with(START), "{still}");
+    Ok(())
+}
+
+// H3: the line states the fact: with nothing written, how many messages and since when the count of the session runs;
+// after a write, only the messages newer than it are counted, and the line names the write with its time.
+#[test]
+fn the_line_says_how_many_messages_and_the_last_write() -> Res<()> {
+    let win = Window::new()?;
+    let session = "h3";
+    let mark = win.sandbox.house().join(".kioku").join("session");
+    std::fs::create_dir_all(&mark)?;
+    std::fs::write(
+        mark.join(format!("{session}.watch")),
+        "2000-01-01T00:00:00.000Z\n",
+    )?;
+    let none = said_in(&win, PROMPT, session, &talk(16, PAST))?.ok_or("no line")?;
+    assert!(
+        none.starts_with(&format!(
+            "{START} 16 messages of the person and no write of yours in Kioku since this session began (2000-01-01 00:00 UTC). What"
+        )),
+        "{none}"
+    );
+    let jotted = write_as(&win, "bo", session, &["jot", "the hinge is loose"])?;
+    let number = jotted
+        .split_whitespace()
+        .find(|word| word.starts_with('#'))
+        .ok_or("no jot")?;
+    let mut lines = talk(3, PAST);
+    lines.extend(talk(15, FUTURE));
+    let after = said_in(&win, PROMPT, session, &lines)?.ok_or("no line after")?;
+    let head = format!(
+        "{START} 15 messages of the person since your last write in Kioku (jotted (jot {number}), "
+    );
+    assert!(after.starts_with(&head), "{after}");
+    let time = after.get(head.len()..head.len() + 23).ok_or("short")?;
+    assert!(
+        time.ends_with(" UTC). ") && time.as_bytes().get(10) == Some(&b' '),
+        "{after}"
+    );
+    assert_eq!(said_in(&win, PROMPT, session, &talk(14, FUTURE))?, None);
+    Ok(())
+}
+
+// H4: the line comes only with the message of the person, never after a batch of tools; and after a line of its own the
+// watch rests until fifteen more messages, even when one sounds like a correction.
+#[test]
+fn the_line_comes_only_when_the_person_writes_and_rests_fifteen() -> Res<()> {
+    let win = Window::new()?;
+    phrases(&win, "not like that\n")?;
+    assert!(said_in(&win, PROMPT, "h4-a", &talk(17, PAST))?.is_some());
+    assert_eq!(said_in(&win, BATCH, "h4-b", &talk(17, PAST))?, None);
+    let after = |n: usize| {
+        let mut lines = vec![owner("old"), say(), own_line("UserPromptSubmit")];
+        lines.extend(talk(n, PAST));
+        lines.push(owner("not like that"));
+        lines.push(say());
+        lines
+    };
+    assert_eq!(said_in(&win, PROMPT, "h4-c", &after(13))?, None);
+    let line = said_in(&win, PROMPT, "h4-d", &after(14))?.ok_or("no line")?;
+    assert!(line.starts_with(&format!("{START} 15 messages ")), "{line}");
+    Ok(())
+}
+
+// H6: the watch of Antigravity counts the same writes: with nothing written it speaks after two messages that count; a
+// jot of the caller in the house, which its record does not show, leaves only the messages of the turns after it.
+#[test]
+fn the_watch_of_antigravity_counts_the_same_writes() -> TestResult {
+    let (sandbox, app) = tasks::ready()?;
+    let steps = agy_watch::pairs(3, "before");
+    let first = agy_watch::watch(&sandbox, &app, Some("bo"), &steps)?;
+    let text = agy_watch::said(&first)?.ok_or("no line before")?;
+    assert!(
+        text.contains(
+            "3 messages of the person and no write of yours in Kioku since this chat began"
+        ),
+        "{text}"
+    );
+    let jotted = sandbox
+        .kioku(&["jot", "the hinge is loose"])
+        .agent("bo")
+        .dir(&app)
+        .run()?;
+    assert_eq!(jotted.code, 0, "{jotted:?}");
+    let mut steps = steps;
+    steps.push(owner_step("after one"));
+    assert_eq!(
+        agy_watch::said(&agy_watch::watch(&sandbox, &app, Some("bo"), &steps)?)?,
+        None
+    );
+    steps.push(agy_watch::say());
+    steps.push(owner_step("after two"));
+    let again = agy_watch::said(&agy_watch::watch(&sandbox, &app, Some("bo"), &steps)?)?;
+    let text = again.ok_or("no line after")?;
+    assert!(
+        text.contains("2 messages of the person since your last write in Kioku (jotted (jot #"),
+        "{text}"
+    );
+    Ok(())
+}
+
+/// A message of the owner in a chat of Antigravity that counts.
+fn owner_step(tag: &str) -> Value {
+    agy_watch::owner(&agy_watch::long(tag))
 }

@@ -360,8 +360,8 @@ fn at_most_two_quotes_from_the_most_recent_suspects() -> Res<()> {
     assert!(!text.contains("oldest"), "{text}");
     assert!(
         text.starts_with(&format!(
-            "{START} (4 messages of the owner of the house since then). These may hold"
-        )),
+            "{START} 4 messages of the person and no write of yours in Kioku since this session began ("
+        )) && text.contains(" UTC). These may hold"),
         "{text}"
     );
     let one = both_say(

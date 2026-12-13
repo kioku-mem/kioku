@@ -1,60 +1,110 @@
-//! The watch. When the owner of the house says something that sounds like a correction and nothing is saved in Kioku, or
-//! many messages of the owner pass with nothing saved, the answer of the moment that runs when the person writes and of the
-//! one that runs after a batch of tools carries one line, for the model alone. It does not stop anything, it opens no turn
-//! and it says nothing to the person. It writes nothing, and every failure of it is silence.
+//! The watch. When the person says something that sounds like a correction, or many messages of the person pass, and the
+//! caller wrote nothing in the house since then, the answer of the moment that runs when the person writes carries one
+//! line, for the model alone. Whether something was written is asked to the house; the record of the conversation is
+//! read only to count the messages of the person. It does not stop anything, it opens no turn and it says nothing to the
+//! person. It writes only the mark of when its count began, and every failure of it is silence.
 
-use super::figures::{CORRECTIONS, WATCH_EVERY, WATCH_QUOTES, WATCH_REST};
+use super::figures::{CORRECTIONS, PROMPT_EVENT, WATCH_EVERY, WATCH_QUOTES, WATCH_REST};
 use super::watch_phrases::{Phrases, load};
-use super::watch_record::{Looked, look, saves};
+use super::watch_record::{Looked, look};
+use super::watch_writes::{Written, count, last, shown};
 use crate::hook_input::Fields;
 use crate::hook_own::Work;
 use crate::hook_stop::{record_path, writer};
 use crate::nucleus_disk::Folder;
-use crate::session::{declared_agent, locate_home};
+use crate::session::{declared_agent, declared_session, locate_home};
 use serde_json::Value;
 use std::time::{Duration, Instant};
 
 /// How every line of the watch begins: the look back in the record finds a line of the watch by it.
-pub(super) const START: &str = "Nothing was saved in Kioku since your last note";
+pub(super) const START: &str = "Kioku watch:";
 /// What the line says after the count and the quotes.
-const TAIL: &str = " A rule, a decision or something left to do that is not saved is lost when this session ends, and the owner of the house has to say it again. What holds one is saved in this turn with `kioku save`, in the owner's words and without comment, or with `kioku session agree` when it is how you work together now; what is only talk needs nothing.";
+const TAIL: &str = " What a later session will need is saved with `kioku save`, or with `kioku session agree` when it is how you work together now.";
 /// The sentence that goes before the quotes in Claude Code, where only corrections are looked for.
 const QUOTES_HEAD: &str = " These may hold a correction: ";
 
-/// The line of the watch that begins with `start`, for `count` messages and these quotes (already between quotes and
-/// escaped, the older first), with `head` before them.
-fn compose(start: &str, head: &str, count: &str, quotes: &str) -> String {
+/// What the line says of the writes of the caller: the last one since the count began, or none since it began.
+pub(super) enum Since<'a> {
+    Write { what: &'a str, at: &'a str },
+    Nothing { place: &'a str, began: &'a str },
+}
+
+impl Since<'_> {
+    fn said(&self) -> String {
+        match self {
+            Self::Write { what, at } => format!("since your last write in Kioku ({what}, {at})"),
+            Self::Nothing { place, began } => {
+                format!("and no write of yours in Kioku since this {place} began ({began})")
+            }
+        }
+    }
+}
+
+/// The line of the watch that begins with `start`, for `count` messages, what was written and these quotes (already
+/// between quotes and escaped, the older first), with `head` before them.
+fn compose(start: &str, head: &str, count: &str, since: &Since<'_>, quotes: &str) -> String {
     let said = if quotes.is_empty() {
         String::new()
     } else {
         format!("{head}{quotes}.")
     };
-    format!("{start} ({count} of the owner of the house since then).{said}{TAIL}")
-}
-
-/// The line of a watch as the README shows it: with the count and the quotes as places to fill.
-#[cfg(test)]
-pub(super) fn template(start: &str, head: &str, with_quotes: bool) -> String {
-    compose(
-        start,
-        head,
-        "<n> messages",
-        if with_quotes {
-            "\"<quote>\"; \"<quote>\""
-        } else {
-            ""
-        },
+    format!(
+        "{start} {count} of the person {}.{said}{TAIL}",
+        since.said()
     )
 }
 
-fn text(count: usize, quotes: &[String]) -> String {
-    text_with(START, QUOTES_HEAD, count, quotes)
+/// The line of a watch as the README shows it: with the count, the write, the time and the quotes as places to fill.
+#[cfg(test)]
+pub(super) fn template(start: &str, head: &str, place: &str, written: bool) -> String {
+    let since = if written {
+        Since::Write {
+            what: "<what>",
+            at: "<time>",
+        }
+    } else {
+        Since::Nothing {
+            place,
+            began: "<time>",
+        }
+    };
+    let quotes = if written {
+        "\"<quote>\"; \"<quote>\""
+    } else {
+        ""
+    };
+    compose(start, head, "<n> messages", &since, quotes)
 }
 
-/// The line of a watch that begins with `start` and has `head` before its quotes, for `count` messages and these quotes.
-pub(super) fn text_with(start: &str, head: &str, count: usize, quotes: &[String]) -> String {
+/// The line of a watch that begins with `start` and has `head` before its quotes, for `count` messages, the last write
+/// of the caller (or when the count of the `place` began, when there is none) and these quotes.
+pub(super) fn text_with(
+    start: &str,
+    head: &str,
+    count: usize,
+    written: Option<&Written>,
+    (place, began): (&str, &str),
+    quotes: &[String],
+) -> String {
     let noun = if count == 1 { "message" } else { "messages" };
-    compose(start, head, &format!("{count} {noun}"), &quotes.join("; "))
+    let (at, began) = (written.map(|w| shown(&w.at)), shown(began));
+    let since = match (written, &at) {
+        (Some(write), Some(at)) => Since::Write {
+            what: &write.what,
+            at,
+        },
+        _ => Since::Nothing {
+            place,
+            began: &began,
+        },
+    };
+    compose(
+        start,
+        head,
+        &format!("{count} {noun}"),
+        &since,
+        &quotes.join("; "),
+    )
 }
 
 /// When the look back in the record must stop: the first sixty percent of the deadline of the moment are the most it may
@@ -64,50 +114,40 @@ pub(super) fn cutoff(given: &Work<'_>) -> Instant {
     given.ends.checked_sub(rest).unwrap_or(given.ends)
 }
 
-/// The line of the watch for the moment that is working, or `None` when the watch has nothing to say or cannot work.
+/// The line of the watch for the moment that is working, or `None` when the watch has nothing to say or cannot work. It
+/// speaks only in the moment that runs when the person writes.
 pub(super) fn line(given: &Work<'_>) -> Option<String> {
     let fields = given.fields;
-    if of_a_subagent(fields) {
+    if given.moment.event != PROMPT_EVENT || of_a_subagent(fields) {
         return None;
     }
     let name = declared_agent().ok()??;
-    writer(&name)?;
+    let (store, _) = writer(&name)?;
     let record = record_path(fields.own.get("transcript_path")?)?;
     let home = locate_home().ok()?;
-    Folder::of(&home).ok()?;
-    let looked = look(&record, &saving_calls(&fields.own), cutoff(given))?;
-    if looked.covered {
-        return None;
-    }
+    let folder = Folder::of(&home).ok()?;
+    let session = declared_session()?;
+    let began = count(&folder, &session, &store)?;
+    let written = last(&store, &name, &began, &folder, &session).ok()?;
+    let after = written.as_ref().map(|write| write.at.as_str());
+    let looked = look(&record, after, cutoff(given))?;
     let said = speaks(&looked, &load(&home, CORRECTIONS))?;
     if given.is_late() {
         return None;
     }
-    Some(text(said.0, &said.1))
+    Some(text_with(
+        START,
+        QUOTES_HEAD,
+        said.0,
+        written.as_ref(),
+        ("session", &began.began),
+        &said.1,
+    ))
 }
 
 /// Whether the input is the one of a subagent: only an `agent_id` that is a text with something in it says it.
 fn of_a_subagent(fields: &Fields) -> bool {
     matches!(fields.own.get("agent_id"), Some(Value::String(id)) if !id.is_empty())
-}
-
-/// The ids of the calls of the batch of the input that save. A call with no id, or with an empty one, is not counted: a
-/// result cannot say whether it failed.
-fn saving_calls(own: &serde_json::Map<String, Value>) -> Vec<String> {
-    let calls = own.get("tool_calls").and_then(Value::as_array);
-    calls
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_object)
-        .filter_map(|call| {
-            let id = call
-                .get("tool_use_id")
-                .and_then(Value::as_str)
-                .filter(|id| !id.is_empty())?;
-            let name = call.get("tool_name").and_then(Value::as_str)?;
-            saves(name, call.get("tool_input")).then(|| id.to_owned())
-        })
-        .collect()
 }
 
 /// How many messages count and which quotes to give, when the watch speaks: there is a message with a phrase of the
@@ -135,13 +175,25 @@ mod tests {
     use super::*;
     use crate::hook_stop_text::{LIMIT, units};
 
+    fn write() -> Written {
+        Written {
+            at: "2026-12-13T14:10:00.823Z".to_owned(),
+            what: "saved #7".to_owned(),
+        }
+    }
+
+    fn text(count: usize, written: Option<&Written>, quotes: &[String]) -> String {
+        let began = ("session", "2026-12-13T09:00:00.000Z");
+        text_with(START, QUOTES_HEAD, count, written, began, quotes)
+    }
+
     // the line says facts and not orders, in ASCII, with no bar and no name of the variable of the house, and its beginning
     // is the fixed one.
     #[test]
     fn the_line_says_facts() {
         for text in [
-            template(START, QUOTES_HEAD, true),
-            template(START, QUOTES_HEAD, false),
+            template(START, QUOTES_HEAD, "session", true),
+            template(START, QUOTES_HEAD, "session", false),
         ] {
             assert!(text.starts_with(START));
             let lower = text.to_lowercase();
@@ -169,23 +221,25 @@ mod tests {
         }
     }
 
-    // the README carries the line as the program builds it, with and without the quotes.
+    // the README carries the line as the program builds it, with a write and the quotes, and with no write.
     #[test]
     fn the_readme_carries_the_two_forms_of_the_line() {
         let readme = include_str!("../../../../README.md");
-        assert!(readme.contains(&template(START, QUOTES_HEAD, true)));
-        assert!(readme.contains(&template(START, QUOTES_HEAD, false)));
+        assert!(readme.contains(&template(START, QUOTES_HEAD, "session", true)));
+        assert!(readme.contains(&template(START, QUOTES_HEAD, "session", false)));
     }
 
-    // a count of one is a message, more are messages, and the quotes are joined with a semicolon.
+    // a count of one is a message, more are messages, the write and the beginning are said with their time, and the quotes
+    // are joined with a semicolon.
     #[test]
-    fn the_count_and_the_quotes_are_in_the_line() {
-        assert!(text(1, &[]).starts_with(&format!(
-            "{START} (1 message of the owner of the house since then). A rule"
+    fn the_count_the_write_and_the_quotes_are_in_the_line() {
+        assert!(text(1, None, &[]).starts_with(&format!(
+            "{START} 1 message of the person and no write of yours in Kioku since this session began (2026-12-13 09:00 UTC). What"
         )));
-        assert!(text(40, &[]).contains("(40 messages of"));
         let quotes = ["\"a\"".to_owned(), "\"b\"".to_owned()];
-        assert!(text(2, &quotes).contains("(2 messages of the owner of the house since then). These may hold a correction: \"a\"; \"b\". A rule"));
+        assert!(text(40, Some(&write()), &quotes).starts_with(&format!(
+            "{START} 40 messages of the person since your last write in Kioku (saved #7, 2026-12-13 14:10 UTC). These may hold a correction: \"a\"; \"b\". What"
+        )));
     }
 
     // the longest line there can be, with two quotes of a hundred letters that are written with ten units each, with the
@@ -193,7 +247,7 @@ mod tests {
     #[test]
     fn the_longest_line_fits_in_what_a_hook_can_give() {
         let heavy = format!("\"{}\"", "\\u{10ffff}".repeat(100));
-        let line = text(40, &[heavy.clone(), heavy]);
+        let line = text(40, Some(&write()), &[heavy.clone(), heavy]);
         let both = format!("{}\n{line}", super::super::warning::FOR_OWNER);
         assert!(units(&both) <= LIMIT, "{}", units(&both));
     }

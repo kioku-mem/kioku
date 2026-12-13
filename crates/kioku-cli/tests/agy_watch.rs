@@ -97,14 +97,16 @@ fn a_greeting_and_a_loose_question_do_not_ask_to_save() -> Res<()> {
     Ok(())
 }
 
-// two messages that count, with nothing saved, leave a line without quotes; one does not.
+// two messages that count, with nothing written, leave a line without quotes; one does not.
 #[test]
 fn two_messages_that_count_leave_a_line() -> Res<()> {
     let steps = [owner(&long("a")), say(), owner(&long("b"))];
     let text = says(&steps)?.ok_or("no line")?;
     assert!(is_line(&text), "{text}");
     assert!(
-        text.contains("(2 messages of the owner of the house since then)"),
+        text.contains(
+            "2 messages of the person and no write of yours in Kioku since this chat began ("
+        ),
         "{text}"
     );
     assert!(
@@ -121,33 +123,14 @@ fn two_messages_that_count_leave_a_line() -> Res<()> {
     ];
     let text = says(&between)?.ok_or("no line")?;
     assert!(
-        text.contains("(2 messages of the owner of the house since then)"),
+        text.contains(
+            "2 messages of the person and no write of yours in Kioku since this chat began ("
+        ),
         "{text}"
     );
     assert_eq!(says(&[owner(&long("a"))])?, None);
     assert_eq!(says(&[owner("ok"), say(), owner(&long("a"))])?, None);
     assert_eq!(says(&[])?, None);
-    Ok(())
-}
-
-// every order that saves covers what was said before it: the five that write, `session agree` and `jot`, through the
-// terminal, also behind a wrapper, with a path or in a chain.
-#[test]
-fn each_order_that_saves_says_nothing() -> Res<()> {
-    for command in [
-        "kioku save --kind decision -- a b",
-        "kioku supersede 12 a b --reason c",
-        "uv run kioku open \"a task\" --reason x",
-        "/usr/local/bin/kioku pin 3 a",
-        "kioku note a b",
-        "kioku session agree brief \"answer short\"",
-        "kioku jot \"something I learned\"",
-        "cd /tmp && kioku save --kind decision -- a b",
-        "echo x | kioku jot a",
-    ] {
-        let steps = [owner(&long("a")), order(command), say(), owner(&long("b"))];
-        assert_eq!(says(&steps)?, None, "{command}");
-    }
     Ok(())
 }
 
