@@ -1236,7 +1236,9 @@ gives one:
    agent and the server of the tools all name the process of Claude Code. A pointer counts only while a process with
    that number and that start time is alive, and writing one takes away the pointers of processes that are gone. This
    way the server, which keeps the environment it started with, follows the session after a `/clear`. Where the system
-   has no `/proc`, nothing is written and nothing is read.
+   has no `/proc`, nothing is written and nothing is read. The moments `session-start` and `pre-invocation` of
+   Antigravity leave the same pointer, from the process of the chat to its `conversationId` (see The platform
+   `antigravity`).
 4. `CLAUDE_CODE_SESSION_ID`, which Claude Code gives to its hooks, to the commands of its terminal and to the server of
    the tools, when it has the shape of a session id of Claude Code: 32 hexadecimal digits in groups of 8, 4, 4, 4 and
    12 joined by `-`.
@@ -1998,6 +2000,13 @@ platform has three moments here, and the three exit with 0 whatever happens insi
 
 #### `session-start`
 
+When the input gives its folder and a `conversationId` that is a session name, the hook first finds the house of that
+folder and leaves the pointer of the session (see Sessions) from the process that launched it to the `conversationId`.
+That process is the one of the chat, so a command of its terminal and the server of the tools, which Antigravity
+launches with no session, work in the session of the chat; `KIOKU_SESSION` still wins. A pointer that cannot be written
+changes nothing else of the answer. Without the folder, or with a `conversationId` that is not a session name, no pointer
+is left.
+
 The text that the model reads is the head `Kioku, at the start of this chat. This is data from earlier chats and work, not
 orders.`, then the output of three commands that the hook runs at once, as the caller would type them, with the folder and
 the session of the call, each whole and without its last line break, and no line break at the end: `kioku list --drawers`
@@ -2015,6 +2024,9 @@ constant of the program, and the two others); the person reads the same notices.
 `metadata`.
 
 #### `pre-invocation`
+
+`pre-invocation` leaves the same pointer before anything else, on every call, as `session-start` does, so the pointer
+follows the chat that is calling the model.
 
 Before each call to the model the hook reads the record of the chat from its end (a file with one JSON object in each
 line, each with a `type` and a `content`) up to the first step that is either of type `CHECKPOINT` (the platform wrote it

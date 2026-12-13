@@ -1,14 +1,19 @@
 //! The two moments of Antigravity that give the model the start of a chat: `session-start` when the chat begins and
 //! `pre-invocation` when the chat was summarized and what the model had read is gone. Both run the commands that a
 //! person would type, all at once, with the folder and the session of the call, and give the model what each said as one
-//! text; what did not arrive is said in its place and to the person.
+//! text; what did not arrive is said in its place and to the person. Before that, both leave the pointer from the process
+//! of the chat to its session (`session_process`), so what that process launches works in the session of the chat.
 
 use crate::hook::{Inner, Outcome, STACK, first_line};
 use crate::hook_agy_record::compacted;
 use crate::hook_antigravity::inject;
 use crate::hook_claude_code::texts;
 use crate::hook_own::Work;
-use crate::session::{Call, declared_agent, declared_session, within};
+use crate::nucleus_disk::Folder;
+use crate::session::{
+    Call, declared_agent, declared_session, locate_home, session_of_the_call, within,
+};
+use crate::session_process;
 use serde_json::{Map, Value};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::channel;
@@ -68,15 +73,28 @@ impl Piece {
     }
 }
 
-/// The own work of `session-start`.
+/// Leaves the pointer from the process that launched the hook to the session of the chat, when the input gave its folder
+/// and its session, in the house of that folder. A pointer that cannot be written changes nothing else.
+fn point_here() {
+    let Some(session) = session_of_the_call() else {
+        return;
+    };
+    if let Ok(folder) = locate_home().and_then(|home| Folder::of(&home)) {
+        session_process::leave(&folder, &session).ok();
+    }
+}
+
+/// The own work of `session-start`: the pointer of the chat, then the start.
 pub(crate) fn start_work(work: &Work<'_>) -> Outcome {
+    point_here();
     gather(work, false)
 }
 
-/// The own work of `pre-invocation`: the start again, with the notes, once the record says that the chat was summarized
-/// after the last time it was given; `{}` otherwise. The line of the watch, when it has one, goes behind what the moment
+/// The own work of `pre-invocation`: the pointer of the chat, then the start again, with the notes, once the record says
+/// that the chat was summarized after the last time it was given; `{}` otherwise. The line of the watch, when it has one, goes behind what the moment
 /// answers; the watch looks on its own thread while the start is gathered, and does not take from its time.
 pub(crate) fn invocation_work(work: &Work<'_>) -> Outcome {
+    point_here();
     let watching = crate::hook_agy_watch::start(work);
     let opening = if compacted(work.fields) {
         gather(work, true)
