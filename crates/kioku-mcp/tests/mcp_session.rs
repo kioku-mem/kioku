@@ -25,7 +25,8 @@ fn started(sandbox: &Sandbox) -> Result<Server, Box<dyn Error>> {
     Ok(server)
 }
 
-// M8: with no session from anybody the server makes one of its own, named `mcp-...`, that every tool uses; a server
+// M8: with no session from anybody the server makes one of its own, named `mcp-...`, that every tool uses and that the
+// answer of a note names; a server
 // started again makes another, and the field `session` gives back the first one with its notes; a text that is not a
 // session name is refused; a session of the environment wins over the one the server would make.
 #[test]
@@ -46,6 +47,11 @@ fn m8_the_server_has_a_session_with_a_client_that_gives_none() -> TestResult {
     let shown = first.call(4, "memory_session", &json!({"do": "show"}))?;
     let own = named(shown.text());
     assert!(own.starts_with("mcp-"), "{shown:?}");
+    assert_eq!(
+        noted.text().lines().next(),
+        Some(format!("noted probe | pending | 1 of 8 | session {own}").as_str()),
+        "the answer of a note names the session the server made"
+    );
     assert!(shown.text().contains("Check the gate"), "{shown:?}");
     assert!(shown.text().contains(&format!("rung {task}")), "{shown:?}");
     first.finish()?;

@@ -1232,6 +1232,9 @@ works as always and writes nothing about a session.
   letters at most (kept in lowercase) and a text of 200 letters at most on one line. The rung takes no line.
 - The same key replaces the line and the answer says `was:` with the old one. A ninth line is refused and says how to
   make room with `kioku session drop`.
+- Every answer names its session. `agree` and `pending` answer `noted <key> | <agreement or pending> | <n> of 8 |
+  session <session>` (`changed` in place of `noted` when the key replaces a line), and the first line of `drop` is
+  `dropped <key> | <n> of 8 | session <session>`; `show` and `close` begin with `session <session>`.
 - A text that does not fit exits with 2. The refusal says how many letters the text has and the most that fit, and
   gives the same command again, ready to run, with the text cut at its last whole word that fits (at the first 200
   letters when no word ends there) and put in single quotes for the shell:
@@ -3491,7 +3494,7 @@ power of the owner. What the terminal denies to an agent, the server denies, the
 `CLAUDE_CODE_SESSION_ID`, looked at again on every call. When none of them gives one, every tool runs in a session the
 server made when it started, named `mcp-` and then the number of its process and the moment it started in hexadecimal:
 the notes of the session, the rung and the session that `take` holds a task for are those of that session, and a
-server started again makes another one. Every answer of `memory_session show` and of `memory_close_session` says the
+server started again makes another one. Every answer of `memory_session` and of `memory_close_session` says the
 name of its session. The field `session` of those two tools takes a session name printed by an earlier answer and wins
 for that call, so that a model whose server was started again keeps its notes by giving it; a text that is not a session
 name (1 to 128 letters, digits, `-` and `_`) is a refusal of the server that says so. A session given by the client or

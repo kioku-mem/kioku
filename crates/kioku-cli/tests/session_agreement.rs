@@ -36,7 +36,10 @@ fn an_agreement_is_a_memory_of_the_task_taken() -> TestResult {
         &["session", "agree", "month", "The month sits on the left"],
     )?;
     let lines: Vec<&str> = first.stdout.lines().collect();
-    assert_eq!(lines.first(), Some(&"noted month | agreement | 1 of 8"));
+    assert_eq!(
+        lines.first(),
+        Some(&"noted month | agreement | 1 of 8 | session abcdefghijkl")
+    );
     assert!(
         lines
             .get(1)
