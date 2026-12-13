@@ -35,15 +35,15 @@ fn ready() -> Result<(Sandbox, std::path::PathBuf), Box<dyn Error>> {
     Ok((sandbox, app))
 }
 
-// by default a search looks in the drawer where the caller stands, says which, and says how to cross.
+// by default a search looks in the drawer where the caller stands first, then in the rest of the house, and says so.
 #[test]
 fn by_default_a_search_looks_in_the_drawer_where_the_caller_stands() -> TestResult {
     let (sandbox, app) = ready()?;
     let home = sandbox.kioku(&["search", "gamma"]).agent("ana").run()?;
-    assert_eq!(numbers(&home), [1], "{home:?}");
+    assert_eq!(numbers(&home), [1, 2], "{home:?}");
     let first = home.stdout.lines().next().unwrap_or_default();
     assert!(
-        first.contains("drawer home") && first.contains("--all"),
+        first.contains("drawer home") && first.contains("rest of the house"),
         "{home:?}"
     );
     let inside = sandbox
@@ -51,10 +51,10 @@ fn by_default_a_search_looks_in_the_drawer_where_the_caller_stands() -> TestResu
         .agent("ana")
         .dir(&app)
         .run()?;
-    assert_eq!(numbers(&inside), [2], "{inside:?}");
+    assert_eq!(numbers(&inside), [2, 1], "{inside:?}");
     let first = inside.stdout.lines().next().unwrap_or_default();
     assert!(
-        first.contains("drawer app") && first.contains("--all"),
+        first.contains("drawer app") && first.contains("rest of the house"),
         "{inside:?}"
     );
     Ok(())
@@ -137,9 +137,9 @@ fn a_drawer_is_asked_for_by_id_or_alias_and_a_wrong_name_is_refused() -> TestRes
     Ok(())
 }
 
-// outside every drawer a search asks for one, naming both ways; --all still works.
+// outside every drawer a search looks in the whole house; --all is the same.
 #[test]
-fn outside_every_drawer_a_search_asks_for_a_drawer_or_all() -> TestResult {
+fn outside_every_drawer_a_search_looks_in_the_whole_house() -> TestResult {
     let (sandbox, _app) = ready()?;
     let outside = sandbox.outside();
     let lost = sandbox
@@ -147,12 +147,13 @@ fn outside_every_drawer_a_search_asks_for_a_drawer_or_all() -> TestResult {
         .agent("ana")
         .dir(&outside)
         .run()?;
-    assert_eq!(lost.code, 1, "{lost:?}");
-    assert!(
-        lost.stderr.contains("--drawer") && lost.stderr.contains("--all"),
+    assert_eq!(lost.code, 0, "{lost:?}");
+    assert_eq!(
+        lost.stdout.lines().next(),
+        Some("search for \"gamma\" in every drawer except personal and system"),
         "{lost:?}"
     );
-    assert!(numbers(&lost).is_empty(), "{lost:?}");
+    assert_eq!(numbers(&lost).len(), 2, "{lost:?}");
     let all = sandbox
         .kioku(&["search", "--all", "gamma"])
         .agent("ana")
@@ -172,8 +173,10 @@ fn outside_every_drawer_a_search_asks_for_a_drawer_or_all() -> TestResult {
         .agent("ana")
         .dir(&folder)
         .run()?;
+    assert_eq!(inside.code, 0, "{inside:?}");
     assert_eq!(
-        inside.code, 1,
+        inside.stdout.lines().next(),
+        lost.stdout.lines().next(),
         "a folder that is not a drawer is never guessed: {inside:?}"
     );
     Ok(())
@@ -225,7 +228,7 @@ fn every_registered_agent_may_search_and_nobody_else() -> TestResult {
     assert_eq!(worker.code, 0, "{worker:?}");
     for agent in ["wk", "pat", "bo"] {
         let out = sandbox.kioku(&["search", "gamma"]).agent(agent).run()?;
-        assert_eq!(numbers(&out), [1], "{agent}: {out:?}");
+        assert_eq!(numbers(&out), [1, 2], "{agent}: {out:?}");
     }
     let stranger = sandbox.kioku(&["search", "gamma"]).agent("ghost").run()?;
     assert_eq!(stranger.code, 1, "{stranger:?}");

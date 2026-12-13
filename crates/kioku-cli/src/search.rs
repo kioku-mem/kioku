@@ -17,12 +17,10 @@ fn origin_asked(words: &[String]) -> Option<String> {
     }
 }
 
-/// Where a search was asked to look: a drawer, every drawer or one task.
+/// Where a search was asked to look: a drawer or one task. `--all` is not in it: it means what no option means.
 pub struct Place<'a> {
     /// The drawer asked for.
     pub drawer: Option<&'a str>,
-    /// Whether every drawer was asked for.
-    pub all: bool,
     /// The task asked for.
     pub task: Option<&'a str>,
 }
@@ -43,7 +41,8 @@ fn by_origin(
         .map_err(|error| Failure::refused(format!("cannot write the output: {error}")))
 }
 
-/// Searches the memories by words and prints what was found.
+/// Searches the memories by words and prints what was found. Without `--drawer` the search starts in the drawer of the
+/// folder and goes on in the rest of the house; `--all` means the same.
 ///
 /// # Errors
 /// Returns the failure of the command.
@@ -53,7 +52,7 @@ pub fn run(
     words: &[String],
     out: &mut dyn Write,
 ) -> Result<(), Failure> {
-    let (drawer, all) = (place.drawer, place.all);
+    let drawer = place.drawer;
     let caller = required_agent()?;
     if let Some(wanted) = origin_asked(words) {
         return by_origin(&caller, &wanted, place, limit, out);
@@ -67,16 +66,12 @@ pub fn run(
     }
     let home = locate_home()?;
     let store = Store::open(&home)?;
-    let folder = if all || drawer.is_some() {
+    let folder = if drawer.is_some() {
         None
     } else {
         store.site(&current_dir()?)?
     };
-    let scope = match (all, drawer) {
-        (true, _) => Scope::All,
-        (false, Some(token)) => Scope::Drawer(token),
-        (false, None) => Scope::Here(folder.as_deref()),
-    };
+    let scope = drawer.map_or(Scope::Here(folder.as_deref()), Scope::Drawer);
     let found = store.search(
         &caller,
         &Search {

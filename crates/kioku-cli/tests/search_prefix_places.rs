@@ -136,7 +136,7 @@ fn a_long_word_finds_a_memory_a_common_memory_a_task_and_a_jot() -> Res<()> {
     assert!(!out.stdout.contains("nothing found"), "{out:?}");
     assert_eq!(
         out.stdout.lines().next().unwrap_or_default(),
-        "search for \"relocating\" in drawer motos; use --all to search every drawer"
+        "search for \"relocating\" in drawer motos, then in the rest of the house"
     );
     Ok(())
 }
@@ -181,7 +181,13 @@ fn the_count_of_the_personal_drawer_and_its_search_use_the_same_start() -> Res<(
     let p = places()?;
     let s = &p.world.sandbox;
     let old = p.world.sandbox.house().join("clients-old").join("yard");
-    let out = go(s, Some("bo"), Some(&old), 0, &["search", "relocating"])?;
+    let out = go(
+        s,
+        Some("bo"),
+        Some(&old),
+        0,
+        &["search", "--drawer", "old", "relocating"],
+    )?;
     assert!(out.stdout.contains("2 in the personal drawer: "), "{out:?}");
     assert!(!out.stdout.contains("Private move"), "{out:?}");
     let own = go(

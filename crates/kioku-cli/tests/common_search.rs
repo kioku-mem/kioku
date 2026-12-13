@@ -42,8 +42,8 @@ fn search(w: &World, who: &str, dir: &std::path::Path, args: &[&str]) -> Res<Str
     Ok(go(&w.sandbox, Some(who), Some(dir), 0, &all)?.stdout)
 }
 
-// the block comes after the memories of the drawer, says where each memory comes from but not what it hangs from, and
-// leaves out the loose lesson of the drawer of the area.
+// in a search of one drawer the block comes after the memories of the drawer, says where each memory comes from but not
+// what it hangs from, and leaves out the loose lesson of the drawer of the area.
 #[test]
 fn the_block_has_a_head_and_marked_memories_without_their_task() -> Res<()> {
     let w = world()?;
@@ -54,7 +54,7 @@ fn the_block_has_a_head_and_marked_memories_without_their_task() -> Res<()> {
         "Slate of the moto yard",
         "The slate of the moto yard is grey",
     )?;
-    let text = search(&w, "bo", &w.motos, &["slate"])?;
+    let text = search(&w, "bo", &w.motos, &["--drawer", "motos", "slate"])?;
     let lines: Vec<&str> = text.lines().collect();
     let head = format!("from the common area Roofs ({a}, drawer shop):");
     let at = lines.iter().position(|l| *l == head).unwrap_or(usize::MAX);
@@ -81,8 +81,9 @@ fn the_block_has_a_head_and_marked_memories_without_their_task() -> Res<()> {
     Ok(())
 }
 
-// the block is not there from a drawer the area is not common to, from the drawer of the area, with --all, inside a task,
-// for who is tied away, and after the mark is taken away; and a drawer that finds nothing shows the common block alone.
+// the block is not there from a drawer the area is not common to, from the drawer of the area, inside a task, for who is
+// tied away, and after the mark is taken away; with --all it is there as with no option; and a drawer that finds nothing
+// shows the common block alone.
 #[test]
 fn the_block_is_only_where_the_area_is_common() -> Res<()> {
     let w = world()?;
@@ -96,7 +97,7 @@ fn the_block_is_only_where_the_area_is_common() -> Res<()> {
     }
     let old = w.sandbox.root().join("house/clients-old/yard");
     assert!(!search(&w, "bo", &old, &["slate"])?.contains(head));
-    assert!(!search(&w, "bo", &w.motos, &["--all", "slate"])?.contains(head));
+    assert!(search(&w, "bo", &w.motos, &["--all", "slate"])?.contains(head));
     assert!(!search(&w, "bo", &w.motos, &["--task", &task, "slate"])?.contains(head));
     let tied = go(
         &w.sandbox,
@@ -106,7 +107,7 @@ fn the_block_is_only_where_the_area_is_common() -> Res<()> {
         &["search", "slate"],
     )?;
     assert!(!tied.stdout.contains(head), "{tied:?}");
-    let alone = search(&w, "wil", &w.bikes, &["slate"])?;
+    let alone = search(&w, "wil", &w.bikes, &["--drawer", "bikes", "slate"])?;
     assert!(alone.contains(head), "{alone}");
     assert!(!alone.contains("nothing found"), "{alone}");
     assert!(search(&w, "bo", &w.motos, &["--drawer", "bikes", "slate"])?.contains(head));
@@ -114,13 +115,14 @@ fn the_block_is_only_where_the_area_is_common() -> Res<()> {
         &w.sandbox,
         &["admin", "common", &a, "--folder", "clients", "--remove"],
     )?;
-    let gone = search(&w, "bo", &w.motos, &["slate"])?;
+    let gone = search(&w, "bo", &w.motos, &["--drawer", "motos", "slate"])?;
     assert!(gone.contains("nothing found"), "{gone}");
     assert!(!gone.contains(head), "{gone}");
     Ok(())
 }
 
-// only memories that count: a replaced one is out and the one that replaced it is in.
+// only memories that count: a replaced one is out and the one that replaced it is in (in a search of one drawer, where
+// the block is the only way they come).
 #[test]
 fn what_was_replaced_is_not_in_the_block() -> Res<()> {
     let w = world()?;
@@ -146,9 +148,9 @@ fn what_was_replaced_is_not_in_the_block() -> Res<()> {
             "Felt goes under each tile and also under slate",
         ],
     )?;
-    let text = search(&w, "bo", &w.motos, &["felt"])?;
+    let text = search(&w, "bo", &w.motos, &["--drawer", "motos", "felt"])?;
     assert!(text.contains("| common | Felt layer"), "{text}");
-    let gone = search(&w, "bo", &w.motos, &["tar"])?;
+    let gone = search(&w, "bo", &w.motos, &["--drawer", "motos", "tar"])?;
     assert!(
         gone.contains("nothing found") && !gone.contains("Tar paper"),
         "{gone}"

@@ -159,7 +159,7 @@ fn a_blank_inside_an_argument_separates_groups() -> Res<()> {
     let apart = c.ask(&["search", "--", "3 dec"])?;
     assert_eq!(
         first_line(&apart),
-        "search for \"3\" or \"dec\" in drawer motos; use --all to search every drawer"
+        "search for \"3\" or \"dec\" in drawer motos, then in the rest of the house"
     );
     let words = c.search(&["3 dec"])?;
     assert_eq!(
@@ -184,7 +184,7 @@ fn a_repeated_group_is_left_out() -> Res<()> {
         let out = c.ask(&args)?;
         assert_eq!(
             first_line(&out),
-            "search for \"3-dec\" in drawer motos; use --all to search every drawer",
+            "search for \"3-dec\" in drawer motos, then in the rest of the house",
             "{words:?}"
         );
         assert_eq!(numbers(&out).len(), 3, "{words:?}");
@@ -222,7 +222,7 @@ fn the_first_line_shows_each_group_as_it_was_typed() -> Res<()> {
     let out = c.ask(&["search", "--", "3-dec", "Docs/Notes.md", "log"])?;
     assert_eq!(
         first_line(&out),
-        "search for \"3-dec\" or \"docs/notes.md\" or \"log\" in drawer motos; use --all to search every drawer"
+        "search for \"3-dec\" or \"docs/notes.md\" or \"log\" in drawer motos, then in the rest of the house"
     );
     let all = go(
         &c.world.sandbox,
@@ -233,7 +233,7 @@ fn the_first_line_shows_each_group_as_it_was_typed() -> Res<()> {
     )?;
     assert_eq!(
         first_line(&all),
-        "search for \"2031-02-07\" in every drawer except personal and system"
+        "search for \"2031-02-07\" in drawer home, then in the rest of the house"
     );
     let drawer = go(
         &c.world.sandbox,
@@ -249,7 +249,7 @@ fn the_first_line_shows_each_group_as_it_was_typed() -> Res<()> {
     let nothing = c.ask(&["search", "--", "9-zzz"])?;
     assert_eq!(
         first_line(&nothing),
-        "search for \"9-zzz\" in drawer motos; use --all to search every drawer"
+        "search for \"9-zzz\" in drawer motos, then in the rest of the house"
     );
     assert!(nothing.stdout.contains("nothing found"), "{nothing:?}");
     Ok(())
@@ -261,7 +261,7 @@ fn the_last_line_repeats_the_search_so_that_it_looks_for_the_same() -> Res<()> {
     let c = corpus()?;
     let out = c.ask(&["search", "--limit", "1", "--", "3-dec", "log"])?;
     let line = last_line(&out);
-    let wanted = "more; see them with: kioku search --drawer motos --limit 7 -- '3-dec' log";
+    let wanted = "more; see them with: kioku search --all --limit 7 -- '3-dec' log";
     assert!(line.ends_with(wanted), "{line}");
     let again = unquote(line.split_once(": kioku ").map_or("", |(_, rest)| rest));
     let args: Vec<&str> = again.iter().map(String::as_str).collect();
@@ -269,7 +269,7 @@ fn the_last_line_repeats_the_search_so_that_it_looks_for_the_same() -> Res<()> {
     assert_eq!(numbers(&whole).len(), 7, "{whole:?}");
     assert_eq!(
         first_line(&whole),
-        "search for \"3-dec\" or \"log\" in drawer motos"
+        "search for \"3-dec\" or \"log\" in drawer motos, then in the rest of the house"
     );
     assert_eq!(c.search(&["3-dec", "log"])?, {
         let mut shown = numbers(&whole);
@@ -491,14 +491,14 @@ fn the_lines_of_more_tasks_and_more_jots_repeat_the_group() -> Res<()> {
     assert!(
         has_line(
             &out,
-            "1 more tasks; see them with: kioku search --drawer motos --limit 2 -- '3-dec'"
+            "1 more tasks; see them with: kioku search --all --limit 2 -- '3-dec'"
         ),
         "{out:?}"
     );
     assert!(
         has_line(
             &out,
-            "1 more jots; see them with: kioku search --drawer motos --limit 2 -- '3-dec'"
+            "1 more jots; see them with: kioku search --all --limit 2 -- '3-dec'"
         ),
         "{out:?}"
     );
@@ -547,7 +547,7 @@ fn with_the_trigram_splitter_a_group_is_looked_for_word_by_word_as_before() -> R
     let out = c.ask(&["search", "--limit", "50", "--", "3-dec"])?;
     assert_eq!(
         first_line(&out),
-        "search for \"3-dec\" in drawer motos; use --all to search every drawer"
+        "search for \"3-dec\" in drawer motos, then in the rest of the house"
     );
     let mut found = numbers(&out);
     found.sort_unstable();
@@ -593,7 +593,7 @@ fn the_limit_of_words_counts_the_words_of_every_group() -> Res<()> {
     let out = c.ask(&args)?;
     assert!(out.stdout.contains("left out"), "{out:?}");
     assert!(
-        first_line(&out).ends_with("or \"noon\" in drawer motos; use --all to search every drawer"),
+        first_line(&out).ends_with("or \"noon\" in drawer motos, then in the rest of the house"),
         "{out:?}"
     );
     let mut found = numbers(&out);
@@ -620,12 +620,12 @@ fn the_group_is_shown_clean_and_a_word_is_cut_at_a_hundred_letters() -> Res<()> 
     let controlled = c.ask(&["search", "--", "3\u{1b}dec"])?;
     assert_eq!(
         first_line(&controlled),
-        "search for \"3-dec\" in drawer motos; use --all to search every drawer"
+        "search for \"3-dec\" in drawer motos, then in the rest of the house"
     );
     let wrapped = c.ask(&["search", "--", "(3-dec)"])?;
     assert_eq!(
         first_line(&wrapped),
-        "search for \"3-dec\" in drawer motos; use --all to search every drawer"
+        "search for \"3-dec\" in drawer motos, then in the rest of the house"
     );
     let long = "x".repeat(101);
     let cut = c.ask(&["search", "--", &long])?;
@@ -641,7 +641,7 @@ fn the_group_is_shown_clean_and_a_word_is_cut_at_a_hundred_letters() -> Res<()> 
     let alone = c.ask(&["search", "--", "dec", "\u{301}"])?;
     assert_eq!(
         first_line(&alone),
-        "search for \"dec\" in drawer motos; use --all to search every drawer"
+        "search for \"dec\" in drawer motos, then in the rest of the house"
     );
     Ok(())
 }

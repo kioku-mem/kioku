@@ -144,8 +144,8 @@ fn a_search_with_only_jots_finds_something_and_reviewed_jots_are_not_shown() -> 
     Ok(())
 }
 
-// the jots are bounded like the memories: the drawer of the folder, one drawer asked for, or every drawer but the
-// personal one; the personal ones come only when asked for.
+// the jots are bounded like the memories: the drawer of the folder and the rest of the house, one drawer asked for, or
+// every drawer but the personal one; the personal ones come only when asked for.
 #[test]
 fn the_jots_are_bounded_by_drawer_like_the_memories() -> TestResult {
     let (sandbox, app) = ready()?;
@@ -158,9 +158,11 @@ fn the_jots_are_bounded_by_drawer_like_the_memories() -> TestResult {
         "chi private jot",
     )?;
     let by_default = sandbox.kioku(&["search", "chi"]).agent("bo").run()?;
-    assert_eq!(jot_numbers(&by_default), [1], "{by_default:?}");
+    let mut seen = jot_numbers(&by_default);
+    seen.sort_unstable();
+    assert_eq!(seen, [1, 2], "{by_default:?}");
     let inside = sandbox
-        .kioku(&["search", "chi"])
+        .kioku(&["search", "--drawer", "app", "chi"])
         .agent("bo")
         .dir(&app)
         .run()?;

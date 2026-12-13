@@ -1,9 +1,12 @@
-//! Showing the answer to a search: each memory with the start of its body, and how many more there are.
+//! Showing the answer to a search: the things the words name, each memory with its body, how many more there are, and
+//! the memories the map connects.
 
 use crate::hops::HopKind;
 use crate::render::{escape_line, quote_body, shell_word};
 use crate::render_jots::write_jots;
 use crate::render_search_common::write_block;
+use crate::render_search_map::{write_neighbours, write_things};
+use crate::render_search_whole::write_hits;
 use crate::render_task::task_line;
 use crate::search::{Found, Hit, MAX_LIMIT, Searched};
 use crate::search_terms::is_plain_word;
@@ -140,8 +143,8 @@ fn typed_words(words: &[String]) -> String {
         .join(" ")
 }
 
-/// The answer to a search as shown to `viewer`: what was searched and where, then each memory, then how many
-/// more there are. `words` are the words that were looked for.
+/// The answer to a search as shown to `viewer`: what was searched and where, the things the words name, each memory,
+/// how many more there are and the memories the map connects. `words` are the words that were looked for.
 #[must_use]
 pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
     let quoted = words
@@ -150,11 +153,10 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
         .collect::<Vec<_>>()
         .join(" or ");
     let mut out = match &found.searched {
-        Searched::Drawer {
-            id,
-            by_default: true,
-        } => format!("search for {quoted} in drawer {id}; use --all to search every drawer\n"),
-        Searched::Drawer { id, .. } => format!("search for {quoted} in drawer {id}\n"),
+        Searched::House { first } => {
+            format!("search for {quoted} in drawer {first}, then in the rest of the house\n")
+        }
+        Searched::Drawer { id } => format!("search for {quoted} in drawer {id}\n"),
         Searched::Everywhere => {
             format!("search for {quoted} in every drawer except personal and system\n")
         }
@@ -164,18 +166,9 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
         && found.jots.is_empty()
         && found.tasks.is_empty()
         && found.common.hits.is_empty()
+        && found.things.is_empty()
     {
-        out.push_str("nothing found: try other words");
-        if matches!(
-            found.searched,
-            Searched::Drawer {
-                by_default: true,
-                ..
-            }
-        ) {
-            out.push_str(", or use --all to search every drawer");
-        }
-        out.push('\n');
+        out.push_str("nothing found: try other words\n");
         if found.personal > 0 {
             let typed: Vec<String> = words.iter().map(|word| shell_word(word)).collect();
             writeln!(
@@ -188,10 +181,10 @@ pub fn search_report(found: &Found, words: &[String], viewer: &str) -> String {
         }
         return out;
     }
-    for hit in &found.hits {
-        write_hit(&mut out, hit, viewer);
-    }
+    write_things(&mut out, &found.things);
+    write_hits(&mut out, &found.hits, viewer);
     write_more(&mut out, found, &typed_words(words));
+    write_neighbours(&mut out, &found.neighbours, viewer);
     write_block(&mut out, &found.common, viewer);
     write_jots(&mut out, found, words, viewer);
     write_tasks(&mut out, found, words);
@@ -205,7 +198,10 @@ fn write_tasks(out: &mut String, found: &Found, words: &[String]) {
         return;
     }
     out.push_str("tasks:\n");
-    let with_drawer = matches!(found.searched, Searched::Everywhere);
+    let with_drawer = matches!(
+        found.searched,
+        Searched::Everywhere | Searched::House { .. }
+    );
     for line in &found.tasks {
         out.push_str(&task_line(line, None, with_drawer));
         out.push('\n');
@@ -231,8 +227,8 @@ fn write_tasks(out: &mut String, found: &Found, words: &[String]) {
 /// The option that says where a search looked, as it is typed to search there again.
 pub(crate) fn scope_option(searched: &Searched) -> String {
     match searched {
-        Searched::Drawer { id, .. } => format!("--drawer {id}"),
-        Searched::Everywhere => "--all".to_owned(),
+        Searched::Drawer { id } => format!("--drawer {id}"),
+        Searched::Everywhere | Searched::House { .. } => "--all".to_owned(),
         Searched::Task { id } => format!("--task {id}"),
     }
 }
@@ -256,8 +252,10 @@ fn write_more(out: &mut String, found: &Found, typed: &str) {
 #[must_use]
 pub fn origin_report(found: &Found, origin: &str, viewer: &str) -> String {
     let place = match &found.searched {
-        Searched::Drawer { id, .. } => format!("drawer {id}"),
-        Searched::Everywhere => "every drawer except personal and system".to_owned(),
+        Searched::Drawer { id } => format!("drawer {id}"),
+        Searched::Everywhere | Searched::House { .. } => {
+            "every drawer except personal and system".to_owned()
+        }
         Searched::Task { id } => format!("task {id}"),
     };
     if found.hits.is_empty() {

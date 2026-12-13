@@ -37,14 +37,15 @@ pub struct CommonFound {
 const FROM: &str = "FROM memory_fts JOIN memory AS m ON m.id = memory_fts.rowid JOIN reached AS r ON r.id = m.task \
      WHERE memory_fts MATCH :terms AND m.state = 'current' AND m.drawer = r.drawer";
 
-/// Looks for the words in the common areas of the drawer that was searched. Only a search of one drawer has a block.
+/// Looks for the words in the common areas of the drawer that was searched, or of the drawer of the folder when the search
+/// started there. A search of the whole house or of a task has no block.
 pub(crate) fn find(
     conn: &Connection,
     agent: &AgentInfo,
     searched: &Searched,
     expression: &str,
 ) -> Result<CommonFound> {
-    let Searched::Drawer { id, .. } = searched else {
+    let (Searched::Drawer { id } | Searched::House { first: id }) = searched else {
         return Ok(CommonFound::default());
     };
     let letters = i64::try_from(BODY_LETTERS).unwrap_or(i64::MAX);

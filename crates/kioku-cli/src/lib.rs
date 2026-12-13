@@ -221,14 +221,13 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Session(session) => nucleus_cmds::run(&session, out),
         Command::Search {
             drawer,
-            all,
+            all: _,
             task,
             limit,
             words,
         } => search::run(
             &search::Place {
                 drawer: drawer.as_deref(),
-                all,
                 task: task.as_deref(),
             },
             limit,

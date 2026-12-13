@@ -129,7 +129,7 @@ quoted, with control characters escaped.
 | `kioku thing <name>[:<kind>] [--drawer <id> \| --all] [--all-cables]` | Shows a thing with its kind, its drawer, its aliases, its cables (twenty live lines at most, and the retired ones only counted; `--all-cables` shows all of them) and the memories that talk about it. It only reads. See Seeing a thing. |
 | `kioku history <number>` | Lists the replacements around a memory, with who, when and why. |
 | `kioku pin <number> <paper>` | Says in which paper the rule of a memory lives. Pinning it again changes the paper. |
-| `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, and shows the unverified jots and the tasks that match apart from them. |
+| `kioku search [--drawer <id> \| --all \| --task <task>] [--limit <n>] [--] <words>...` | Searches the memories by words, in the drawer of the folder first and then in the rest of the house: the things of the map the words name with their cables, the memories whole, what each one names and the memories the map connects, and apart from them the unverified jots and the tasks that match. |
 | `kioku jot [--drawer <id> \| --task <task>] [--] <text>` | Leaves a jot: a note that is not a memory. A text of `-` is read from the input. |
 | `kioku health` | Says in one line whether the memory works. |
 | `kioku brief [--drawer <id> \| --all]` | Opens a drawer in a few lines: the health, which drawer it is, what is active, parked and open, the areas, what waits for the owner and the owner's last oks, the quiet tasks, what to decide and what changed, and the last commits of its repository. |
@@ -596,8 +596,9 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
     of the three own areas, so the opening does not grow: with it two own areas come out and `  and <N> more | kioku
     list --areas` counts the others. A drawer with no own area has the section with only that line. The whole house
     (`--all`), the drawer of the area, a drawer it is not common to and an agent tied away from the area do not get it.
-  - `kioku search` of one drawer (by folder or `--drawer`, not `--all` and not `--task`) adds, after the memories of the
-    drawer and their `<n> more` line and before the jots and the tasks, a block: `from the common area <name>
+  - `kioku search` that starts in a drawer (by folder, with or without `--all`, or with `--drawer`; not outside every
+    drawer and not with `--task`) adds, after the memories, their `<n> more` line and the block `connected by the map:`
+    and before the jots and the tasks, a block: `from the common area <name>
     (<area>, drawer <drawer of the area>):`, the memories as `#<n> | <type> | <owner> | <day> | drawer <drawer of the
     area> | common | <title>` with their body quoted and without the task they hang from, at most three in all, and
     `<N> more in the common area | kioku show <area>` when all that match come from one area, and `<N> more
@@ -673,23 +674,49 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
   shows each group as it was typed, in lower case and with its signs (`search for "3-dec"`), not its words one by one
   and not their first letters; a character that could act on a terminal inside the signs of a group is shown as a
   hyphen.
-- Without options a search looks in the drawer of the folder where it runs, and the answer says which drawer and
-  how to cross to the others. Outside a drawer it exits with 1 and names `--drawer` and `--all`. `--all` looks in
-  every drawer but `personal` and `system`; `personal` comes out only with `--drawer personal`; `system` never.
-- The first line of the answer says what was searched and where. Then each memory has a line that starts with
-  its number and says its type, whose it is (`yours` or the name of the agent), its date and its title, with the
-  start of its body quoted underneath. A long body is cut and `kioku show <number>` reads it whole.
-- Five memories come by default. When there are more, the last line says how many and gives the command with
+- Without options a search looks in the drawer of the folder where it runs first and then in the rest of the house,
+  every drawer but `personal` and `system`, and the first line says so: `search for "<group>" in drawer <id>, then in
+  the rest of the house`. Outside every drawer it looks in the whole house and the first line ends `in every drawer
+  except personal and system`. `--all` is accepted and means the same as no option. `--drawer <id>` looks only in that
+  drawer. `personal` comes out only with `--drawer personal`; `system` never. An agent tied to some drawers searches
+  only those, and from the folder of a drawer it is not tied to it searches all of them.
+- When a word or a run of words of the search is the name or an alias of a thing of the map that the caller sees
+  (whole words, compared in the plain form of the map), the answer starts with a block for each such thing, three at
+  most. Its first line is the one of `kioku thing`: `thing <name> | <kind or no kind> | drawer <id>`, with ` | fixed`
+  at the end when the owner fixed it. Then one line for each kind and way of its live cables, with the names of the
+  things on the other side, each once, in the order of `kioku thing`: `  <kind> <thing>: <name>, <name>` when the
+  cable goes to the thing and `  <thing> <kind>: <name>` when it leaves from it, eight names at most and then `and <N>
+  more`; `  cables: none` when it has none. The last line gives the order that shows all of it: `  all of it: kioku
+  thing '<name>:<kind>' --drawer <id> --all-cables`. The longer run of words goes first, then the one typed first;
+  among the things of one run, the drawer of the folder, then `home`, then the others. The things are looked for in
+  every drawer the caller sees, or with `--drawer` and `--task` in that drawer and in `home`. A word that names no
+  thing brings no block.
+- Then each memory has a line that starts with its number and says its type, whose it is (`yours` or the name of the
+  agent), its date and its title, with its whole body quoted underneath, every line with `> `, while the bodies
+  written stay within 6000 letters. The first current memory always comes whole up to 3000 letters: a longer one is
+  cut after its last whole word before that, and `  cut here; read all of it with: kioku show <number>` follows it. A
+  memory whose body does not fit in what is left comes as its first line only, after the others, under `titles only,
+  no room for their text here; read one with: kioku show <number>`. A memory written whole never says `cut here`.
+- Under each memory written whole, `  names: <thing> (<kind>), <thing> (<kind>)` says the things of the map it
+  mentions that the caller sees, in the order of their plain names, eight at most and then `and <N> more`; a thing
+  with no kind says `no kind`. A memory that mentions none has no such line. A retired mention and a merged thing do
+  not count.
+- Five memories come by default. When there are more, a line after them says how many and gives the command with
   `--limit` that shows them; a group goes between quotes in it (`-- '3-dec'`), so that typed as it stands it looks for
-  the same.
+  the same. A search that started in the drawer of the folder gives it with `--all`.
+- After them, `connected by the map:` brings at most five current memories that do not match the words but mention a
+  thing of the blocks above or a thing one live cable away from one, in the place searched, the newest first. Each is
+  its first line followed by `| names <thing>`, and, for a thing one cable away, by the cable in brackets: `| names
+  Glaze Mixer (Glaze Mixer runs_on Kiln)`. A memory, a thing, a mention or a cable that the caller does not see is
+  neither shown nor counted, the personal drawer included. No block comes when nothing is connected.
 - The unverified jots that match come after the memories, in a block headed `unverified jots, not memories`. Each is
   a line `jot #<number> | <author> | <day> | drawer <id>`, with ` | job <name>` when it has one, and under it its
   whole text, every line quoted with `> ` and control characters escaped. The jot of whoever searches says `yours`.
-  Accepted and discarded jots never show. They are bounded like the memories (the drawer of the folder, `--drawer`,
-  or `--all` without the personal drawer), count five by default apart from the memories, and say how many more
-  there are. A search that finds only jots does not say `nothing found`.
-- Current memories come first, then the best match with the title weighing three times the body, then the
-  newest. A superseded memory comes without its body and with the command to read the memory that counts today.
+  Accepted and discarded jots never show. They are bounded like the memories (the whole house without the personal
+  drawer, `--drawer` or `--task`), count five by default apart from the memories, and say how many more there are. A search that finds only jots does not say `nothing found`.
+- The memories of the drawer of the folder come first when the search starts there; then the current memories;
+  then the best match with the title weighing three times the body; then the newest. A superseded memory comes
+  without its body and with the command to read the memory that counts today.
 - Under each memory come the memories one hop away, at most five: the one that replaced it and the ones it is
   linked to. A line counts the rest and says how to see them. A hop the agent cannot see is neither shown nor
   counted.
@@ -699,7 +726,7 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
   task already narrows the search. A search inside a task never hints at the personal drawer.
 - Tasks match too, by their title, their reason and their notes, alive or closed. They come after the memories and
   the jots, in a block headed `tasks:`, one line each in the form of `kioku list` (a closed one says how it ended,
-  and with `--all` each says its drawer). They are bounded like the memories, count five by default apart from the
+  and in a search of the house each says its drawer). They are bounded like the memories, count five by default apart from the
   memories and say how many more there are. A search that finds only tasks does not say `nothing found`. A task just
   opened and a note just written are found at once, with either splitter.
 - The index follows the memories: saving a memory indexes it in the same transaction. A house made before the
