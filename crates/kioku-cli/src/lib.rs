@@ -103,6 +103,7 @@ mod review;
 mod rung;
 mod save_args;
 mod search;
+pub mod served;
 mod session;
 mod session_args;
 mod session_close;

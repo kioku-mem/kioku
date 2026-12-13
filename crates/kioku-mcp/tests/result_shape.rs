@@ -42,7 +42,7 @@ fn a_command_that_fails_is_an_error_with_a_second_block_that_says_its_status() -
     sandbox.full_house()?;
     let mut server = sandbox.launch().agent("bo").start()?;
     server.handshake()?;
-    let refusal = server.run(2, &["show", "999"], None)?;
+    let refusal = server.call(2, "memory_show", &serde_json::json!({"what": "999"}))?;
     assert_eq!(refusal.is_error, Some(true), "{refusal:?}");
     assert_no_structured(&refusal);
     assert_eq!(refusal.blocks.len(), 2, "{refusal:?}");
@@ -121,19 +121,8 @@ fn a_stop_that_asks_says_exit_status_4_and_has_no_structured_content() -> TestRe
         .memory_number();
     let mut server = sandbox.launch().agent("bo").start()?;
     server.handshake()?;
-    let stop = server.run(
-        2,
-        &[
-            "close",
-            &closer,
-            "--done",
-            "--proof",
-            &memory,
-            "--reason",
-            "Keys tuned",
-        ],
-        None,
-    )?;
+    let close = serde_json::json!({"task": closer, "outcome": "done", "proof": memory, "reason": "Keys tuned"});
+    let stop = server.call(2, "memory_close_task", &close)?;
     assert_eq!(stop.is_error, Some(true), "{stop:?}");
     assert_no_structured(&stop);
     assert_eq!(stop.blocks.len(), 2, "{stop:?}");
@@ -153,7 +142,7 @@ fn the_text_comes_back_with_its_final_line_break() -> TestResult {
     let said = sandbox.kioku(&["show", "999"]).agent("bo").run()?;
     let mut server = sandbox.launch().agent("bo").start()?;
     server.handshake()?;
-    let reply = server.run(2, &["show", "999"], None)?;
+    let reply = server.call(2, "memory_show", &serde_json::json!({"what": "999"}))?;
     server.finish()?;
     assert!(said.stderr.ends_with('\n'), "{said:?}");
     assert_eq!(reply.text(), said.all());

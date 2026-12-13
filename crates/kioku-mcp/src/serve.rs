@@ -17,7 +17,7 @@ fn failed(what: &str) -> u8 {
 
 /// Serves until the pipe closes. A pipe closed before `initialize` is a normal end, like any other close.
 async fn serve() -> u8 {
-    match Kioku.serve(rmcp::transport::stdio()).await {
+    match Kioku::new().serve(rmcp::transport::stdio()).await {
         Ok(running) => match running.waiting().await {
             Ok(_) => 0,
             Err(error) => failed(&error.to_string()),

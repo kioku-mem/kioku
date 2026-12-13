@@ -17,20 +17,19 @@ fn eight_calls_at_once_all_answer_and_none_carries_the_answer_of_another() -> Te
     let mut server = sandbox.launch().agent("bo").start()?;
     server.handshake()?;
     for index in 1..=8_i64 {
-        let words = json!([
-            "save",
-            "--kind",
-            "lesson",
-            format!("Concurrent{index}"),
-            format!("concurrent body number {index} with the word w{index}")
-        ]);
-        server.send(&Server::call_message(
+        let fields = json!({
+            "kind": "lesson",
+            "title": format!("Concurrent{index}"),
+            "body": format!("concurrent body number {index} with the word w{index}"),
+        });
+        server.send(&Server::tool_message(
             index.saturating_add(10),
-            &json!({ "args": words }),
+            "memory_save",
+            &fields,
         ))?;
     }
-    server.send(&Server::call_message(30, &json!({"args": ["list"]})))?;
-    server.send(&Server::call_message(31, &json!({"args": ["health"]})))?;
+    server.send(&Server::call_message(30, &json!({"words": ["list"]})))?;
+    server.send(&Server::call_message(31, &json!({"words": ["health"]})))?;
     let connection = rusqlite::Connection::open(sandbox.database())?;
     let mut numbers = Vec::new();
     for index in 1..=8_i64 {

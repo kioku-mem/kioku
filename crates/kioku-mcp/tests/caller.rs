@@ -9,17 +9,31 @@ mod speak;
 mod twin;
 
 use house::Sandbox;
-use serde_json::Value;
+use serde_json::{Value, json};
 use speak::{Launch, TestResult, own_refusal};
-use twin::{dump, run_both};
+use twin::{Call, dump, run_twin};
 
+/// The status the server gave for the call, after checking that the terminal said and left the same for the words.
 fn status(
     sandbox: &Sandbox,
     agent: &str,
     args: &[&str],
+    call: &Call,
 ) -> Result<i64, Box<dyn std::error::Error>> {
-    let both = run_both(sandbox, Some(agent), None, args, None, None)?;
+    let both = run_twin(sandbox, (Some(agent), None, None), (args, None), call)?;
     both.server.status().ok_or_else(|| "no status".into())
+}
+
+fn open(title: &str, why: &str) -> Call {
+    Call::tool("memory_open_task", json!({"title": title, "why": why}))
+}
+
+fn save(title: &str, body: &str, drawer: Option<&str>) -> Call {
+    let mut fields = json!({"kind": "lesson", "title": title, "body": body});
+    if let (Some(drawer), Some(map)) = (drawer, fields.as_object_mut()) {
+        map.insert("drawer".to_owned(), json!(drawer));
+    }
+    Call::tool("memory_save", fields)
 }
 
 // the caller is the agent of the server and the folder decides the drawer: the tool has no way to say another one.
@@ -27,14 +41,9 @@ fn status(
 fn the_caller_is_the_agent_of_the_environment_of_the_server() -> TestResult {
     let sandbox = Sandbox::new()?;
     sandbox.full_house()?;
-    run_both(
-        &sandbox,
-        Some("bo"),
-        None,
-        &["open", "--why", "Who calls", "Whoami"],
-        None,
-        None,
-    )?;
+    let words = ["open", "--why", "Who calls", "Whoami"];
+    let call = open("Whoami", "Who calls");
+    run_twin(&sandbox, (Some("bo"), None, None), (&words, None), &call)?;
     let who: String = rusqlite::Connection::open(sandbox.database())?.query_row(
         "SELECT created_by FROM task WHERE title = 'Whoami'",
         [],
@@ -42,13 +51,13 @@ fn the_caller_is_the_agent_of_the_environment_of_the_server() -> TestResult {
     )?;
     assert_eq!(who, "bo");
     let app = sandbox.house().join("projects").join("app");
-    run_both(
+    let words = ["open", "--why", "Tied", "Tiedtask"];
+    let call = open("Tiedtask", "Tied");
+    run_twin(
         &sandbox,
-        Some("tia"),
-        Some(&app),
-        &["open", "--why", "Tied", "Tiedtask"],
-        None,
-        None,
+        (Some("tia"), Some(&app), None),
+        (&words, None),
+        &call,
     )?;
     let tied: String = rusqlite::Connection::open(sandbox.database())?.query_row(
         "SELECT created_by || ' ' || drawer FROM task WHERE title = 'Tiedtask'",
@@ -66,43 +75,69 @@ fn what_the_terminal_denies_to_a_caller_the_server_denies() -> TestResult {
     let sandbox = Sandbox::new()?;
     sandbox.full_house()?;
     let mut codes = std::collections::BTreeMap::new();
+    let words = |list: &[&str]| -> (Vec<String>, Call) {
+        let owned = list.iter().map(|word| (*word).to_owned()).collect();
+        (owned, Call::words(list, None))
+    };
+    let named = |list: &[&str], call: Call| -> (Vec<String>, Call) {
+        (list.iter().map(|word| (*word).to_owned()).collect(), call)
+    };
     for agent in ["ana", "bo", "wil", "tia", "ghost", "pat"] {
-        for (name, args) in [
-            ("list", vec!["list"]),
-            ("other", vec!["list", "--drawer", "other"]),
-            ("admin", vec!["admin", "agent", "list"]),
+        for (name, (args, call)) in [
+            ("list", words(&["list"])),
+            ("other", words(&["list", "--drawer", "other"])),
+            ("admin", words(&["admin", "agent", "list"])),
             (
                 "personal",
-                vec![
-                    "save",
-                    "--drawer",
-                    "personal",
-                    "--kind",
-                    "lesson",
-                    "Hidden",
-                    "private body",
-                ],
+                named(
+                    &[
+                        "save",
+                        "--drawer",
+                        "personal",
+                        "--kind",
+                        "lesson",
+                        "Hidden",
+                        "private body",
+                    ],
+                    save("Hidden", "private body", Some("personal")),
+                ),
             ),
             (
                 "save-other",
-                vec![
-                    "save",
-                    "--drawer",
-                    "other",
-                    "--kind",
-                    "lesson",
-                    "Elsewhere",
-                    "other body",
-                ],
+                named(
+                    &[
+                        "save",
+                        "--drawer",
+                        "other",
+                        "--kind",
+                        "lesson",
+                        "Elsewhere",
+                        "other body",
+                    ],
+                    save("Elsewhere", "other body", Some("other")),
+                ),
             ),
             (
                 "save",
-                vec!["save", "--kind", "lesson", "Loose", "loose body"],
+                named(
+                    &["save", "--kind", "lesson", "Loose", "loose body"],
+                    save("Loose", "loose body", None),
+                ),
             ),
-            ("jot", vec!["jot", "a note"]),
-            ("health", vec!["health"]),
+            (
+                "jot",
+                named(
+                    &["jot", "a note"],
+                    Call::tool("memory_jot", json!({"text": "a note"})),
+                ),
+            ),
+            ("health", words(&["health"])),
         ] {
-            codes.insert(format!("{agent}/{name}"), status(&sandbox, agent, &args)?);
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            codes.insert(
+                format!("{agent}/{name}"),
+                status(&sandbox, agent, &args, &call)?,
+            );
         }
     }
     let code = |key: &str| codes.get(key).copied();
@@ -153,12 +188,12 @@ fn refuses_every_call(launch: &Launch, sandbox: &Sandbox) -> TestResult {
     server.handshake()?;
     assert_eq!(
         server.tools(2)?.len(),
-        1,
-        "the server does not announce its tool without a caller"
+        15,
+        "the server does not announce its tools without a caller"
     );
     for (index, args) in WRITING.iter().enumerate() {
         let id = i64::try_from(index)?.saturating_add(10);
-        let answer = server.call_raw(id, &serde_json::json!({ "args": args }))?;
+        let answer = server.call_raw(id, &serde_json::json!({ "words": args }))?;
         let (cause, hint) = own_refusal(&answer, &format!("{args:?}"))?;
         assert!(cause.contains("KIOKU_AGENT"), "{cause}");
         let text = format!("{cause} {hint}").to_lowercase();
@@ -205,7 +240,7 @@ fn the_server_starts_without_a_house_from_any_folder() -> TestResult {
         .start()?;
     let opening = server.handshake()?;
     assert!(opening.get("instructions").is_some_and(Value::is_string));
-    assert_eq!(server.tools(2)?.len(), 1);
+    assert_eq!(server.tools(2)?.len(), 15);
     let reply = server.run(3, &["health"], None)?;
     assert_eq!(reply.status(), Some(3), "{reply:?}");
     assert!(
@@ -237,7 +272,7 @@ fn the_hook_command_is_refused_with_or_without_a_double_dash() -> TestResult {
     ];
     for (index, (args, input)) in forms.iter().enumerate() {
         let id = i64::try_from(index)?.saturating_add(10);
-        let mut arguments = serde_json::json!({ "args": args });
+        let mut arguments = serde_json::json!({ "words": args });
         if let (Some(text), Some(map)) = (input, arguments.as_object_mut()) {
             map.insert("input".to_owned(), Value::String((*text).to_owned()));
         }
@@ -266,22 +301,20 @@ fn the_word_hook_elsewhere_is_a_word_like_any_other() -> TestResult {
     sandbox.full_house()?;
     let mut server = sandbox.launch().agent("bo").start()?;
     server.handshake()?;
-    let calls: [&[&str]; 5] = [
-        &["jot", "hook"],
-        &["search", "--", "hook"],
-        &[
-            "save",
-            "--kind",
-            "lesson",
-            "hook",
-            "a memory about the word hook",
-        ],
-        &["--", "jot", "after a double dash"],
-        &["health"],
+    let calls = [
+        ("memory_jot", json!({"text": "hook"})),
+        ("memory_search", json!({"words": "hook"})),
+        (
+            "memory_save",
+            json!({"kind": "lesson", "title": "hook", "body": "a memory about the word hook"}),
+        ),
+        ("memory_command", json!({"words": ["--", "list"]})),
+        ("memory_command", json!({"words": ["health"]})),
     ];
-    for (index, args) in calls.iter().enumerate() {
-        let reply = server.run(i64::try_from(index)?.saturating_add(10), args, None)?;
-        assert_eq!(reply.status(), Some(0), "{args:?}: {reply:?}");
+    for (index, (tool, arguments)) in calls.iter().enumerate() {
+        let id = i64::try_from(index)?.saturating_add(10);
+        let reply = server.call(id, tool, arguments)?;
+        assert_eq!(reply.status(), Some(0), "{arguments}: {reply:?}");
     }
     let twice = server.run(30, &["--", "--", "hook"], None)?;
     assert_eq!(twice.status(), Some(2), "{twice:?}");

@@ -20,6 +20,9 @@ use std::time::{Duration, Instant};
 
 pub type TestResult = Result<(), Box<dyn Error>>;
 
+/// The name of the generic tool, which runs a command given as a list of words.
+pub const GENERIC: &str = "memory_command";
+
 /// How long a test waits for the server before it gives up.
 pub const WAIT: Duration = Duration::from_secs(60);
 
@@ -271,7 +274,12 @@ impl Server {
 
     /// The opening of a conversation: `initialize` with number 1, then the notice that it is done. Returns the result.
     pub fn handshake(&mut self) -> Result<Value, Box<dyn Error>> {
-        let params = json!({"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "by-hand", "version": "0"}});
+        self.handshake_as("by-hand")
+    }
+
+    /// The opening of a conversation by a client of this name.
+    pub fn handshake_as(&mut self, client: &str) -> Result<Value, Box<dyn Error>> {
+        let params = json!({"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": client, "version": "0"}});
         let answer = self.request(1, "initialize", &params)?;
         self.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}))?;
         answer
@@ -291,25 +299,52 @@ impl Server {
             .ok_or_else(|| format!("tools/list gave no list: {answer}"))?)
     }
 
-    /// The message of a call of the tool `kioku`, with these arguments as they are.
+    /// The message of a call of the generic tool, with these arguments as they are.
     pub fn call_message(id: i64, arguments: &Value) -> Value {
-        json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {"name": "kioku", "arguments": arguments}})
+        Self::tool_message(id, GENERIC, arguments)
     }
 
-    /// Calls the tool with the arguments as they are and returns the whole answer.
+    /// The message of a call of the tool `tool`, with these arguments as they are.
+    pub fn tool_message(id: i64, tool: &str, arguments: &Value) -> Value {
+        json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {"name": tool, "arguments": arguments}})
+    }
+
+    /// Calls the generic tool with the arguments as they are and returns the whole answer.
     pub fn call_raw(&mut self, id: i64, arguments: &Value) -> Result<Value, Box<dyn Error>> {
         self.send(&Self::call_message(id, arguments))?;
         self.answer(id)
     }
 
-    /// Runs one command: the words of `args` and, when given, the text of `input`.
+    /// Calls the tool `tool` with the arguments as they are and returns the whole answer.
+    pub fn tool_raw(
+        &mut self,
+        id: i64,
+        tool: &str,
+        arguments: &Value,
+    ) -> Result<Value, Box<dyn Error>> {
+        self.send(&Self::tool_message(id, tool, arguments))?;
+        self.answer(id)
+    }
+
+    /// Calls the tool `tool` and reads its result.
+    pub fn call(
+        &mut self,
+        id: i64,
+        tool: &str,
+        arguments: &Value,
+    ) -> Result<Reply, Box<dyn Error>> {
+        let answer = self.tool_raw(id, tool, arguments)?;
+        Reply::parse(&answer)
+    }
+
+    /// Runs one command by the generic tool: the words of `words` and, when given, the text of `input`.
     pub fn run(
         &mut self,
         id: i64,
         args: &[&str],
         input: Option<&str>,
     ) -> Result<Reply, Box<dyn Error>> {
-        let mut arguments = json!({ "args": args });
+        let mut arguments = json!({ "words": args });
         if let (Some(text), Some(map)) = (input, arguments.as_object_mut()) {
             map.insert("input".to_owned(), Value::String(text.to_owned()));
         }
