@@ -55,8 +55,10 @@ impl Store {
         let more = usize::try_from(total.saturating_sub(shown)).unwrap_or(0);
         Ok(Found {
             searched,
+            things: Vec::new(),
             hits,
             more,
+            neighbours: Vec::new(),
             jots: Vec::new(),
             more_jots: 0,
             tasks: Vec::new(),

@@ -43,7 +43,7 @@ fn the_answer_says_where_it_searched_and_whose_each_memory_is() -> TestResult {
     assert_eq!(out.code, 0, "{out:?}");
     assert_eq!(out.stderr, "");
     let expected = format!(
-        "search for \"printer\" in drawer home; use --all to search every drawer\n\
+        "search for \"printer\" in the whole house, drawer home weighted\n\
          #1 | lesson | yours | {day} | drawer home | Printer setup\n\
          > The printer needs a driver.\n\
          #2 | decision | bo | {day} | drawer home | Budget notes\n\
@@ -218,7 +218,6 @@ fn nothing_found_exits_0_and_gives_the_way_on() -> TestResult {
     let out = sandbox.kioku(&["search", "qqqzzzwww"]).agent("ana").run()?;
     assert_eq!(out.code, 0, "{out:?}");
     assert!(out.stdout.contains("nothing found"), "{out:?}");
-    assert!(out.stdout.contains("--all"), "{out:?}");
     assert!(out.stdout.contains("other words"), "{out:?}");
     let all = sandbox
         .kioku(&["search", "--all", "qqqzzzwww"])
@@ -326,7 +325,7 @@ fn memories_in_any_state_are_found_and_the_current_ones_go_first() -> TestResult
     Ok(())
 }
 
-// a long body or a long line is cut, and the way to read the rest is given.
+// a long body is cut or comes as its title, and the way to read it is given; a body of many short lines comes whole.
 #[test]
 fn a_long_body_is_cut_and_the_way_to_read_it_is_given() -> TestResult {
     let sandbox = ready()?;
@@ -339,14 +338,17 @@ fn a_long_body_is_cut_and_the_way_to_read_it_is_given() -> TestResult {
     sandbox.save("ana", "lesson", "Many lines", &lines)?;
     let out = sandbox.kioku(&["search", "delta"]).agent("ana").run()?;
     assert_eq!(numbers(&out).len(), 2, "{out:?}");
-    assert!(out.stdout.contains("kioku show 1"), "{out:?}");
-    assert!(out.stdout.contains("kioku show 2"), "{out:?}");
     assert!(
-        out.stdout.len() < 2_000,
+        out.stdout.contains("kioku show 1") || out.stdout.contains("kioku show <number>"),
+        "{out:?}"
+    );
+    assert!(!out.stdout.contains("kioku show 2"), "{out:?}");
+    assert!(
+        out.stdout.len() < 4_000,
         "{} letters: {out:?}",
         out.stdout.len()
     );
-    assert!(!out.stdout.contains("line 30"), "{out:?}");
+    assert!(out.stdout.contains("> line 30 delta"), "{out:?}");
     let shown = sandbox.kioku(&["show", "1"]).agent("ana").run()?;
     assert!(shown.stdout.len() > 5_000, "show must keep the whole body");
     Ok(())

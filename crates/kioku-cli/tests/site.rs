@@ -185,7 +185,7 @@ fn the_root_of_the_house_is_never_searched() -> TestResult {
     Ok(())
 }
 
-// a command that writes and a command that reads act on the drawer that was found.
+// a command that writes and a command that reads act on the drawer that was found: a search starts in it.
 #[test]
 fn a_write_and_a_read_use_the_drawer_that_was_found() -> TestResult {
     let sandbox = big_project()?;
@@ -228,7 +228,11 @@ fn a_write_and_a_read_use_the_drawer_that_was_found() -> TestResult {
         .agent("ana")
         .dir(&web)
         .run()?;
-    assert!(numbers(&elsewhere).is_empty(), "{elsewhere:?}");
+    assert_eq!(
+        elsewhere.stdout.lines().next(),
+        Some("search for \"pagoda\" in the whole house, drawer web weighted"),
+        "{elsewhere:?}"
+    );
     Ok(())
 }
 

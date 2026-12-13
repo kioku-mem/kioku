@@ -115,14 +115,14 @@ fn world() -> Result<World, Box<dyn std::error::Error>> {
 }
 
 // the tasks that have the word in their title, their reason or a note come out, alive or closed, as lines of a
-// list; the closed one says how it ended; only the ones of the drawer are searched unless another place is asked.
+// list; the closed one says how it ended; with no option the whole house is searched.
 #[test]
 fn tasks_are_found_by_title_reason_and_notes_in_the_drawer_searched() -> TestResult {
     let w = world()?;
     let out = said(&w.sandbox, "bo", 0, &["search", "sigma"])?;
     assert_eq!(
         found(&out),
-        sorted(&[&w.fence, &w.roof, &w.engine, &w.errand]),
+        sorted(&[&w.fence, &w.roof, &w.engine, &w.errand, &w.valve]),
         "{out:?}"
     );
     assert!(!out.stdout.contains("nothing found"), "{out:?}");
@@ -229,10 +229,10 @@ fn the_tasks_have_a_limit_of_their_own() -> TestResult {
     }
     let out = said(&w.sandbox, "bo", 0, &["search", "sigma"])?;
     assert_eq!(found(&out).len(), 5, "{out:?}");
-    assert!(out.stdout.contains("4 more"), "{out:?}");
-    assert!(out.stdout.contains("--limit 9"), "{out:?}");
+    assert!(out.stdout.contains("5 more"), "{out:?}");
+    assert!(out.stdout.contains("--limit 10"), "{out:?}");
     let all = said(&w.sandbox, "bo", 0, &["search", "--limit", "20", "sigma"])?;
-    assert_eq!(found(&all).len(), 9, "{all:?}");
+    assert_eq!(found(&all).len(), 10, "{all:?}");
     assert!(!all.stdout.contains(" more"), "{all:?}");
     Ok(())
 }

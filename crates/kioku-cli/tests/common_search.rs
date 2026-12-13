@@ -42,8 +42,8 @@ fn search(w: &World, who: &str, dir: &std::path::Path, args: &[&str]) -> Res<Str
     Ok(go(&w.sandbox, Some(who), Some(dir), 0, &all)?.stdout)
 }
 
-// the block comes after the memories of the drawer, says where each memory comes from but not what it hangs from, and
-// leaves out the loose lesson of the drawer of the area.
+// in a search of one drawer the block comes after the memories of the drawer, says where each memory comes from but not
+// what it hangs from, and leaves out the loose lesson of the drawer of the area.
 #[test]
 fn the_block_has_a_head_and_marked_memories_without_their_task() -> Res<()> {
     let w = world()?;
@@ -54,7 +54,7 @@ fn the_block_has_a_head_and_marked_memories_without_their_task() -> Res<()> {
         "Slate of the moto yard",
         "The slate of the moto yard is grey",
     )?;
-    let text = search(&w, "bo", &w.motos, &["slate"])?;
+    let text = search(&w, "bo", &w.motos, &["--drawer", "motos", "slate"])?;
     let lines: Vec<&str> = text.lines().collect();
     let head = format!("from the common area Roofs ({a}, drawer shop):");
     let at = lines.iter().position(|l| *l == head).unwrap_or(usize::MAX);
@@ -81,8 +81,39 @@ fn the_block_has_a_head_and_marked_memories_without_their_task() -> Res<()> {
     Ok(())
 }
 
-// the block is not there from a drawer the area is not common to, from the drawer of the area, with --all, inside a task,
-// for who is tied away, and after the mark is taken away; and a drawer that finds nothing shows the common block alone.
+// a memory of a common area that was already printed above as a hit is left out of the block, and the ones that were
+// not printed still come in it.
+#[test]
+fn the_block_leaves_out_what_was_printed_above() -> Res<()> {
+    let w = world()?;
+    roofs(&w)?;
+    let text = search(&w, "bo", &w.motos, &["slate"])?;
+    assert!(!text.contains("from the common area"), "{text}");
+    assert_eq!(text.matches("Slate slope").count(), 1, "{text}");
+    let one = search(&w, "bo", &w.motos, &["--limit", "1", "slate"])?;
+    let lines: Vec<&str> = one.lines().collect();
+    let at = lines
+        .iter()
+        .position(|l| l.starts_with("from the common area"))
+        .unwrap_or(usize::MAX);
+    let numbers_of = |part: &[&str]| -> Vec<String> {
+        part.iter()
+            .filter(|l| l.starts_with('#'))
+            .filter_map(|l| l.split(' ').next())
+            .map(str::to_owned)
+            .collect()
+    };
+    let above = numbers_of(lines.get(..at).unwrap_or_default());
+    let block = numbers_of(lines.get(at..).unwrap_or_default());
+    assert_eq!(above.len(), 1, "{one}");
+    assert!(!block.is_empty(), "{one}");
+    assert!(block.iter().all(|n| !above.contains(n)), "{one}");
+    Ok(())
+}
+
+// the block is not there from a drawer the area is not common to, from the drawer of the area, inside a task, for who is
+// tied away, and after the mark is taken away; with --all it is the same as with no option; and a drawer that finds nothing
+// shows the common block alone.
 #[test]
 fn the_block_is_only_where_the_area_is_common() -> Res<()> {
     let w = world()?;
@@ -96,7 +127,8 @@ fn the_block_is_only_where_the_area_is_common() -> Res<()> {
     }
     let old = w.sandbox.root().join("house/clients-old/yard");
     assert!(!search(&w, "bo", &old, &["slate"])?.contains(head));
-    assert!(!search(&w, "bo", &w.motos, &["--all", "slate"])?.contains(head));
+    let no_option = search(&w, "bo", &w.motos, &["slate"])?;
+    assert_eq!(search(&w, "bo", &w.motos, &["--all", "slate"])?, no_option);
     assert!(!search(&w, "bo", &w.motos, &["--task", &task, "slate"])?.contains(head));
     let tied = go(
         &w.sandbox,
@@ -106,7 +138,7 @@ fn the_block_is_only_where_the_area_is_common() -> Res<()> {
         &["search", "slate"],
     )?;
     assert!(!tied.stdout.contains(head), "{tied:?}");
-    let alone = search(&w, "wil", &w.bikes, &["slate"])?;
+    let alone = search(&w, "wil", &w.bikes, &["--drawer", "bikes", "slate"])?;
     assert!(alone.contains(head), "{alone}");
     assert!(!alone.contains("nothing found"), "{alone}");
     assert!(search(&w, "bo", &w.motos, &["--drawer", "bikes", "slate"])?.contains(head));
@@ -114,13 +146,14 @@ fn the_block_is_only_where_the_area_is_common() -> Res<()> {
         &w.sandbox,
         &["admin", "common", &a, "--folder", "clients", "--remove"],
     )?;
-    let gone = search(&w, "bo", &w.motos, &["slate"])?;
+    let gone = search(&w, "bo", &w.motos, &["--drawer", "motos", "slate"])?;
     assert!(gone.contains("nothing found"), "{gone}");
     assert!(!gone.contains(head), "{gone}");
     Ok(())
 }
 
-// only memories that count: a replaced one is out and the one that replaced it is in.
+// only memories that count: a replaced one is out and the one that replaced it is in (in a search of one drawer, where
+// the block is the only way they come).
 #[test]
 fn what_was_replaced_is_not_in_the_block() -> Res<()> {
     let w = world()?;
@@ -146,9 +179,9 @@ fn what_was_replaced_is_not_in_the_block() -> Res<()> {
             "Felt goes under each tile and also under slate",
         ],
     )?;
-    let text = search(&w, "bo", &w.motos, &["felt"])?;
+    let text = search(&w, "bo", &w.motos, &["--drawer", "motos", "felt"])?;
     assert!(text.contains("| common | Felt layer"), "{text}");
-    let gone = search(&w, "bo", &w.motos, &["tar"])?;
+    let gone = search(&w, "bo", &w.motos, &["--drawer", "motos", "tar"])?;
     assert!(
         gone.contains("nothing found") && !gone.contains("Tar paper"),
         "{gone}"
@@ -205,7 +238,7 @@ fn what_is_personal_is_not_in_the_block() -> Res<()> {
     raw.execute_batch(&format!(
         "INSERT INTO common_area (area, folder, agent) VALUES ('{mine}', 'clients', 'pat'); INSERT INTO common_area (area, drawer, agent) VALUES ('{a}', 'personal', 'pat')"
     ))?;
-    let text = search(&w, "bo", &w.motos, &["slate"])?;
+    let text = search(&w, "bo", &w.motos, &["--drawer", "motos", "slate"])?;
     assert!(text.contains("| common | Slate"), "{text}");
     assert!(!text.contains("Secret") && !text.contains(&mine), "{text}");
     let own = go(
@@ -231,7 +264,7 @@ fn the_block_has_a_cap_of_three_and_the_limit_is_for_the_drawer() -> Res<()> {
     ] {
         lesson(&w.sandbox, &task, title, body)?;
     }
-    let text = search(&w, "bo", &w.motos, &["slate"])?;
+    let text = search(&w, "bo", &w.motos, &["--drawer", "motos", "slate"])?;
     let head = text
         .lines()
         .position(|l| l.starts_with("from the common area"))
@@ -254,7 +287,7 @@ fn the_block_has_a_cap_of_three_and_the_limit_is_for_the_drawer() -> Res<()> {
             &format!("Slate of the moto yard number {n} is grey"),
         )?;
     }
-    let capped = search(&w, "bo", &w.motos, &["slate"])?;
+    let capped = search(&w, "bo", &w.motos, &["--drawer", "motos", "slate"])?;
     assert_eq!(
         capped
             .lines()
@@ -272,7 +305,12 @@ fn the_block_has_a_cap_of_three_and_the_limit_is_for_the_drawer() -> Res<()> {
         .position(|l| l.starts_with("from the common area"))
         .unwrap_or(usize::MAX);
     assert!(own_more < block_at, "{capped}");
-    let wide = search(&w, "bo", &w.motos, &["--limit", "6", "slate"])?;
+    let wide = search(
+        &w,
+        "bo",
+        &w.motos,
+        &["--drawer", "motos", "--limit", "6", "slate"],
+    )?;
     assert_eq!(
         wide.lines().filter(|l| l.contains("| common |")).count(),
         3,
@@ -294,7 +332,7 @@ fn the_block_goes_before_the_jots_and_the_tasks() -> Res<()> {
         0,
         &["jot", "A jot about slate on the moto yard"],
     )?;
-    let text = search(&w, "bo", &w.motos, &["slate"])?;
+    let text = search(&w, "bo", &w.motos, &["--drawer", "motos", "slate"])?;
     let at = |needle: &str| {
         text.lines()
             .position(|l| l.starts_with(needle))
@@ -326,7 +364,7 @@ fn the_more_line_points_to_the_areas_when_the_memories_come_from_several() -> Re
         "Slate corners are cut with a diamond blade",
     )?;
     owner(&w.sandbox, &["admin", "common", &b, "--folder", "clients"])?;
-    let text = search(&w, "bo", &w.motos, &["slate"])?;
+    let text = search(&w, "bo", &w.motos, &["--drawer", "motos", "slate"])?;
     assert_eq!(
         text.lines().filter(|l| l.contains("| common |")).count(),
         3,
@@ -337,7 +375,7 @@ fn the_more_line_points_to_the_areas_when_the_memories_come_from_several() -> Re
         "{text}"
     );
     assert!(!text.contains("more in the common area |"), "{text}");
-    let tied_to_one = search(&w, "bo", &w.bikes, &["slate"])?;
+    let tied_to_one = search(&w, "bo", &w.bikes, &["--drawer", "bikes", "slate"])?;
     assert!(
         tied_to_one.contains("| kioku common --drawer bikes\n"),
         "{tied_to_one}"
@@ -372,7 +410,7 @@ fn the_block_has_the_best_match_first_and_the_newest_among_equals() -> Res<()> {
         "Lead flashing",
         "Strips made from lead flex round chimney bases slate",
     )?;
-    let text = search(&w, "bo", &w.motos, &["slate"])?;
+    let text = search(&w, "bo", &w.motos, &["--drawer", "motos", "slate"])?;
     let titles: Vec<&str> = text
         .lines()
         .filter_map(|l| l.split_once("| common | ").map(|(_, title)| title))
