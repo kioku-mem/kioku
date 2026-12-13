@@ -84,11 +84,11 @@ const SESSION_START_COMPACT: Moment = Moment {
 
 /// When the session ends: the notes of the session are filed away, and nothing is said. The input may be 1 MiB; the
 /// hook takes 3 seconds and the hookup gives Claude Code 5, in the settings and not in a plugin, which cannot raise the
-/// 1.5 seconds that `SessionEnd` has by itself.
+/// 1.5 seconds that `SessionEnd` has by itself. The work is its own, not a command: it runs no command inside.
 const SESSION_END: Moment = Moment {
     name: "session-end",
     event: "SessionEnd",
-    inner: &["session", "close"],
+    inner: &[],
     input_cap: 1_048_576,
     default_deadline: 3,
     hook_timeout: 5,
