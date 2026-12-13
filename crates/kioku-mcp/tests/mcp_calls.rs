@@ -207,7 +207,7 @@ fn m9_the_generic_tool_names_the_tool_of_a_command_that_has_one() -> TestResult 
 }
 
 // M10: what a command answers reaches the model as the terminal says it: the stop of save (status 4) is the text of the
-// stop, the error mark and the block `exit status 4`.
+// stop, the error mark and the block `exit status 4`; the ticket it prints, given in `new`, saves.
 #[test]
 fn m10_the_stop_of_save_keeps_its_shape() -> TestResult {
     let sandbox = Sandbox::new()?;
@@ -228,6 +228,40 @@ fn m10_the_stop_of_save_keeps_its_shape() -> TestResult {
     )?;
     assert_eq!(stop.server.status(), Some(4), "{:?}", stop.server);
     assert!(stop.server.text().contains("--new "), "{:?}", stop.server);
+    let ticket = stop
+        .server
+        .text()
+        .split("--new ")
+        .nth(1)
+        .and_then(|rest| rest.split_whitespace().next())
+        .unwrap_or_default()
+        .to_owned();
+    let again = Call::tool(
+        "memory_save",
+        json!({"kind": "lesson", "title": "Gate hinge oil", "body": body, "new": ticket}),
+    );
+    let words = [
+        "save",
+        "--kind",
+        "lesson",
+        "--new",
+        &ticket,
+        "--",
+        "Gate hinge oil",
+        "-",
+    ];
+    let saved = run_twin(
+        &sandbox,
+        (Some("bo"), None, None),
+        (&words, Some(body)),
+        &again,
+    )?;
+    assert_eq!(saved.server.status(), Some(0), "{:?}", saved.server);
+    assert!(
+        saved.server.text().starts_with("saved #"),
+        "{:?}",
+        saved.server
+    );
     Ok(())
 }
 
