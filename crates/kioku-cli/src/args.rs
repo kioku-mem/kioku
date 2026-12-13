@@ -82,6 +82,9 @@ fn describe_command(parsed: &Parsed) -> Result<Command, Failure> {
 /// # Errors
 /// Returns a usage failure when the command line is not understood.
 pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
+    if let Some(words) = crate::help::asked(args) {
+        return crate::help::command(words);
+    }
     let parsed = scan(args)?;
     let first = parsed.words.first().map(String::as_str);
     match first {

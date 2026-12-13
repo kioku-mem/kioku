@@ -23,6 +23,10 @@ mod duplicates;
 mod failure;
 mod hash_hint;
 mod health;
+mod help;
+mod help_admin;
+mod help_table;
+mod help_tasks;
 mod hook;
 mod hook_agy_caller;
 mod hook_agy_record;
@@ -148,6 +152,7 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
     match command {
         Command::Version => writeln!(out, "kioku {}", kioku_core::version())
             .map_err(|error| Failure::refused(format!("cannot write the output: {error}"))),
+        Command::Help { words } => help::run(&words, out),
         Command::Save {
             drawer,
             kind,
