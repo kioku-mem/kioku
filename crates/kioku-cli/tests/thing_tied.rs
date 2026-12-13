@@ -139,10 +139,9 @@ fn with_all_the_tied_agent_looks_only_in_its_drawers() -> TestResult {
 #[test]
 fn the_counts_of_a_tied_agent_are_of_what_it_sees() -> TestResult {
     let house = Seeing::new()?;
-    // saved before the things exist, so that saving wires none of them
-    let old = house.save("bo", "app", "Tool log old")?;
     let log = house.thing("app", "Tool Log", "tool log", "machine", "bo")?;
     let only = house.thing("app", "Yard Only", "yard only", "machine", "bo")?;
+    let old = house.save("bo", "app", "Tool log old")?;
     house.mention(old, &log)?;
     let mut far = Vec::new();
     for at in 1..=5 {

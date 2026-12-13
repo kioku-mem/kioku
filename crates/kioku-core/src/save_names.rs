@@ -1,5 +1,5 @@
-//! The lines that follow the answer of `save` and `supersede`: what the memory was wired to, by `--thing` and by its words, and
-//! the names it holds that several things share, with the forms that pick one.
+//! The lines that follow the answer of `save` and `supersede`: what the memory names, by `--thing` and by its words, and the
+//! names it holds that several things share, with the forms that pick one.
 
 use crate::map_declare::WiredThing;
 use crate::map_text::{TextThing, TextThings};
@@ -30,36 +30,43 @@ fn shared_line(memory: i64, found: &TextThings) -> Option<String> {
     };
     let at = format!("{name}@<drawer>");
     Some(format!(
-        "not wired, a name that several things share: {}; pick one with: kioku wire {memory} --thing \"{name}:<kind>\" or --thing \"{at}\"\n",
+        "not counted, a name that several things share: {}; pick one with: kioku wire {memory} --thing \"{name}:<kind>\" or --thing \"{at}\"\n",
         names.join(" | ")
     ))
 }
 
-/// The `names:` line, with what `--thing` wired first and then what the words wired, each thing once, and the line of the
-/// names that several things share when there are any.
+/// The `names:` line, with what `--thing` said first and then what the words name, each thing once, or where it looked when
+/// there is none; and the line of the names that several things share when there are any. When reading the words failed and
+/// `--thing` said nothing, there is no `names:` line: the note of the failure says it.
 #[must_use]
 pub fn names_lines(memory: i64, by_hand: &[WiredThing], found: &TextThings) -> String {
-    let mut said: Vec<(String, Option<String>, String)> = by_hand
+    let mut said: Vec<(&String, Option<&String>, &String)> = Vec::new();
+    let hand = by_hand
         .iter()
-        .map(|thing| (thing.name.clone(), thing.kind.clone(), thing.drawer.clone()))
-        .collect();
-    for TextThing {
-        name, kind, drawer, ..
-    } in &found.named
-    {
-        if !said
-            .iter()
-            .any(|(one, _, place)| one == name && place == drawer)
-        {
-            said.push((name.clone(), kind.clone(), drawer.clone()));
+        .map(|thing| (&thing.name, thing.kind.as_ref(), &thing.drawer));
+    let words = found.named.iter().map(
+        |TextThing {
+             name, kind, drawer, ..
+         }| (name, kind.as_ref(), drawer),
+    );
+    for thing in hand.chain(words) {
+        if !said.contains(&thing) {
+            said.push(thing);
         }
     }
     let mut text = if said.is_empty() {
-        "names: none of its words is a thing of the map\n".to_owned()
+        if found.looked.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "names: none of its words is a thing of {}\n",
+                found.looked.join(" or of ")
+            )
+        }
     } else {
         let listed: Vec<String> = said
             .iter()
-            .map(|(name, kind, _)| format!("{} ({})", escape_line(name), kind_of(kind.as_ref())))
+            .map(|(name, kind, _)| format!("{} ({})", escape_line(name), kind_of(*kind)))
             .collect();
         format!("names: {}\n", listed.join(", "))
     };

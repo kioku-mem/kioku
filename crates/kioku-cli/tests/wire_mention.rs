@@ -28,19 +28,8 @@ struct Shop {
 
 impl Shop {
     fn new() -> Result<Self, Box<dyn std::error::Error>> {
-        Ok(Self::with(&[])?.0)
-    }
-
-    // the shop with more memories of `app`, `(title, body)`, saved after its own; returns their numbers too.
-    fn with(others: &[(&str, &str)]) -> Result<(Self, Vec<i64>), Box<dyn std::error::Error>> {
         let map = Map::new()?;
         let home = map.text("SELECT id FROM drawer WHERE class = 'home'")?;
-        // saved before the things exist, so that saving wires none of them
-        let memory = map.say("bo", "app", "Shop notes", TEXT)?;
-        let mut numbers = Vec::new();
-        for (title, body) in others {
-            numbers.push(map.say("bo", "app", title, body)?);
-        }
         map.hand_things(
             "machine",
             &[
@@ -51,7 +40,8 @@ impl Shop {
                 ("yard", "Yard Crane"),
             ],
         )?;
-        Ok((Self { map, memory, home }, numbers))
+        let memory = map.say("bo", "app", "Shop notes", TEXT)?;
+        Ok(Self { map, memory, home })
     }
 
     fn id(&self, name: &str) -> Result<String, Box<dyn std::error::Error>> {
@@ -351,11 +341,13 @@ fn a_thing_of_another_drawer_is_said_with_its_drawer() -> TestResult {
 // the mentions and the cables of another memory are not touched, and the same union there holds the mention of its own memory.
 #[test]
 fn another_memory_keeps_its_mentions() -> TestResult {
-    let (shop, others) = Shop::with(&[(
+    let shop = Shop::new()?;
+    let other = shop.map.say(
+        "bo",
+        "app",
         "Other notes",
         "Alpha Unit feeds Beta Unit, says the other note",
-    )])?;
-    let other = *others.first().ok_or("no other memory")?;
+    )?;
     shop.map.cabled(
         "bo",
         other,

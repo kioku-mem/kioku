@@ -60,9 +60,10 @@ pub struct SaveRequest<'a> {
     pub title: &'a str,
 }
 
-/// Wires a memory just saved: first to the things of `--thing`, then to the things its words name. The answer is the
-/// `names:` line, and a `note:` line for each step that failed; a failure leaves the memory saved.
-pub(crate) fn wire_saved(
+/// Says what a memory just saved names: it writes the mentions of `--thing`, then reads the things its words name, which are
+/// never written. The answer is the `names:` line, and a `note:` line for each step that failed; a failure leaves the memory
+/// saved.
+pub(crate) fn names_saved(
     store: &mut Store,
     caller: &str,
     memory: i64,
@@ -80,7 +81,7 @@ pub(crate) fn wire_saved(
             |wired| wired.things,
         )
     };
-    let found = store.wire_text(caller, memory).unwrap_or_else(|error| {
+    let found = store.text_names(caller, memory).unwrap_or_else(|error| {
         notes.push_str(&not_noted_line(memory, &error.to_string()));
         TextThings::default()
     });
@@ -125,7 +126,7 @@ pub fn save(
     say(out, &format!("{}\n", saved_line(&saved)))?;
     say(
         out,
-        &wire_saved(&mut store, &caller, saved.id, request.things),
+        &names_saved(&mut store, &caller, saved.id, request.things),
     )?;
     match &saved.task {
         Some(task) => rung::finish(out, &store, task, How::Touch),

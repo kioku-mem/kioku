@@ -59,12 +59,11 @@ fn the_same_cable_again_is_already_there() -> TestResult {
         "{again:?}"
     );
     assert_eq!(map.text("SELECT count(*) FROM cable")?, "1");
-    // saving wired the three units its text names
     assert_eq!(
         map.text(&format!(
             "SELECT count(*) FROM mention WHERE memory = {memory}"
         ))?,
-        "3"
+        "2"
     );
     let other = map.cabled(
         "bo",
@@ -140,12 +139,11 @@ fn another_state_and_another_agent_are_new_cables() -> TestResult {
         ))?,
         "2"
     );
-    // saving wired the three units its text names
     assert_eq!(
         map.text(&format!(
             "SELECT count(*) FROM mention WHERE memory = {memory} AND agent = 'bo'"
         ))?,
-        "3"
+        "2"
     );
     Ok(())
 }

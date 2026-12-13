@@ -32,7 +32,7 @@ fn a_memory_saved_in_a_task_takes_its_drawer_and_says_its_task() -> TestResult {
     assert_eq!(
         out.stdout,
         format!(
-            "saved #1 | drawer home | task {fence} | kind lesson\nnames: none of its words is a thing of the map\n"
+            "saved #1 | drawer home | task {fence} | kind lesson\nnames: none of its words is a thing of home\n"
         )
     );
     assert_eq!(
@@ -52,7 +52,7 @@ fn a_memory_saved_in_a_task_takes_its_drawer_and_says_its_task() -> TestResult {
     assert_eq!(
         from_app.stdout,
         format!(
-            "saved #2 | drawer home | task {fence} | kind decision\nnames: none of its words is a thing of the map\n"
+            "saved #2 | drawer home | task {fence} | kind decision\nnames: none of its words is a thing of home\n"
         )
     );
     let from_outside = sandbox
@@ -97,7 +97,7 @@ fn a_memory_saved_in_a_task_takes_its_drawer_and_says_its_task() -> TestResult {
     )?;
     assert_eq!(
         loose.stdout,
-        "saved #5 | drawer home | loose | kind lesson\nnames: none of its words is a thing of the map\n"
+        "saved #5 | drawer home | loose | kind lesson\nnames: none of its words is a thing of home\n"
     );
     assert_eq!(
         text(
@@ -378,7 +378,7 @@ fn replacing_keeps_the_task() -> TestResult {
     assert_eq!(
         own.stdout,
         format!(
-            "saved #4 | drawer home | task {fence} | kind lesson | supersedes #1\nnames: none of its words is a thing of the map\n"
+            "saved #4 | drawer home | task {fence} | kind lesson | supersedes #1\nnames: none of its words is a thing of home\n"
         )
     );
     let other = said(

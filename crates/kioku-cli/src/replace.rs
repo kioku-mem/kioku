@@ -1,7 +1,7 @@
 //! The `kioku supersede` and `kioku adopt` commands.
 
 use crate::failure::Failure;
-use crate::notes::{kind_from, read_body, say, wire_saved};
+use crate::notes::{kind_from, names_saved, read_body, say};
 use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::render::{adopted_line, history_report, linked_line, replaced_report};
 use kioku_core::{Replacement, Store};
@@ -49,7 +49,7 @@ pub fn supersede(
     )?;
     let report = replaced_report(&replaced);
     let (first, rest) = report.split_once('\n').unwrap_or((&report, ""));
-    let names = wire_saved(&mut store, &caller, replaced.id, &[]);
+    let names = names_saved(&mut store, &caller, replaced.id, &[]);
     say(out, &format!("{first}\n{names}{rest}"))
 }
 

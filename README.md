@@ -117,13 +117,12 @@ quoted, with control characters escaped.
 | `kioku admin relocate --undo <number> [--yes]`, `kioku admin relocate` | Undoes a relocation (a dry run without `--yes`), or lists the relocations. |
 | `kioku admin thing merge <name> --into <name>` | Merges a thing into another one: its cables, mentions and aliases pass to the other, its name stays as an alias of the other, and it is marked as merged (see Merging and moving things). |
 | `kioku admin thing move <name> --from <drawer> --to <drawer>` | Moves a thing to another drawer with all that is its own. |
-| `kioku admin wire-text [--drawer <id> \| --all] [--since <day>] [--yes]` | Wires the current memories already saved to the things their words name, as `save` does, in the name of the owner: of one drawer (the drawer of the folder when none is named), or of every drawer but the personal one, saved on `--since` or later. Without `--yes` it only says what it would wire, with the count of each thing (see The map). |
 | `kioku list --drawers` | Lists the drawers with their alive work of the first level. |
 | `kioku describe [--drawer <id>] [<text>]` | Writes the description of a drawer, or shows it. A text of `-` is read from the input. |
 | `kioku admin doctor` | Prints the settings of the connection and the result of the health checks. It always runs the quick check of the whole file (see The check of the whole file). |
-| `kioku save [--drawer <id> \| --task <task>] [--new <ticket>] --kind <task\|lesson\|knowledge\|decision> [--origin engram:<number>] [--thing <name>[:<kind>]]... <title> <body>` | Saves a memory, loose or in a task, wires it to the things of the map that its words name and says which in a `names:` line; `--thing` names more (see The map). A body of `-` is read from the standard input. Saving stops when a current memory of the drawer is alike, shows it whole and gives a ticket (see Tasks); `--new <ticket>` saves anyway. |
+| `kioku save [--drawer <id> \| --task <task>] [--new <ticket>] --kind <task\|lesson\|knowledge\|decision> [--origin engram:<number>] [--thing <name>[:<kind>]]... <title> <body>` | Saves a memory, loose or in a task, and says in a `names:` line the things of the map that its words name, which are not stored, and the ones `--thing` names, which are (see The map). A body of `-` is read from the standard input. Saving stops when a current memory of the drawer is alike, shows it whole and gives a ticket (see Tasks); `--new <ticket>` saves anyway. |
 | `kioku show <number>` | Shows a memory, what it replaced or what replaced it, where it came from and what it is linked to. |
-| `kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>` | Replaces one or more memories with a new one, and wires the new one to the things its words name, as `save` does. |
+| `kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>` | Replaces one or more memories with a new one, and says what the new one names, as `save` does. |
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
 | `kioku link <number> <number>` | Joins two current memories with "see also". |
 | `kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--alias "<other name> = <thing>"]... [--cable "<from> \| <cable kind> \| <to> \| <state> \| <phrase>[ \| <second phrase>]"]... [--retire "<from> \| <cable kind> \| <to>[ \| <phrase>[ \| <second phrase>]]"]... [--here] [--new]` | Says what a memory talks about: the things it names (made when they do not exist), the other names it gives them, the cables that join them, the cables it no longer holds, and the mention of each thing. It stops, with status 4 and nothing written, when a thing it would make looks like one that exists; `--new` makes it anyway. Without a number it shows how to write all that, with the lists of cable kinds, states and thing kinds. See The map. |
@@ -187,7 +186,7 @@ In every command `--` ends the options: what comes after it is text, even when i
 - `supersede` makes a new current memory in the drawer of the old one, with its type unless `--kind` says
   otherwise. The old memory is left whole and marked `superseded`, with who replaced it, when and why. The answer
   is the line `saved #<new> | drawer <id> | loose | kind <type> | supersedes #<old>` and then the `names:` line of
-  the things the new memory was wired to, as `save` says it (see The map). `--reason` is required.
+  what the new memory names, as `save` says it (see The map). `--reason` is required.
 - A memory that is already superseded is not replaced again: the answer names the memory that counts today, the
   one at the end of the chain. A number that does not exist points at `kioku search`.
 - `--merge` puts several memories under one new memory. The same memory twice is badly written (exit 2); one that
@@ -215,22 +214,18 @@ The map says which things the memories talk about: a machine, a program, a perso
 and a drawer, and it can have other names (aliases). `kioku wire <number>` and `kioku save --thing` write it; both ask
 for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
 
-- `save` and `supersede` wire the memory by themselves, after it is saved: the names and the aliases of the live things
-  that the caller sees in the drawer of the memory and in `home`, with 4 letters or more, are looked for in the plain form
-  of the title and the body as whole words (what is right before and after is not a letter or a digit). Each one found
-  becomes a mention in the name of the caller, as `--thing` makes it; a mention that the memory already has, alive or
-  retired, stays as it is. No thing is made. A name that several of those things share is not wired. The answer adds the
-  line `names: <name> (<kind or no kind>), ...` with what `--thing` wired and then what the words wired, in the order they
-  come, or `names: none of its words is a thing of the map`. A name that several things share is said in one more line,
-  `not wired, a name that several things share: <name> (<kind> in <drawer>, ...); pick one with: kioku wire <number>
-  --thing "<name>:<kind>" or --thing "<name>@<drawer>"`. When a step fails the memory stays saved and a `note:` line says
-  why, as for `--thing`.
-- `kioku admin wire-text` does the same for the memories already saved, in the name of the owner, and only the owner runs
-  it. Each memory is wired to the things of its drawer and of `home`; the personal drawer counts only when it is named with
-  `--drawer`. The answer is `admin wire-text | <drawer <id> or every drawer>[ | since <day>] | <n> memories looked at`, then
-  `would wire <n> memories with <m> mentions:` (`wired` with `--yes`, `no memory` when there is none) and one line per
-  thing, `  <name> (<kind>, drawer <id>): <count>`, the most wired first; without `--yes` it ends with `nothing is written
-  without --yes`.
+- A memory names a thing in two ways: by a mention, said with `--thing` or held by a cable, which is stored; or by its
+  text, which is worked out when it is read and never stored. The text names a live thing that the reader sees in the
+  drawer of the memory or in `home` when its title or its body holds the name or an alias of the thing, of 4 letters or
+  more, as whole words of the plain form (what is right before and after is not a letter or a digit), and no other live
+  thing of those two drawers has that same form. A corrected name or a new alias reaches every memory at once.
+- After a memory is saved, `save` and `supersede` say what it names in the line `names: <name> (<kind or no kind>), ...`:
+  what `--thing` said and then what the text names, in the order it comes, each thing once. With none, the line says
+  where it looked: `names: none of its words is a thing of <drawer> or of <home>` (one drawer when both are the same).
+  Only `--thing` writes a mention; the text writes none and makes no thing. A name that several things share is not
+  counted, and is said in one more line, `not counted, a name that several things share: <name> (<kind> in <drawer>,
+  ...); pick one with: kioku wire <number> --thing "<name>:<kind>" or --thing "<name>@<drawer>"`. When a step fails the
+  memory stays saved and a `note:` line says why, as for `--thing`.
 
 - `--thing <name>[:<kind>]` names a thing. The name is read without capitals, accents or quotes, so `Pottery Kiln`
   and `pottery kiln` are the same name. The kind is the word after the last `:` when it is one of the kinds of the list; a

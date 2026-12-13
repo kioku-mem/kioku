@@ -38,13 +38,13 @@ fn saving_answers_in_one_line_with_number_drawer_loose_and_kind() -> TestResult 
     assert_eq!(first.code, 0, "{first:?}");
     assert_eq!(
         first.stdout,
-        "saved #1 | drawer home | loose | kind lesson\nnames: none of its words is a thing of the map\n"
+        "saved #1 | drawer home | loose | kind lesson\nnames: none of its words is a thing of home\n"
     );
     assert_eq!(first.stderr, "");
     let second = save(&sandbox, "ana", "decision", "Second", "Body")?;
     assert_eq!(
         second.stdout,
-        "saved #2 | drawer home | loose | kind decision\nnames: none of its words is a thing of the map\n"
+        "saved #2 | drawer home | loose | kind decision\nnames: none of its words is a thing of home\n"
     );
     Ok(())
 }

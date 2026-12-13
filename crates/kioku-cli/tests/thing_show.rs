@@ -148,9 +148,8 @@ fn a_retired_mention_neither_shows_nor_counts() -> TestResult {
     assert!(out.stdout.lines().any(|l| l == "memories (1):"), "{out:?}");
     assert_eq!(memory_numbers(&out), vec![live]);
     assert!(!out.stdout.contains("Cooling racks"), "{out:?}");
-    // saved before the thing exists, so that saving does not wire it
-    let only = house.save("bo", "app", "Dead link note")?;
     let link = house.thing("app", "Dead Link", "dead link", "machine", "bo")?;
+    let only = house.save("bo", "app", "Dead link note")?;
     house.cable_mention(only, &link, true)?;
     let none = house.shows("bo", "app", &["Dead Link"])?;
     assert!(

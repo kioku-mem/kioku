@@ -1,6 +1,6 @@
 //! The things of the map that a text names: the names and the aliases of the live things that the viewer sees in some drawers,
-//! found as whole words in the plain form of the text. A name that several of those things share is left out. Nothing here
-//! makes a thing.
+//! found as whole words in the plain form of the text (rule N2). A name that several of those things share is left out. It is
+//! worked out when it is read: nothing here makes a thing or writes a mention.
 
 use crate::error::Result;
 use crate::map_find::{aliases_seen, drawer_class};
@@ -9,7 +9,7 @@ use crate::map_reach::{DrawerPlace, MapRow, MapViewer, map_reach};
 use rusqlite::Connection;
 
 /// The fewest letters of a name or an alias that is looked for in a text.
-pub const FEWEST_LETTERS: usize = 4;
+pub(crate) const FEWEST_LETTERS: usize = 4;
 
 /// A thing that a text names.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -40,6 +40,8 @@ pub struct TextThings {
     pub named: Vec<TextThing>,
     /// The names it holds that several things share, in the order they first come in the text.
     pub shared: Vec<SharedName>,
+    /// The drawers it looked in: the drawer of the memory, then `home` when it is another one.
+    pub looked: Vec<String>,
 }
 
 /// A plain form that is looked for, and the things that have it as their name or as an alias.
@@ -50,7 +52,7 @@ struct Form {
 }
 
 /// The things that a viewer sees in some drawers, with the forms they are looked for by.
-pub(crate) struct Catalog {
+struct Catalog {
     things: Vec<TextThing>,
     forms: Vec<Form>,
 }
@@ -82,11 +84,7 @@ impl Catalog {
     }
 
     /// The live things of the drawers that the viewer sees, with their names and the aliases the viewer may know.
-    pub(crate) fn load(
-        conn: &Connection,
-        viewer: &MapViewer<'_>,
-        drawers: &[&str],
-    ) -> Result<Self> {
+    fn load(conn: &Connection, viewer: &MapViewer<'_>, drawers: &[&str]) -> Result<Self> {
         let mut catalog = Self {
             things: Vec::new(),
             forms: Vec::new(),
@@ -135,7 +133,7 @@ impl Catalog {
     }
 
     /// The things that a text names, and the names it holds that several things share.
-    pub(crate) fn find(&self, text: &str) -> TextThings {
+    fn find(&self, text: &str) -> TextThings {
         let text = plain(text);
         let mut named: Vec<(usize, usize)> = Vec::new();
         let mut shared: Vec<(usize, &Vec<usize>)> = Vec::new();
@@ -197,13 +195,29 @@ fn first_whole(text: &str, form: &str) -> Option<usize> {
     })
 }
 
-/// Writes the mention of a thing by a memory as `--thing` writes it, unless the memory already has a row for that thing, alive
-/// or retired. Says whether it wrote one.
-pub(crate) fn mention(conn: &Connection, memory: i64, thing: i64, agent: &str) -> Result<bool> {
-    let written = conn.execute(
-        "INSERT INTO mention (memory, thing, agent) SELECT ?1, ?2, ?3 \
-         WHERE NOT EXISTS (SELECT 1 FROM mention WHERE memory = ?1 AND thing = ?2)",
-        (memory, thing, agent),
-    )?;
-    Ok(written > 0)
+/// The id of the drawer `home`.
+fn home(conn: &Connection) -> Result<String> {
+    Ok(
+        conn.query_row("SELECT id FROM drawer WHERE class = 'home'", [], |row| {
+            row.get(0)
+        })?,
+    )
+}
+
+/// What a text names for a viewer when it is the text of a memory of `drawer` (rule N2): the live things of that drawer and
+/// of `home` that the viewer sees, by name or by alias, as whole words of four letters or more. A name that several of them
+/// share is left out and said apart. It writes nothing; `looked` says the drawers it looked in.
+pub(crate) fn text_names(
+    conn: &Connection,
+    viewer: &MapViewer<'_>,
+    drawer: &str,
+    text: &str,
+) -> Result<TextThings> {
+    let home = home(conn)?;
+    let mut found = Catalog::load(conn, viewer, &[drawer, &home])?.find(text);
+    found.looked.push(drawer.to_owned());
+    if home != drawer {
+        found.looked.push(home);
+    }
+    Ok(found)
 }

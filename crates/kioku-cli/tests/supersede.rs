@@ -46,7 +46,7 @@ fn replacing_leaves_the_old_memory_whole_and_marked() -> TestResult {
     assert_eq!(out.code, 0, "{out:?}");
     assert_eq!(
         out.stdout,
-        "saved #2 | drawer home | loose | kind lesson | supersedes #1\nnames: none of its words is a thing of the map\n"
+        "saved #2 | drawer home | loose | kind lesson | supersedes #1\nnames: none of its words is a thing of home\n"
     );
     assert_eq!(
         text(
@@ -112,7 +112,7 @@ fn the_new_memory_takes_the_drawer_and_type_of_the_old_one_unless_told_otherwise
     )?;
     assert_eq!(
         same.stdout,
-        "saved #2 | drawer docs | loose | kind knowledge | supersedes #1\nnames: none of its words is a thing of the map\n",
+        "saved #2 | drawer docs | loose | kind knowledge | supersedes #1\nnames: none of its words is a thing of docs or of home\n",
         "{same:?}"
     );
     let other = replace(
@@ -131,7 +131,7 @@ fn the_new_memory_takes_the_drawer_and_type_of_the_old_one_unless_told_otherwise
     )?;
     assert_eq!(
         other.stdout,
-        "saved #3 | drawer docs | loose | kind decision | supersedes #2\nnames: none of its words is a thing of the map\n",
+        "saved #3 | drawer docs | loose | kind decision | supersedes #2\nnames: none of its words is a thing of docs or of home\n",
         "{other:?}"
     );
     Ok(())

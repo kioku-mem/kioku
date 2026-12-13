@@ -72,7 +72,6 @@ mod map_similar;
 mod map_steps;
 mod map_stop;
 mod map_text;
-mod map_text_owner;
 mod map_text_save;
 mod map_view;
 pub mod memory;
@@ -221,8 +220,7 @@ pub use map_reject::{drawers_named, several_things, thing_label, unknown_drawer}
 pub use map_resolve::How;
 pub use map_retire::RetiredCable;
 pub use map_similar::{Overlap, more_alike, overlap, shown_when_missing, stops_creation};
-pub use map_text::{FEWEST_LETTERS, SharedName, TextThing, TextThings};
-pub use map_text_owner::{WireTextAsk, WireTextDone};
+pub use map_text::{SharedName, TextThing, TextThings};
 pub use map_view::{MEMORIES_SHOWN, MemoryLine, ThingAsk, ThingView};
 pub use memory::{DrawerChoice, Kind, MemoryView, NewMemory, Saved};
 pub use pin::Pinned;

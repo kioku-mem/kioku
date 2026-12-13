@@ -164,7 +164,7 @@ fn a_loose_memory_passes_the_door() -> TestResult {
     Ok(())
 }
 
-// the README and the usage that `save` prints say that `--new` takes the ticket, and the README names `admin wire-text`.
+// the README and the usage that `save` prints say that `--new` takes the ticket, and `admin wire-text` is gone from both.
 #[test]
 fn the_readme_and_the_usage_say_the_new_forms() -> TestResult {
     let (sandbox, _) = ready()?;
@@ -183,10 +183,12 @@ fn the_readme_and_the_usage_say_the_new_forms() -> TestResult {
         "the README row of save"
     );
     assert!(
-        readme.contains(
-            "| `kioku admin wire-text [--drawer <id> \\| --all] [--since <day>] [--yes]` |"
-        ),
-        "the README row of admin wire-text"
+        !readme.contains("admin wire-text"),
+        "the README still names admin wire-text"
     );
+    let gone = sandbox
+        .kioku(&["admin", "wire-text", "--all", "--yes"])
+        .run()?;
+    assert_eq!(gone.code, 2, "{gone:?}");
     Ok(())
 }
