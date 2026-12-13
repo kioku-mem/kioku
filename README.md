@@ -1565,7 +1565,10 @@ It judges a fact and asks; it does not judge what was said.
   after the closed list above, followed by one of the eleven; it is looked for also inside `$( )`, backquotes and the
   string of `bash -c` and `sh -c`, where only orders of Kioku are looked for and no writes) and by the plug-in (a call of
   a tool whose name begins with `mcp__` and ends with `__kioku`, whatever the server is called, whose `args` begin with
-  one of the eleven). `echo kioku save`, a `kioku` between quotes, in a comment or in a heredoc, and anything behind `ssh`
+  one of the eleven; or a call of a tool `mcp__<server>__<tool>` whose `<tool>` is one of the named tools of the server,
+  `brief`, `search`, `show`, `thing`, `save`, `supersede`, `jot`, `open`, `take`, `note`, `park`, `close`, `session` and
+  `session_close`, which counts as the order of its name; `session` and `session_close` are the order `session`, whatever
+  the word of `do`). `echo kioku save`, a `kioku` between quotes, in a comment or in a heredoc, and anything behind `ssh`
   are not orders. Reading (`show`, `ladder`, `list`, `search`, `brief`, `health`, `history`...), `take`, `jot`,
   `session`, `admin` and the rest do not move it. An order of a call that ended with an error did not happen. Moving
   the ladder at any point of the turn covers the notice, before or after the writing.
