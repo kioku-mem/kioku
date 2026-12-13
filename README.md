@@ -1276,8 +1276,9 @@ without writing or waiting for the turn.
   fit in the row. The rows that carry a note are the ones of `parked, with where it was left:` (the note after `left:`)
   and the ones of `ok from the owner, last 24 hours:` (the phrase after `ok:`); every other row has no note and is cut in
   its title, as it always was. What a person wrote is escaped.
-- The last line, the foot, names the commands to go on with: `kioku search <words> | kioku list --saved | kioku show
-  <number> | the rules live in the papers`. In a new house the interview comes after it.
+- The last line, the foot, names the commands to go on with, the map among them: `kioku search <words> | kioku thing
+  <name> | kioku show <number> | kioku list --saved | the rules live in the papers`. In a new house the interview comes
+  after it.
 - In a new house (no memory, task or jot, no drawer besides `home` and `personal`, and `home` without a description),
   wherever the brief is opened, the first line is `new house | nothing is saved yet | the first interview follows` and
   the text of the first interview comes after the foot. It tells the agent to look only at names of folders, to ask the
