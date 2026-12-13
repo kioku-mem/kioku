@@ -73,6 +73,7 @@ mod map_similar;
 mod map_steps;
 mod map_stop;
 mod map_text;
+mod map_text_read;
 mod map_text_save;
 mod map_view;
 pub mod memory;

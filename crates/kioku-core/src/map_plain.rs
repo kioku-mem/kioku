@@ -78,7 +78,7 @@ fn letters(c: char) -> Vec<char> {
 pub fn plain(name: &str) -> String {
     let mut form = String::with_capacity(name.len());
     let mut gap = false;
-    for letter in name.chars().flat_map(letters) {
+    let mut push = |letter: char| {
         if letter == ' ' {
             gap = !form.is_empty();
         } else {
@@ -87,6 +87,19 @@ pub fn plain(name: &str) -> String {
                 gap = false;
             }
             form.push(letter);
+        }
+    };
+    for c in name.chars() {
+        // No ASCII character is in the table of decompositions and none is a mark, so it becomes itself in lower case or
+        // a space. Saying so here, without the table, keeps the plain form of a long text quick to work out.
+        if c.is_ascii() {
+            push(if is_blank(c) {
+                ' '
+            } else {
+                c.to_ascii_lowercase()
+            });
+        } else {
+            letters(c).into_iter().for_each(&mut push);
         }
     }
     form
@@ -105,6 +118,21 @@ mod tests {
             .count();
         assert_eq!(table().len(), lines);
         assert!(lines > 2000, "{lines}");
+    }
+
+    // the quick way of an ASCII character gives what the table would: none is in it, and each becomes itself in lower
+    // case or a space.
+    #[test]
+    fn an_ascii_character_gives_what_the_table_would() {
+        for c in (0_u8..128).map(char::from) {
+            assert!(!table().contains_key(&c), "U+{:04X}", u32::from(c));
+            let quick = if is_blank(c) {
+                ' '
+            } else {
+                c.to_ascii_lowercase()
+            };
+            assert_eq!(letters(c), [quick], "U+{:04X}", u32::from(c));
+        }
     }
 
     // a decomposition never leaves a mark of those the rule takes off, or a capital of the Latin letters.

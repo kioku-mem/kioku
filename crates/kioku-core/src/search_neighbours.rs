@@ -1,9 +1,11 @@
 //! The memories that the map connects to a search: current memories that do not match the words but name a thing that
-//! the words name, in the place searched. Whatever the caller does not see is left out before anything is counted.
+//! the words name (rule N: by a mention or by their text), in the place searched. Whatever the caller does not see is
+//! left out before anything is counted.
 
 use crate::agent::AgentInfo;
 use crate::error::Result;
 use crate::map_reach::{DrawerClass, DrawerPlace, MapRow, MapViewer, map_reach};
+use crate::map_text_read::TextReader;
 use crate::pin;
 use crate::search::{Hit, Searched, hit_from_row};
 use crate::search_things::ThingBlock;
@@ -21,12 +23,87 @@ pub struct Neighbour {
     pub thing: String,
 }
 
-fn place<'a>(drawer: &'a str, class: &str) -> Option<DrawerPlace<'a>> {
-    DrawerClass::from_stored(class).map(|class| DrawerPlace { drawer, class })
+/// A memory that may name a thing of the search: the memory, the class of its drawer, and the thing.
+type Candidate = (Hit, String, i64);
+
+/// The columns of a memory, as `hit_from_row` reads them, and the class of its drawer.
+const COLUMNS: &str = "SELECT m.id, m.kind, m.drawer, m.owner, m.state, m.created_at, m.title, '', 0, m.task, d.class";
+
+/// The current memories in the place searched that do not match the words.
+const PLACE: &str = "m.state = 'current' AND m.id NOT IN (SELECT rowid FROM memory_fts WHERE memory_fts MATCH ?1) \
+                     AND (CASE ?2 WHEN 1 THEN m.drawer = ?3 WHEN 2 THEN m.task = ?3 \
+                     ELSE d.class NOT IN ('personal', 'system') END)";
+
+/// The memories with a live mention of a thing of the search.
+fn by_mention(
+    conn: &Connection,
+    searched: &Searched,
+    ids: &[String],
+    expression: &str,
+) -> Result<Vec<Candidate>> {
+    let (one, drawer) = searched.bind();
+    let mut statement = conn.prepare(&format!(
+        "{COLUMNS}, n.thing FROM mention AS n JOIN memory AS m ON m.id = n.memory JOIN drawer AS d ON d.id = m.drawer \
+         WHERE n.thing IN ({}) AND n.retired_at IS NULL AND {PLACE}",
+        ids.join(", ")
+    ))?;
+    let rows = statement
+        .query_map((expression, one, drawer), |row| {
+            Ok((hit_from_row(row)?, row.get(10)?, row.get(11)?))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    Ok(rows)
 }
 
-/// The memories that name a thing of the search, newest first, at most `MAX_NEIGHBOURS`. A memory that names several
-/// of them says the first one the words name.
+/// The memories whose text names a thing of the search: the index of words finds the ones that hold a name or an alias
+/// of those things, and the catalog of the drawer of each says which of the things its text names.
+fn by_text(
+    conn: &Connection,
+    agent: &AgentInfo,
+    searched: &Searched,
+    things: &[ThingBlock],
+    expression: &str,
+) -> Result<Vec<Candidate>> {
+    let ids: Vec<i64> = things.iter().map(|block| block.thing.id).collect();
+    let mut reader = TextReader::only(conn, agent, &ids)?;
+    let phrases = reader.phrases();
+    if phrases.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (one, drawer) = searched.bind();
+    let mut statement = conn.prepare(&format!(
+        "{COLUMNS}, m.title || char(10) || m.body FROM memory AS m JOIN drawer AS d ON d.id = m.drawer \
+         WHERE m.id IN (SELECT rowid FROM memory_fts WHERE memory_fts MATCH ?4) AND {PLACE}"
+    ))?;
+    let rows = statement
+        .query_map((expression, one, drawer, &phrases), |row| {
+            Ok((
+                hit_from_row(row)?,
+                row.get::<_, String>(10)?,
+                row.get::<_, String>(11)?,
+            ))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let mut found = Vec::new();
+    for (hit, class, text) in rows {
+        let Some(memory) = DrawerClass::from_stored(&class) else {
+            continue;
+        };
+        let place = DrawerPlace {
+            drawer: &hit.drawer,
+            class: memory,
+        };
+        for named in reader.names(place, &text)? {
+            if ids.contains(&named.id) {
+                found.push((hit.clone(), class.clone(), named.id));
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// The memories that name a thing of the search, by a mention or by their text, newest first, at most
+/// `MAX_NEIGHBOURS`, each once. A memory that names several of them says the first one the words name.
 pub(crate) fn find(
     conn: &Connection,
     agent: &AgentInfo,
@@ -41,40 +118,29 @@ pub(crate) fn find(
         .iter()
         .map(|block| block.thing.id.to_string())
         .collect();
-    let (one, drawer) = searched.bind();
-    let mut statement = conn.prepare(&format!(
-        "SELECT m.id, m.kind, m.drawer, m.owner, m.state, m.created_at, m.title, '', 0, m.task, \
-         n.thing, d.class, t.drawer, td.class FROM mention AS n JOIN memory AS m ON m.id = n.memory \
-         JOIN drawer AS d ON d.id = m.drawer JOIN thing AS t ON t.id = n.thing JOIN drawer AS td ON td.id = t.drawer \
-         WHERE n.thing IN ({}) AND n.retired_at IS NULL AND m.state = 'current' \
-         AND m.id NOT IN (SELECT rowid FROM memory_fts WHERE memory_fts MATCH ?1) \
-         AND (CASE ?2 WHEN 1 THEN m.drawer = ?3 WHEN 2 THEN m.task = ?3 \
-              ELSE d.class NOT IN ('personal', 'system') END) \
-         ORDER BY m.created_at DESC, m.id DESC",
-        ids.join(", ")
-    ))?;
-    let rows = statement
-        .query_map((expression, one, drawer), |row| {
-            Ok((
-                hit_from_row(row)?,
-                row.get::<_, i64>(10)?,
-                row.get::<_, String>(11)?,
-                row.get::<_, String>(12)?,
-                row.get::<_, String>(13)?,
-            ))
-        })?
-        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let mut rows = by_mention(conn, searched, &ids, expression)?;
+    rows.extend(by_text(conn, agent, searched, things, expression)?);
     let asked_personal = matches!(searched, Searched::Drawer { .. } | Searched::Task { .. })
-        && rows.iter().any(|(_, _, class, _, _)| class == "personal");
+        && rows.iter().any(|(_, class, _)| class == "personal");
     let viewer = MapViewer::new(agent, asked_personal);
     let mut chosen: Vec<(Hit, usize)> = Vec::new();
-    for (hit, thing, class, thing_drawer, thing_class) in rows {
-        let seen = place(&hit.drawer, &class)
-            .zip(place(&thing_drawer, &thing_class))
-            .is_some_and(|(memory, thing)| map_reach(&viewer, &MapRow::Mention { memory, thing }));
+    for (hit, class, thing) in rows {
         let Some(rank) = things.iter().position(|block| block.thing.id == thing) else {
             continue;
         };
+        let seen = things.get(rank).is_some_and(|block| {
+            DrawerClass::from_stored(&class).is_some_and(|class| {
+                let memory = DrawerPlace {
+                    drawer: &hit.drawer,
+                    class,
+                };
+                let thing = DrawerPlace {
+                    drawer: &block.thing.drawer,
+                    class: block.thing.class,
+                };
+                map_reach(&viewer, &MapRow::Mention { memory, thing })
+            })
+        });
         if !seen {
             continue;
         }
@@ -83,6 +149,9 @@ pub(crate) fn find(
             None => chosen.push((hit, rank)),
         }
     }
+    chosen.sort_by(|(one, _), (other, _)| {
+        (&other.created_at, other.id).cmp(&(&one.created_at, one.id))
+    });
     chosen.truncate(MAX_NEIGHBOURS);
     let mut hits: Vec<Hit> = chosen.iter().map(|(hit, _)| hit.clone()).collect();
     pin::attach(conn, &mut hits)?;

@@ -51,8 +51,14 @@ struct Form {
     by_alias: Vec<usize>,
 }
 
+/// The forms a catalog keeps when it is narrowed, and the things that have one of them as an alias.
+pub(crate) struct Narrow {
+    pub(crate) forms: Vec<String>,
+    pub(crate) owners: Vec<i64>,
+}
+
 /// The things that a viewer sees in some drawers, with the forms they are looked for by.
-struct Catalog {
+pub(crate) struct Catalog {
     things: Vec<TextThing>,
     forms: Vec<Form>,
 }
@@ -83,8 +89,14 @@ impl Catalog {
         }
     }
 
-    /// The live things of the drawers that the viewer sees, with their names and the aliases the viewer may know.
-    fn load(conn: &Connection, viewer: &MapViewer<'_>, drawers: &[&str]) -> Result<Self> {
+    /// The live things of the drawers that the viewer sees, with their names and the aliases the viewer may know; when
+    /// it is narrowed, only the things whose name or some alias is one of its forms, which is all that can share one.
+    pub(crate) fn load(
+        conn: &Connection,
+        viewer: &MapViewer<'_>,
+        drawers: &[&str],
+        narrow: Option<&Narrow>,
+    ) -> Result<Self> {
         let mut catalog = Self {
             things: Vec::new(),
             forms: Vec::new(),
@@ -116,6 +128,11 @@ impl Catalog {
                 })?
                 .collect::<std::result::Result<Vec<_>, _>>()?;
             for (id, name, own, kind) in rows {
+                if narrow.is_some_and(|narrow| {
+                    !narrow.forms.contains(&own) && !narrow.owners.contains(&id)
+                }) {
+                    continue;
+                }
                 let index = catalog.things.len();
                 catalog.things.push(TextThing {
                     id,
@@ -133,7 +150,7 @@ impl Catalog {
     }
 
     /// The things that a text names, and the names it holds that several things share.
-    fn find(&self, text: &str) -> TextThings {
+    pub(crate) fn find(&self, text: &str) -> TextThings {
         let text = plain(text);
         let mut named: Vec<(usize, usize)> = Vec::new();
         let mut shared: Vec<(usize, &Vec<usize>)> = Vec::new();
@@ -196,7 +213,7 @@ fn first_whole(text: &str, form: &str) -> Option<usize> {
 }
 
 /// The id of the drawer `home`.
-fn home(conn: &Connection) -> Result<String> {
+pub(crate) fn home(conn: &Connection) -> Result<String> {
     Ok(
         conn.query_row("SELECT id FROM drawer WHERE class = 'home'", [], |row| {
             row.get(0)
@@ -214,7 +231,7 @@ pub(crate) fn text_names(
     text: &str,
 ) -> Result<TextThings> {
     let home = home(conn)?;
-    let mut found = Catalog::load(conn, viewer, &[drawer, &home])?.find(text);
+    let mut found = Catalog::load(conn, viewer, &[drawer, &home], None)?.find(text);
     found.looked.push(drawer.to_owned());
     if home != drawer {
         found.looked.push(home);
