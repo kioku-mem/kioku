@@ -1,7 +1,7 @@
 //! The watch and the warning of a full window in the same answer, and who is watched: the two are independent (one that
 //! fails does not silence the other, the watch does not spend the mark), the owner and the agents are watched and the
-//! workers, the subagents and the callers that are not registered are not, a failure of any kind is silence, nothing is
-//! written, and the deadline is the one of the moment.
+//! workers, the subagents and the callers that are not registered are not, a failure of any kind is silence, nothing but
+//! the mark of the watch is written, and the deadline is the one of the moment.
 
 #[path = "support/harness.rs"]
 mod harness;
@@ -41,19 +41,23 @@ fn context(win: &Window, moment: &str, lines: &[Value]) -> Res<Option<String>> {
 }
 
 // the warning and the line in the same answer: `additionalContext` carries the warning of the window, a line break and the
-// line of the watch, in that order, in each of the two moments.
+// line of the watch, in that order, in the moment of the person; the moment of the batch carries the warning alone.
 #[test]
 fn the_warning_and_the_line_go_in_one_context() -> Res<()> {
     let win = house()?;
-    for moment in [PROMPT, BATCH] {
-        let text = context(&win, moment, &full_and_unsaved())?.ok_or("no context")?;
-        let (first, second) = text.split_once('\n').ok_or("no line break")?;
-        assert!(first.starts_with(OWNER_WARNING), "{text}");
-        assert!(first.contains("the owner of the house"), "{text}");
-        assert!(second.starts_with(START), "{text}");
-        assert!(second.contains("\"do not rush ahead\""), "{text}");
-        assert_eq!(text.matches('\n').count(), 1, "{text}");
-    }
+    let text = context(&win, PROMPT, &full_and_unsaved())?.ok_or("no context")?;
+    let (first, second) = text.split_once('\n').ok_or("no line break")?;
+    assert!(first.starts_with(OWNER_WARNING), "{text}");
+    assert!(first.contains("the owner of the house"), "{text}");
+    assert!(second.starts_with(START), "{text}");
+    assert!(second.contains("\"do not rush ahead\""), "{text}");
+    assert_eq!(text.matches('\n').count(), 1, "{text}");
+    let win = house()?;
+    let text = context(&win, BATCH, &full_and_unsaved())?.ok_or("no context")?;
+    assert!(
+        text.starts_with(OWNER_WARNING) && !text.contains('\n') && !text.contains(START),
+        "{text}"
+    );
     Ok(())
 }
 
@@ -62,13 +66,8 @@ fn the_warning_and_the_line_go_in_one_context() -> Res<()> {
 #[test]
 fn each_one_alone_is_as_it_was() -> Res<()> {
     let win = house()?;
-    let saved = [
-        owner("do not rush ahead"),
-        watch::order("s1", "kioku save a b"),
-        say(),
-        said(370_000),
-    ];
-    let text = context(&win, PROMPT, &saved)?.ok_or("no context")?;
+    let calm = [owner("hi"), say(), owner("fine"), said(370_000)];
+    let text = context(&win, PROMPT, &calm)?.ok_or("no context")?;
     assert!(
         text.starts_with(OWNER_WARNING) && !text.contains('\n'),
         "{text}"
@@ -83,8 +82,8 @@ fn each_one_alone_is_as_it_was() -> Res<()> {
     Ok(())
 }
 
-// the watch does not spend or look at the mark of the window: it speaks again and again, it leaves no mark and no folder,
-// and the warning of the window is still there for when the context is full.
+// the watch does not spend or look at the mark of the window: it speaks again and again, it leaves only its own mark in
+// the folder of the sessions, and the warning of the window is still there for when the context is full.
 #[test]
 fn the_watch_does_not_spend_the_mark_of_the_window() -> Res<()> {
     let win = house()?;
@@ -100,7 +99,14 @@ fn the_watch_does_not_spend_the_mark_of_the_window() -> Res<()> {
         );
     }
     assert!(!win.mark(&session).exists());
-    assert!(!win.sandbox.house().join(".kioku").join("session").exists());
+    let folder = win.sandbox.house().join(".kioku").join("session");
+    assert_eq!(
+        walk(&folder)?,
+        [folder
+            .join(format!("{session}.watch"))
+            .display()
+            .to_string()]
+    );
     let full = win.record(&watch::record_of(&full_and_unsaved()))?;
     let mut again = win.call(PROMPT, &full);
     again.session = Some(session.clone());
@@ -115,7 +121,8 @@ fn the_watch_does_not_spend_the_mark_of_the_window() -> Res<()> {
     Ok(())
 }
 
-// a mark that is there already, or that cannot be left, does not silence the watch; and the watch needs no session.
+// a mark of the window that is there already does not silence the watch; with no session, or with no folder of the sessions
+// to keep its own mark, the watch has no count and is silent, as the window is.
 #[test]
 fn a_window_that_stays_quiet_does_not_silence_the_watch() -> Res<()> {
     let win = house()?;
@@ -134,18 +141,10 @@ fn a_window_that_stays_quiet_does_not_silence_the_watch() -> Res<()> {
     std::fs::remove_dir_all(&folder)?;
     std::fs::write(&folder, "a file where the folder of the sessions goes")?;
     blocked.session = Some("blocked-1".to_owned());
-    let text = win.answer(&blocked)?.context.ok_or("no context")?;
-    assert!(
-        text.starts_with(START) && !text.contains(OWNER_WARNING),
-        "{text}"
-    );
+    assert_eq!(win.answer(&blocked)?.context, None);
     let mut none = win.call(PROMPT, &path);
     none.session = None;
-    let text = win.answer(&none)?.context.ok_or("no context")?;
-    assert!(
-        text.starts_with(START) && !text.contains(OWNER_WARNING),
-        "{text}"
-    );
+    assert_eq!(win.answer(&none)?.context, None);
     Ok(())
 }
 
@@ -193,11 +192,7 @@ fn only_a_registered_caller_that_is_not_a_worker_is_watched() -> Res<()> {
             watched,
             "{agent:?}"
         );
-        assert_eq!(
-            context(&win, BATCH, &lines)?.is_some(),
-            watched,
-            "{agent:?}"
-        );
+        assert_eq!(context(&win, BATCH, &lines)?, None, "{agent:?}");
     }
     win.agent = None;
     win.agent_raw = Some(OsString::from_vec(vec![0xff]));
@@ -226,10 +221,10 @@ fn a_subagent_is_not_watched_and_the_input_cannot_change_who_calls() -> Res<()> 
             true,
         ),
     ] {
-        for moment in [PROMPT, BATCH] {
+        for (moment, speaks) in [(PROMPT, watched), (BATCH, false)] {
             let mut call = win.call(moment, &path);
             call.extra = extra.clone();
-            assert_eq!(win.answer(&call)?.warned(), watched, "{extra} {moment}");
+            assert_eq!(win.answer(&call)?.warned(), speaks, "{extra} {moment}");
         }
     }
     Ok(())
@@ -358,9 +353,10 @@ fn a_record_with_a_tilde_is_read_from_the_home_of_the_process() -> Res<()> {
     Ok(())
 }
 
-// the watch writes nothing: after it speaks, the house has the same entries and the phrases are as they were.
+// the watch writes nothing but its mark: after it speaks, the house has the same entries and the mark of the count of the
+// session, and the phrases are as they were.
 #[test]
-fn the_watch_writes_nothing() -> Res<()> {
+fn the_watch_writes_nothing_but_its_mark() -> Res<()> {
     let win = house()?;
     let kioku = win.sandbox.house().join(".kioku");
     let names = || -> Res<Vec<String>> {
@@ -382,10 +378,23 @@ fn the_watch_writes_nothing() -> Res<()> {
         owner("do not rush ahead"),
         say(),
     ]))?;
-    for moment in [PROMPT, BATCH] {
-        assert!(win.answer(&win.call(moment, &path))?.warned());
+    let call = win.call(PROMPT, &path);
+    let session = call.session.clone().ok_or("session")?;
+    assert!(win.answer(&call)?.warned());
+    assert!(!win.answer(&win.call(BATCH, &path))?.warned());
+    let folder = kioku.join("session");
+    let mut expected = before;
+    if !expected.contains(&folder.display().to_string()) {
+        expected.push(folder.display().to_string());
     }
-    assert_eq!(names()?, before);
+    expected.push(
+        folder
+            .join(format!("{session}.watch"))
+            .display()
+            .to_string(),
+    );
+    expected.sort();
+    assert_eq!(names()?, expected);
     assert_eq!(std::fs::read(&file)?, phrases_before);
     Ok(())
 }

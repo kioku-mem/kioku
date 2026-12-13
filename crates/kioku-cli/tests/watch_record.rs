@@ -1,6 +1,6 @@
 //! What the watch reads in the record of the conversation: which lines are messages of the owner (written, queued while
-//! the agent worked, pasted), which are not, which of them count, where the look back stops (a compact, an order that
-//! saves, a line of the watch itself, forty messages) and what the batch of the input adds.
+//! the agent worked, pasted), which are not, which of them count, where the look back stops (a compact, a line of the
+//! watch itself, forty messages) and that the batch of the input adds nothing.
 
 #[path = "support/harness.rs"]
 mod harness;
@@ -11,8 +11,8 @@ mod window;
 
 use serde_json::{Value, json};
 use watch::{
-    START, both_say, context_of, done, failed, hook_line, order, own_line, owner, pairs, phrases,
-    queued, queued_text, say, side_order, sidechain,
+    START, both_say, done, hook_line, order, own_line, owner, pairs, phrases, queued, queued_text,
+    say, sidechain,
 };
 use window::{BATCH, PROMPT, Res, Window, cut};
 
@@ -207,42 +207,6 @@ fn a_compact_cuts_the_look_back() -> Res<()> {
     Ok(())
 }
 
-// an order that saves covers what is behind it and nothing in front of it: the messages after it are counted, and with
-// fifteen of them the line comes back; a subagent that saves covers nothing.
-#[test]
-fn an_order_that_saves_is_where_the_look_back_stops() -> Res<()> {
-    let win = house()?;
-    let mut lines = pairs(12, "before");
-    lines.push(order("s1", "kioku save --kind decision -- a b"));
-    lines.push(done("s1"));
-    lines.push(say());
-    lines.extend(pairs(10, "after"));
-    assert!(!says(&win, &lines)?);
-    let mut lines = pairs(20, "before");
-    lines.push(order("s1", "kioku note a b"));
-    lines.push(say());
-    lines.extend(pairs(15, "after"));
-    let text = both_say(&win, &lines)?.ok_or("no line")?;
-    assert!(
-        text.starts_with(&format!("{START} (15 messages ")),
-        "{text}"
-    );
-    let lines = [
-        owner("do not rush ahead"),
-        say(),
-        side_order("s1", "kioku save --kind decision -- a b"),
-        say(),
-    ];
-    assert!(says(&win, &lines)?);
-    let lines = [
-        owner("do not rush ahead"),
-        order("s1", "kioku save --kind decision -- a b"),
-        say(),
-    ];
-    assert!(!says(&win, &lines)?);
-    Ok(())
-}
-
 // the look back stops at forty messages: the line says forty and does not quote the forty-first.
 #[test]
 fn the_look_back_counts_at_most_forty_messages() -> Res<()> {
@@ -251,7 +215,7 @@ fn the_look_back_counts_at_most_forty_messages() -> Res<()> {
     lines.extend(pairs(40, "newer"));
     let text = both_say(&win, &lines)?.ok_or("no line")?;
     assert!(
-        text.starts_with(&format!("{START} (40 messages ")),
+        text.starts_with(&format!("{START} 40 messages of the person ")),
         "{text}"
     );
     assert!(!text.contains("the oldest"), "{text}");
@@ -259,7 +223,7 @@ fn the_look_back_counts_at_most_forty_messages() -> Res<()> {
     lines.extend(pairs(39, "newer"));
     let text = both_say(&win, &lines)?.ok_or("no line")?;
     assert!(
-        text.starts_with(&format!("{START} (40 messages ")),
+        text.starts_with(&format!("{START} 40 messages of the person ")),
         "{text}"
     );
     assert!(text.contains("the oldest"), "{text}");
@@ -306,10 +270,10 @@ fn a_line_of_the_watch_ends_the_look_back() -> Res<()> {
     Ok(())
 }
 
-// after a line of the watch the look rests: with fewer than five messages since then it says nothing even if one sounds
-// like a correction; with five it speaks again, and with fifteen without a correction as well.
+// after a line of the watch the look rests: with fewer than fifteen messages since then it says nothing even if one
+// sounds like a correction; with fifteen it speaks again, with a correction or without one.
 #[test]
-fn after_its_line_the_watch_rests_for_five_messages() -> Res<()> {
+fn after_its_line_the_watch_rests_for_fifteen_messages() -> Res<()> {
     let win = house()?;
     let after = |n: usize, last: &str| {
         let mut lines = vec![owner("old"), say(), own_line("UserPromptSubmit")];
@@ -319,13 +283,13 @@ fn after_its_line_the_watch_rests_for_five_messages() -> Res<()> {
         lines
     };
     assert!(!says(&win, &after(0, "not like that"))?);
-    assert!(!says(&win, &after(3, "not like that"))?);
-    assert!(says(&win, &after(4, "not like that"))?);
-    assert!(!says(&win, &after(4, "plain"))?);
+    assert!(!says(&win, &after(4, "not like that"))?);
+    assert!(!says(&win, &after(13, "not like that"))?);
+    assert!(says(&win, &after(14, "not like that"))?);
     assert!(!says(&win, &after(13, "plain"))?);
     let text = both_say(&win, &after(14, "plain"))?.ok_or("no line")?;
     assert!(
-        text.starts_with(&format!("{START} (15 messages ")),
+        text.starts_with(&format!("{START} 15 messages of the person ")),
         "{text}"
     );
     Ok(())
@@ -350,10 +314,8 @@ fn a_broken_line_is_skipped() -> Res<()> {
         .raw("{\"type\":\"user\"")
         .with(&say());
     let path = win.record(&record)?;
-    for moment in [PROMPT, BATCH] {
-        let call = win.call(moment, &path);
-        assert!(win.answer(&call)?.warned(), "{moment}");
-    }
+    let call = win.call(PROMPT, &path);
+    assert!(win.answer(&call)?.warned());
     Ok(())
 }
 
@@ -372,10 +334,10 @@ fn a_line_of_more_than_two_mebibytes_is_not_read() -> Res<()> {
     Ok(())
 }
 
-// the batch of the input counts: an order that saves in `tool_calls`, of the terminal or of the plug-in, covers the
-// correction in `post-tool-batch` because the record may be late; the moment of the person does not read `tool_calls`.
+// the batch of the input adds nothing: an order that saves in `tool_calls`, of the terminal or of the plug-in, is not a
+// write in the house, so the moment of the person still speaks; the moment of the batch never does.
 #[test]
-fn an_order_in_the_batch_of_the_input_covers_the_correction() -> Res<()> {
+fn an_order_in_the_batch_of_the_input_is_not_a_write() -> Res<()> {
     let win = house()?;
     let path = win.record(&watch::record_of(&[owner("do not rush ahead"), say()]))?;
     for calls in [
@@ -392,50 +354,5 @@ fn an_order_in_the_batch_of_the_input_covers_the_correction() -> Res<()> {
         prompt.extra = json!({"tool_calls": calls});
         assert!(win.answer(&prompt)?.warned(), "{calls}");
     }
-    Ok(())
-}
-
-// what the batch holds and does not save, or holds in a form that cannot be read, covers nothing and brings nothing down.
-#[test]
-fn a_batch_that_saves_nothing_or_cannot_be_read_covers_nothing() -> Res<()> {
-    let win = house()?;
-    let path = win.record(&watch::record_of(&[owner("do not rush ahead"), say()]))?;
-    for calls in [
-        json!([{"tool_name": "Bash", "tool_input": {"command": "kioku show 3"}, "tool_use_id": "t9", "tool_response": "ok"}]),
-        json!([{"tool_name": "Bash", "tool_input": {"command": "echo kioku save a b"}, "tool_use_id": "t9", "tool_response": "ok"}]),
-        json!([{"tool_name": "Read", "tool_input": {"command": "kioku save a b"}, "tool_use_id": "t9", "tool_response": "ok"}]),
-        json!([{"tool_name": "Bash", "tool_input": {}, "tool_use_id": "t9"}]),
-        json!([{"tool_name": "Bash", "tool_input": {"command": 5}, "tool_use_id": "t9"}]),
-        json!([{"tool_name": "Bash", "tool_input": "kioku save a b", "tool_use_id": "t9"}]),
-        json!([{"tool_name": "mcp__house__kioku", "tool_input": {"args": "save"}, "tool_use_id": "t9"}]),
-        json!([5, "x", null, ["kioku save a b"]]),
-        json!("kioku save a b"),
-        json!({"tool_name": "Bash", "tool_input": {"command": "kioku save a b"}}),
-        json!(null),
-    ] {
-        let mut batch = win.call(BATCH, &path);
-        batch.extra = json!({"tool_calls": calls});
-        assert!(win.answer(&batch)?.warned(), "{calls}");
-    }
-    Ok(())
-}
-
-// a call of the batch that the record already holds as failed did not happen, and so covers nothing.
-#[test]
-fn a_call_of_the_batch_that_failed_in_the_record_covers_nothing() -> Res<()> {
-    let win = house()?;
-    let lines = [
-        owner("do not rush ahead"),
-        order("t9", "kioku save a b"),
-        failed("t9"),
-        say(),
-    ];
-    let path = win.record(&watch::record_of(&lines))?;
-    let mut batch = win.call(BATCH, &path);
-    batch.extra = json!({"tool_calls": [{"tool_name": "Bash", "tool_input": {"command": "kioku save a b"}, "tool_use_id": "t9", "tool_response": "x"}]});
-    assert!(win.answer(&batch)?.warned());
-    batch.extra = json!({"tool_calls": [{"tool_name": "Bash", "tool_input": {"command": "kioku save a b"}, "tool_use_id": "t10", "tool_response": "x"}]});
-    assert!(!win.answer(&batch)?.warned());
-    assert!(context_of(&win, PROMPT, &lines)?.is_some());
     Ok(())
 }

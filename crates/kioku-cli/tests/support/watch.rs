@@ -7,7 +7,7 @@ use crate::window::{self, Record, Res, Window};
 use serde_json::{Value, json};
 
 /// How every line of the watch begins; the reading of the record looks for it.
-pub const START: &str = "Nothing was saved in Kioku since your last note";
+pub const START: &str = "Kioku watch:";
 
 /// A line of the agent that answers.
 pub fn say() -> Value {
@@ -83,7 +83,7 @@ pub fn own_line(event: &str) -> Value {
     hook_line(
         event,
         &json!([format!(
-            "{START} (3 messages of the owner of the house since then)."
+            "{START} 3 messages of the person and no write of yours in Kioku since this session began (2000-01-01 00:00 UTC)."
         )]),
     )
 }
@@ -134,11 +134,14 @@ pub fn context_of(win: &Window, moment: &str, lines: &[Value]) -> Res<Option<Str
     Ok(win.answer(&call)?.context)
 }
 
-/// The same for the moment of the person with each of the two moments: both must say the same.
+/// What the moment of the person says; the moment after a batch of tools must never carry the line of the watch.
 pub fn both_say(win: &Window, lines: &[Value]) -> Res<Option<String>> {
     let first = context_of(win, window::PROMPT, lines)?;
     let second = context_of(win, window::BATCH, lines)?;
-    assert_eq!(first, second, "the two moments say different things");
+    assert!(
+        !second.is_some_and(|text| text.contains(START)),
+        "the moment after a batch spoke"
+    );
     Ok(first)
 }
 

@@ -32,15 +32,16 @@ fn marks(win: &Window) -> Res<usize> {
     Ok(count)
 }
 
-// below ninety percent nothing is written, not even the folder of the sessions; at ninety percent the warning is given and
-// remembered in an empty file of 600 in a folder of 700, next to the notes of the session.
+// below ninety percent the warning writes nothing (the folder of the sessions holds at most the mark of the watch); at
+// ninety percent the warning is given and remembered in an empty file of 600 in a folder of 700, next to the notes of the
+// session.
 #[test]
 fn the_warning_leaves_an_empty_private_mark() -> Res<()> {
     let win = Window::new()?;
     let below = win.record(&Record::default().with(&said(WARNS - 1)))?;
     let call = win.call(PROMPT, &below);
     assert!(!win.answer(&call)?.warned());
-    assert!(!win.sandbox.house().join(".kioku").join("session").exists());
+    assert_eq!(marks(&win)?, 0);
     let on = win.record(&Record::default().with(&said(WARNS)))?;
     let call = win.call(PROMPT, &on);
     let session = call.session.clone().ok_or("session")?;
@@ -273,7 +274,7 @@ fn eight_calls_at_once_warn_once() -> Res<()> {
 }
 
 // the warning writes its mark and nothing else: the notes of the session are the ones it
-// had; closing the session leaves the mark, so that a resumed session does not warn again until a compact.
+// had, and the only other file is the mark of the watch; closing the session leaves the mark, so that a resumed session does not warn again until a compact.
 #[test]
 fn the_warning_writes_nothing_but_its_mark() -> Res<()> {
     let win = Window::new()?;
@@ -307,6 +308,9 @@ fn the_warning_writes_nothing_but_its_mark() -> Res<()> {
     for name in &others {
         assert!(
             name.ends_with(".warned")
+                || std::path::Path::new(name)
+                    .extension()
+                    .is_some_and(|extension| extension == "watch")
                 || std::path::Path::new(name)
                     .extension()
                     .is_some_and(|extension| extension.eq_ignore_ascii_case("json"))

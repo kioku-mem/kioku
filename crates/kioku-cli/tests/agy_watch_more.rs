@@ -274,9 +274,10 @@ fn a_broken_input_or_record_is_silence() -> Res<()> {
     Ok(())
 }
 
-// the watch writes nothing: the folder of the house has the same files after it speaks, and the phrases are as they were.
+// the watch writes nothing but its mark: the folder of the house has the same files after it speaks, and the mark of the
+// count of the chat in the folder of the sessions; the phrases are as they were.
 #[test]
-fn the_watch_writes_nothing() -> Res<()> {
+fn the_watch_writes_nothing_but_its_mark() -> Res<()> {
     let (sandbox, app) = house()?;
     let kioku = sandbox.house().join(".kioku");
     let names = || -> Res<Vec<String>> {
@@ -296,7 +297,26 @@ fn the_watch_writes_nothing() -> Res<()> {
         &[owner("we charge 300 a month")],
     )?;
     assert!(said(&out)?.is_some());
-    assert_eq!((names()?, std::fs::read(&file)?), before);
+    let folder = kioku.join("session");
+    let new: Vec<String> = names()?
+        .into_iter()
+        .filter(|name| !before.0.contains(name))
+        .collect();
+    let marks: Vec<&String> = new
+        .iter()
+        .filter(|name| {
+            std::path::Path::new(name)
+                .extension()
+                .is_some_and(|extension| extension == "watch")
+        })
+        .collect();
+    assert_eq!(marks.len(), 1, "{new:?}");
+    assert!(
+        new.iter()
+            .all(|name| name.starts_with(&folder.display().to_string())),
+        "{new:?}"
+    );
+    assert_eq!(std::fs::read(&file)?, before.1);
     Ok(())
 }
 

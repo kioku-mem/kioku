@@ -15,7 +15,7 @@ use harness::{Out, Sandbox, TestResult};
 use hooks::{hook, reply, start_input};
 
 const NEW_HOUSE: &str = "new house | nothing is saved yet | the first interview follows";
-const FOOT: &str = "kioku search <words> | kioku list --saved | kioku show <number> | the rules live in the papers";
+const FOOT: &str = "kioku search <words> | kioku thing <name> | kioku show <number> | kioku list --saved | the rules live in the papers";
 
 /// A house just opened, with the owner `pat` and the agent `ana`, and nothing else.
 fn new_house() -> Result<Sandbox, Box<dyn std::error::Error>> {

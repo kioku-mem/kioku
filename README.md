@@ -1358,8 +1358,9 @@ without writing or waiting for the turn.
   fit in the row. The rows that carry a note are the ones of `parked, with where it was left:` (the note after `left:`)
   and the ones of `ok from the owner, last 24 hours:` (the phrase after `ok:`); every other row has no note and is cut in
   its title, as it always was. What a person wrote is escaped.
-- The last line, the foot, names the commands to go on with: `kioku search <words> | kioku list --saved | kioku show
-  <number> | the rules live in the papers`. In a new house the interview comes after it.
+- The last line, the foot, names the commands to go on with, the map among them: `kioku search <words> | kioku thing
+  <name> | kioku show <number> | kioku list --saved | the rules live in the papers`. In a new house the interview comes
+  after it.
 - In a new house (no memory, task or jot, no drawer besides `home` and `personal`, and `home` without a description),
   wherever the brief is opened, the first line is `new house | nothing is saved yet | the first interview follows` and
   the text of the first interview comes after the foot. It tells the agent to look only at names of folders, to ask the
@@ -1425,7 +1426,7 @@ process itself and not an input that a caller of the library hands over, so it o
 | `claude-code` | `session-end` | `SessionEnd` | 1 MiB | 3 s | 5 s | `{}` always |
 | `claude-code` | `stop` | `Stop` | 8 MiB | 5 s | 10 s | `{}` or the bounce, one JSON object in one line |
 | `claude-code` | `user-prompt-submit` | `UserPromptSubmit` | 32 MiB | 5 s | 10 s | `{}` or the warning of a full window and the line of the watch, one JSON object in one line |
-| `claude-code` | `post-tool-batch` | `PostToolBatch` | 32 MiB | 5 s | 10 s | `{}` or the warning of a full window and the line of the watch, one JSON object in one line |
+| `claude-code` | `post-tool-batch` | `PostToolBatch` | 32 MiB | 5 s | 10 s | `{}` or the warning of a full window, one JSON object in one line |
 | `antigravity` | `session-start` | `SessionStart` | 8 MiB | 20 s | 30 s | one JSON object in one line |
 | `antigravity` | `pre-invocation` | `PreInvocation` | 8 MiB | 6 s | 10 s | `{}` or one JSON object in one line |
 | `antigravity` | `pre-tool-use` | `PreToolUse` | 8 MiB | 5 s | 10 s | one JSON object in one line with `decision` |
@@ -1651,7 +1652,12 @@ It judges a fact and asks; it does not judge what was said.
   after the closed list above, followed by one of the eleven; it is looked for also inside `$( )`, backquotes and the
   string of `bash -c` and `sh -c`, where only orders of Kioku are looked for and no writes) and by the plug-in (a call of
   a tool whose name begins with `mcp__` and ends with `__kioku`, whatever the server is called, whose `args` begin with
-  one of the eleven). `echo kioku save`, a `kioku` between quotes, in a comment or in a heredoc, and anything behind `ssh`
+  one of the eleven; or a call of a tool `mcp__<server>__<tool>` whose `<server>` holds `kioku` (`mcp__kioku__save`,
+  `mcp__kioku-test__save`, `mcp__plugin_x_kioku__save`; a tool of the same name on any other server is not an order)
+  and whose `<tool>` is one of the named tools of the server,
+  `brief`, `search`, `show`, `thing`, `save`, `supersede`, `jot`, `open`, `take`, `note`, `park`, `close`, `session` and
+  `session_close`, which counts as the order of its name; `session` and `session_close` are the order `session`, whatever
+  the word of `do`). `echo kioku save`, a `kioku` between quotes, in a comment or in a heredoc, and anything behind `ssh`
   are not orders. Reading (`show`, `ladder`, `list`, `search`, `brief`, `health`, `history`...), `take`, `jot`,
   `session`, `admin` and the rest do not move it. An order of a call that ended with an error did not happen. Moving
   the ladder at any point of the turn covers the notice, before or after the writing.
@@ -1828,78 +1834,77 @@ Little room is left before the context compacts. What is not written in the note
 
 ### The watch over what is not saved
 
-The same two moments, `user-prompt-submit` and `post-tool-batch`, keep watch over what the owner of the house says. When
-the owner says something that sounds like a correction and the agent saves nothing in Kioku, or when many messages of the
-owner pass with nothing saved, the answer carries one line that only the model reads. It stops nothing, opens no turn and
-says nothing to the person. There is no moment, command, option, dependency or migration for it: the table of moments, the
-limits of the input, the deadline and the `timeout` are the ones of the warning of a full window. A message that the
-owner sends while the agent works does not run `UserPromptSubmit`, which is why `post-tool-batch` looks too.
+The moment `user-prompt-submit` keeps watch over what the person says. When the person says something that sounds like a
+correction, or when many messages of the person pass, and the agent wrote nothing in Kioku since then, the answer carries
+one line that only the model reads. It stops nothing, opens no turn and says nothing to the person. **Whether something was
+written is asked to the house, not to the record**: the record of the conversation is read only to count the messages of
+the person. The watch speaks only when the person writes: `post-tool-batch` never carries its line. There is no moment,
+command, option, dependency or migration for it: the table of moments, the limits of the input, the deadline and the
+`timeout` are the ones of the warning of a full window.
 
 - **Who is watched.** The main session (the input has no `agent_id` that is a text with something in it) of an agent that
   is registered and is not a worker: the same rule as `Who is bounced` in the moment `stop`, with the same code. Anyone
-  else gets nothing from the watch.
+  else gets nothing from the watch. The session of the call (as for the notes of a session) is needed: with none, the
+  watch says nothing.
 - **The answer.** The one of the warning of a full window: `{}` or `hookSpecificOutput` with `hookEventName` and
   `additionalContext`, and no other field. When the warning and the line are due together, `additionalContext` is the
   warning, a line break and the line of the watch. They are independent: the watch neither spends nor looks at the mark of
-  the warning, it needs no session, and a failure of one does not silence the other.
-- **What is a message of the owner**, in the record of the conversation (`transcript_path`), read from its end with the
+  the warning, and a failure of one does not silence the other.
+- **When the count began.** The first time the watch looks at a session it leaves a mark,
+  `<house>/.kioku/session/<session>.watch`, a private file whose first line is that time, as the database writes a time
+  (`YYYY-MM-DDTHH:MM:SS.mmmZ`, in UTC). From then on the mark says when the count of that session began; a mark that cannot
+  be read or left is silence.
+- **What a write is.** Anything that the agent of the call wrote in the house since the count began: an entry of the
+  history of the house with its name (a memory saved or superseded, a jot, a task opened, taken, parked, noted, closed,
+  reopened, edited or moved, a pin, a link and the rest), except the question that the opening asks by itself about a task
+  that is quiet; a change of the map (a cable made or retired, an alias, a memory that starts to talk about a thing, which
+  is also how a thing is made, and a thing merged or moved; a mention retired goes with its cable, and a mention that comes
+  back after it was retired keeps its first time and does not count); and a note of the session of the call (the time its file was last written). The newest of them is the last
+  write. Two sessions of the same agent share their writes: the house does not keep which session wrote.
+- **What is a message of the person**, in the record of the conversation (`transcript_path`), read from its end with the
   reader and the limits of the warning: a `user` line that the moment `stop` takes for a line of the person (the same rule
   and the same code), or an `attachment` line whose attachment has `type` equal to `queued_command` (the way a message sent
   in the middle of a turn is kept), a `prompt` that is a text, `commandMode` absent or equal to `prompt`, and `origin`
   absent or with `kind` equal to `human` (the notices of tasks have `kind` equal to `task-notification` and do not count),
   and a line that does not say `isMeta` true. Nothing with `isSidechain` true counts. **The text is cleaned**: when it begins with `<pasted_content` that opening
   tag is taken away (up to its `>`) and, when it ends with a tag `</pasted_content...>`, that one too, and what is inside
-  counts; any other text that begins with `<` is not the owner talking (a local command, a notice of the system); a blank
+  counts; any other text that begins with `<` is not the person talking (a local command, a notice of the system); a blank
   text does not count. **A `user` line with a list of blocks is judged block by block**: each block of type `text` is
-  cleaned alone, a block that is not the owner talking is dropped (not the whole message), and the message is what is left
-  of the blocks of the owner, joined with a blank. **A message counts only when a line of the agent that is not a subagent's is already behind it in
-  the record**: the agent has had its chance to save. The `prompt` of the input of `user-prompt-submit` is never judged.
-- **How far back it looks**, up to the first of: a compact (`compact_boundary`); an order that saves (below), from which
-  back everything is covered; a line of the watch itself (an attachment `hook_additional_context` of the event
-  `UserPromptSubmit` or `PostToolBatch` whose `content`, a text or a list of texts, holds the fixed beginning of the line);
-  or 40 messages counted. A line of the record of more than 2 MiB is skipped (it is not parsed and cannot be a message
-  that counts), so that the look stays inside the deadline of the moment on a record with huge lines. It is not loaded
-  into a value either, and what it holds is taken on the safe side, by its bytes: every result that it names
-  (`"tool_use_id":"<id>"`) is taken as failed, so an order that saves whose result is in it does not count, and a line of
-  the agent in it (`"type":"assistant"`, with no `"isSidechain":true`) is an answer of the agent. The look may use the
-  first 60 percent of the deadline of the moment; if it is not over by then the watch says nothing, so that a long record
-  never costs the moment its answer (the warning of the window comes first). The same holds for the watch of
+  cleaned alone, a block that is not the person talking is dropped (not the whole message), and the message is what is left
+  of the blocks of the person, joined with a blank. **A message counts only when a line of the agent that is not a subagent's is already behind it in
+  the record**: the agent has had its chance to write. The `prompt` of the input of `user-prompt-submit` is never judged.
+- **How far back it looks**, up to the first of: a compact (`compact_boundary`); a message of the person that is not newer
+  than the last write, comparing the `timestamp` of its line with the time of the write as texts (a message whose line
+  has no `timestamp` is taken as older, when there is a last write); a line of the watch itself (an attachment `hook_additional_context` of the
+  event `UserPromptSubmit` or `PostToolBatch` whose `content`, a text or a list of texts, holds the fixed beginning of the
+  line); or 40 messages counted. A line of the record of more than 2 MiB is skipped (it is not parsed and cannot be a
+  message that counts), so that the look stays inside the deadline of the moment on a record with huge lines; a line of the
+  agent in it (`"type":"assistant"`, with no `"isSidechain":true`), found by its bytes, is an answer of the agent. The look
+  may use the first 60 percent of the deadline of the moment; if it is not over by then the watch says nothing, so that a
+  long record never costs the moment its answer (the warning of the window comes first). The same holds for the watch of
   Antigravity, which looks on its own thread while the opening is gathered: the hook waits for it until then and leaves
   it behind if it is still looking, even in the middle of a line.
-- **What saving is.** One of these orders of Kioku: `save`, `supersede`, `open`, `pin`, `note` and `session agree`. It is
-  seen as the moment `stop` sees the orders that move the ladder, with the same reader: by the terminal and by the plug-in,
-  and an order of a call that ended with an error did not happen. Reading (`show`, `search`, `brief`...), `take`, `jot`,
-  `session pending` and the rest do not save. **The reader is static**: it does not know whether an order ran, so
-  `kioku save ... || true` counts as saving. What only looks like an order does not count: a shell with the option `n`
-  (`bash -n`, `sh -n`, alone or glued as `-nc`) runs nothing, and `export`, `local`, `declare`, `readonly` and `typeset`
-  name variables and run no command (`export kioku save` is not an order). **A command of more than 64 KiB (65536 bytes)
-  is not read at all**: it is not an order that saves (what the reader costs grows many times faster than the size of
-  the text). In `post-tool-batch` the calls of the batch of the input (`tool_calls`) count
-  too, because the record may be late. Each call of the batch has `tool_name`, `tool_input`, `tool_use_id` and
-  `tool_response`; `tool_response` is the serialized content that the model receives and has no field that says whether the
-  call failed. The watch uses `tool_name`, `tool_input` and `tool_use_id`: a call of the batch that saves covers
-  everything, unless the record already holds its result as failed under the same id. A call with no id or with an empty
-  one does not count as saving (its result cannot say that it failed), and neither does an element that is not an
-  object; a `tool_calls` that is not a list is skipped.
 - **When it speaks.** With the messages counted from that point: a message is **suspect** when its first 1500 letters hold
   a phrase of the file of phrases (below). It speaks when there is at least one suspect, or when 15 or more messages are
-  counted. **It rests**: when the look stopped at a line of the watch itself and fewer than 5 messages have been counted
+  counted. **It rests**: when the look stopped at a line of the watch itself and fewer than 15 messages have been counted
   since then, it says nothing.
-- **The line** has a fixed beginning that the look back finds, `Nothing was saved in Kioku since your last note`. It says
-  facts and not orders: no `must`, no `required`, no `mandatory`, no sentence that begins with an imperative, no path, no
-  proper name. The quotes are only there when there are suspects: up to 2, from the most recent suspect messages, the older
-  first. **A quote is data that a person wrote**: at most 100 letters, beginning at most 30 letters before the phrase that
-  matched, with the blanks in a row made one, between double quotes, and escaped as the moment `stop` escapes the name of a
-  file (control characters, the separators of line of Unicode and the characters from 0x80 to 0x9f as `\u{<hex>}`, the
-  quote and the backslash with a backslash). The count is `message` when it is one. The whole `additionalContext` fits in 10000
-  units of UTF-16.
+- **The line** has a fixed beginning that the look back finds, `Kioku watch:`. It says the fact: how many messages of the
+  person, and the last write with what it was and its time (the name of the entry, with its number or its task when it has
+  one, `wired` for a change of the map, `session note` for a note), or that nothing was written since the count began, with
+  that time. It says facts and not orders: no `must`, no `required`, no `mandatory`, no sentence that begins with an
+  imperative, no path, no proper name. The quotes are only there when there are suspects: up to 2, from the most recent
+  suspect messages, the older first. **A quote is data that a person wrote**: at most 100 letters, beginning at most 30
+  letters before the phrase that matched, with the blanks in a row made one, between double quotes, and escaped as the
+  moment `stop` escapes the name of a file (control characters, the separators of line of Unicode and the characters from
+  0x80 to 0x9f as `\u{<hex>}`, the quote and the backslash with a backslash). The count is `message` when it is one. The
+  whole `additionalContext` fits in 10000 units of UTF-16.
 
 ```
-Nothing was saved in Kioku since your last note (<n> messages of the owner of the house since then). These may hold a correction: "<quote>"; "<quote>". A rule, a decision or something left to do that is not saved is lost when this session ends, and the owner of the house has to say it again. What holds one is saved in this turn with `kioku save`, in the owner's words and without comment, or with `kioku session agree` when it is how you work together now; what is only talk needs nothing.
+Kioku watch: <n> messages of the person since your last write in Kioku (<what>, <time>). These may hold a correction: "<quote>"; "<quote>". What a later session will need is saved with `kioku save`, or with `kioku session agree` when it is how you work together now.
 ```
 
 ```
-Nothing was saved in Kioku since your last note (<n> messages of the owner of the house since then). A rule, a decision or something left to do that is not saved is lost when this session ends, and the owner of the house has to say it again. What holds one is saved in this turn with `kioku save`, in the owner's words and without comment, or with `kioku session agree` when it is how you work together now; what is only talk needs nothing.
+Kioku watch: <n> messages of the person and no write of yours in Kioku since this session began (<time>). What a later session will need is saved with `kioku save`, or with `kioku session agree` when it is how you work together now.
 ```
 
 - **The file of phrases** is `<house>/.kioku/watch/corrections`: UTF-8 text, one phrase on each line. The owner writes it by
@@ -1916,13 +1921,14 @@ Nothing was saved in Kioku since your last note (<n> messages of the owner of th
   are not counted); a longer line is skipped; a file that is larger, does not exist, cannot be read, is not a file or is
   not UTF-8 is a house with no phrases. **With no phrases the watch goes on**: only the rule of 15 messages holds.
 - **Failures and the deadline.** Every failure of the watch is silence: its part of the answer is not given, with no
-  house, no agent (or one that is not registered, or a worker), no record, a record that is broken, a database that does not
-  answer, a deadline that ran out or the hook itself failing (a panic inside the watch does not silence the warning). It
-  never changes the status or writes on the errors. It shares the deadline of the moment and **writes nothing**: no mark,
-  no database row, no file.
+  house, no agent (or one that is not registered, or a worker), no session, no record, a record that is broken, a mark
+  that cannot be read or left, a database that does not answer, a deadline that ran out or the hook itself failing (a
+  panic inside the watch does not silence the warning). It never changes the status or writes on the errors. It shares
+  the deadline of the moment and **writes only its mark**: no database row, no other file.
 - **What is not measured here.** A line of the record as Claude Code leaves it in a real session, with
   `queued_command` and `<pasted_content>` as the platform leaves them; the cost of reading the record in a very long
-  session; and which words of which language a house puts in its file (the program has none).
+  session; the cost of asking the house in a house with millions of entries; and which words of which language a house
+  puts in its file (the program has none).
 
 ### The platform `antigravity`
 
@@ -1988,8 +1994,9 @@ see it.
 On the first call of each turn (`invocationNum` is 0, is null or is not in the input; any other number is silence) the
 hook also keeps the watch over what is not saved that `claude-code` keeps (see The watch over what is not saved), with the
 rules of the first version of Kioku for this platform. It uses the same code for who is watched (a registered agent that
-is not a worker), for the file of phrases and its limits, for the comparison, for the quote and for the failures: every
-failure is silence, it writes nothing, and it shares the deadline of the moment. What changes:
+is not a worker), for when the count began and what a write is (asked to the house, with the session of the chat), for
+the file of phrases and its limits, for the comparison, for the quote and for the failures: every failure is silence, it
+writes only its mark, and it shares the deadline of the moment. What changes:
 
 - **The messages of the owner** are the steps of type `USER_INPUT` whose `content` is a text; what the owner wrote is what
   is inside `<USER_REQUEST>` and `</USER_REQUEST>`, or all of the content when the tags are not there; a blank text is
@@ -1998,13 +2005,13 @@ failure is silence, it writes nothing, and it shares the deadline of the moment.
   and the same limits. A message is a suspect when it holds a phrase of either. The program carries no phrase.
 - **Which messages count.** A suspect, or a message of at least eight words (separated by blanks) that is not a loose
   question: a question is a text with `?` in it and fewer than twenty words.
-- **Orders that save** are the six of `claude-code` and `jot`, in a step of type `PLANNER_RESPONSE` whose `tool_calls` hold a
-  call named `run_command` with a text in `args.CommandLine`, seen by the same reader (with its limits: see What saving
-  is). The record has no result for a call, so a call that failed counts as saving. Calls to any other tool are not
-  commands.
-- **How far back it looks**, up to the first of: an order that saves; or forty messages (any message, counted or not). A
-  step of more than 2 MiB is skipped, and an order that saves inside it does not count. A step of type `SYSTEM_MESSAGE` whose `content` holds the fixed beginning of the line
-  is a line of the watch itself: from there back, the messages do not count towards the next line.
+- **Since the last write.** The record of this platform says no time, so the mark of the count keeps a second line: the
+  time of the last write that the watch saw and how many turns began since then, this one included. A write newer than
+  the one in the mark began in the turn before this one, so the count is 1; the same write as before adds one turn.
+- **How far back it looks**, up to the first of: forty messages (any message, counted or not); or, when there is a last
+  write since the count began, as many messages as turns began since it. A step of more than 2 MiB is skipped. A step of
+  type `SYSTEM_MESSAGE` whose `content` holds the fixed beginning of the line is a line of the watch itself: from there
+  back, the messages do not count towards the next line.
 - **When it speaks**: the newest message is a suspect, or two messages that count are newer than the last line of the
   watch (or there is no line of the watch in the look). Nothing else makes it speak: there is no rule of fifteen.
 - **The answer.** The line is joined to what the moment already answers: after a summary, the opening; the text of the
@@ -2014,11 +2021,11 @@ failure is silence, it writes nothing, and it shares the deadline of the moment.
   its own line. The quotes are of suspects only (up to two, the older first), and the count is of the messages that count.
 
 ```
-Nothing was saved in Kioku since the last note of this chat (<n> messages of the owner of the house since then). These may hold a correction or a decision: "<quote>"; "<quote>". A rule, a decision or something left to do that is not saved is lost when this session ends, and the owner of the house has to say it again. What holds one is saved in this turn with `kioku save`, in the owner's words and without comment, or with `kioku session agree` when it is how you work together now; what is only talk needs nothing.
+Kioku watch of this chat: <n> messages of the person since your last write in Kioku (<what>, <time>). These may hold a correction or a decision: "<quote>"; "<quote>". What a later session will need is saved with `kioku save`, or with `kioku session agree` when it is how you work together now.
 ```
 
 ```
-Nothing was saved in Kioku since the last note of this chat (<n> messages of the owner of the house since then). A rule, a decision or something left to do that is not saved is lost when this session ends, and the owner of the house has to say it again. What holds one is saved in this turn with `kioku save`, in the owner's words and without comment, or with `kioku session agree` when it is how you work together now; what is only talk needs nothing.
+Kioku watch of this chat: <n> messages of the person and no write of yours in Kioku since this chat began (<time>). What a later session will need is saved with `kioku save`, or with `kioku session agree` when it is how you work together now.
 ```
 
 What is not measured here: a record of Antigravity in a real chat, the number of the call as the platform really counts

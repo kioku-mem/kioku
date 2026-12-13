@@ -562,7 +562,7 @@ fn the_foot_of_the_opening_names_the_command() -> Res<()> {
         let foot = last_line(&out);
         assert_eq!(
             foot,
-            "kioku search <words> | kioku list --saved | kioku show <number> | the rules live in the papers"
+            "kioku search <words> | kioku thing <name> | kioku show <number> | kioku list --saved | the rules live in the papers"
         );
         assert!(foot.encode_utf16().count() <= 160, "{foot}");
     }

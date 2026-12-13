@@ -52,10 +52,12 @@ pub(super) const USAGE_FIELDS: [&str; 4] = [
     "cache_read_input_tokens",
     "output_tokens",
 ];
-/// The messages of the owner counted since the last order that saves that make the watch speak with no phrase at all.
+/// The messages of the person counted since the last write of the caller that make the watch speak with no phrase at all.
 pub(super) const WATCH_EVERY: usize = 15;
 /// The messages counted after a line of the watch below which the watch rests and says nothing.
-pub(super) const WATCH_REST: usize = 5;
+pub(super) const WATCH_REST: usize = 15;
+/// The event of the moment that runs when the person writes: the only one in which the watch speaks.
+pub(super) const PROMPT_EVENT: &str = "UserPromptSubmit";
 /// The most messages of the owner that the watch counts looking back.
 pub(super) const WATCH_REACH: usize = 40;
 /// The most bytes of a line of the record that the watch reads: a longer line is skipped, so that the look back stays
@@ -87,10 +89,8 @@ pub(super) const AGY_EVERY: usize = 2;
 pub(super) const AGY_WORDS: usize = 8;
 /// A message with a question mark and fewer words than this does not count either, unless it holds a phrase.
 pub(super) const AGY_QUESTION: usize = 20;
-/// The kinds of step of the record of Antigravity that the watch reads: a message of the owner, the calls of the model
-/// and what a hook injected.
+/// The kinds of step of the record of Antigravity that the watch reads: a message of the owner and what a hook injected.
 pub(super) const AGY_INPUT: &str = "USER_INPUT";
-pub(super) const AGY_PLAN: &str = "PLANNER_RESPONSE";
 pub(super) const AGY_SYSTEM: &str = "SYSTEM_MESSAGE";
 /// The events of the platform whose lines in the record are lines of the watch.
 pub(super) const WATCH_EVENTS: [&str; 2] = ["UserPromptSubmit", "PostToolBatch"];

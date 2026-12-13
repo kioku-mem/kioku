@@ -1,39 +1,39 @@
 //! The watch of Antigravity. On the first call of a turn, when the owner of the house says something that sounds like a
-//! correction or a decision and nothing is saved in Kioku, or messages that count pass with nothing saved, the answer of
-//! `pre-invocation` carries one line for the model alone. It follows the rules of the first version of Kioku: it looks at
-//! the message that just arrived, and it speaks after two messages and not after fifteen. It writes nothing, and every
-//! failure of it is silence.
+//! correction or a decision, or messages that count pass, and the caller wrote nothing in the house since then, the
+//! answer of `pre-invocation` carries one line for the model alone. It follows the rules of the first version of Kioku:
+//! it looks at the message that just arrived, and it speaks after two messages and not after fifteen. What was written
+//! is asked to the house, as the watch of Claude Code asks it; the record of this platform says no time, so the mark of
+//! the count also keeps how many turns began since the last write, and the look back reads only their messages. It
+//! writes only that mark, and every failure of it is silence.
 
 use super::figures::{
-    AGY_EVERY, AGY_INPUT, AGY_PLAN, AGY_QUESTION, AGY_SYSTEM, AGY_WORDS, CORRECTIONS, DECISIONS,
-    WATCH_LINE, WATCH_QUOTES, WATCH_REACH,
+    AGY_EVERY, AGY_INPUT, AGY_QUESTION, AGY_SYSTEM, AGY_WORDS, CORRECTIONS, DECISIONS, WATCH_LINE,
+    WATCH_QUOTES, WATCH_REACH,
 };
 use super::tail::parse;
 use super::watch::{cutoff, text_with};
 use super::watch_phrases::{Phrases, load};
+use super::watch_writes::{count, last, turns_since};
 use crate::hook_input::Fields;
 use crate::hook_own::Work;
 use crate::hook_stop::{record_path, writer};
 use crate::nucleus_disk::Folder;
-use crate::session::{declared_agent, locate_home};
-use crate::terminal_reader;
+use crate::session::{declared_agent, declared_session, locate_home};
 use crate::transcript_lines::LinesFromEnd;
 use serde_json::{Map, Value};
 use std::path::Path;
 use std::time::Instant;
 
 /// How every line of the watch of Antigravity begins: the look back in the record finds its own line by it.
-pub(super) const START: &str = "Nothing was saved in Kioku since the last note of this chat";
+pub(super) const START: &str = "Kioku watch of this chat:";
 /// The sentence that goes before the quotes: here the phrases of the house are of corrections and of decisions.
 const QUOTES_HEAD: &str = " These may hold a correction or a decision: ";
 /// The tags that hold what the owner wrote inside the text of a step.
 const REQUEST_OPEN: &str = "<USER_REQUEST>";
 const REQUEST_CLOSE: &str = "</USER_REQUEST>";
-/// The kind of call whose command is a command of the terminal.
-const TERMINAL_CALL: &str = "run_command";
 
 /// The words that make a step worth parsing.
-const NEEDLES: [&[u8]; 3] = [b"USER_INPUT", b"run_command", START.as_bytes()];
+const NEEDLES: [&[u8]; 2] = [b"USER_INPUT", START.as_bytes()];
 
 /// One message of the owner.
 struct Message {
@@ -64,17 +64,28 @@ pub(crate) fn line(fields: &Fields, stop: Instant, ends: Instant) -> Option<Stri
         return None;
     }
     let name = declared_agent().ok()??;
-    writer(&name)?;
+    let (store, _) = writer(&name)?;
     let record = record_path(fields.own.get("transcriptPath")?)?;
     let home = locate_home().ok()?;
-    Folder::of(&home).ok()?;
+    let folder = Folder::of(&home).ok()?;
+    let session = declared_session()?;
+    let began = count(&folder, &session, &store)?;
+    let written = last(&store, &name, &began, &folder, &session).ok()?;
+    let turns = turns_since(&began, written.as_ref()).ok()?;
     let phrases = load(&home, CORRECTIONS).with(load(&home, DECISIONS));
-    let looked = look(&record, &phrases, stop)?;
+    let looked = look(&record, &phrases, turns, stop)?;
     let (count, quotes) = speaks(&looked)?;
     if Instant::now() >= ends {
         return None;
     }
-    Some(text_with(START, QUOTES_HEAD, count, &quotes))
+    Some(text_with(
+        START,
+        QUOTES_HEAD,
+        count,
+        written.as_ref(),
+        ("chat", &began.began),
+        &quotes,
+    ))
 }
 
 /// Whether the call is the first of the turn: the number of the call is 0, null or not there.
@@ -108,11 +119,13 @@ fn speaks(looked: &Looked) -> Option<(usize, Vec<String>)> {
     Some((count, quotes))
 }
 
-/// Reads the record at `path` from its end, step by step, until the last order that saves or forty messages. `None` when
-/// the record cannot be opened or `until` comes before the look is over.
-fn look(path: &Path, phrases: &Phrases, until: Instant) -> Option<Looked> {
+/// Reads the record at `path` from its end, step by step, until forty messages, or the messages of the `turns` that began
+/// since the last write when there is one. `None` when the record cannot be opened or `until` comes before the look is
+/// over.
+fn look(path: &Path, phrases: &Phrases, turns: Option<usize>, until: Instant) -> Option<Looked> {
     let mut found = Looked::default();
     let mut its_own = false;
+    let reach = turns.map_or(WATCH_REACH, |turns| turns.min(WATCH_REACH));
     for bytes in LinesFromEnd::open(path)? {
         if Instant::now() >= until {
             return None;
@@ -127,9 +140,6 @@ fn look(path: &Path, phrases: &Phrases, until: Instant) -> Option<Looked> {
         let Some(step) = parse(&bytes) else {
             continue;
         };
-        if saves(&step) {
-            break;
-        }
         match step.get("type").and_then(Value::as_str) {
             Some(AGY_SYSTEM) if is_its_own(&step) => its_own = true,
             Some(AGY_INPUT) => {
@@ -142,7 +152,7 @@ fn look(path: &Path, phrases: &Phrases, until: Instant) -> Option<Looked> {
                     found.since_line = found.since_line.saturating_add(1);
                 }
                 found.messages.push(Message { quote, counts });
-                if found.messages.len() >= WATCH_REACH {
+                if found.messages.len() >= reach {
                     break;
                 }
             }
@@ -169,31 +179,6 @@ fn request(step: &Map<String, Value>) -> Option<String> {
 fn asks_to_save(text: &str) -> bool {
     let words = text.split_whitespace().count();
     words >= AGY_WORDS && !(text.contains('?') && words < AGY_QUESTION)
-}
-
-/// Whether a step of the model holds a command of the terminal with an order of Kioku that saves, or `jot`.
-fn saves(step: &Map<String, Value>) -> bool {
-    if step.get("type").and_then(Value::as_str) != Some(AGY_PLAN) {
-        return false;
-    }
-    let calls = step.get("tool_calls").and_then(Value::as_array);
-    calls.into_iter().flatten().any(|call| {
-        let command = call
-            .get("args")
-            .and_then(|args| args.get("CommandLine"))
-            .and_then(Value::as_str);
-        call.get("name").and_then(Value::as_str) == Some(TERMINAL_CALL)
-            && command.is_some_and(order_saves)
-    })
-}
-
-/// Whether a command holds an order of Kioku that saves something or `jot`.
-fn order_saves(command: &str) -> bool {
-    if !command.contains("kioku") {
-        return false;
-    }
-    let reading = terminal_reader::read(command, None, &|_| None);
-    reading.saves || reading.jots > 0
 }
 
 /// Whether a step is a line that the watch itself left: a step of the system that holds the fixed beginning.
@@ -247,14 +232,14 @@ mod tests {
     }
 
     // the line of the watch of Antigravity begins with its own start, which is not the one of Claude Code, and the README
-    // carries it as the program builds it, with and without the quotes.
+    // carries it as the program builds it, with a write and the quotes, and with no write.
     #[test]
     fn the_readme_carries_the_two_forms_of_the_line() {
         assert!(!START.starts_with(super::super::watch::START));
         assert!(!super::super::watch::START.starts_with(START));
         let readme = include_str!("../../../../README.md");
         let template = super::super::watch::template;
-        assert!(readme.contains(&template(START, QUOTES_HEAD, true)));
-        assert!(readme.contains(&template(START, QUOTES_HEAD, false)));
+        assert!(readme.contains(&template(START, QUOTES_HEAD, "chat", true)));
+        assert!(readme.contains(&template(START, QUOTES_HEAD, "chat", false)));
     }
 }
