@@ -2,7 +2,7 @@
 #![allow(dead_code, reason = "each test file uses its own part of the helper")]
 
 use crate::harness::Sandbox;
-use crate::tasks::{run, said, text};
+use crate::tasks::{run, said_past_the_door, text};
 use std::error::Error;
 
 /// Saves a memory as `agent` in the drawer given (the house folder when empty) and returns its number.
@@ -17,7 +17,7 @@ pub fn save_in(
         args.extend(["--drawer", drawer]);
     }
     args.extend(["--", title, "A rule worth keeping"]);
-    let out = said(sandbox, agent, 0, &args)?;
+    let out = said_past_the_door(sandbox, agent, &args)?;
     let number = out
         .stdout
         .strip_prefix("saved #")

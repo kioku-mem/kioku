@@ -52,6 +52,36 @@ pub fn saved(
     Ok(number(&out))
 }
 
+/// Saves into a task past the door, with the ticket of the stop when it stops, and returns the number of the memory.
+pub fn saved_anyway(
+    sandbox: &Sandbox,
+    agent: &str,
+    task: &str,
+    title: &str,
+    body: &str,
+) -> Result<i64, Box<dyn Error>> {
+    let out = sandbox
+        .kioku(&[
+            "save", "--task", task, "--kind", "lesson", "--", title, body,
+        ])
+        .agent(agent)
+        .past_the_door()?;
+    assert_eq!(out.code, 0, "{title}: {out:?}");
+    Ok(number(&out))
+}
+
+/// The ticket that the last line of a stop gives.
+pub fn ticket(out: &Out) -> String {
+    out.stdout
+        .lines()
+        .last()
+        .and_then(|line| {
+            line.strip_prefix("if it is another matter, repeat the command with --new ")
+        })
+        .unwrap_or_default()
+        .to_owned()
+}
+
 /// Saves into a task and checks that the door stopped it: code 4, the answer on the standard output and nothing on
 /// the error output, nothing written.
 pub fn stopped(

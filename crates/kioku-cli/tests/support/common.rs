@@ -36,7 +36,7 @@ pub fn world() -> Res<World> {
 }
 
 /// Runs the program as `who` (nobody for the person at the terminal) in `dir` (the house when none) and checks the
-/// exit status.
+/// exit status. A `save` that has to succeed goes past the door of saving with the ticket of its stop.
 pub fn go(
     sandbox: &Sandbox,
     who: Option<&str>,
@@ -51,7 +51,11 @@ pub fn go(
     if let Some(dir) = dir {
         run = run.dir(dir);
     }
-    let out = run.run()?;
+    let out = if code == 0 && args.first() == Some(&"save") {
+        run.past_the_door()?
+    } else {
+        run.run()?
+    };
     assert_eq!(out.code, code, "kioku {args:?} as {who:?}: {out:?}");
     Ok(out)
 }
@@ -172,13 +176,12 @@ pub fn open_in(sandbox: &Sandbox, dir: &Path, title: &str) -> Res<String> {
 
 /// Saves a loose lesson as `ana` in the drawer of `dir`.
 pub fn loose(sandbox: &Sandbox, dir: &Path, title: &str, body: &str) -> Res<()> {
-    go(
-        sandbox,
-        Some("ana"),
-        Some(dir),
-        0,
-        &["save", "--kind", "lesson", "--", title, body],
-    )?;
+    let out = sandbox
+        .kioku(&["save", "--kind", "lesson", "--", title, body])
+        .agent("ana")
+        .dir(dir)
+        .past_the_door()?;
+    assert_eq!(out.code, 0, "{out:?}");
     Ok(())
 }
 

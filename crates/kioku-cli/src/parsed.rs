@@ -237,13 +237,18 @@ pub(crate) fn scan(args: &[OsString]) -> Result<Parsed, Failure> {
                 if WITH_VALUE.contains(&name)
                     || (name == "area"
                         && parsed.words.first().map(String::as_str) == Some("open"))
+                    || (name == "new"
+                        && parsed.words.first().map(String::as_str) == Some("save"))
                     || is_installer_option(name, &parsed.words) =>
             {
                 let name = name.to_owned();
-                let value = parser
-                    .value()
-                    .and_then(ValueExt::string)
-                    .map_err(|e| lexopt_failure(&e))?;
+                let value = parser.value().and_then(ValueExt::string).map_err(|e| {
+                    if name == "new" {
+                        crate::save_args::no_ticket()
+                    } else {
+                        lexopt_failure(&e)
+                    }
+                })?;
                 parsed.options.push((name, Some(value)));
             }
             Arg::Long(name) if FLAGS.contains(&name) => {

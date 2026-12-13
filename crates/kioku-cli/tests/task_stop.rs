@@ -8,7 +8,7 @@ mod harness;
 mod tasks;
 
 use harness::{Out, Sandbox, TestResult};
-use tasks::{opened_id, ready, refused, said, state, take, text};
+use tasks::{opened_id, ready, refused, said, said_past_the_door, state, take, text};
 
 type Failing<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -33,12 +33,11 @@ fn open(sandbox: &Sandbox, parent: Option<&str>, title: &str) -> Failing<String>
 }
 
 fn keep_memory(sandbox: &Sandbox, task: &str, title: &str, body: &str) -> Failing<i64> {
-    let out = said(
+    let out = said_past_the_door(
         sandbox,
         "ana",
-        0,
         &[
-            "save", "--task", task, "--kind", "lesson", "--new", "--", title, body,
+            "save", "--task", task, "--kind", "lesson", "--", title, body,
         ],
     )?;
     out.stdout

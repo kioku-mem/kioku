@@ -120,9 +120,9 @@ quoted, with control characters escaped.
 | `kioku list --drawers` | Lists the drawers with their alive work of the first level. |
 | `kioku describe [--drawer <id>] [<text>]` | Writes the description of a drawer, or shows it. A text of `-` is read from the input. |
 | `kioku admin doctor` | Prints the settings of the connection and the result of the health checks. It always runs the quick check of the whole file (see The check of the whole file). |
-| `kioku save [--drawer <id> \| --task <task> [--new]] --kind <task\|lesson\|knowledge\|decision> [--origin engram:<number>] [--thing <name>[:<kind>]]... <title> <body>` | Saves a memory, loose or in a task, and with `--thing` says what it talks about (see The map). A body of `-` is read from the standard input. Saving in a task stops when a current memory of the drawer is alike (see Tasks); `--new` saves anyway. |
+| `kioku save [--drawer <id> \| --task <task>] [--new <ticket>] --kind <task\|lesson\|knowledge\|decision> [--origin engram:<number>] [--thing <name>[:<kind>]]... <title> <body>` | Saves a memory, loose or in a task, and says in a `names:` line the things of the map that its words name, which are not stored, and the ones `--thing` names, which are (see The map). A body of `-` is read from the standard input. Saving stops when a current memory of the drawer is alike, shows it whole and gives a ticket (see Tasks); `--new <ticket>` saves anyway. |
 | `kioku show <number>` | Shows a memory, what it replaced or what replaced it, where it came from and what it is linked to. |
-| `kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>` | Replaces one or more memories with a new one. |
+| `kioku supersede <number> [--merge <number>]... [--kind <kind>] --reason <why> [--] <title> <body>` | Replaces one or more memories with a new one, and says what the new one names, as `save` does. |
 | `kioku adopt <number>` | Copies a current memory of another agent to the caller, once. |
 | `kioku link <number> <number>` | Joins two current memories with "see also". |
 | `kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--alias "<other name> = <thing>"]... [--cable "<from> \| <cable kind> \| <to> \| <state> \| <phrase>[ \| <second phrase>]"]... [--retire "<from> \| <cable kind> \| <to>[ \| <phrase>[ \| <second phrase>]]"]... [--here] [--new]` | Says what a memory talks about: the things it names (made when they do not exist), the other names it gives them, the cables that join them, the cables it no longer holds, and the mention of each thing. It stops, with status 4 and nothing written, when a thing it would make looks like one that exists; `--new` makes it anyway. Without a number it shows how to write all that, with the lists of cable kinds, states and thing kinds. See The map. |
@@ -191,7 +191,8 @@ as any unknown option is.
 
 - `supersede` makes a new current memory in the drawer of the old one, with its type unless `--kind` says
   otherwise. The old memory is left whole and marked `superseded`, with who replaced it, when and why. The answer
-  is one line: `saved #<new> | drawer <id> | loose | kind <type> | supersedes #<old>`. `--reason` is required.
+  is the line `saved #<new> | drawer <id> | loose | kind <type> | supersedes #<old>` and then the `names:` line of
+  what the new memory names, as `save` says it (see The map). `--reason` is required.
 - A memory that is already superseded is not replaced again: the answer names the memory that counts today, the
   one at the end of the chain. A number that does not exist points at `kioku search`.
 - `--merge` puts several memories under one new memory. The same memory twice is badly written (exit 2); one that
@@ -218,6 +219,19 @@ as any unknown option is.
 The map says which things the memories talk about: a machine, a program, a person, a company. A thing has a name, a kind
 and a drawer, and it can have other names (aliases). `kioku wire <number>` and `kioku save --thing` write it; both ask
 for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
+
+- A memory names a thing in two ways: by a mention, said with `--thing` or held by a cable, which is stored; or by its
+  text, which is worked out when it is read and never stored. The text names a live thing that the reader sees in the
+  drawer of the memory or in `home` when its title or its body holds the name or an alias of the thing, of 4 letters or
+  more, as whole words of the plain form (what is right before and after is not a letter or a digit), and no other live
+  thing of those two drawers has that same form. A corrected name or a new alias reaches every memory at once.
+- After a memory is saved, `save` and `supersede` say what it names in the line `names: <name> (<kind or no kind>), ...`:
+  what `--thing` said and then what the text names, in the order it comes, each thing once. With none, the line says
+  where it looked: `names: none of its words is a thing of <drawer> or of <home>` (one drawer when both are the same).
+  Only `--thing` writes a mention; the text writes none and makes no thing. A name that several things share is not
+  counted, and is said in one more line, `not counted, a name that several things share: <name> (<kind> in <drawer>,
+  ...); pick one with: kioku wire <number> --thing "<name>:<kind>" or --thing "<name>@<drawer>"`. When a step fails the
+  memory stays saved and a `note:` line says why, as for `--thing`.
 
 - `--thing <name>[:<kind>]` names a thing. The name is read without capitals, accents or quotes, so `Pottery Kiln`
   and `pottery kiln` are the same name. The kind is the word after the last `:` when it is one of the kinds of the list; a
@@ -611,9 +625,9 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
     in the common areas | kioku common --drawer <drawer>` when they come from several. The loose memories of the drawer of the area, the jots and the
     personal drawer are not in it, a memory already printed above as a hit is not in it, the limit of the search is
     not spent on it, and a drawer that finds nothing of its own but something common does not say `nothing found`.
-  - `kioku save --task` is stopped, with status 4 and nothing written, by a current memory of a common area that is as
-    alike as one of the drawer is (the same floor): its line ends with `| common area <area> | drawer <drawer of the
-    area>`, and `--new` saves. Taking the mark away takes the stop away.
+  - `kioku save`, loose or with `--task`, is stopped, with status 4 and nothing written, by a current memory of a common
+    area that is as alike as one of the drawer is (the same floor): its line ends with `| common area <area> | drawer
+    <drawer of the area>`, and `--new <ticket>` saves. Taking the mark away takes the stop away.
 
 ### The personal drawer
 
@@ -887,17 +901,26 @@ records what its parent left owing.
   `task <id>` where a loose one says `loose`. The database refuses a task that does not exist or lives in another
   drawer, and any change of the task of a memory or a jot. Replacing a memory leaves the new one in the same task.
   Adopting copies the task. A task can be saved to after it is closed.
-- The door of `save --task`: the text of what is saved (the title, a line break and the body) is compared with the
-  same text of each current memory of the drawer, the ones of the task and the rest, loose or in another task;
-  superseded and archived memories, jots and other drawers do not count. It stops when one of the task is alike by
-  0.35 or more of the words of the shorter text, or one of the rest of the drawer by 0.7 or more; the floor itself
-  stops. Nothing is written and the exit status is 4. The answer, on the standard output like every stop that asks, says
-  `stopped before saving in <task>`, shows the three closest (`does it correct #<number>?`, whose it is, `yours` or
-  the name, its day and its title as data, and `in <task>` or `loose in the drawer` for the ones outside the task),
-  counts the others (`and <n> more`), and gives the ways forward: `kioku supersede` for the memories shown (which
-  copies the one of another agent and leaves it as it is), `kioku note` to tell the other agent, or the same command
-  with `--new`. The door runs after every other check, so a refusal never shows a title. Loose memories, `supersede`,
-  `adopt` and `jot` do not go through it.
+- The door of `save`, loose or with `--task`: the text of what is saved (the title, a line break and the body) is
+  compared with the same text of each current memory of the drawer, the ones of the task and the rest, loose or in
+  another task; superseded and archived memories, jots and other drawers do not count. It stops when one of the task
+  is alike by 0.35 or more of the words of the shorter text, or one of the rest of the drawer by 0.7 or more; the floor
+  itself stops. A loose memory has no task, so every memory of its drawer counts at 0.7. Nothing is written and the
+  exit status is 4. The answer, on the standard output like every stop that asks, says `stopped before saving in
+  <task>` (`stopped before saving loose in drawer <id>` for a loose one) and shows the three closest whole: a header
+  (`does it correct #<number>?`, whose it is, `yours` or the name, its day and its title as data, and `in <task>` or
+  `loose in the drawer` for the ones outside the task), the body quoted with `> ` up to 1500 letters (a longer one ends
+  with `> ... cut at 1500 letters; read it whole with kioku show <number>`), and the command that corrects it:
+  `correct it with: kioku supersede <number> --reason "<what changed>" -- "<title>" "<text>"`. Under the memory of
+  another agent one more line says that `supersede` copies it and leaves it as it is, and to tell that agent (with
+  `kioku note <task> <text>` when there is a task). It counts the others (`and <n> more`) and ends with `if it is
+  another matter, repeat the command with --new <ticket>`.
+- The ticket is ten letters worked out from the drawer, the task, the title, the body and the numbers of the memories
+  shown; nothing is kept between calls. `--new <ticket>` saves only when the same command, run again, would stop with
+  that ticket. `--new` with no value, a value that is not a ticket, the ticket of another text or another stop, and a
+  ticket where the command would not stop are badly written (exit status 2), and the answer says that the ticket comes
+  from the stop. The door runs after every other check, so a refusal never shows a title. `supersede`, `adopt` and
+  `jot` do not go through it.
 - `kioku show <task>` tells the live children (`child <id> | <state> | <title>`, with ` | debt` for a debt), then
   the current memories of the task, newest first. Up to ten come with the start of their body. From eleven an index
   comes in their place: a line each with the title cut to seventy letters and no body, the ones without an origin

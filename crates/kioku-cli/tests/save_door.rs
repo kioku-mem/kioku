@@ -1,6 +1,6 @@
 //! The door of `kioku save --task`: a memory that is alike to a current memory of the drawer stops with its own code,
-//! asks whether it corrects it, shows the ways forward and writes nothing. `--new` skips the door. Floors, order and
-//! the top of three are in `save_door_floors`.
+//! asks whether it corrects it, shows the ways forward and writes nothing. `--new` with the ticket of the stop saves
+//! anyway. Floors, order and the top of three are in `save_door_floors`.
 
 #[path = "support/harness.rs"]
 mod harness;
@@ -10,7 +10,9 @@ mod saves;
 mod tasks;
 
 use harness::TestResult;
-use saves::{everything, language, memory_lines, number, passes, save, saved, stopped};
+use saves::{
+    everything, language, memory_lines, number, passes, save, saved, saved_anyway, stopped, ticket,
+};
 use tasks::{count, open, ready, run, said, text};
 
 const FIRST: (&str, &str) = (
@@ -62,8 +64,10 @@ fn an_alike_memory_stops_the_save_and_asks_whether_it_corrects_it() -> TestResul
     assert_eq!(
         out.stdout,
         format!(
-            "stopped before saving in {task} | these current memories look alike\n  does it correct #{first}? | yours | {day} | {}\nif it corrects one of yours: kioku supersede {first} --reason <why> -- <title> <text>\nif it corrects none, repeat the command with --new\n",
-            FIRST.0
+            "stopped before saving in {task} | these current memories look alike\n  does it correct #{first}? | yours | {day} | {}\n  > {}\n  correct it with: kioku supersede {first} --reason \"<what changed>\" -- \"<title>\" \"<text>\"\nif it is another matter, repeat the command with --new {}\n",
+            FIRST.0,
+            FIRST.1,
+            ticket(&out)
         )
     );
     assert_eq!(count(&sandbox, "SELECT count(*) FROM event")?, events);
@@ -90,37 +94,19 @@ fn an_alike_memory_stops_the_save_and_asks_whether_it_corrects_it() -> TestResul
     Ok(())
 }
 
-// repeated with --new it goes in, even when it is the very same text again and again.
+// repeated with --new and the ticket of its stop it goes in, even when it is the very same text again and again.
 #[test]
 fn repeating_with_new_saves_it() -> TestResult {
     let (sandbox, _) = ready()?;
     let task = open(&sandbox, "ana", "Send the invoices")?;
     saved(&sandbox, "ana", &task, &[], FIRST.0, FIRST.1)?;
-    stopped(&sandbox, "ana", &task, ALIKE.0, ALIKE.1)?;
-    let second = saved(&sandbox, "ana", &task, &["--new"], ALIKE.0, ALIKE.1)?;
+    let given = ticket(&stopped(&sandbox, "ana", &task, ALIKE.0, ALIKE.1)?);
+    let second = saved(&sandbox, "ana", &task, &["--new", &given], ALIKE.0, ALIKE.1)?;
     assert_eq!(second, 2);
-    let third = saved(&sandbox, "ana", &task, &["--new"], FIRST.0, FIRST.1)?;
+    let again = ticket(&stopped(&sandbox, "ana", &task, FIRST.0, FIRST.1)?);
+    let third = saved(&sandbox, "ana", &task, &["--new", &again], FIRST.0, FIRST.1)?;
     assert_eq!(third, 3);
     assert_eq!(count(&sandbox, "SELECT count(*) FROM memory")?, 3);
-    Ok(())
-}
-
-// --new belongs to saving into a task: without --task it is a badly written command, as it was.
-#[test]
-fn new_without_a_task_is_a_badly_written_command() -> TestResult {
-    let (sandbox, _) = ready()?;
-    let before = everything(&sandbox)?;
-    let out = run(
-        &sandbox,
-        "ana",
-        &["save", "--new", "--kind", "lesson", "--", FIRST.0, FIRST.1],
-    )?;
-    assert_eq!(out.code, 2, "{out:?}");
-    assert!(
-        out.stderr.contains("the option --new does not apply to"),
-        "{out:?}"
-    );
-    assert_eq!(everything(&sandbox)?, before);
     Ok(())
 }
 
@@ -241,7 +227,8 @@ fn a_memory_of_another_agent_says_whose_it_is_and_how_to_go_on() -> TestResult {
     assert_eq!(
         out.stdout,
         format!(
-            "stopped before saving in {task} | these current memories look alike\n  does it correct #{theirs}? | bo | {day} | Oven temperatures\nif it corrects one of bo: kioku supersede {theirs} --reason <why> -- <title> <text> (copies theirs and replaces your copy; theirs is not touched), then tell them with `kioku note {task} <text>`\nif it corrects none, repeat the command with --new\n"
+            "stopped before saving in {task} | these current memories look alike\n  does it correct #{theirs}? | bo | {day} | Oven temperatures\n  > We measured the oven temperatures every day\n  correct it with: kioku supersede {theirs} --reason \"<what changed>\" -- \"<title>\" \"<text>\"\n  it is of bo: supersede copies it and replaces your copy, theirs is not touched; then tell bo with `kioku note {task} <text>`\nif it is another matter, repeat the command with --new {}\n",
+            ticket(&out)
         )
     );
     assert!(!out.stdout.contains("yours"), "{out:?}");
@@ -276,8 +263,8 @@ fn a_memory_of_another_agent_says_whose_it_is_and_how_to_go_on() -> TestResult {
     Ok(())
 }
 
-// with memories of the one that saves and of others, each way forward is given for the ones shown: `<number>` when
-// there are several of a kind, the number when there is one; the note line only when one of them is another's.
+// with memories of the one that saves and of others, each memory shown has the command that corrects it, with its own
+// number; the line that says to tell the other agent comes only under the memory of another.
 #[test]
 fn the_ways_forward_follow_what_is_shown() -> TestResult {
     let (sandbox, _) = ready()?;
@@ -290,11 +277,10 @@ fn the_ways_forward_follow_what_is_shown() -> TestResult {
         "Primer coat",
         "Two coats of primer on the fence",
     )?;
-    let theirs = saved(
+    let theirs = saved_anyway(
         &sandbox,
         "bo",
         &task,
-        &["--new"],
         "Primer coats",
         "The fence takes two coats of primer",
     )?;
@@ -306,66 +292,35 @@ fn the_ways_forward_follow_what_is_shown() -> TestResult {
         "Two coats of primer on the fence",
     )?;
     assert_eq!(memory_lines(&out).len(), 2, "{out:?}");
-    assert!(
-        out.stdout.contains(&format!(
-            "if it corrects one of yours: kioku supersede {mine} --reason"
-        )),
+    for number in [mine, theirs] {
+        assert!(
+            out.stdout.contains(&format!(
+                "\n  correct it with: kioku supersede {number} --reason \"<what changed>\" -- \"<title>\" \"<text>\"\n"
+            )),
+            "{out:?}"
+        );
+    }
+    let told: Vec<&str> = out
+        .stdout
+        .lines()
+        .filter(|line| line.starts_with("  it is of "))
+        .collect();
+    assert_eq!(
+        told,
+        [format!(
+            "  it is of bo: supersede copies it and replaces your copy, theirs is not touched; then tell bo with `kioku note {task} <text>`"
+        )],
         "{out:?}"
-    );
-    assert!(
-        out.stdout.contains(&format!(
-            "if it corrects one of bo: kioku supersede {theirs} --reason"
-        )),
-        "{out:?}"
-    );
-    assert!(
-        out.stdout.contains(&format!("`kioku note {task} <text>`")),
-        "{out:?}"
-    );
-    saved(
-        &sandbox,
-        "ana",
-        &task,
-        &["--new"],
-        "Primer coat again",
-        "Two coats of primer on the fence",
-    )?;
-    let several = stopped(
-        &sandbox,
-        "ana",
-        &task,
-        "Primer for the fence",
-        "Two coats of primer on the fence",
-    )?;
-    assert!(
-        several
-            .stdout
-            .contains("if it corrects one of yours: kioku supersede <number> --reason"),
-        "{several:?}"
-    );
-    assert!(
-        several.stdout.contains(&format!(
-            "if it corrects one of bo: kioku supersede {theirs} --reason"
-        )),
-        "{several:?}"
     );
     Ok(())
 }
 
-// a loose memory does not go through the door, even when the drawer holds an alike one.
+// what is saved with supersede, adopt or a jot does not go through the door, even when the drawer holds an alike memory.
 #[test]
-fn a_loose_memory_does_not_go_through_the_door() -> TestResult {
+fn supersede_adopt_and_a_jot_do_not_go_through_the_door() -> TestResult {
     let (sandbox, _) = ready()?;
     let task = open(&sandbox, "ana", "Send the invoices")?;
     saved(&sandbox, "ana", &task, &[], FIRST.0, FIRST.1)?;
-    let loose = said(
-        &sandbox,
-        "ana",
-        0,
-        &["save", "--kind", "lesson", "--", FIRST.0, FIRST.1],
-    )?;
-    assert!(loose.stdout.contains("loose"), "{loose:?}");
-    // what is saved with supersede, adopt or a jot does not go through it either
     let jot = said(
         &sandbox,
         "ana",
@@ -574,7 +529,8 @@ fn the_language_of_the_house_decides_what_is_alike() -> TestResult {
 }
 
 // a language that the program does not know, put there by hand, is never guessed: the door refuses with code 1,
-// says how to set the language and writes nothing; --new skips the door and saves.
+// says how to set the language and writes nothing; with no stop there is no ticket, so --new does not skip it, and a
+// loose memory goes through the same door.
 #[test]
 fn a_language_the_program_does_not_know_stops_the_door_and_not_new() -> TestResult {
     let (sandbox, _) = ready()?;
@@ -600,17 +556,18 @@ fn a_language_the_program_does_not_know_stops_the_door_and_not_new() -> TestResu
         &sandbox,
         "ana",
         &task,
-        &["--new"],
+        &["--new", "0123456789"],
         "Garage door",
         "A different text about a door",
     )?;
-    assert_eq!(forced.code, 0, "{forced:?}");
-    let loose = said(
+    assert_eq!(forced.code, 1, "{forced:?}");
+    assert!(forced.stderr.contains("klingon"), "{forced:?}");
+    let loose = run(
         &sandbox,
         "ana",
-        0,
         &["save", "--kind", "lesson", "--", FIRST.0, FIRST.1],
     )?;
-    assert!(loose.stdout.contains("loose"), "{loose:?}");
+    assert_eq!(loose.code, 1, "{loose:?}");
+    assert_eq!(everything(&sandbox)?, before);
     Ok(())
 }

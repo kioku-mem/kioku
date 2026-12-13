@@ -2,7 +2,7 @@
 #![allow(dead_code, reason = "each test file uses its own part of the helper")]
 
 use crate::harness::{Out, Sandbox};
-use crate::tasks::{opened_id, refused, said};
+use crate::tasks::{opened_id, refused, said, said_past_the_door};
 use std::error::Error;
 
 pub type Failing<T> = Result<T, Box<dyn Error>>;
@@ -44,12 +44,11 @@ pub fn open(sandbox: &Sandbox, parent: Option<&str>, why: &str, title: &str) -> 
 
 /// Saves a memory of the kind lesson in `task`, past the door of saving, and returns its number.
 pub fn keep(sandbox: &Sandbox, task: &str, title: &str, body: &str) -> Failing<i64> {
-    let out = said(
+    let out = said_past_the_door(
         sandbox,
         "ana",
-        0,
         &[
-            "save", "--task", task, "--kind", "lesson", "--new", "--", title, body,
+            "save", "--task", task, "--kind", "lesson", "--", title, body,
         ],
     )?;
     out.stdout

@@ -40,7 +40,7 @@ fn a_good_origin_is_kept_and_show_says_it() -> TestResult {
     assert_eq!(saved.code, 0, "{saved:?}");
     assert_eq!(
         saved.stdout,
-        "saved #1 | drawer home | loose | kind lesson\n"
+        "saved #1 | drawer home | loose | kind lesson\nnames: none of its words is a thing of home\n"
     );
     sandbox.save("ana", "lesson", "Plain", "A plain body")?;
     let with = sandbox.kioku(&["show", "1"]).agent("ana").run()?;

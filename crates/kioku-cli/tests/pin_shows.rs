@@ -10,7 +10,7 @@ mod tasks;
 
 use harness::TestResult;
 use pins::save;
-use tasks::{open, ready, said};
+use tasks::{open, ready, said, said_past_the_door};
 
 fn lines_with(text: &str, start: &str) -> Vec<String> {
     text.lines()
@@ -112,17 +112,15 @@ fn a_task_says_where_the_memories_it_holds_live() -> TestResult {
         "{taken}"
     );
     for n in 0..10 {
-        said(
+        said_past_the_door(
             &sandbox,
             "ana",
-            0,
             &[
                 "save",
                 "--task",
                 &id,
                 "--kind",
                 "lesson",
-                "--new",
                 "--",
                 &format!("Filler {n}"),
                 "Some filler",

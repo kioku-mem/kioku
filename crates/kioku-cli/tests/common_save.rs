@@ -32,7 +32,7 @@ fn copy(w: &World, who: &str, dir: &Path, task: &str, more: &[&str]) -> Res<Out>
 }
 
 // a lesson that copies a common one stops with status 4, nothing is written, the line says the area and its drawer, and
-// --new saves it.
+// --new with the ticket of the stop saves it.
 #[test]
 fn a_copy_of_a_common_memory_stops_the_save_and_names_where_it_comes_from() -> Res<()> {
     let w = world()?;
@@ -51,13 +51,18 @@ fn a_copy_of_a_common_memory_stops_the_save_and_names_where_it_comes_from() -> R
     assert!(line.ends_with(&end), "{all}");
     assert!(all.contains("repeat the command with --new"), "{all}");
     assert_eq!(snapshot(&w.sandbox)?, before, "the stop wrote");
-    let new = copy(&w, "ana", &w.motos, &mine, &["--new"])?;
+    let ticket = all
+        .lines()
+        .last()
+        .and_then(|l| l.rsplit(' ').next())
+        .unwrap_or_default();
+    let new = copy(&w, "ana", &w.motos, &mine, &["--new", ticket])?;
     assert_eq!(new.code, 0, "{new:?}");
     Ok(())
 }
 
-// what is not alike does not stop; a drawer that the area is not common to does not stop; a memory that is loose does
-// not stop.
+// what is not alike does not stop; a drawer that the area is not common to does not stop; a memory that is loose goes
+// through the same door and stops.
 #[test]
 fn only_what_is_alike_in_a_drawer_that_gets_the_area_stops() -> Res<()> {
     let w = world()?;
@@ -90,7 +95,7 @@ fn only_what_is_alike_in_a_drawer_that_gets_the_area_stops() -> Res<()> {
         .agent("ana")
         .dir(&w.bikes)
         .run()?;
-    assert_eq!(loose.code, 0, "{loose:?}");
+    assert_eq!(loose.code, 4, "{loose:?}");
     Ok(())
 }
 
@@ -129,15 +134,15 @@ fn the_common_memories_count_in_the_three_and_the_rest() -> Res<()> {
     let (_, task, _) = rule(&w)?;
     for extra in ["alpha", "bravo", "charlie"] {
         let body = format!("{BODY} {extra}");
-        go(
-            &w.sandbox,
-            Some("ana"),
-            Some(&w.shop),
-            0,
-            &[
-                "save", "--task", &task, "--kind", "lesson", "--new", "--", TITLE, &body,
-            ],
-        )?;
+        let kept = w
+            .sandbox
+            .kioku(&[
+                "save", "--task", &task, "--kind", "lesson", "--", TITLE, &body,
+            ])
+            .agent("ana")
+            .dir(&w.shop)
+            .past_the_door()?;
+        assert_eq!(kept.code, 0, "{kept:?}");
     }
     let mine = open_in(&w.sandbox, &w.motos, "Rent a bike to a client")?;
     let out = copy(&w, "ana", &w.motos, &mine, &[])?;

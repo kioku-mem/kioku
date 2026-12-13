@@ -11,7 +11,7 @@ mod saves;
 mod tasks;
 
 use harness::{Sandbox, TestResult};
-use saves::{everything, language, memory_lines, passes, save, saved, stopped, w};
+use saves::{everything, language, memory_lines, passes, save, saved, saved_anyway, stopped, w};
 use tasks::{count, open, ready, said};
 
 // each floor is checked without a language and with one, since the words are the same for both.
@@ -157,21 +157,19 @@ fn the_answer_shows_three_and_counts_the_rest() -> TestResult {
         let task = open(sandbox, "ana", "Lambda boiler")?;
         let other = open(sandbox, "ana", "Mu burner")?;
         let one = saved(sandbox, "ana", &task, &[], "bp0", &w("kw", 1, 9))?;
-        let two = saved(sandbox, "ana", &task, &["--new"], "bp0", &w("kw", 1, 9))?;
-        let three = saved(sandbox, "ana", &task, &["--new"], "bp0", &w("kw", 1, 9))?;
-        let half = saved(
+        let two = saved_anyway(sandbox, "ana", &task, "bp0", &w("kw", 1, 9))?;
+        let three = saved_anyway(sandbox, "ana", &task, "bp0", &w("kw", 1, 9))?;
+        let half = saved_anyway(
             sandbox,
             "ana",
             &task,
-            &["--new"],
             "bq0",
             &format!("{} {}", w("kw", 1, 5), w("kz", 1, 4)),
         )?;
-        let near = saved(
+        let near = saved_anyway(
             sandbox,
             "ana",
             &other,
-            &["--new"],
             "bp0",
             &format!("{} kz11", w("kw", 1, 7)),
         )?;
@@ -214,14 +212,13 @@ fn the_closest_come_first_then_the_task_then_the_newest() -> TestResult {
     let other = open(&sandbox, "ana", "Xi tap")?;
     let words = w("kr", 1, 10);
     let first = saved(&sandbox, "ana", &task, &[], "kr0", &words)?;
-    let elsewhere = saved(&sandbox, "ana", &other, &["--new"], "kr0", &words)?;
-    let second = saved(&sandbox, "ana", &task, &["--new"], "kr0", &words)?;
+    let elsewhere = saved_anyway(&sandbox, "ana", &other, "kr0", &words)?;
+    let second = saved_anyway(&sandbox, "ana", &task, "kr0", &words)?;
     // the newest of all, and alike, but less than the others: 9 of the 11 words of what is saved
-    let lower = saved(
+    let lower = saved_anyway(
         &sandbox,
         "ana",
         &task,
-        &["--new"],
         "kr0",
         &format!("{} {}", w("kr", 1, 8), w("kz", 1, 4)),
     )?;
@@ -259,7 +256,7 @@ fn the_rest_of_the_drawer_names_loose_memories_and_other_tasks() -> TestResult {
         &["save", "--kind", "lesson", "--", "ks0", &w("ks", 1, 9)],
     )?;
     assert!(loose.stdout.contains("loose"), "{loose:?}");
-    let elsewhere = saved(&sandbox, "ana", &other, &["--new"], "kt0", &w("kt", 1, 9))?;
+    let elsewhere = saved_anyway(&sandbox, "ana", &other, "kt0", &w("kt", 1, 9))?;
     let out = stopped(&sandbox, "ana", &task, "ks0", &w("ks", 1, 9))?;
     assert!(out.stdout.contains("| loose in the drawer"), "{out:?}");
     assert!(!out.stdout.contains(&format!("| in {other}")), "{out:?}");

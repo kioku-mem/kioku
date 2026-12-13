@@ -138,7 +138,8 @@ fn every_option_with_a_value_gives_the_way_to_give_it_in_every_command() -> Test
     Ok(())
 }
 
-// every option that takes none, with a value stuck to it, in every command.
+// every option that takes none, with a value stuck to it, in every command. `--new` takes a value in `save` (the ticket of a
+// stop, see `save_ticket`), so `save` is left out for it.
 #[test]
 fn every_option_without_a_value_says_so_in_every_command() -> TestResult {
     let (sandbox, _) = ready()?;
@@ -149,6 +150,9 @@ fn every_option_without_a_value_says_so_in_every_command() -> TestResult {
         let stuck = format!("--{name}=1");
         jobs.push((vec![stuck.clone()], Case::Extra(name.clone())));
         for form in &forms {
+            if name == "new" && form.first().is_some_and(|word| word == "save") {
+                continue;
+            }
             jobs.push((with(form, &[&stuck]), Case::Extra(name.clone())));
         }
     }

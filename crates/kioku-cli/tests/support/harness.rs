@@ -113,7 +113,7 @@ impl Sandbox {
         let saved = self
             .kioku(&["save", "--kind", kind, "--", title, body])
             .agent(agent)
-            .run()?;
+            .past_the_door()?;
         assert_eq!(saved.code, 0, "{saved:?}");
         Ok(())
     }
@@ -165,6 +165,7 @@ impl Drop for Sandbox {
 }
 
 /// One run of the program, described before it starts.
+#[derive(Clone)]
 pub struct Run<'a> {
     sandbox: &'a Sandbox,
     args: Vec<OsString>,
@@ -265,5 +266,27 @@ impl Run<'_> {
             "the program showed a panic trace: {both}"
         );
         Ok(out)
+    }
+
+    /// Runs a `save` and, when the door stops it for alike memories, runs it again with the ticket of the stop after the
+    /// word `save`, as one who saw the stop and saves anyway.
+    pub fn past_the_door(self) -> Result<Out, Box<dyn Error>> {
+        let again = self.clone();
+        let out = self.run()?;
+        let ticket = out.stdout.lines().last().and_then(|line| {
+            line.strip_prefix("if it is another matter, repeat the command with --new ")
+        });
+        let (4, Some(ticket)) = (out.code, ticket) else {
+            return Ok(out);
+        };
+        let at = again
+            .args
+            .iter()
+            .position(|arg| arg == "save")
+            .map_or(0, |at| at.saturating_add(1));
+        let mut again = again;
+        again.args.insert(at, OsString::from(ticket));
+        again.args.insert(at, OsString::from("--new"));
+        again.run()
     }
 }

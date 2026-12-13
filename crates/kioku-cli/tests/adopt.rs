@@ -133,7 +133,7 @@ fn replacing_the_memory_of_another_copies_it_and_replaces_the_copy() -> TestResu
     assert_eq!(out.code, 0, "{out:?}");
     assert_eq!(
         out.stdout,
-        "saved #3 | drawer home | loose | kind knowledge | supersedes #2\n"
+        "saved #3 | drawer home | loose | kind knowledge | supersedes #2\nnames: none of its words is a thing of home\n"
     );
     assert_eq!(
         text(
@@ -173,12 +173,14 @@ fn replacing_what_you_adopted_replaces_your_copy_of_today() -> TestResult {
     assert_eq!(run(&sandbox, "bo", &["adopt", "1"])?.code, 0);
     let first = replace(&sandbox, "bo", "1", "Fixed once")?;
     assert_eq!(
-        first.stdout, "saved #3 | drawer home | loose | kind knowledge | supersedes #2\n",
+        first.stdout,
+        "saved #3 | drawer home | loose | kind knowledge | supersedes #2\nnames: none of its words is a thing of home\n",
         "{first:?}"
     );
     let second = replace(&sandbox, "bo", "1", "Fixed twice")?;
     assert_eq!(
-        second.stdout, "saved #4 | drawer home | loose | kind knowledge | supersedes #3\n",
+        second.stdout,
+        "saved #4 | drawer home | loose | kind knowledge | supersedes #3\nnames: none of its words is a thing of home\n",
         "{second:?}"
     );
     assert_eq!(

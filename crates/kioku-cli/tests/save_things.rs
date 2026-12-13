@@ -27,7 +27,8 @@ fn memories(map: &Map) -> Result<i64, Box<dyn std::error::Error>> {
     Ok(map.text("SELECT count(*) FROM memory")?.parse()?)
 }
 
-// the answer of `save` is the one it always gave, with no line more, and the things are noted in the name of who saved.
+// the first line of the answer of `save` is the one it always gave, the `names:` line follows it, and the things are noted
+// in the name of who saved.
 #[test]
 fn the_answer_does_not_change_and_the_things_are_noted() -> TestResult {
     let map = Map::new()?;
@@ -51,14 +52,22 @@ fn the_answer_does_not_change_and_the_things_are_noted() -> TestResult {
             "--thing",
             "Wheel:machine",
         ],
-        "Kiln schedule",
-        "A body two",
+        "Glaze recipe",
+        "Mix the slip on Tuesday",
     )?;
     assert_eq!(with.code, 0, "{with:?}");
-    assert_eq!(with.stdout.lines().count(), 1, "{with:?}");
+    assert_eq!(
+        with.stdout.lines().nth(1),
+        Some("names: Pottery Kiln (no kind), Wheel (machine)"),
+        "{with:?}"
+    );
+    assert_eq!(with.stdout.lines().count(), 2, "{with:?}");
     assert_eq!(with.stderr, "");
     let shape = |out: &Out| {
         out.stdout
+            .lines()
+            .next()
+            .unwrap_or_default()
             .split(" | ")
             .map(|part| {
                 part.chars()
@@ -174,14 +183,15 @@ fn what_fails_at_noting_leaves_the_memory_saved_with_a_note() -> TestResult {
     assert_eq!(memories(&map)?, count + 1);
     let memory = wiring::number_of(&out)?;
     let lines: Vec<&str> = out.stdout.lines().collect();
-    assert_eq!(lines.len(), 2, "{out:?}");
+    assert_eq!(lines.len(), 3, "{out:?}");
     assert!(lines[0].starts_with("saved #"), "{out:?}");
+    assert!(lines[1].starts_with("names: "), "{out:?}");
     assert!(
-        lines[1].starts_with(&format!("note: memory #{memory} is saved")),
+        lines[2].starts_with(&format!("note: memory #{memory} is saved")),
         "{out:?}"
     );
     assert!(
-        lines[1].contains(&format!("kioku wire {memory} --thing")),
+        lines[2].contains(&format!("kioku wire {memory} --thing")),
         "{out:?}"
     );
     assert_eq!(
@@ -205,7 +215,7 @@ fn what_fails_at_noting_leaves_the_memory_saved_with_a_note() -> TestResult {
         "A body again",
     )?;
     assert_eq!(twice.code, 0, "{twice:?}");
-    assert_eq!(twice.stdout.lines().count(), 1, "{twice:?}");
+    assert_eq!(twice.stdout.lines().count(), 2, "{twice:?}");
     assert_eq!(map.text("SELECT count(*) FROM mention")?, "1");
     Ok(())
 }
@@ -235,7 +245,7 @@ fn a_name_with_several_things_is_a_note_that_names_only_what_is_seen() -> TestRe
         "A body again",
     )?;
     assert_eq!(tied.code, 0, "{tied:?}");
-    assert_eq!(tied.stdout.lines().count(), 1, "{tied:?}");
+    assert_eq!(tied.stdout.lines().count(), 2, "{tied:?}");
     assert_eq!(
         map.text("SELECT count(*) FROM thing WHERE drawer = 'app'")?,
         "1"
@@ -324,7 +334,7 @@ fn a_personal_memory_makes_its_things_in_the_personal_drawer() -> TestResult {
         "A private body",
     )?;
     assert_eq!(out.code, 0, "{out:?}");
-    assert_eq!(out.stdout.lines().count(), 1, "{out:?}");
+    assert_eq!(out.stdout.lines().count(), 2, "{out:?}");
     assert_eq!(
         map.text("SELECT drawer FROM thing WHERE plain = 'secret plan'")?,
         "personal"

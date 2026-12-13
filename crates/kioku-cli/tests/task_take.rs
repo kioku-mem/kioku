@@ -7,7 +7,7 @@ mod harness;
 mod tasks;
 
 use harness::{Out, Sandbox, TestResult, numbers};
-use tasks::{open, ready, said};
+use tasks::{open, ready, said, said_past_the_door};
 
 fn put(
     sandbox: &Sandbox,
@@ -16,13 +16,10 @@ fn put(
     title: &str,
     body: &str,
 ) -> Result<i64, Box<dyn std::error::Error>> {
-    let out = said(
+    let out = said_past_the_door(
         sandbox,
         "ana",
-        0,
-        &[
-            "save", "--task", task, "--kind", kind, "--new", "--", title, body,
-        ],
+        &["save", "--task", task, "--kind", kind, "--", title, body],
     )?;
     let number = out
         .stdout

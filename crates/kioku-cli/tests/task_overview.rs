@@ -7,7 +7,7 @@ mod harness;
 mod tasks;
 
 use harness::{Out, TestResult, numbers};
-use tasks::{open, open_child, ready, said, take};
+use tasks::{open, open_child, ready, said, said_past_the_door, take};
 
 fn save(
     sandbox: &harness::Sandbox,
@@ -16,12 +16,11 @@ fn save(
     title: &str,
     body: &str,
 ) -> Result<i64, Box<dyn std::error::Error>> {
-    let out = said(
+    let out = said_past_the_door(
         sandbox,
         agent,
-        0,
         &[
-            "save", "--task", task, "--kind", "lesson", "--new", "--", title, body,
+            "save", "--task", task, "--kind", "lesson", "--", title, body,
         ],
     )?;
     let number = out
@@ -250,17 +249,15 @@ fn from_eleven_memories_an_index_with_a_fixed_order_and_cut_titles() -> TestResu
     }
     let mut origins = Vec::new();
     for (title, origin) in [("From five", "5"), ("From nine", "9"), ("From seven", "7")] {
-        let out = said(
+        let out = said_past_the_door(
             &sandbox,
             "ana",
-            0,
             &[
                 "save",
                 "--task",
                 &fence,
                 "--kind",
                 "lesson",
-                "--new",
                 "--origin",
                 &format!("engram:{origin}"),
                 "--",

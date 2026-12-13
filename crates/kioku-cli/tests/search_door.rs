@@ -432,14 +432,15 @@ fn the_map_brings_the_memories_connected_to_what_the_words_name() -> TestResult 
     }
     assert!(!out.stdout.contains("Vault"), "{out:?}");
     let mut more = Vec::new();
-    for n in 1..=5 {
-        more.push(note(
-            &w.house,
-            "bo",
-            &w.house.home,
-            &format!("Firing log {n}"),
-            "Done.",
-        )?);
+    // Five loose memories that are not alike, so that the door of `save` lets each one in.
+    for (title, body) in [
+        ("Glaze notes", "Blue came out thin."),
+        ("Shelf plan", "Two more rows by the window."),
+        ("Clay order", "Forty bags arrive on Friday."),
+        ("Wheel repair", "The belt slips under load."),
+        ("Brick count", "Nine hundred left in the yard."),
+    ] {
+        more.push(note(&w.house, "bo", &w.house.home, title, body)?);
     }
     for number in &more {
         w.house.mention(*number, &w.kiln)?;

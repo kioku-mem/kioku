@@ -80,8 +80,11 @@ fn a_stopped_save_does_not_note_the_rung() -> TestResult {
     let out = said_in(&sandbox, "ana", "other", 4, &args)?;
     assert!(out.stdout.contains("stopped before saving"), "{out:?}");
     assert_eq!(rung(&sandbox, "other")?, before);
+    let ticket = out.stdout.lines().last().unwrap_or_default();
+    let ticket = ticket.rsplit(' ').next().unwrap_or_default();
     let mut forced = args.to_vec();
     forced.insert(5, "--new");
+    forced.insert(6, ticket);
     said_in(&sandbox, "ana", "other", 0, &forced)?;
     assert_eq!(rung(&sandbox, "other")?, task);
     Ok(())

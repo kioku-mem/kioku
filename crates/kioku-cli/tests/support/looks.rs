@@ -2,7 +2,7 @@
 #![allow(dead_code, reason = "each test file uses its own part of the helper")]
 
 use crate::harness::{Out, Sandbox};
-use crate::tasks::{opened_id, run, said};
+use crate::tasks::{opened_id, run, said, said_past_the_door};
 use rusqlite::types::Value;
 use std::error::Error;
 use std::fmt::Write as _;
@@ -68,7 +68,7 @@ pub fn memory(
         args.extend(["--drawer", drawer]);
     }
     args.extend(["--", title, body]);
-    let out = said(sandbox, agent, 0, &args)?;
+    let out = said_past_the_door(sandbox, agent, &args)?;
     out.stdout
         .strip_prefix("saved #")
         .and_then(|rest| rest.split(' ').next())
