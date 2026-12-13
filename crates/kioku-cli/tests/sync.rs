@@ -92,13 +92,18 @@ fn copies(user: &Path) -> Result<usize, Box<dyn Error>> {
     Ok(std::fs::read_dir(state(user).join("backups"))?.count())
 }
 
-/// Checks that no file of the installer points at the old program and that each one points at the new one.
+/// Whether a file is a short paper: it names the tools of the server and no program, so a moved program does not change it.
+fn is_paper(file: &str) -> bool {
+    file.ends_with("kioku.md") || file.ends_with("kioku-rules.md")
+}
+
+/// Checks that no file of the installer points at the old program and that each one that holds a program points at the new one.
 fn points_at(user: &Path, (old, new): (&str, &str)) -> TestResult {
     for file in FILES {
         let content = std::fs::read_to_string(user.join(file))?;
         assert!(!content.contains(old), "{file} points at the old program");
         assert!(
-            content.contains(new),
+            is_paper(file) || content.contains(new),
             "{file} does not point at the new one"
         );
     }
@@ -139,11 +144,16 @@ fn a_moved_program_is_written_in_place_and_a_second_run_has_nothing_to_do() -> T
             .ends_with("nothing was changed: add --yes to do it\n")
     );
     assert_eq!(verbs(&preview).len(), FILES.len(), "{preview:?}");
-    assert!(
-        verbs(&preview)
+    assert!(verbs(&preview).iter().all(|line| {
+        let paper = FILES
             .iter()
-            .all(|line| line.contains("| would update | "))
-    );
+            .any(|file| is_paper(file) && line.contains(file));
+        line.contains(if paper {
+            "| unchanged"
+        } else {
+            "| would update | "
+        })
+    }));
     assert_eq!(world(&[&user])?, before);
 
     let out = sync(&machine, &other, &["--yes"])?;
@@ -151,7 +161,16 @@ fn a_moved_program_is_written_in_place_and_a_second_run_has_nothing_to_do() -> T
     assert!(out.stderr.is_empty(), "{out:?}");
     plain(&out);
     assert_eq!(verbs(&out).len(), FILES.len(), "{out:?}");
-    let wrote = |line: &&str| line.contains("| wrote | ") && line.contains(" | backup ");
+    let wrote = |line: &&str| {
+        if FILES
+            .iter()
+            .any(|file| is_paper(file) && line.contains(file))
+        {
+            line.ends_with("| unchanged")
+        } else {
+            line.contains("| wrote | ") && line.contains(" | backup ")
+        }
+    };
     assert!(verbs(&out).iter().all(wrote), "{out:?}");
     assert_eq!(lines_with(&out, "command ").len(), 1, "{out:?}");
     points_at(&user, (&old_dir, &new_dir))?;
@@ -160,11 +179,10 @@ fn a_moved_program_is_written_in_place_and_a_second_run_has_nothing_to_do() -> T
     let after = manifest(&user)?;
     assert_eq!(at(&after, "/executable")?, &json!(text(&other.exe())));
     let records = at(&after, "/files")?.as_array().ok_or("no files")?;
-    assert!(
-        records
-            .iter()
-            .all(|record| record.get("rewritten") == Some(&json!(true)))
-    );
+    assert!(records.iter().all(|record| {
+        let path = record.get("path").and_then(Value::as_str).unwrap_or("");
+        is_paper(path) || record.get("rewritten") == Some(&json!(true))
+    }));
 
     nothing_to_do(&machine, &other)
 }
@@ -369,9 +387,10 @@ fn a_run_that_stops_puts_everything_back() -> TestResult {
     assert_eq!(after, before, "{out:?}");
     assert_eq!(out.code, 1, "{out:?}");
     assert!(out.stdout.is_empty(), "{out:?}");
-    // The short paper of OpenCode is the first file of that folder that the run writes.
-    let paper = ".config/opencode/kioku-rules.md";
-    let cause = format!("kioku: {}/{paper} could not be written", text(&user));
+    // The papers name no program, so the run does not write them; the configuration of OpenCode is the first file of that folder
+    // that it writes.
+    let config = ".config/opencode/opencode.jsonc";
+    let cause = format!("kioku: {}/{config} could not be written", text(&user));
     assert!(out.stderr.starts_with(&cause), "{out:?}");
     let hint = "hint: everything that this run changed was put back";
     assert!(out.stderr.contains(hint), "{out:?}");

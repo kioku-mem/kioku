@@ -31,7 +31,17 @@ fn every_listed_command_answers_its_usage_with_help_after_it_and_with_help_befor
     let all = sandbox.kioku(&["help"]).no_home().run()?;
     assert_eq!(all.code, 0, "{all:?}");
     assert_eq!(all.stderr, "", "{all:?}");
+    let alone = sandbox.kioku(&["--help"]).no_home().run()?;
+    assert_eq!(alone.stdout, all.stdout, "{alone:?}");
     let names = listed(&all);
+    let mut once = names.clone();
+    once.sort();
+    once.dedup();
+    assert_eq!(
+        names.len(),
+        once.len(),
+        "a command is listed twice: {all:?}"
+    );
     for wanted in ["search", "save", "show", "thing", "session", "admin"] {
         assert!(names.iter().any(|name| name == wanted), "{wanted}: {all:?}");
     }

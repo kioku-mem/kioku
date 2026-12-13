@@ -456,10 +456,12 @@ fn sync_and_uninstall_work_with_a_manifest_of_the_multi_mode() -> TestResult {
 
     let out = sync(&machine, &other, &["--yes"])?;
     assert_eq!(out.code, 0, "{out:?}");
+    // the papers name the tools, not the program, so a moved program leaves them as they are; every other file is written again.
     assert!(
-        lines_with(&out, "file ")
-            .iter()
-            .all(|line| line.contains("| wrote | ")),
+        lines_with(&out, "file ").iter().all(|line| {
+            let paper = line.contains("kioku.md") || line.contains("kioku-rules.md");
+            line.contains(if paper { "| unchanged" } else { "| wrote | " })
+        }),
         "{out:?}"
     );
     starts(&user, &OWN)?;
