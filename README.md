@@ -706,12 +706,10 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
   `--limit` that shows them; a group goes between quotes in it (`-- '3-dec'`), so that typed as it stands it looks for
   the same. A search that started in the drawer of the folder gives it with `--all`.
 - After them, `connected by the map:` brings at most five current memories that do not match the words but mention a
-  thing of the blocks above or a thing one live cable away from one, in the place searched: first the ones that
-  mention a thing of the blocks above, the newest first, and in the room left the ones that mention a thing one cable
-  away, the newest first. Each is
-  its first line followed by `| names <thing>`, and, for a thing one cable away, by the cable in brackets: `| names
-  Glaze Mixer (Glaze Mixer runs_on Kiln)`. A memory, a thing, a mention or a cable that the caller does not see is
-  neither shown nor counted, the personal drawer included. No block comes when nothing is connected.
+  thing of the blocks above (by its name, an alias or a wire), in the place searched, the newest first. Each is its
+  first line followed by `| names <thing>`: `| names Kiln`. A memory that only mentions a thing one cable away is not
+  brought: its cable is already in the block of the thing. A memory, a thing or a mention that the caller does not see
+  is neither shown nor counted, the personal drawer included. No block comes when nothing is connected.
 - The block of the common areas (see Common areas) comes after them; a memory already printed above as a hit is not in it.
 - The unverified jots that match come after the memories, in a block headed `unverified jots, not memories`. Each is
   a line `jot #<number> | <author> | <day> | drawer <id>`, with ` | job <name>` when it has one, and under it its

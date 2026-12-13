@@ -409,9 +409,9 @@ fn each_whole_memory_says_which_things_it_names() -> TestResult {
 }
 
 // S5: after the hits, `connected by the map:` brings at most five memories that did not match the words and name a
-// thing named in the query or one a cable away from it, each with the thing that links it: first the ones that name
-// the thing itself, newest first, then in the room left the ones a cable away, newest first; nothing the caller cannot
-// see is counted or named, and a caller who cannot see the thing gets no block.
+// thing named in the query itself, newest first, each with the thing that links it; a memory that only names a thing
+// one cable away is not brought; nothing the caller cannot see is counted or named, and a caller who cannot see the
+// thing gets no block.
 #[test]
 fn the_map_brings_the_memories_connected_to_what_the_words_name() -> TestResult {
     let w = world()?;
@@ -422,24 +422,17 @@ fn the_map_brings_the_memories_connected_to_what_the_words_name() -> TestResult 
         stdout: block.join("\n"),
         stderr: String::new(),
     });
-    assert_eq!(
-        shown,
-        [w.direct, w.belts, w.by_crane, w.by_mixer],
-        "{out:?}"
-    );
+    assert_eq!(shown, [w.direct], "{out:?}");
     assert!(
-        block
-            .iter()
-            .any(|line| line.ends_with("| names Glaze Mixer (Glaze Mixer runs_on Kiln)")),
+        block.iter().all(|line| line.ends_with("| names Kiln")),
         "{out:?}"
     );
-    assert!(
-        block.iter().any(|line| line.ends_with("| names Kiln")),
-        "{out:?}"
-    );
+    for far in [w.by_mixer, w.by_crane, w.belts] {
+        assert!(!out.stdout.contains(&format!("#{far} ")), "{out:?}");
+    }
     assert!(!out.stdout.contains("Vault"), "{out:?}");
     let mut more = Vec::new();
-    for n in 1..=3 {
+    for n in 1..=5 {
         more.push(note(
             &w.house,
             "bo",
@@ -460,16 +453,17 @@ fn the_map_brings_the_memories_connected_to_what_the_words_name() -> TestResult 
         stdout: block.join("\n"),
         stderr: String::new(),
     });
-    let mut newest: Vec<i64> = more.iter().rev().copied().collect();
-    newest.extend([w.direct, w.belts]);
+    let newest: Vec<i64> = more.iter().rev().copied().collect();
     assert_eq!(numbers_shown, newest, "{full:?}");
+    let hinge = note(&w.house, "bo", "app", "Door hinge", "Oiled.")?;
+    w.house.mention(hinge, &w.kiln)?;
     let only = search(&w.house, "bo", "app", &["--drawer", "app", "kiln"])?;
     let block = block_after(&only, "connected by the map:");
     assert_eq!(block.len(), 1, "{only:?}");
     assert!(
         block
             .iter()
-            .all(|line| line.starts_with(&format!("#{} ", w.by_mixer))),
+            .all(|line| line.starts_with(&format!("#{hinge} "))),
         "{only:?}"
     );
     let room = w
@@ -591,12 +585,13 @@ fn the_readme_says_the_new_shape() -> TestResult {
         "  names: <thing> (<kind>)",
         "connected by the map:",
         "| names <thing>",
-        "and in the room left the ones that mention a thing one cable away",
+        "A memory that only mentions a thing one cable away is not brought",
         "a memory already printed above as a hit is not in it",
     ] {
         assert!(section.contains(piece), "the section lacks: {piece}");
     }
     assert!(!section.contains("Outside a drawer it exits with 1"));
     assert!(!section.contains("then in the rest of the house"));
+    assert!(!section.contains("in the room left"));
     Ok(())
 }

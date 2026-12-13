@@ -63,17 +63,11 @@ pub(crate) fn write_neighbours(out: &mut String, neighbours: &[Neighbour], viewe
     out.push_str("connected by the map:\n");
     for neighbour in neighbours {
         let hit = &neighbour.hit;
-        let via = &neighbour.via;
-        let thing = escape_line(&via.thing);
-        let how = match &via.cable {
-            Some((true, kind, named)) => format!(" ({thing} {kind} {})", escape_line(named)),
-            Some((false, kind, named)) => format!(" ({} {kind} {thing})", escape_line(named)),
-            None => String::new(),
-        };
         writeln!(
             out,
-            "{} | names {thing}{how}",
-            hit_header(hit, viewer, &escape_line(&hit.title))
+            "{} | names {}",
+            hit_header(hit, viewer, &escape_line(&hit.title)),
+            escape_line(&neighbour.thing)
         )
         .ok();
     }

@@ -7,7 +7,7 @@ use crate::pin;
 use crate::search_common::{self, CommonFound};
 use crate::search_jots::{self, JotHit};
 pub use crate::search_names::Named;
-pub use crate::search_neighbours::{Neighbour, Via};
+pub use crate::search_neighbours::Neighbour;
 use crate::search_personal;
 use crate::search_tasks;
 use crate::search_terms::expression;
@@ -136,7 +136,7 @@ pub struct Found {
     pub hits: Vec<Hit>,
     /// How many more memories match than are in `hits`.
     pub more: usize,
-    /// The memories that do not match the words but name a thing of `things` or one a cable away, newest first.
+    /// The memories that do not match the words but name a thing of `things`, newest first.
     pub neighbours: Vec<Neighbour>,
     /// The unverified jots that match, apart from the memories, at most the limit.
     pub jots: Vec<JotHit>,
