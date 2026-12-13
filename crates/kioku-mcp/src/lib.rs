@@ -7,6 +7,7 @@ mod command;
 mod fields;
 mod gate;
 mod handler;
+mod line;
 mod outcome;
 mod panics;
 mod serve;

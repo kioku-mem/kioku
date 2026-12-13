@@ -1,5 +1,5 @@
-//! The arguments of a call are read closed: a field that is not `words` or `input`, a wrong type or a missing `words`
-//! come back as a result that says the good form, and nothing runs.
+//! The arguments of a call are read closed: a field that is not `words` or `input` (but one alone in place of a missing
+//! `words`), a wrong type or a missing `words` come back as a result that says the good form, and nothing runs.
 
 #[path = "support/house.rs"]
 mod house;
@@ -76,8 +76,8 @@ fn wrong_forms() -> Vec<(&'static str, Value, &'static str)> {
             "input",
         ),
         (
-            "words that is not a list",
-            json!({"words": "jot must not be written"}),
+            "words that is neither a list nor a line",
+            json!({"words": 5}),
             "words",
         ),
         (
@@ -93,8 +93,8 @@ fn wrong_forms() -> Vec<(&'static str, Value, &'static str)> {
         ("a null words", json!({"words": null}), ""),
         ("no words", json!({"input": "must not be written"}), "words"),
         (
-            "another name for the field",
-            json!({"command": "jot must not be written"}),
+            "two other names for the field",
+            json!({"command": "jot must not be written", "cmd": "jot"}),
             "",
         ),
         ("no arguments at all", Value::Null, ""),

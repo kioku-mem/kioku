@@ -35,7 +35,13 @@ const TOOLS: [(&str, &str); 15] = [
 
 /// The tools that only read, and the ones a client loads without being asked.
 const READ_ONLY: [&str; 3] = ["memory_search", "memory_show", "memory_thing"];
-const ALWAYS: [&str; 3] = ["memory_brief", "memory_search", "memory_save"];
+const ALWAYS: [&str; 5] = [
+    "memory_brief",
+    "memory_search",
+    "memory_show",
+    "memory_thing",
+    "memory_save",
+];
 
 fn listed(sandbox: &Sandbox) -> Result<(Value, Vec<Value>), Box<dyn Error>> {
     let mut server = sandbox.launch().agent("bo").start()?;
@@ -363,7 +369,8 @@ fn check_described(tool: &Value, ends: &str) {
 
 // M2: each description fits 600 letters of ASCII, its first sentence 200, it does not shout and it ends with its
 // command; each field says what goes in it; a closed list is an enum; there is a title and the four hints, the three
-// that read are read only, and only brief, search and save load always; a boolean and an integer also come as text.
+// that read are read only, and only brief, search, show, thing and save load always (F1); a boolean and an integer also
+// come as text.
 #[test]
 fn m2_what_a_model_reads_of_each_tool_is_enough_to_use_it() -> TestResult {
     let sandbox = Sandbox::new()?;
