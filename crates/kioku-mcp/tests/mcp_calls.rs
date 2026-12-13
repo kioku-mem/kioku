@@ -206,6 +206,84 @@ fn m9_the_generic_tool_names_the_tool_of_a_command_that_has_one() -> TestResult 
     Ok(())
 }
 
+// M9: the generic tool runs a command of the table when one of its options has no field in its tool, and answers what
+// the terminal answers; when every option has a field it runs nothing and names the tool. An option is a word that
+// begins with `--` before the first lone `--`, what comes after is data, and `--limit=3` counts as `--limit`.
+#[test]
+fn m9_the_generic_tool_runs_what_the_named_tool_cannot_say() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.full_house()?;
+    let task = sandbox
+        .ok("bo", &["open", "--why", "The gate sags", "Mend the gate"])?
+        .task_id();
+    let close = [
+        "close",
+        task.as_str(),
+        "--done",
+        "--reason",
+        "x",
+        "--keep-all",
+    ];
+    let skipped = ["--", "search", "--all", "gate"];
+    for words in [&["search", "--all", "gate"][..], &skipped[..], &close[..]] {
+        let both = run_twin(
+            &sandbox,
+            (Some("bo"), None, None),
+            (words, None),
+            &Call::words(words, None),
+        )?;
+        assert!(
+            !both.server.text().starts_with("kioku-mcp:"),
+            "{words:?}: {:?}",
+            both.server
+        );
+    }
+    let before = dump(&sandbox.house())?;
+    let mut server = sandbox.launch().agent("bo").session("s1").start()?;
+    server.handshake()?;
+    for (id, words, tool) in [
+        (
+            2,
+            json!(["search", "--limit", "1", "gate"]),
+            "memory_search",
+        ),
+        (3, json!(["search", "--", "--all", "gate"]), "memory_search"),
+        (4, json!(["search", "--limit=3", "gate"]), "memory_search"),
+        (
+            5,
+            json!(["save", "--kind", "knowledge", "t", "b"]),
+            "memory_save",
+        ),
+        (6, json!(["thing", "gate", "--all"]), "memory_thing"),
+        (
+            7,
+            json!(["--", "close", "x", "--done", "--reason", "r"]),
+            "memory_close_task",
+        ),
+    ] {
+        let answer = server.tool_raw(id, "memory_command", &json!({ "words": words }))?;
+        let (cause, _) = own_refusal(&answer, tool)?;
+        assert!(
+            cause.ends_with(&format!("has its own tool: {tool}")),
+            "{cause}"
+        );
+    }
+    let hook = server.tool_raw(
+        8,
+        "memory_command",
+        &json!({"words": ["hook", "claude-code", "stop", "--keep-all"]}),
+    )?;
+    let (cause, _) = own_refusal(&hook, "hook")?;
+    assert!(cause.contains("hook"), "{cause}");
+    server.finish()?;
+    assert_eq!(
+        dump(&sandbox.house())?,
+        before,
+        "a refused call wrote something"
+    );
+    Ok(())
+}
+
 // M10: what a command answers reaches the model as the terminal says it: the stop of save (status 4) is the text of the
 // stop, the error mark and the block `exit status 4`; the ticket it prints, given in `new`, saves.
 #[test]

@@ -1,7 +1,7 @@
 //! The tools of the session and the generic tool: `memory_session`, `memory_close_session` and `memory_command`.
 
 use crate::fields::{Field, Kind, Values, escaped, needed, optional};
-use crate::spec::{Build, Refused, Run, Spec, Words};
+use crate::spec::{Build, Refused, Run, Spec, Words, options_of};
 use kioku_cli::served::is_session_name;
 use kioku_cli::tool_names::tool_of_words;
 
@@ -116,6 +116,17 @@ fn is_hook(words: &[String]) -> bool {
     }
 }
 
+/// True when every option of the words has a field in `tool`, so that the tool with a name can say the command. The
+/// terminal skips a first `--`, so it is not the lone `--` that ends the options.
+fn its_tool_says_it(tool: &str, words: &[String]) -> bool {
+    let words = words.strip_prefix(&["--".to_owned()]).unwrap_or(words);
+    let Some((_, spec)) = crate::catalog::find(tool) else {
+        return false;
+    };
+    let known = spec.options();
+    options_of(words).all(|option| known.contains(option))
+}
+
 fn command(values: &Values) -> Result<Run, Refused> {
     let words = values.list("words");
     if is_hook(words) {
@@ -124,7 +135,7 @@ fn command(values: &Values) -> Result<Run, Refused> {
             hint: r#"platform hooks run from the kioku terminal command; this tool runs the other commands, for example {"words": ["list"]}"#.to_owned(),
         });
     }
-    if let Some(tool) = tool_of_words(words) {
+    if let Some(tool) = tool_of_words(words).filter(|tool| its_tool_says_it(tool, words)) {
         let command = kioku_cli::tool_names::command_of(tool).unwrap_or_default();
         let word = command.split(' ').next().unwrap_or_default();
         return Err(Refused {
@@ -145,7 +156,7 @@ fn command(values: &Values) -> Result<Run, Refused> {
 pub const COMMAND: Spec = Spec {
     command: "",
     title: "Run another command",
-    description: "Runs a command of Kioku that has no tool of its own, given as a list of words: list, wire, link, pin, edit, move, reopen and the rest. A command that has a tool of its own is refused with the name of that tool. (command `kioku <words>`)",
+    description: "Runs a command of Kioku, given as a list of words, that no tool with a name can say: list, wire, link, pin, edit, move, reopen and the rest, or an option that a tool has no field for. A hint that prints such an option, as --keep-all or --relay, runs here. A command whose tool can say all of it is refused with the name of that tool. (command `kioku <words>`)",
     fields: &COMMAND_FIELDS,
     reads: false,
     always: false,

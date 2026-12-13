@@ -3385,7 +3385,7 @@ are for, each of which turns its fields into the words of one command of the `ki
 the other commands; each gives back what that program would have printed. It calls the same function that `kioku`
 calls, so both have the same reader of commands, the same rules and the same refusals. Before it calls that function
 the server does three things and no more: it runs nothing when nobody said who calls, it reads the fields of the tool
-closed, and the generic tool refuses the command `hook` and every command that has a tool of its own.
+closed, and the generic tool refuses the command `hook` and every command that its tool with a name can say.
 
 The server is the same for every client: nothing in it looks at which client it talks to, and the answer of a tool is
 the answer of its command with nothing put before it. The names, the descriptions and the answers carry the way to use
@@ -3419,7 +3419,7 @@ word of its command; the five of tasks add `_task`. The names and the command ea
 | `memory_close_task` | `task`, `outcome` (`done` or `abandoned`), `reason`; `proof`, `close_children` | `kioku close <task> --done` or `--abandoned`, `--reason <why> [--proof <proof>] [--close-children]` |
 | `memory_session` | `do` (`show`, `agree`, `pending` or `drop`); `key`, `text`, `from`, `session` | `kioku session <do> [<key>] [<text>] [--from <who>]` |
 | `memory_close_session` | `session` | `kioku session close` |
-| `memory_command` | `words`; `input` | the words, for a command with no tool of its own: `["list", "--all"]` |
+| `memory_command` | `words`; `input` | the words, for what no tool with a name can say: `["list", "--all"]` |
 
 Every field is a text but these: `limit` and `number` are whole numbers, `merge` a list of whole numbers, `things` and
 `words` lists of texts, and `all`, `all_cables`, `for_owner`, `idea`, `new` (of `memory_open_task`) and
@@ -3452,10 +3452,14 @@ and a test compares them with a copy kept in the repository.
 `memory_command` runs the commands that have no tool of its own (`list`, `wire`, `link`, `pin`, `edit`, `move`,
 `reopen`, `describe` and the rest) from a list of words without the word `kioku`, with `input` as what the terminal would
 read from its input when a text of the command is `-`. The list may be empty; the terminal then says what it says
-without a command (status 2). Called with a command that has a tool of its own it runs nothing and answers a refusal of
-the server that names that tool: `search has its own tool: memory_search`. A first `--` is skipped as the terminal skips
-it, and `session close` is `memory_close_session` while the other words of `session` are `memory_session`. So an option
-that a tool has no field for (`take --relay`, `close --ok`, `open --area`) is not reached by the server.
+without a command (status 2). It also runs a command that has a tool of its own when one of its options has no field in
+that tool (`search --all`, `close <task> --keep-all`, `take <task> --relay`), so that a hint a command prints can
+always be run. Called with a command whose options all have a field in its tool it runs nothing and answers a refusal
+of the server that names that tool: `search has its own tool: memory_search`. An option is a word that begins with
+`--` and comes before the first lone `--`; what comes after it is data, and `--limit=3` counts as `--limit`. The
+options a tool can say are read from the words that its own fields make, not from a second list. A first `--` is
+skipped as the terminal skips it, and `session close` is `memory_close_session` while the other words of `session` are
+`memory_session`.
 
 ### What comes back
 

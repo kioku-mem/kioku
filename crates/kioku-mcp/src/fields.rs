@@ -77,6 +77,28 @@ impl Values {
     }
 }
 
+/// Values that fill the fields of a tool with a sample, to see which options its command gets from them: every field
+/// when `all` is true and else only the needed ones; a field of a closed list takes the value number `pick` of it,
+/// counted around.
+#[must_use]
+pub fn sample(fields: &[Field], all: bool, pick: usize) -> Values {
+    let mut values = Values::default();
+    for field in fields.iter().filter(|field| all || field.required) {
+        let value = match field.kind {
+            Kind::Text | Kind::Texts => "x",
+            Kind::Integer | Kind::Integers => "1",
+            Kind::Boolean => "true",
+            Kind::OneOf(list) => pick
+                .checked_rem(list.len())
+                .and_then(|at| list.get(at))
+                .copied()
+                .unwrap_or("x"),
+        };
+        values.0.insert(field.name, vec![value.to_owned()]);
+    }
+    values
+}
+
 /// A text with the double quote, the bar and everything that is not printable ASCII written as an escape, so that a
 /// name or a value written by a person cannot fake a line, a hint or a control sequence.
 pub fn escaped(name: &str) -> String {

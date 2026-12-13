@@ -1,7 +1,8 @@
 //! What the server knows of each tool besides its name: what it says of itself, its fields, its hints, and how its
 //! fields turn into the words of its command.
 
-use crate::fields::{Field, Values};
+use crate::fields::{self, Field, Kind, Values};
+use std::collections::BTreeSet;
 
 /// What a call becomes: the words of the command, the text its body reads, and the session the call gives.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -60,6 +61,43 @@ impl Build {
             Self::Plain(build) => Ok(build(values)),
             Self::Checked(build) => build(values),
         }
+    }
+}
+
+/// The options of a command line, each by its name (`--limit=3` is `--limit`): the words that begin with `--` before
+/// the first lone `--`. What comes after it is data.
+pub fn options_of(words: &[String]) -> impl Iterator<Item = &str> {
+    words
+        .iter()
+        .map(String::as_str)
+        .take_while(|word| *word != "--")
+        .filter(|word| word.starts_with("--"))
+        .map(|word| word.split_once('=').map_or(word, |(name, _)| name))
+}
+
+impl Spec {
+    /// The options that the fields of the tool can give its command, read from the words its own builder makes: with
+    /// every field and with only the needed ones, for each value of a field of a closed list.
+    #[must_use]
+    pub fn options(&self) -> BTreeSet<String> {
+        let most = self
+            .fields
+            .iter()
+            .map(|field| match field.kind {
+                Kind::OneOf(list) => list.len(),
+                _ => 1,
+            })
+            .max()
+            .unwrap_or(1);
+        let mut found = BTreeSet::new();
+        for pick in 0..most {
+            for all in [true, false] {
+                if let Ok(run) = self.words.run(&fields::sample(self.fields, all, pick)) {
+                    found.extend(options_of(&run.args).map(str::to_owned));
+                }
+            }
+        }
+        found
     }
 }
 
