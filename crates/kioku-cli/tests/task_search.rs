@@ -8,10 +8,10 @@ mod tasks;
 
 use harness::{Sandbox, TestResult, numbers};
 use std::path::Path;
-use tasks::{open, ready, run, said};
+use tasks::{open, ready, run, said, said_past_the_door};
 
 fn saved(sandbox: &Sandbox, agent: &str, args: &[&str]) -> Result<i64, Box<dyn std::error::Error>> {
-    let out = said(sandbox, agent, 0, args)?;
+    let out = said_past_the_door(sandbox, agent, args)?;
     let number = out
         .stdout
         .strip_prefix("saved #")
@@ -228,7 +228,6 @@ fn by_origin_it_stays_in_the_task() -> TestResult {
             &roof,
             "--kind",
             "lesson",
-            "--new",
             "--origin",
             "engram:77",
             "--",
@@ -329,7 +328,6 @@ fn the_limit_counts_inside_the_task() -> TestResult {
                 &fence,
                 "--kind",
                 "lesson",
-                "--new",
                 &format!("Note {n}"),
                 "kappa body",
             ],

@@ -21,7 +21,7 @@ impl Map {
                 "save", "--drawer", drawer, "--kind", "lesson", "--", title, body,
             ])
             .agent(agent)
-            .run()?;
+            .past_the_door()?;
         assert_eq!(out.code, 0, "{out:?}");
         number_of(&out)
     }

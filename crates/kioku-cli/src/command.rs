@@ -57,7 +57,7 @@ pub enum Command {
         kind: Option<String>,
         origin: Option<String>,
         task: Option<String>,
-        allow_alike: bool,
+        ticket: Option<String>,
         things: Vec<ThingRef>,
         title: String,
         body: String,

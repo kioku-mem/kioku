@@ -1,7 +1,7 @@
 //! The `kioku supersede` and `kioku adopt` commands.
 
 use crate::failure::Failure;
-use crate::notes::{kind_from, read_body, say};
+use crate::notes::{kind_from, read_body, say, wire_saved};
 use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::render::{adopted_line, history_report, linked_line, replaced_report};
 use kioku_core::{Replacement, Store};
@@ -47,7 +47,10 @@ pub fn supersede(
             commit: place.commit.as_deref(),
         },
     )?;
-    say(out, &replaced_report(&replaced))
+    let report = replaced_report(&replaced);
+    let (first, rest) = report.split_once('\n').unwrap_or((&report, ""));
+    let names = wire_saved(&mut store, &caller, replaced.id, &[]);
+    say(out, &format!("{first}\n{names}{rest}"))
 }
 
 /// Copies the memory of another agent to the caller and says where the copy fell.

@@ -189,9 +189,10 @@ fn the_name_of_the_thing_that_goes_is_written_once_and_never_for_a_thing_called_
     let rack = house.thing("app", "Rack", "rack", "data", "bo")?;
     let shelf = house.thing("app", "Shelf", "shelf", "data", "bo")?;
     house.alias(&shelf, "Rack", "rack", None)?;
+    // saved before the things exist, so that saving wires none of them
+    let memory = house.save("bo", "app", "Cask note")?;
     let cask = house.thing("app", "Cask", "cask", "machine", "bo")?;
     let barrel = house.thing("app", "Barrel", "barrel", "machine", "bo")?;
-    let memory = house.save("bo", "app", "Cask note")?;
     house.alias(&cask, "CASK", "cask", Some(memory))?;
 
     let (from, into) = (at("Pump", "yard"), at("Pump", "lab"));

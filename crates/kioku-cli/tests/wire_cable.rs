@@ -18,12 +18,13 @@ const SHOP: &str =
 
 fn shop() -> Result<(Map, i64), Box<dyn std::error::Error>> {
     let map = Map::new()?;
+    // saved before the things exist, so that saving wires none of them
+    let memory = map.say("bo", "app", "Shop layout", SHOP)?;
     map.hand_things(
         "machine",
         &[("app", "Pottery Kiln"), ("app", "Glaze Mixer")],
     )?;
     map.hand_thing("app", "Drying Room", "site", "bo")?;
-    let memory = map.say("bo", "app", "Shop layout", SHOP)?;
     Ok((map, memory))
 }
 
@@ -127,14 +128,15 @@ fn every_kind_and_every_state_of_the_lists_are_accepted() -> TestResult {
 fn a_side_of_another_drawer_or_of_home_is_named_as_a_thing_is() -> TestResult {
     let (map, _) = shop()?;
     let home = map.text("SELECT id FROM drawer WHERE class = 'home'")?;
-    map.hand_thing("yard", "Dock Crane", "machine", "bo")?;
-    map.hand_thing(&home, "Shared Printer", "machine", "bo")?;
+    // saved before the crane and the printer exist, so that saving does not wire them
     let memory = map.say(
         "bo",
         "app",
         "Power sharing",
         "Pottery Kiln shares power with Dock Crane and Shared Printer.",
     )?;
+    map.hand_thing("yard", "Dock Crane", "machine", "bo")?;
+    map.hand_thing(&home, "Shared Printer", "machine", "bo")?;
     let day = map.day(memory)?;
     let crane = map.cabled(
         "bo",

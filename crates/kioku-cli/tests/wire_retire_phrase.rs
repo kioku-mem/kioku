@@ -47,19 +47,7 @@ struct Seed {
 // drawer's; with the mentions that the cables hold and one said by hand.
 fn seed() -> Result<Seed, Box<dyn std::error::Error>> {
     let map = Map::new()?;
-    map.hand_things(
-        "machine",
-        &[
-            ("app", "Alpha Unit"),
-            ("app", "Beta Unit"),
-            ("app", "Gamma Unit"),
-            ("yard", "Dock Crane"),
-        ],
-    )?;
-    let a = map.thing("app", "alpha unit", "machine")?;
-    let b = map.thing("app", "beta unit", "machine")?;
-    let c = map.thing("app", "gamma unit", "machine")?;
-    let dock = map.thing("yard", "dock crane", "machine")?;
+    // saved before the things exist, so that saving wires none of them
     let old = map.say(
         "bo",
         "app",
@@ -84,6 +72,19 @@ fn seed() -> Result<Seed, Box<dyn std::error::Error>> {
         "Yard notes",
         "Alpha Unit feeds Beta Unit in the yard too",
     )?;
+    map.hand_things(
+        "machine",
+        &[
+            ("app", "Alpha Unit"),
+            ("app", "Beta Unit"),
+            ("app", "Gamma Unit"),
+            ("yard", "Dock Crane"),
+        ],
+    )?;
+    let a = map.thing("app", "alpha unit", "machine")?;
+    let b = map.thing("app", "beta unit", "machine")?;
+    let c = map.thing("app", "gamma unit", "machine")?;
+    let dock = map.thing("yard", "dock crane", "machine")?;
     map.hand_cable((&a, "uses", &b, "done"), old, "ana")?;
     map.hand_cable((&a, "uses", &b, "trial"), old, "tia")?;
     map.hand_cable((&b, "uses", &a, "trial"), old, "bo")?;

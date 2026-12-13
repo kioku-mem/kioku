@@ -55,7 +55,7 @@ fn merging_two_leaves_one_new_memory_that_replaces_both() -> TestResult {
     assert_eq!(out.code, 0, "{out:?}");
     assert_eq!(
         out.stdout,
-        "saved #4 | drawer home | loose | kind lesson | supersedes #1, #2\n"
+        "saved #4 | drawer home | loose | kind lesson | supersedes #1, #2\nnames: none of its words is a thing of the map\n"
     );
     assert_eq!(states(&sandbox)?, "superseded superseded current current");
     assert_eq!(
@@ -71,7 +71,8 @@ fn the_numbers_are_named_in_order_whatever_order_they_were_given() -> TestResult
     let sandbox = ready()?;
     let out = merge(&sandbox, "ana", &["3", "--merge", "1", "--merge", "2"])?;
     assert_eq!(
-        out.stdout, "saved #4 | drawer home | loose | kind lesson | supersedes #1, #2, #3\n",
+        out.stdout,
+        "saved #4 | drawer home | loose | kind lesson | supersedes #1, #2, #3\nnames: none of its words is a thing of the map\n",
         "{out:?}"
     );
     Ok(())
@@ -116,7 +117,8 @@ fn merging_memories_of_another_agent_goes_through_copies() -> TestResult {
     let out = merge(&sandbox, "bo", &["3", "--merge", "1"])?;
     assert_eq!(out.code, 0, "{out:?}");
     assert_eq!(
-        out.stdout, "saved #6 | drawer home | loose | kind lesson | supersedes #4, #5\n",
+        out.stdout,
+        "saved #6 | drawer home | loose | kind lesson | supersedes #4, #5\nnames: none of its words is a thing of the map\n",
         "{out:?}"
     );
     assert_eq!(
@@ -148,7 +150,8 @@ fn a_list_of_mixed_owners_copies_only_what_is_not_yours() -> TestResult {
     let out = merge(&sandbox, "bo", &["4", "--merge", "1"])?;
     assert_eq!(out.code, 0, "{out:?}");
     assert_eq!(
-        out.stdout, "saved #6 | drawer home | loose | kind lesson | supersedes #4, #5\n",
+        out.stdout,
+        "saved #6 | drawer home | loose | kind lesson | supersedes #4, #5\nnames: none of its words is a thing of the map\n",
         "{out:?}"
     );
     assert_eq!(

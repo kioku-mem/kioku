@@ -200,7 +200,7 @@ fn only_the_owner_and_allowed_agents_write_in_the_personal_drawer() -> TestResul
     let denied = sandbox.kioku(&personal).agent("ana").run()?;
     assert_eq!(denied.code, 1, "{denied:?}");
     for name in ["pat", "kai"] {
-        let ok = sandbox.kioku(&personal).agent(name).run()?;
+        let ok = sandbox.kioku(&personal).agent(name).past_the_door()?;
         assert_eq!(ok.code, 0, "{name} {ok:?}");
     }
     Ok(())

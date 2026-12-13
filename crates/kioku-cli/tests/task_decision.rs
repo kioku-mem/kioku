@@ -7,7 +7,7 @@ mod harness;
 mod tasks;
 
 use harness::{Sandbox, TestResult};
-use tasks::{count, open, opened_id, ready, refused, said, take, text};
+use tasks::{count, open, opened_id, ready, refused, said, said_past_the_door, take, text};
 
 fn has_line(stdout: &str, line: &str) -> bool {
     stdout.lines().any(|found| found == line)
@@ -20,10 +20,9 @@ fn memory(
     kind: &str,
     title: &str,
 ) -> Result<i64, Box<dyn std::error::Error>> {
-    let saved = said(
+    let saved = said_past_the_door(
         sandbox,
         agent,
-        0,
         &["save", "--kind", kind, "--", title, "A body"],
     )?;
     let number = saved

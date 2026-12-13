@@ -99,6 +99,17 @@ pub fn said(
     Ok(out)
 }
 
+/// Runs a `save` as `agent` past the door of saving (with the ticket of the stop when it stops) and checks that it saved.
+pub fn said_past_the_door(
+    sandbox: &Sandbox,
+    agent: &str,
+    args: &[&str],
+) -> Result<Out, Box<dyn Error>> {
+    let out = sandbox.kioku(args).agent(agent).past_the_door()?;
+    assert_eq!(out.code, 0, "{args:?}: {out:?}");
+    Ok(out)
+}
+
 /// Every task with its state, holder and parent, and the number of notes and steps: what a refusal must not change.
 pub fn snapshot(sandbox: &Sandbox) -> Result<String, Box<dyn Error>> {
     text(

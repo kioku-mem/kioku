@@ -6,7 +6,8 @@ use crate::session::{current_dir, locate_home, required_agent};
 use kioku_core::memory::MAX_BODY_BYTES;
 use kioku_core::render::{escape_line, memory_card, saved_line};
 use kioku_core::render_map::not_noted_line;
-use kioku_core::{DrawerChoice, Kind, NewMemory, Store, ThingRef};
+use kioku_core::save_names::names_lines;
+use kioku_core::{DrawerChoice, Kind, NewMemory, Store, TextThings, ThingRef};
 use std::io::{Read, Write};
 
 pub(crate) fn say(out: &mut dyn Write, text: &str) -> Result<(), Failure> {
@@ -51,15 +52,42 @@ pub struct SaveRequest<'a> {
     pub origin: Option<&'a str>,
     /// The task given, if any.
     pub task: Option<&'a str>,
-    /// Whether the person asked to save even when a memory is alike.
-    pub allow_alike: bool,
+    /// The ticket of a stop, to save even when a memory is alike.
+    pub ticket: Option<&'a str>,
     /// The things that the memory talks about.
     pub things: &'a [ThingRef],
     /// The title.
     pub title: &'a str,
 }
 
-/// Saves a loose memory and says where it fell.
+/// Wires a memory just saved: first to the things of `--thing`, then to the things its words name. The answer is the
+/// `names:` line, and a `note:` line for each step that failed; a failure leaves the memory saved.
+pub(crate) fn wire_saved(
+    store: &mut Store,
+    caller: &str,
+    memory: i64,
+    things: &[ThingRef],
+) -> String {
+    let mut notes = String::new();
+    let by_hand = if things.is_empty() {
+        Vec::new()
+    } else {
+        store.note_things(caller, memory, things).map_or_else(
+            |error| {
+                notes.push_str(&not_noted_line(memory, &error.to_string()));
+                Vec::new()
+            },
+            |wired| wired.things,
+        )
+    };
+    let found = store.wire_text(caller, memory).unwrap_or_else(|error| {
+        notes.push_str(&not_noted_line(memory, &error.to_string()));
+        TextThings::default()
+    });
+    format!("{}{notes}", names_lines(memory, &by_hand, &found))
+}
+
+/// Saves a memory, loose or in a task, and says where it fell and what it was wired to.
 ///
 /// # Errors
 /// Returns the failure of the command.
@@ -80,7 +108,7 @@ pub fn save(
         DrawerChoice::Here(place.relative.as_deref()),
         DrawerChoice::Named,
     );
-    let saved = store.save(
+    let saved = store.save_with_ticket(
         &caller,
         &NewMemory {
             drawer: choice,
@@ -90,15 +118,15 @@ pub fn save(
             commit: place.commit.as_deref(),
             origin: request.origin,
             task: request.task,
-            allow_alike: request.allow_alike,
+            allow_alike: false,
         },
+        request.ticket,
     )?;
     say(out, &format!("{}\n", saved_line(&saved)))?;
-    if !request.things.is_empty()
-        && let Err(error) = store.note_things(&caller, saved.id, request.things)
-    {
-        say(out, &not_noted_line(saved.id, &error.to_string()))?;
-    }
+    say(
+        out,
+        &wire_saved(&mut store, &caller, saved.id, request.things),
+    )?;
     match &saved.task {
         Some(task) => rung::finish(out, &store, task, How::Touch),
         None => Ok(()),

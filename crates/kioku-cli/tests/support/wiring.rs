@@ -52,7 +52,7 @@ impl Map {
                 "A body for the memory",
             ])
             .agent(agent)
-            .run()?;
+            .past_the_door()?;
         assert_eq!(out.code, 0, "{out:?}");
         number_of(&out)
     }

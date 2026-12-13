@@ -26,7 +26,9 @@ fn eight_writers_save_every_memory_and_the_database_stays_healthy() -> TestResul
                         "--kind",
                         "lesson",
                         &format!("Writer {writer} memory {n}"),
-                        "Body",
+                        &format!(
+                            "Body w{writer}n{n}a w{writer}n{n}b w{writer}n{n}c w{writer}n{n}d"
+                        ),
                     ])
                     .env_clear()
                     .env("HOME", &user)

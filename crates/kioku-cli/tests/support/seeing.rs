@@ -90,7 +90,7 @@ impl Seeing {
                 "A body for the memory",
             ])
             .agent(agent)
-            .run()?;
+            .past_the_door()?;
         assert_eq!(out.code, 0, "{out:?}");
         let first = out.stdout.lines().next().ok_or("no first line")?;
         let rest = first.strip_prefix("saved #").ok_or("not a saved line")?;

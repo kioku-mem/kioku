@@ -7,7 +7,7 @@ mod harness;
 mod tasks;
 
 use harness::{Out, Sandbox, TestResult};
-use tasks::{count, open, opened_id, ready, said, take, text};
+use tasks::{count, open, opened_id, ready, said, said_past_the_door, take, text};
 
 fn has_line(out: &Out, line: &str) -> bool {
     out.stdout.lines().any(|found| found == line)
@@ -22,10 +22,9 @@ fn saved_number(out: &Out) -> Result<i64, Box<dyn std::error::Error>> {
 }
 
 fn memory(sandbox: &Sandbox, agent: &str, title: &str) -> Result<i64, Box<dyn std::error::Error>> {
-    let out = said(
+    let out = said_past_the_door(
         sandbox,
         agent,
-        0,
         &["save", "--kind", "decision", "--", title, "A body"],
     )?;
     saved_number(&out)
@@ -191,7 +190,7 @@ fn replacing_a_memory_lists_the_alive_tasks_and_changes_nothing() -> TestResult 
     );
     let roof = memory(&sandbox, "ana", "Roof is flat")?;
     let single = replace(&sandbox, "ana", &[roof], "Roof is pitched")?;
-    assert_eq!(single.stdout.lines().count(), 1, "{single:?}");
+    assert_eq!(single.stdout.lines().count(), 2, "{single:?}");
     Ok(())
 }
 

@@ -7,7 +7,7 @@ mod harness;
 mod tasks;
 
 use harness::TestResult;
-use tasks::{count, open, opened_id, ready, run, said, snapshot, take, text};
+use tasks::{count, open, opened_id, ready, run, said, said_past_the_door, snapshot, take, text};
 
 // a memory saved in a task falls in the drawer of the task, wherever it is saved from, and the answer says the
 // task where a loose memory says `loose`.
@@ -31,7 +31,9 @@ fn a_memory_saved_in_a_task_takes_its_drawer_and_says_its_task() -> TestResult {
     )?;
     assert_eq!(
         out.stdout,
-        format!("saved #1 | drawer home | task {fence} | kind lesson\n")
+        format!(
+            "saved #1 | drawer home | task {fence} | kind lesson\nnames: none of its words is a thing of the map\n"
+        )
     );
     assert_eq!(
         text(
@@ -49,7 +51,9 @@ fn a_memory_saved_in_a_task_takes_its_drawer_and_says_its_task() -> TestResult {
         .run()?;
     assert_eq!(
         from_app.stdout,
-        format!("saved #2 | drawer home | task {fence} | kind decision\n")
+        format!(
+            "saved #2 | drawer home | task {fence} | kind decision\nnames: none of its words is a thing of the map\n"
+        )
     );
     let from_outside = sandbox
         .kioku(&[
@@ -93,7 +97,7 @@ fn a_memory_saved_in_a_task_takes_its_drawer_and_says_its_task() -> TestResult {
     )?;
     assert_eq!(
         loose.stdout,
-        "saved #5 | drawer home | loose | kind lesson\n"
+        "saved #5 | drawer home | loose | kind lesson\nnames: none of its words is a thing of the map\n"
     );
     assert_eq!(
         text(
@@ -351,13 +355,10 @@ fn replacing_keeps_the_task() -> TestResult {
     let fence = open(&sandbox, "ana", "Paint the fence")?;
     let roof = open(&sandbox, "ana", "Mend the roof")?;
     for (task, title) in [(&fence, "Primer"), (&fence, "Brushes"), (&roof, "Tiles")] {
-        said(
+        said_past_the_door(
             &sandbox,
             "ana",
-            0,
-            &[
-                "save", "--task", task, "--kind", "lesson", "--new", title, "A body",
-            ],
+            &["save", "--task", task, "--kind", "lesson", title, "A body"],
         )?;
     }
     let own = said(
@@ -376,7 +377,9 @@ fn replacing_keeps_the_task() -> TestResult {
     )?;
     assert_eq!(
         own.stdout,
-        format!("saved #4 | drawer home | task {fence} | kind lesson | supersedes #1\n")
+        format!(
+            "saved #4 | drawer home | task {fence} | kind lesson | supersedes #1\nnames: none of its words is a thing of the map\n"
+        )
     );
     let other = said(
         &sandbox,

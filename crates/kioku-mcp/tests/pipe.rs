@@ -65,12 +65,14 @@ fn no_socket_is_ever_open_and_the_database_is_closed_between_calls() -> TestResu
     server.handshake()?;
     for round in 0..20_i64 {
         let id = round.saturating_add(10);
+        // a body of words of its own, so that the door of save does not find the rounds alike
+        let body = format!("r{round}a r{round}b r{round}c r{round}d");
         let words = [
             "save",
             "--kind",
             "lesson",
             &format!("Watched {round}"),
-            "body of the watched memory",
+            &body,
         ];
         assert_eq!(server.run(id, &words, None)?.status(), Some(0));
         std::thread::sleep(Duration::from_millis(30));

@@ -24,7 +24,7 @@ fn private(sandbox: &Sandbox, agent: &str, title: &str, body: &str) -> TestResul
             "save", "--drawer", "personal", "--kind", "lesson", "--", title, body,
         ])
         .agent(agent)
-        .run()?;
+        .past_the_door()?;
     assert_eq!(saved.code, 0, "{saved:?}");
     Ok(())
 }

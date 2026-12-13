@@ -73,14 +73,7 @@ fn saved() -> Res<Saved> {
         &w,
         "ana",
         motos,
-        &[
-            "--task",
-            &task,
-            "--new",
-            "--",
-            "Planned note",
-            "A planned body.",
-        ],
+        &["--task", &task, "--", "Planned note", "A planned body."],
     )?;
     date(&w, planned, "2031-02-04T08:00:00.000Z")?;
     numbers.push(planned);

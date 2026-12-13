@@ -11,6 +11,7 @@ use crate::task_memory;
 use rusqlite::{OptionalExtension, TransactionBehavior};
 
 pub use crate::kind::Kind;
+pub(crate) use crate::save_text::check_text;
 
 /// The most bytes in a title.
 pub const MAX_TITLE_BYTES: usize = 1_000;
@@ -44,7 +45,7 @@ pub struct NewMemory<'a> {
     /// The task it lives in, as typed, or nothing for a loose memory. A memory in a task takes the drawer of
     /// the task.
     pub task: Option<&'a str>,
-    /// Whether to skip the door of saving into a task: the caller has seen what is alike and saves anyway.
+    /// Whether to skip the door of saving: a text that was dictated, such as an agreement, never stops to ask.
     pub allow_alike: bool,
 }
 
@@ -104,25 +105,6 @@ pub struct MemoryView {
     pub disputes: crate::dispute::Disputes,
 }
 
-pub(crate) fn check_text(title: &str, body: &str) -> Result<()> {
-    if title.trim().is_empty() || body.trim().is_empty() {
-        return Err(Error::Usage(
-            "a memory needs a title and a body that are not empty".to_owned(),
-        ));
-    }
-    if title.len() > MAX_TITLE_BYTES || body.len() > MAX_BODY_BYTES {
-        return Err(Error::Usage(format!(
-            "the text is too long: a title has at most {MAX_TITLE_BYTES} bytes and a body {MAX_BODY_BYTES}"
-        )));
-    }
-    if title.contains('\0') || body.contains('\0') {
-        return Err(Error::Usage(
-            "the text cannot hold a NUL character".to_owned(),
-        ));
-    }
-    Ok(())
-}
-
 pub(crate) fn choose_drawer(
     conn: &rusqlite::Connection,
     agent: &AgentInfo,
@@ -160,12 +142,27 @@ pub(crate) fn check_may_write(agent: &AgentInfo, drawer: &str, class: &str) -> R
 }
 
 impl Store {
-    /// Saves a loose memory for `caller`. The number, the state, the date and the owner are set here and by the
-    /// database, never by the caller.
+    /// Saves a memory for `caller` through the door, with no ticket.
     ///
     /// # Errors
-    /// Returns an error when the caller may not save, the text is not allowed, or the drawer is unknown.
+    /// The errors of `save_with_ticket`.
     pub fn save(&mut self, caller: &str, new: &NewMemory<'_>) -> Result<Saved> {
+        self.save_with_ticket(caller, new, None)
+    }
+
+    /// Saves a memory for `caller`, loose or in a task. The number, the state, the date and the owner are set here and by
+    /// the database, never by the caller. Unless `allow_alike` skips it, the door compares it with the current memories of
+    /// its drawer; `ticket` is the one a stop gave, to save anyway.
+    ///
+    /// # Errors
+    /// Returns an error when the caller may not save, the text is not allowed, the drawer is unknown, the door stops the
+    /// save or the ticket is not the one of the stop.
+    pub fn save_with_ticket(
+        &mut self,
+        caller: &str,
+        new: &NewMemory<'_>,
+        ticket: Option<&str>,
+    ) -> Result<Saved> {
         check_text(new.title, new.body)?;
         let origin = new.origin.map(origin::check_given).transpose()?;
         let tx = self
@@ -199,17 +196,15 @@ impl Store {
                 )));
             }
         }
-        if let (Some(task), false) = (&task, new.allow_alike) {
-            save_door::check(
-                &tx,
-                &save_door::Draft {
-                    caller,
-                    drawer: &id,
-                    task,
-                    title: new.title,
-                    body: new.body,
-                },
-            )?;
+        if !new.allow_alike {
+            let draft = save_door::Draft {
+                caller,
+                drawer: &id,
+                task: task.as_deref(),
+                title: new.title,
+                body: new.body,
+            };
+            save_door::check(&tx, &draft, ticket)?;
         }
         tx.execute(
             "INSERT INTO memory (drawer, kind, title, body, owner, via, commit_hash, origin, task) \
