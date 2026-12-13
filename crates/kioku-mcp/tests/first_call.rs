@@ -127,24 +127,19 @@ fn f2_one_field_with_another_name_is_read_as_the_required_field_left_out() -> Te
 #[test]
 fn f3_words_as_one_line_is_split_as_a_shell_splits_it_and_expands_nothing() -> TestResult {
     let sandbox = house_with_a_memory()?;
-    let line = r#"kioku search --limit 1 -- 'gate "x"' "y \"z\" 'w'" a\ b $HOME ~ `id` *"#;
+    let line = r#"kioku save --kind lesson -- 'Fence "x"'\ post\ $HOME "Paint it \"green\", 'not' blue; ~ * `id` stay.""#;
     let words = [
-        "search",
-        "--limit",
-        "1",
+        "save",
+        "--kind",
+        "lesson",
         "--",
-        "gate \"x\"",
-        "y \"z\" 'w'",
-        "a b",
-        "$HOME",
-        "~",
-        "`id`",
-        "*",
+        "Fence \"x\" post $HOME",
+        "Paint it \"green\", 'not' blue; ~ * `id` stay.",
     ];
     let call = Call::tool("memory_command", json!({ "words": line }));
     same_as(&sandbox, &words, None, &call)?;
-    let plain = Call::tool("memory_command", json!({"words": "search  gate\thinge"}));
-    same_as(&sandbox, &["search", "gate", "hinge"], None, &plain)?;
+    let plain = Call::tool("memory_command", json!({"words": "  show\t 1 "}));
+    same_as(&sandbox, &["show", "1"], None, &plain)?;
     let command = Call::tool("memory_command", json!({"command": "kioku show 1"}));
     same_as(&sandbox, &["show", "1"], None, &command)?;
     let before = dump(&sandbox.house())?;
