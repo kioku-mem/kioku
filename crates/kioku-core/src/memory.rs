@@ -95,6 +95,8 @@ pub struct MemoryView {
     pub valid_today: Option<i64>,
     /// The memories linked to this one with "see also", in order of number.
     pub see_also: Vec<i64>,
+    /// The corrections of it that other agents made in their copies, as the caller sees them.
+    pub corrected: Vec<crate::corrected::Correction>,
     /// The paper where the rule of the memory lives, when it is pinned.
     pub pinned: Option<String>,
     /// The first tasks pinned to this memory, alive or closed.
@@ -260,6 +262,7 @@ impl Store {
                         superseded_by: None,
                         valid_today: None,
                         see_also: Vec::new(),
+                        corrected: Vec::new(),
                         pinned: None,
                         tasks: Vec::new(),
                         more_tasks: 0,

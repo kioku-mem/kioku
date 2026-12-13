@@ -202,6 +202,11 @@ as any unknown option is.
   the origin `adopted:<agent>#<number>`, and replaces the copy, in one transaction. A copy made before is reused:
   the copy of today is the one replaced. `adopt` makes the copy alone, once; it refuses what is the caller's own,
   what was adopted already and what is superseded, and says which memory counts.
+- The memory of another agent that someone corrected that way says so, and stays current and its owner's: nothing is
+  stored for it, it is read from the copies. `kioku show` adds one line for each agent that corrected it, `corrected by
+  <agent> in #<m> | <day> | <reason>`, where `#<m>` is the memory that counts today at the end of that agent's copy and
+  the day and the reason are those of the replacement of the copy. A copy that was only adopted adds nothing. A
+  correction whose memory of today lives in a drawer the caller does not see is not named.
 - `link` has no direction and never repeats: joining two memories that are joined says so and adds nothing.
   Joining a memory to itself, to one that does not exist or to one that is superseded is refused.
 - `save --origin engram:<1 to 18 digits>` keeps where a memory came from. Any other origin is refused and points at
@@ -718,6 +723,10 @@ moved Pottery Kiln | machine | from app to home | aliases 2 | cables 3 | mention
   cut after its last whole word before that, and `  cut here; read all of it with: kioku show <number>` follows it. A
   memory whose body does not fit in what is left comes as its first line only, after the others, under `titles only,
   no room for their text here; read one with: kioku show <number>`. A memory written whole never says `cut here`.
+- A current memory of another agent that someone corrected (see Replacing, adopting and linking) comes as its first
+  line and one line for each correction, `  corrected by <agent> in #<m>`, with no body: it takes none of the 6000
+  letters and is never the first memory written whole. When its correction is found too, it comes right after it. A
+  correction the caller does not see is not named, and the memory then comes as any other.
 - Under each memory written whole, `  names: <thing> (<kind>), <thing> (<kind>)` says the things of the map it
   mentions that the caller sees, in the order of their plain names, eight at most and then `and <N> more`; a thing
   with no kind says `no kind`. A memory that mentions none has no such line. A retired mention and a merged thing do
@@ -915,6 +924,10 @@ records what its parent left owing.
   another agent one more line says that `supersede` copies it and leaves it as it is, and to tell that agent (with
   `kioku note <task> <text>` when there is a task). It counts the others (`and <n> more`) and ends with `if it is
   another matter, repeat the command with --new <ticket>`.
+- A memory that looks alike and that another agent corrected (see Replacing, adopting and linking) is not shown: each
+  correction the caller sees comes in its place, with the line `  shown in place of #<number> of <owner>, which <agent>
+  corrected` under its header and the command that corrects the correction. A memory is shown once, even when it also
+  looks alike on its own.
 - The ticket is ten letters worked out from the drawer, the task, the title, the body and the numbers of the memories
   shown; nothing is kept between calls. `--new <ticket>` saves only when the same command, run again, would stop with
   that ticket. `--new` with no value, a value that is not a ticket, the ticket of another text or another stop, and a

@@ -54,6 +54,8 @@ pub(crate) struct Alike {
     pub(crate) task: Option<String>,
     likeness: Likeness,
     pub(crate) of_the_task: bool,
+    /// For a correction shown in place of an alike memory of another agent: that memory, its owner and who corrected it.
+    pub(crate) in_place_of: Option<(i64, String, String)>,
 }
 
 /// How the closest come first: the bigger part of the shorter text, then the ones of the task, then the newest.
@@ -147,11 +149,57 @@ fn alike_memories(conn: &Connection, draft: &Draft<'_>) -> Result<Vec<Alike>> {
                 task: source.task,
                 likeness,
                 of_the_task,
+                in_place_of: None,
             });
         }
     }
     found.sort_by(closer);
     Ok(found)
+}
+
+/// The alike memories with each one that another agent corrected replaced by its corrections that the caller sees, in
+/// its place; a memory that comes twice is kept the first time.
+fn corrected_in_place(
+    conn: &Connection,
+    draft: &Draft<'_>,
+    found: Vec<Alike>,
+) -> Result<Vec<Alike>> {
+    let agent = crate::agent::load(conn, draft.caller)?
+        .ok_or_else(|| Error::UnknownAgent(draft.caller.escape_debug().to_string()))?;
+    let mut kept: Vec<Alike> = Vec::new();
+    for alike in found {
+        let corrections = crate::corrected::of_memory(conn, &agent, alike.id, &alike.owner)?;
+        let mut shown = Vec::new();
+        for correction in &corrections {
+            let row = crate::chain::find_any(conn, correction.id)?;
+            let day: String = conn.query_row(
+                "SELECT substr(created_at, 1, 10) FROM memory WHERE id = ?1",
+                [row.id],
+                |found| found.get(0),
+            )?;
+            shown.push(Alike {
+                common: None,
+                id: row.id,
+                owner: row.owner,
+                day,
+                title: row.title,
+                body: row.body,
+                task: row.task,
+                likeness: alike.likeness,
+                of_the_task: alike.of_the_task,
+                in_place_of: Some((alike.id, alike.owner.clone(), correction.agent.clone())),
+            });
+        }
+        if corrections.is_empty() {
+            shown.push(alike);
+        }
+        for one in shown {
+            if !kept.iter().any(|other| other.id == one.id) {
+                kept.push(one);
+            }
+        }
+    }
+    Ok(kept)
 }
 
 /// Lets the memory through or stops it. With a ticket, the save goes on only when the same save stops now and its ticket is
@@ -162,7 +210,7 @@ fn alike_memories(conn: &Connection, draft: &Draft<'_>) -> Result<Vec<Alike>> {
 /// given; `Usage` when a ticket was given and the save would not stop or its ticket is another; and a refusal when the
 /// language of the house is a word this program does not know.
 pub(crate) fn check(conn: &Connection, draft: &Draft<'_>, given: Option<&str>) -> Result<()> {
-    let found = alike_memories(conn, draft)?;
+    let found = corrected_in_place(conn, draft, alike_memories(conn, draft)?)?;
     let shown = found.get(..SHOWN).unwrap_or(&found);
     let numbers: Vec<i64> = shown.iter().map(|alike| alike.id).collect();
     let fields = [

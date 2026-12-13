@@ -58,7 +58,8 @@ fn write_whole(out: &mut String, hit: &Hit, viewer: &str, text: &str, cut: bool)
     write_hops(out, hit);
 }
 
-/// Writes the memories found: a memory that no longer counts as before; the first current one whole up to
+/// Writes the memories found: a memory that no longer counts as before; a current one that another agent corrected as its
+/// first line and a line for each correction, with no body; the first other current one whole up to
 /// `FIRST_LETTERS` letters; each other current one whole while the bodies written stay within `WHOLE_LETTERS`, and as its
 /// first line under `TITLES_HEAD` when it does not fit.
 pub(crate) fn write_hits(out: &mut String, hits: &[Hit], viewer: &str) {
@@ -68,6 +69,18 @@ pub(crate) fn write_hits(out: &mut String, hits: &[Hit], viewer: &str) {
     for hit in hits {
         if hit.state != "current" {
             write_hit(out, hit, viewer);
+            continue;
+        }
+        if !hit.corrected.is_empty() {
+            writeln!(out, "{}", hit_header(hit, viewer, &escape_line(&hit.title))).ok();
+            for correction in &hit.corrected {
+                writeln!(
+                    out,
+                    "  corrected by {} in #{}",
+                    correction.agent, correction.id
+                )
+                .ok();
+            }
             continue;
         }
         let letters = hit.body.chars().count();

@@ -80,6 +80,11 @@ pub(crate) fn answer(draft: &Draft<'_>, found: &[Alike], ticket: &str) -> String
     }];
     for alike in shown {
         lines.push(header(alike, draft.caller));
+        if let Some((memory, owner, agent)) = &alike.in_place_of {
+            lines.push(format!(
+                "  shown in place of #{memory} of {owner}, which {agent} corrected"
+            ));
+        }
         lines.extend(body(alike));
         lines.extend(correct(alike, draft));
     }
