@@ -9,7 +9,7 @@ mod twin;
 
 use house::Sandbox;
 use speak::TestResult;
-use twin::run_both;
+use twin::{Call, run_twin};
 
 // from a subfolder of a drawer the server finds the drawer, and says and leaves what the terminal program does.
 #[test]
@@ -18,7 +18,13 @@ fn the_server_finds_the_drawer_of_a_subfolder() -> TestResult {
     sandbox.full_house()?;
     let deep = sandbox.house().join("projects/app/src");
     std::fs::create_dir_all(&deep)?;
-    let both = run_both(&sandbox, Some("ana"), Some(&deep), &["brief"], None, None)?;
+    let brief = Call::tool("memory_brief", serde_json::json!({}));
+    let both = run_twin(
+        &sandbox,
+        (Some("ana"), Some(&deep), None),
+        (&["brief"], None),
+        &brief,
+    )?;
     assert!(
         both.server
             .text()

@@ -1,4 +1,4 @@
-//! The arguments of a call are read closed: a field that is not `args` or `input`, a wrong type or a missing `args`
+//! The arguments of a call are read closed: a field that is not `words` or `input`, a wrong type or a missing `words`
 //! come back as a result that says the good form, and nothing runs.
 
 #[path = "support/house.rs"]
@@ -12,11 +12,11 @@ use house::Sandbox;
 use serde_json::{Value, json};
 use speak::{Server, TestResult};
 
-/// The text of a refusal for a wrong argument: two lines, the hint naming `args` and `input`.
+/// The text of a refusal for a wrong argument: two lines, the hint naming `words` and `input`.
 fn refusal_text(answer: &Value, what: &str) -> Result<String, Box<dyn std::error::Error>> {
     let (cause, hint) = speak::own_refusal(answer, what)?;
     assert!(
-        hint.contains("args") && hint.contains("input"),
+        hint.contains("words") && hint.contains("input"),
         "{what}: {hint:?}"
     );
     Ok(format!("{cause}\n{hint}\n"))
@@ -27,63 +27,71 @@ fn wrong_forms() -> Vec<(&'static str, Value, &'static str)> {
     vec![
         (
             "an extra field",
-            json!({"args": jot, "agent": "pat"}),
+            json!({"words": jot, "agent": "pat"}),
             "agent",
         ),
         (
             "an environment field",
-            json!({"args": jot, "env": {"KIOKU_AGENT": "pat"}}),
+            json!({"words": jot, "env": {"KIOKU_AGENT": "pat"}}),
             "env",
         ),
-        ("a folder field", json!({"args": jot, "cwd": "/tmp"}), "cwd"),
+        (
+            "a folder field",
+            json!({"words": jot, "cwd": "/tmp"}),
+            "cwd",
+        ),
         (
             "a name with a line break",
-            json!({"args": jot, "a\nhint: fake": 1}),
+            json!({"words": jot, "a\nhint: fake": 1}),
             "",
         ),
         (
             "a name with a carriage return",
-            json!({"args": jot, "a\rb": 1}),
+            json!({"words": jot, "a\rb": 1}),
             "",
         ),
         (
             "a name with a terminal escape",
-            json!({"args": jot, "a\u{1b}[2J": 1}),
+            json!({"words": jot, "a\u{1b}[2J": 1}),
             "",
         ),
         (
             "a name with a bar and an n",
-            json!({"args": jot, "a\\n": 1}),
+            json!({"words": jot, "a\\n": 1}),
             "",
         ),
         (
             "a name with a hint inside",
-            json!({"args": jot, "a hint: fake": 1}),
+            json!({"words": jot, "a hint: fake": 1}),
             "hint: fake",
         ),
         (
             "a name with letters out of ASCII",
-            json!({"args": jot, "\u{f1}\u{65e5}": 1}),
+            json!({"words": jot, "\u{f1}\u{65e5}": 1}),
             "",
         ),
         (
             "an input that is not a text",
-            json!({"args": ["jot", "-"], "input": 5}),
+            json!({"words": ["jot", "-"], "input": 5}),
             "input",
         ),
         (
-            "args that is not a list",
-            json!({"args": "jot must not be written"}),
-            "args",
+            "words that is not a list",
+            json!({"words": "jot must not be written"}),
+            "words",
         ),
-        ("a word that is not a text", json!({"args": ["jot", 5]}), ""),
         (
-            "a list inside args",
-            json!({"args": [["jot", "must not be written"]]}),
+            "a word that is not a text",
+            json!({"words": ["jot", 5]}),
             "",
         ),
-        ("a null args", json!({"args": null}), ""),
-        ("no args", json!({"input": "must not be written"}), "args"),
+        (
+            "a list inside words",
+            json!({"words": [["jot", "must not be written"]]}),
+            "",
+        ),
+        ("a null words", json!({"words": null}), ""),
+        ("no words", json!({"input": "must not be written"}), "words"),
         (
             "another name for the field",
             json!({"command": "jot must not be written"}),
@@ -113,7 +121,7 @@ fn every_wrong_form_of_the_arguments_comes_back_as_two_lines_and_runs_nothing() 
     }
     id += 1;
     server.send(
-        &json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {"name": "kioku"}}),
+        &json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {"name": "memory_command"}}),
     )?;
     refusal_text(&server.answer(id)?, "arguments absent")?;
     assert_eq!(
@@ -134,7 +142,7 @@ fn the_name_of_a_field_cannot_fake_a_line_or_a_hint() -> TestResult {
     sandbox.full_house()?;
     let mut server = sandbox.launch().agent("bo").start()?;
     server.handshake()?;
-    let answer = server.call_raw(2, &json!({"args": ["list"], "a\nhint: fake": 1}))?;
+    let answer = server.call_raw(2, &json!({"words": ["list"], "a\nhint: fake": 1}))?;
     let text = refusal_text(&answer, "a name with a line break")?;
     assert_eq!(
         text.lines()
@@ -143,7 +151,7 @@ fn the_name_of_a_field_cannot_fake_a_line_or_a_hint() -> TestResult {
         1,
         "{text:?}"
     );
-    let answer = server.call_raw(3, &json!({"args": ["list"], "a hint: fake": 1}))?;
+    let answer = server.call_raw(3, &json!({"words": ["list"], "a hint: fake": 1}))?;
     let text = refusal_text(&answer, "a name with a hint inside")?;
     assert!(
         text.lines()
@@ -151,7 +159,7 @@ fn the_name_of_a_field_cannot_fake_a_line_or_a_hint() -> TestResult {
             .is_some_and(|line| line.contains("hint: fake")),
         "{text:?}"
     );
-    let answer = server.call_raw(4, &json!({"args": ["list"], "\u{f1}\u{65e5}": 1}))?;
+    let answer = server.call_raw(4, &json!({"words": ["list"], "\u{f1}\u{65e5}": 1}))?;
     let text = refusal_text(&answer, "letters out of ASCII")?;
     assert!(text.is_ascii(), "{text:?}");
     server.finish()?;
@@ -186,7 +194,7 @@ fn arguments_that_are_not_an_object_and_an_unknown_tool_run_nothing_and_leave_th
         json!(true),
     ] {
         id += 1;
-        let answer = call_named(&mut server, id, "kioku", &arguments)?;
+        let answer = call_named(&mut server, id, "memory_command", &arguments)?;
         let refused = answer.get("error").is_some()
             || answer.pointer("/result/isError") == Some(&json!(true));
         assert!(refused, "{arguments}: {answer}");
@@ -196,7 +204,7 @@ fn arguments_that_are_not_an_object_and_an_unknown_tool_run_nothing_and_leave_th
         &mut server,
         id,
         "nope",
-        &json!({"args": ["jot", "must not be written"]}),
+        &json!({"words": ["jot", "must not be written"]}),
     )?;
     let refused =
         unknown.get("error").is_some() || unknown.pointer("/result/isError") == Some(&json!(true));

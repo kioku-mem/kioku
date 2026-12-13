@@ -16,23 +16,16 @@ fn talk(server: &mut Server) -> TestResult {
     server.handshake()?;
     server.tools(2)?;
     assert_eq!(server.run(3, &["health"], None)?.status(), Some(0));
-    assert_eq!(
-        server
-            .run(
-                4,
-                &["save", "--kind", "lesson", "Piped", "-"],
-                Some("body from the pipe")
-            )?
-            .status(),
-        Some(0)
-    );
-    assert_eq!(server.run(5, &["show", "999"], None)?.status(), Some(1));
+    let piped = json!({"kind": "lesson", "title": "Piped", "body": "body from the pipe"});
+    assert_eq!(server.call(4, "memory_save", &piped)?.status(), Some(0));
+    let missing = server.call(5, "memory_show", &json!({"what": "999"}))?;
+    assert_eq!(missing.status(), Some(1));
     assert_eq!(server.run(6, &["list", "--bogus"], None)?.status(), Some(2));
     assert_eq!(server.run(7, &[], None)?.status(), Some(2));
-    server.call_raw(8, &json!({"args": ["list"], "agent": "pat"}))?;
+    server.call_raw(8, &json!({"words": ["list"], "agent": "pat"}))?;
     server.call_raw(
         9,
-        &json!({"args": ["hook", "claude-code", "session-start"]}),
+        &json!({"words": ["hook", "claude-code", "session-start"]}),
     )?;
     Ok(())
 }
@@ -67,14 +60,8 @@ fn no_socket_is_ever_open_and_the_database_is_closed_between_calls() -> TestResu
         let id = round.saturating_add(10);
         // a body of words of its own, so that the door of save does not find the rounds alike
         let body = format!("r{round}a r{round}b r{round}c r{round}d");
-        let words = [
-            "save",
-            "--kind",
-            "lesson",
-            &format!("Watched {round}"),
-            &body,
-        ];
-        assert_eq!(server.run(id, &words, None)?.status(), Some(0));
+        let fields = json!({"kind": "lesson", "title": format!("Watched {round}"), "body": body});
+        assert_eq!(server.call(id, "memory_save", &fields)?.status(), Some(0));
         std::thread::sleep(Duration::from_millis(30));
         let resting = open_files(server.pid())?;
         assert!(
@@ -86,7 +73,7 @@ fn no_socket_is_ever_open_and_the_database_is_closed_between_calls() -> TestResu
             "a socket is open: {resting:?}"
         );
     }
-    server.run(50, &["brief"], None)?;
+    server.call(50, "memory_brief", &json!({}))?;
     let seen = watch.stop()?;
     assert!(
         !seen.iter().any(|link| link.starts_with("socket:")),
@@ -171,9 +158,10 @@ fn closing_the_pipe_with_a_call_in_flight_waits_for_the_call() -> TestResult {
     busy.execute_batch("BEGIN EXCLUSIVE")?;
     let mut server = sandbox.launch().agent("bo").start()?;
     server.handshake()?;
-    server.send(&Server::call_message(
+    server.send(&Server::tool_message(
         2,
-        &json!({"args": ["save", "--kind", "lesson", "Inflight", "body of the call in flight"]}),
+        "memory_save",
+        &json!({"kind": "lesson", "title": "Inflight", "body": "body of the call in flight"}),
     ))?;
     std::thread::sleep(Duration::from_millis(500));
     let release = std::thread::spawn(move || {

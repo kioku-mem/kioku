@@ -54,7 +54,7 @@ The rest of this file is the reference, and the design of the installer is in `d
 |---|---|
 | `crates/kioku-core` | The library: the schema, the safe connection, agents, drawers, memories and the search index. |
 | `crates/kioku-cli` | The `kioku` program: it reads the arguments, calls the library and prints. |
-| `crates/kioku-mcp` | The `kioku-mcp` program: a server of the Model Context Protocol with one tool that runs a command of `kioku`. |
+| `crates/kioku-mcp` | The `kioku-mcp` program: a server of the Model Context Protocol with a tool for each common command of `kioku` and a generic one for the rest. |
 | `xtask` | The repository checks and the release build, written with the standard library only. |
 | `.githooks` | Git hooks that call the checks before a commit is accepted. |
 
@@ -1249,6 +1249,9 @@ works as always and writes nothing about a session.
   letters at most (kept in lowercase) and a text of 200 letters at most on one line. The rung takes no line.
 - The same key replaces the line and the answer says `was:` with the old one. A ninth line is refused and says how to
   make room with `kioku session drop`.
+- Every answer names its session. `agree` and `pending` answer `noted <key> | <agreement or pending> | <n> of 8 |
+  session <session>` (`changed` in place of `noted` when the key replaces a line), and the first line of `drop` is
+  `dropped <key> | <n> of 8 | session <session>`; `show` and `close` begin with `session <session>`.
 - A text that does not fit exits with 2. The refusal says how many letters the text has and the most that fit, and
   gives the same command again, ready to run, with the text cut at its last whole word that fits (at the first 200
   letters when no word ends there) and put in single quotes for the shell:
@@ -1692,12 +1695,13 @@ It judges a fact and asks; it does not judge what was said.
   after the closed list above, followed by one of the eleven; it is looked for also inside `$( )`, backquotes and the
   string of `bash -c` and `sh -c`, where only orders of Kioku are looked for and no writes) and by the plug-in (a call of
   a tool whose name begins with `mcp__` and ends with `__kioku`, whatever the server is called, whose `args` begin with
-  one of the eleven; or a call of a tool `mcp__<server>__<tool>` whose `<server>` holds `kioku` (`mcp__kioku__save`,
-  `mcp__kioku-test__save`, `mcp__plugin_x_kioku__save`; a tool of the same name on any other server is not an order)
-  and whose `<tool>` is one of the named tools of the server,
-  `brief`, `search`, `show`, `thing`, `save`, `supersede`, `jot`, `open`, `take`, `note`, `park`, `close`, `session` and
-  `session_close`, which counts as the order of its name; `session` and `session_close` are the order `session`, whatever
-  the word of `do`). `echo kioku save`, a `kioku` between quotes, in a comment or in a heredoc, and anything behind `ssh`
+  one of the eleven; or a call of a tool `mcp__<server>__<tool>` whose `<server>` holds `kioku`
+  (`mcp__kioku__memory_save`, `mcp__kioku-test__memory_save`, `mcp__plugin_x_kioku__memory_save`; a tool of the same
+  name on any other server is not an order) and whose `<tool>` is one of the tools of the server, read in the table of
+  names that the server reads (see The server for assistants): a named tool counts as the order of the command it runs,
+  so `memory_close_task` is `close` and `memory_session` and `memory_close_session` are `session`, whatever the word of
+  `do`; `memory_command` counts as the first word of its `words`). `echo kioku save`, a `kioku` between quotes, in a
+  comment or in a heredoc, and anything behind `ssh`
   are not orders. Reading (`show`, `ladder`, `list`, `search`, `brief`, `health`, `history`...), `take`, `jot`,
   `session`, `admin` and the rest do not move it. An order of a call that ended with an error did not happen. Moving
   the ladder at any point of the turn covers the notice, before or after the writing.
@@ -3393,35 +3397,86 @@ copies and the folders of the run are taken away, the manifest is as it was, and
 ## The server for assistants
 
 `kioku-mcp` is a second program. It speaks the Model Context Protocol on its standard input and output, one JSON
-message per line, so that an assistant can use the memory without a terminal. It has one tool, `kioku`, that runs one
-command of the `kioku` program and gives back what that program would have printed. It calls the same function that
-`kioku` calls, so both have the same reader of commands, the same rules and the same refusals, and a command that
-`kioku` gains is in the server with nothing else written. Before it calls that function the server does two things and
-no more: it runs nothing when nobody said who calls, and it refuses the command `hook`.
+message per line, so that an assistant can use the memory without a terminal. It has fourteen tools named for what they
+are for, each of which turns its fields into the words of one command of the `kioku` program, and a generic one for
+the other commands; each gives back what that program would have printed. It calls the same function that `kioku`
+calls, so both have the same reader of commands, the same rules and the same refusals. Before it calls that function
+the server does three things and no more: it runs nothing when nobody said who calls, it reads the fields of the tool
+closed, and the generic tool refuses the command `hook` and every command that its tool with a name can say.
+
+The server is the same for every client: nothing in it looks at which client it talks to, and the answer of a tool is
+the answer of its command with nothing put before it. The names, the descriptions and the answers carry the way to use
+the memory, because some clients show the model only the names of the tools.
 
 The server opens no network socket and no port and writes nothing outside the house: not in the temporary folders, not
 in the folder of the user and not in the folder it runs from. It writes nothing on its error output. It keeps nothing
-between two calls: every call opens the house, runs and closes, as a command of the terminal does, so a house that
-appears, changes or goes away between two calls is seen as it is by the next one. Two calls at the same time queue in
-the database like two terminals. It is built by `cargo xtask dist` next to `kioku`.
+between two calls but the name of its own session (below): every call opens the house, runs and closes, as a command
+of the terminal does, so a house that appears, changes or goes away between two calls is seen as it is by the next one.
+Two calls at the same time queue in the database like two terminals. It is built by `cargo xtask dist` next to `kioku`.
 
-### The tool
+### The tools
 
-The tool is called `kioku` and takes an object with two fields and no other:
+The list is the same for every client, in this order and in one page. Each name begins with `memory_` and ends with the
+word of its command; the five of tasks add `_task`. The names and the command each tool runs live once, in the table
+`tool_names` of the terminal library, which the hooks read too.
 
-| Field | Type | Needed | What it is |
-|---|---|---|---|
-| `args` | list of texts | yes | The words of the command without the word `kioku`: `["list", "--all"]`. It may be empty; the terminal then says what it says without a command (status 2). |
-| `input` | text or null | no | What the terminal would read from its input when the body of a command is `-` (`save`, `jot`, `describe`). Without it, or null, the command reads an empty input. A command that does not read its body ignores it. |
+| Tool | Fields (needed first) | Runs |
+|---|---|---|
+| `memory_brief` | `drawer` | `kioku brief [--drawer <id>]` |
+| `memory_search` | `words`; `drawer`, `task`, `limit` | `kioku search [--drawer <id>] [--task <task>] [--limit <n>] -- <words>`, the words split on spaces |
+| `memory_show` | `what`; `all` | `kioku show [--all] <what>` |
+| `memory_thing` | `name`; `kind`, `drawer`, `all_cables` | `kioku thing <name>[:<kind>] --drawer <id>` or `--all` when no drawer is given, `[--all-cables]` |
+| `memory_save` | `kind`, `title`, `body`; `task`, `drawer`, `things`, `new` | `kioku save --kind <kind> [--task <task>] [--drawer <id>] [--thing <thing>]... [--new <ticket>] -- <title> -`, the body as input |
+| `memory_supersede` | `number`, `reason`, `title`, `body`; `merge` | `kioku supersede <number> --reason <why> [--merge <number>]... -- <title> -`, the body as input |
+| `memory_jot` | `text`; `task` | `kioku jot [--task <task>] -- <text>` |
+| `memory_open_task` | `title`, `why`; `parent`, `name`, `description`, `done_when`, `after`, `drawer`, `for_owner`, `idea`, `new` | `kioku open` with those options and the title; with `idea` true, `kioku open --idea <title>` |
+| `memory_take_task` | `task` | `kioku take <task>` |
+| `memory_note_task` | `task`, `text` | `kioku note <task> <text>` |
+| `memory_park_task` | `task`, `note` | `kioku park <task> --note <note>` |
+| `memory_close_task` | `task`, `outcome` (`done` or `abandoned`), `reason`; `proof`, `close_children` | `kioku close <task> --done` or `--abandoned`, `--reason <why> [--proof <proof>] [--close-children]` |
+| `memory_session` | `do` (`show`, `agree`, `pending` or `drop`); `key`, `text`, `from`, `session` | `kioku session <do> [<key>] [<text>] [--from <who>]` |
+| `memory_close_session` | `session` | `kioku session close` |
+| `memory_command` | `words`; `input` | the words, for what no tool with a name can say: `["list", "--all"]` |
 
-Each word of `args` is one word of the command: no shell and no interpreter reads it, and a line break, a quote or a text
-that looks like a command is data. The tool has no field for another caller, another house or another folder. The
-fields are read closed: a field that is not `args` or `input`, a field of another type, a missing `args` or no
-arguments at all come back as a refusal of the server (below) and nothing runs. Two refusals are the protocol's, not a
-result: a tool that does not exist and `arguments` that are not an object. After them the server goes on.
+Every field is a text but these: `limit` and `number` are whole numbers, `merge` a list of whole numbers, `things` and
+`words` lists of texts, and `all`, `all_cables`, `for_owner`, `idea`, `new` (of `memory_open_task`) and
+`close_children` true or false. A whole number may also come as its digits in a text and true or false as the text
+`true` or `false`, because some clients send them so; a null is a field left out. `kind`, `outcome` and `do` take only
+the words of their list. Each value is one word of the command: no shell and no interpreter reads it, and a line break,
+a quote or a text that looks like a command or an option is data. No tool has a field for another caller, another house
+or another folder.
 
-The text of the tool, its description, its schema and the instructions the server sends when a client connects are
-fixed in the code. They never hold text of the memory, and a test compares them with a copy kept in the repository.
+Each tool has a title, a description and the four hints: `memory_search`, `memory_show` and `memory_thing` only read and
+say so, the others do not, none deletes anything and none reaches outside. `memory_brief`, `memory_search` and
+`memory_save` carry `"_meta": {"anthropic/alwaysLoad": true}`, so that a client that knows the key loads them without
+being asked; a client that does not know it ignores it. Each description says first what the tool does and when to call
+it, then which tool to call instead when it is confused with another, then what comes back, and ends with the command
+it runs: `(command `kioku save`)`. Each field says what goes in it and where its value comes from. The instructions the
+server sends when a client connects are short and name every tool; whatever a tool needs of them is also in its
+description, because a client may never show them. A hint written as a command in an answer reads as the tool of that
+command: `kioku show 5` is `memory_show`.
+
+The fields are read closed: a field the tool does not have, a value of another type or outside its list, and a field the
+tool needs that is missing come back as a refusal of the server (below), whose second line names the fields of that
+tool, and nothing runs. Two refusals are the protocol's, not a result: a tool that does not exist and `arguments` that
+are not an object. After them the server goes on.
+
+The names, the descriptions, the schemas and the instructions are fixed in the code. They never hold text of the memory,
+and a test compares them with a copy kept in the repository.
+
+### The generic tool
+
+`memory_command` runs the commands that have no tool of its own (`list`, `wire`, `link`, `pin`, `edit`, `move`,
+`reopen`, `describe` and the rest) from a list of words without the word `kioku`, with `input` as what the terminal would
+read from its input when a text of the command is `-`. The list may be empty; the terminal then says what it says
+without a command (status 2). It also runs a command that has a tool of its own when one of its options has no field in
+that tool (`search --all`, `close <task> --keep-all`, `take <task> --relay`), so that a hint a command prints can
+always be run. Called with a command whose options all have a field in its tool it runs nothing and answers a refusal
+of the server that names that tool: `search has its own tool: memory_search`. An option is a word that begins with
+`--` and comes before the first lone `--`; what comes after it is data, and `--limit=3` counts as `--limit`. The
+options a tool can say are read from the words that its own fields make, not from a second list. A first `--` is
+skipped as the terminal skips it, and `session close` is `memory_close_session` while the other words of `session` are
+`memory_session`.
 
 ### What comes back
 
@@ -3447,27 +3502,32 @@ an escape, so that it cannot fake a line.
 The house, the caller and the session come from the environment of the process that launched the server, as they do for
 the terminal: `KIOKU_HOME` (or else the first folder above the folder the server started in that has a `.kioku`
 folder; that folder also decides the drawer), `KIOKU_AGENT` and `KIOKU_SESSION`. The server reads them on every call and
-does not change them. The tool cannot say another one.
+does not change them. No tool can say another house or another caller.
 
 **Whoever launches the server has to set `KIOKU_AGENT`.** Without it, or with it empty or not UTF-8, the server starts
-and announces its tool, but no call runs: each one comes back as a refusal that names `KIOKU_AGENT` and says that the
+and announces its tools, but no call runs: each one comes back as a refusal that names `KIOKU_AGENT` and says that the
 program that launches the server sets it. The terminal without an agent is the owner and may run `admin`, and a server
 must not give that to an assistant by mistake. When the agent that launches it is the owner, the assistant has the
 power of the owner. What the terminal denies to an agent, the server denies, the `admin` commands included.
 
-The server does not invent a session. It finds it as the terminal does (see Sessions): `KIOKU_SESSION` in its
-environment, then the pointer of the process of Claude Code that launched it, then `CLAUDE_CODE_SESSION_ID`. With none
-of them, the commands that need one (`session`, `ladder` and the step of `take` that asks for it) say what the terminal
-says without a session.
+**The server has a session with any client.** It finds the session as the terminal does (see Sessions):
+`KIOKU_SESSION` in its environment, then the pointer of the process of Claude Code that launched it, then
+`CLAUDE_CODE_SESSION_ID`, looked at again on every call. When none of them gives one, every tool runs in a session the
+server made when it started, named `mcp-` and then the number of its process and the moment it started in hexadecimal:
+the notes of the session, the rung and the session that `take` holds a task for are those of that session, and a
+server started again makes another one. Every answer of `memory_session` and of `memory_close_session` says the
+name of its session. The field `session` of those two tools takes a session name printed by an earlier answer and wins
+for that call, so that a model whose server was started again keeps its notes by giving it; a text that is not a session
+name (1 to 128 letters, digits, `-` and `_`) is a refusal of the server that says so. A session given by the client or
+by a hook wins over the one the server made.
 
 ### The command `hook`
 
-The server refuses the command `hook` (`kioku hook <platform> <event>`, described above): when the first word of `args`
-is `hook`, or is `--` and the second is `hook` (the terminal skips a first `--`). Platform hooks are launched by the
-platform from the `kioku` program, not by an assistant,
-and a hook that runs past its time would leave a thread alive in the server. The refusal is a refusal of the server
-itself, and it runs and writes nothing. The word `hook` anywhere else is a word like any other: `jot hook` and
-`search -- hook` run.
+The generic tool refuses the command `hook` (`kioku hook <platform> <event>`, described above): when the first word of
+`words` is `hook`, or is `--` and the second is `hook` (the terminal skips a first `--`). Platform hooks are launched by
+the platform from the `kioku` program, not by an assistant, and a hook that runs past its time would leave a thread
+alive in the server. The refusal is a refusal of the server itself, and it runs and writes nothing. The word `hook`
+anywhere else is a word like any other: a jot or a search of the word `hook` runs.
 
 ### It is not a wall
 

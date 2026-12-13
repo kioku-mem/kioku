@@ -76,7 +76,7 @@ fn put(
         },
     );
     let mut answer = format!(
-        "{verb} {} | {label} | {} of {MOST_LINES}\n",
+        "{verb} {} | {label} | {} of {MOST_LINES} | session {session}\n",
         escape_line(&key),
         noted.count
     );
@@ -105,7 +105,7 @@ fn drop_line(
     say(
         out,
         &format!(
-            "dropped {} | {count} of {MOST_LINES}\nwas: {}\n",
+            "dropped {} | {count} of {MOST_LINES} | session {session}\nwas: {}\n",
             escape_line(key),
             old.shown()
         ),

@@ -79,7 +79,7 @@ fn ask(
     say(
         &mut stdin,
         &json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
-        "params": {"name": "kioku", "arguments": {"args": ["list", "--all"]}}}),
+        "params": {"name": "memory_command", "arguments": {"words": ["list", "--all"]}}}),
     )?;
     let call = read(2)?;
     drop(stdin);

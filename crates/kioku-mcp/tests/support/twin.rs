@@ -5,8 +5,9 @@
 )]
 
 use super::house::{Out, Sandbox};
-use super::speak::{Launch, Reply, Server};
+use super::speak::{GENERIC, Launch, Reply, Server};
 use rusqlite::{Connection, types::ValueRef};
+use serde_json::{Value, json};
 use std::error::Error;
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
@@ -132,8 +133,37 @@ pub struct Both {
     pub server_house: PathBuf,
 }
 
-/// Runs the command by the terminal on the house of the sandbox and by the server on a copy of it that was made
-/// before, and checks that they said the same and left the same database. `dir` is a folder of the house.
+/// The session both get when a test gives none: the server makes one of its own only when nobody gives one, and the
+/// terminal never does, so a comparison gives them the same.
+pub const TWIN_SESSION: &str = "twin-session";
+
+/// A call of a tool of the server: its name and its arguments.
+pub struct Call {
+    pub tool: String,
+    pub arguments: Value,
+}
+
+impl Call {
+    /// A call of the tool `tool`.
+    pub fn tool(tool: &str, arguments: Value) -> Self {
+        Self {
+            tool: tool.to_owned(),
+            arguments,
+        }
+    }
+
+    /// A call of the generic tool with these words and, when given, this input.
+    pub fn words(words: &[&str], input: Option<&str>) -> Self {
+        let mut arguments = json!({ "words": words });
+        if let (Some(text), Some(map)) = (input, arguments.as_object_mut()) {
+            map.insert("input".to_owned(), Value::String(text.to_owned()));
+        }
+        Self::tool(GENERIC, arguments)
+    }
+}
+
+/// Runs the command by the terminal on the house of the sandbox and by the generic tool of the server on a copy of it
+/// that was made before, and checks that they said the same and left the same database. `dir` is a folder of the house.
 pub fn run_both(
     sandbox: &Sandbox,
     agent: Option<&str>,
@@ -142,6 +172,20 @@ pub fn run_both(
     input: Option<&str>,
     session: Option<&str>,
 ) -> Result<Both, Box<dyn Error>> {
+    let call = Call::words(args, input);
+    run_twin(sandbox, (agent, dir, session), (args, input), &call)
+}
+
+/// Runs the words by the terminal (with the text of its input) and the call by the server, as `run_both` does: the
+/// caller, the folder and the session are the same for both.
+pub fn run_twin(
+    sandbox: &Sandbox,
+    who: (Option<&str>, Option<&Path>, Option<&str>),
+    terminal: (&[&str], Option<&str>),
+    call: &Call,
+) -> Result<Both, Box<dyn Error>> {
+    let (agent, dir, session) = who;
+    let (args, input) = terminal;
     let copy = sandbox.copy_house("house-copy")?;
     let house = sandbox.house();
     let mut run = sandbox.kioku(args).stdin(input.unwrap_or("").as_bytes());
@@ -150,10 +194,9 @@ pub fn run_both(
         run = run.agent(agent);
         launch = launch.agent(agent);
     }
-    if let Some(session) = session {
-        run = run.session(session);
-        launch = launch.session(session);
-    }
+    let session = session.unwrap_or(TWIN_SESSION);
+    run = run.session(session);
+    launch = launch.session(session);
     if let Some(dir) = dir {
         run = run.dir(dir);
         let relative = dir.strip_prefix(&house)?;
@@ -164,7 +207,7 @@ pub fn run_both(
     let terminal = run.run()?;
     let mut server: Server = launch.start()?;
     server.handshake()?;
-    let reply = server.run(2, args, input)?;
+    let reply = server.call(2, &call.tool, &call.arguments)?;
     server.finish()?;
     let both = Both {
         terminal,

@@ -1,4 +1,4 @@
-//! What the server announces: its name, its instructions and its one tool, in both forms of the protocol.
+//! What the server announces: its name, its instructions and its tools, in both forms of the protocol.
 
 #[path = "support/house.rs"]
 mod house;
@@ -31,46 +31,8 @@ fn announced(server: &mut Server) -> Result<Value, Box<dyn std::error::Error>> {
     }))
 }
 
-// the tool list holds one tool, `kioku`, with a closed schema of two fields that says it is not read only.
-#[test]
-fn the_tool_list_holds_one_tool_named_kioku_with_a_closed_schema() -> TestResult {
-    let sandbox = Sandbox::new()?;
-    sandbox.open_house("pat", &["bo"])?;
-    let mut server = sandbox.launch().agent("bo").start()?;
-    server.handshake()?;
-    let tools = server.tools(2)?;
-    assert_eq!(tools.len(), 1, "{tools:?}");
-    let tool = tools.first().ok_or("no tool")?;
-    assert_eq!(tool.get("name"), Some(&json!("kioku")));
-    let schema = tool.get("inputSchema").ok_or("no schema")?;
-    assert_eq!(schema.get("type"), Some(&json!("object")));
-    assert_eq!(schema.get("required"), Some(&json!(["args"])));
-    assert_eq!(schema.get("additionalProperties"), Some(&json!(false)));
-    assert_eq!(
-        schema.pointer("/properties/args/type"),
-        Some(&json!("array"))
-    );
-    assert_eq!(
-        schema.pointer("/properties/args/items/type"),
-        Some(&json!("string"))
-    );
-    let input = schema
-        .pointer("/properties/input/type")
-        .ok_or("no input type")?;
-    assert!(input.to_string().contains("string"), "{input}");
-    let fields = schema
-        .get("properties")
-        .and_then(Value::as_object)
-        .ok_or("no fields")?;
-    assert_eq!(fields.len(), 2, "{fields:?}");
-    let hints = tool.get("annotations").ok_or("no annotations")?;
-    assert_ne!(hints.get("readOnlyHint"), Some(&json!(true)), "{hints}");
-    assert_eq!(hints.get("openWorldHint"), Some(&json!(false)));
-    server.finish()?;
-    Ok(())
-}
-
-// the name, the instructions, the description and the schema are the copy kept in the repository, letter by letter.
+// the name, the instructions and every tool with its description and its schema are the copy kept in the repository,
+// letter by letter.
 #[test]
 fn the_announcement_is_the_saved_copy_letter_by_letter() -> TestResult {
     let sandbox = Sandbox::new()?;
@@ -81,7 +43,7 @@ fn the_announcement_is_the_saved_copy_letter_by_letter() -> TestResult {
     let copy = saved()?;
     assert_eq!(now.get("name"), copy.get("name"));
     assert_eq!(now.get("instructions"), copy.get("instructions"));
-    assert_eq!(now.get("tools"), Some(&json!([copy.get("tool")])));
+    assert_eq!(now.get("tools"), copy.get("tools"));
     Ok(())
 }
 
@@ -205,7 +167,7 @@ fn the_server_answers_the_form_of_the_protocol_without_initialize() -> TestResul
     assert!(versions.contains(&json!("2026-07-28")), "{versions:?}");
     let listed = server.request(2, "tools/list", &json!({"_meta": meta}))?;
     assert_eq!(listed.pointer("/result/tools"), known.get("tools"));
-    let call = json!({"name": "kioku", "arguments": {"args": ["health"]}, "_meta": meta});
+    let call = json!({"name": "memory_command", "arguments": {"words": ["health"]}, "_meta": meta});
     let answer = server.request(3, "tools/call", &call)?;
     let reply = speak::Reply::parse(&answer)?;
     assert_eq!(reply.status(), Some(0), "{reply:?}");

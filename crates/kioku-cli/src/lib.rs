@@ -103,6 +103,7 @@ mod review;
 mod rung;
 mod save_args;
 mod search;
+pub mod served;
 mod session;
 mod session_args;
 mod session_close;
@@ -128,6 +129,7 @@ mod terminal_reader;
 #[cfg(test)]
 mod test_child;
 mod thing;
+pub mod tool_names;
 mod transcript;
 mod transcript_forms;
 mod transcript_lines;

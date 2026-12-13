@@ -60,7 +60,7 @@ fn each_line_shows_its_kind_and_who_brought_it() -> TestResult {
     )?;
     assert_eq!(
         first.stdout.lines().next(),
-        Some("noted brief | agreement | 1 of 8")
+        Some("noted brief | agreement | 1 of 8 | session s1")
     );
     nothing_in_a_command_with_a_hash(&first);
     let second = say(
@@ -76,7 +76,7 @@ fn each_line_shows_its_kind_and_who_brought_it() -> TestResult {
     )?;
     assert_eq!(
         second.stdout.lines().next(),
-        Some("noted check-y | pending | 2 of 8")
+        Some("noted check-y | pending | 2 of 8 | session s1")
     );
     say(
         &sandbox,
@@ -114,7 +114,7 @@ fn the_same_key_replaces_its_line_and_says_what_was_there() -> TestResult {
     )?;
     assert_eq!(
         changed.stdout.lines().next(),
-        Some("changed brief | agreement | 2 of 8")
+        Some("changed brief | agreement | 2 of 8 | session s1")
     );
     assert!(
         changed
@@ -130,7 +130,7 @@ fn the_same_key_replaces_its_line_and_says_what_was_there() -> TestResult {
     )?;
     assert_eq!(
         promoted.stdout.lines().next(),
-        Some("changed tests | agreement | 2 of 8")
+        Some("changed tests | agreement | 2 of 8 | session s1")
     );
     assert!(
         promoted
@@ -174,7 +174,7 @@ fn a_line_is_dropped_by_its_key() -> TestResult {
     let dropped = say(&sandbox, &["session", "drop", "check-y"])?;
     assert_eq!(
         dropped.stdout.lines().next(),
-        Some("dropped check-y | 1 of 8")
+        Some("dropped check-y | 1 of 8 | session s1")
     );
     assert!(
         dropped
@@ -207,7 +207,7 @@ fn eight_lines_fill_the_notes() -> TestResult {
         let out = say(&sandbox, &["session", "agree", &key, "a line"])?;
         assert_eq!(
             out.stdout.lines().next(),
-            Some(format!("noted {key} | agreement | {n} of 8").as_str())
+            Some(format!("noted {key} | agreement | {n} of 8 | session s1").as_str())
         );
     }
     let before = std::fs::read(folder(&sandbox).join("s1.json"))?;
@@ -227,13 +227,13 @@ fn eight_lines_fill_the_notes() -> TestResult {
     )?;
     assert_eq!(
         changed.stdout.lines().next(),
-        Some("changed line1 | agreement | 8 of 8")
+        Some("changed line1 | agreement | 8 of 8 | session s1")
     );
     say(&sandbox, &["session", "drop", "line2"])?;
     let room = say(&sandbox, &["session", "pending", "ninth", "fits now"])?;
     assert_eq!(
         room.stdout.lines().next(),
-        Some("noted ninth | pending | 8 of 8")
+        Some("noted ninth | pending | 8 of 8 | session s1")
     );
     Ok(())
 }

@@ -17,7 +17,7 @@ fn a_message_over_the_limit_of_the_library_does_not_run_and_the_server_goes_on()
     let mut server = sandbox.launch().agent("bo").start()?;
     server.handshake()?;
     let body = "x".repeat(20_000_000);
-    let call = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "kioku", "arguments": {"args": ["save", "--kind", "lesson", "Huge", "-"], "input": body}}});
+    let call = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "memory_save", "arguments": {"kind": "lesson", "title": "Huge", "body": body}}});
     server.send(&call)?;
     let health = server.run(3, &["health"], None)?;
     assert_eq!(health.status(), Some(0), "{health:?}");
