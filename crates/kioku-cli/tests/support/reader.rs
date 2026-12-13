@@ -187,7 +187,8 @@ pub fn options(sandbox: &Sandbox) -> Result<(Vec<String>, Vec<String>), Box<dyn 
             .take_while(|c| c.is_ascii_lowercase() || *c == '-')
             .collect();
         let name = name.trim_end_matches('-').to_owned();
-        if !name.is_empty() && !names.contains(&name) {
+        // `--help` is read before the command line is, and it is no option of any command.
+        if !name.is_empty() && name != "help" && !names.contains(&name) {
             names.push(name);
         }
     }

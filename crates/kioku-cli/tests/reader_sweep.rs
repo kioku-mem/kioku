@@ -96,13 +96,14 @@ fn the_program_has_commands_and_options_to_sweep() -> TestResult {
     Ok(())
 }
 
-// every command, with an unknown option long, short and stuck to a value, and with the two that people try first.
+// every command, with an unknown option long, short and stuck to a value, and with the short one that people try first
+// (`--help` gives the usage, see `help.rs`).
 #[test]
 fn every_command_gives_the_way_for_an_unknown_option() -> TestResult {
     let (sandbox, _) = ready()?;
     let mut jobs = Vec::new();
     for form in commands(&sandbox)? {
-        for name in ["--bogus", "-x", "--help", "-h"] {
+        for name in ["--bogus", "-x", "-h"] {
             jobs.push((with(&form, &[name]), Case::Unknown(name.to_owned())));
         }
         jobs.push((

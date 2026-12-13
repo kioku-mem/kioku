@@ -8,7 +8,7 @@ use kioku_core::search;
 use lexopt::{Arg, Parser, ValueExt};
 use std::ffi::OsString;
 
-const WITH_VALUE: [&str; 40] = [
+pub(crate) const WITH_VALUE: [&str; 40] = [
     "owner",
     "kind",
     "drawer",
@@ -50,7 +50,7 @@ const WITH_VALUE: [&str; 40] = [
     "into",
     "since",
 ];
-const FLAGS: [&str; 36] = [
+pub(crate) const FLAGS: [&str; 36] = [
     "personal",
     "version",
     "all",

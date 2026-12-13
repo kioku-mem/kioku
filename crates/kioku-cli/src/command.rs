@@ -12,6 +12,8 @@ use kioku_core::{AgentKind, AliasSpec, CableSpec, RetireSpec, ThingRef};
 pub enum Command {
     /// Print the version.
     Version,
+    /// Print the usage of a command, or the list of commands when no word is given.
+    Help { words: Vec<String> },
     /// Open a new house.
     Init { owner: String },
     /// Register an agent.

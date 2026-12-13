@@ -134,7 +134,7 @@ fn claude(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Failure
             file,
             paper(
                 &dir.join("rules"),
-                install_paper::text(setup.agent, setup.exe),
+                install_paper::text(setup.agent, setup.exe, setup.mcp.is_some()),
             ),
         ],
         server: server_of(shown, &["mcpServers", "kioku"])?.map(of_block),
@@ -184,7 +184,7 @@ fn antigravity(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Fa
             Watch::Servers(strings(&["mcpServers"])),
         ));
     }
-    let rule = install_paper::always_on(setup.agent, setup.exe);
+    let rule = install_paper::always_on(setup.agent, setup.exe, setup.mcp.is_some());
     files.push(paper(&dir.join("rules"), rule));
     Ok(Built {
         files,
@@ -227,7 +227,7 @@ fn opencode(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Failu
     if both {
         file.stop = Some("and opencode.jsonc both exist; OpenCode merges them, and which one to edit is the owner's call".to_owned());
     }
-    let text = install_paper::text(setup.agent, setup.exe);
+    let text = install_paper::text(setup.agent, setup.exe, setup.mcp.is_some());
     files.push(target(
         rules,
         Body::text(text),

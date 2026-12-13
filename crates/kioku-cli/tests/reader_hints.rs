@@ -17,11 +17,12 @@ use reader::{
 use tasks::ready;
 
 // a long option, a short one, one with a value stuck to it, a cluster, one before the command, one with no command
-// and the two that people try first: the first line is the old one and a way follows, whoever calls.
+// and the short one that people try first (`--help` is not here: it gives the usage, see `help.rs`): the first line is the old
+// one and a way follows, whoever calls.
 #[test]
 fn an_unknown_option_says_where_the_usage_is_and_how_to_write_a_dash() -> TestResult {
     let (sandbox, _) = ready()?;
-    let cases: [(&[&str], &str, Option<&str>); 11] = [
+    let cases: [(&[&str], &str, Option<&str>); 9] = [
         (&["list", "--bogus"], "--bogus", Some("bogus")),
         (&["--bogus"], "--bogus", Some("bogus")),
         (&["--bogus", "list"], "--bogus", Some("bogus")),
@@ -29,9 +30,7 @@ fn an_unknown_option_says_where_the_usage_is_and_how_to_write_a_dash() -> TestRe
         (&["list", "-x"], "-x", Some("-x")),
         (&["-x"], "-x", Some("-x")),
         (&["list", "-abc"], "-a", None),
-        (&["--help"], "--help", None),
         (&["-h"], "-h", None),
-        (&["list", "--help"], "--help", None),
         (
             &["open", "--why", "x", "--nope", "A title"],
             "--nope",
