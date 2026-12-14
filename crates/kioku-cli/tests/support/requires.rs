@@ -15,8 +15,9 @@ pub const PACKAGE_DIR: &str = "{{package_dir}}";
 pub const USER_DIR: &str = "{{user_dir}}";
 pub const HOUSE_DIR: &str = "{{house_dir}}";
 pub const AGENT_DIR: &str = "{{agent_dir}}";
-/// The system the test runs on, as a list of requirements names it, and one that is not it.
+/// The system the test runs on, as a list of requirements names it.
 pub const HERE: &str = std::env::consts::OS;
+/// A system that a list of requirements may name and that is not the one of the test: Linux on macOS, macOS anywhere else.
 pub const ELSEWHERE: &str = if cfg!(target_os = "macos") {
     "linux"
 } else {

@@ -40,13 +40,14 @@ fn in_session(sandbox: &Sandbox, app: &Path, session: &str) -> TestResult {
 
 // both moments that start a chat leave the pointer of the process that launched them, with the folder and the session of
 // the input, and the session follows the last chat; an input without its folder, or with a session that is not a name,
-// moves nothing; a pointer that cannot be written changes nothing else of the answer. A system without `/proc` (macOS)
-// neither writes nor reads the pointer: there the start still answers, and the command stays without a session.
+// moves nothing; a pointer that cannot be written changes nothing else of the answer. A system that is not Linux has
+// no `/proc` and neither writes nor reads the pointer: there the start still answers, and the command stays without a
+// session. The system is the one the test was built for, so that a Linux that lost its `/proc` fails the test.
 #[test]
 fn the_moments_of_the_start_carry_the_chat_to_what_the_process_launches() -> TestResult {
     let (sandbox, app) = ready()?;
     assert_eq!(show(&sandbox, &app)?.code, 2);
-    if !Path::new("/proc/self").exists() {
+    if !cfg!(target_os = "linux") {
         let input = chat_input("SessionStart", &app, CHAT, "/nowhere/record.jsonl");
         let out = hook(
             &sandbox,
@@ -60,7 +61,7 @@ fn the_moments_of_the_start_carry_the_chat_to_what_the_process_launches() -> Tes
         assert_eq!(notice, None);
         assert_eq!(show(&sandbox, &app)?.code, 2);
         eprintln!(
-            "SKIPPED the pointer of the_moments_of_the_start_carry_the_chat_to_what_the_process_launches: this system has no /proc"
+            "SKIPPED the pointer of the_moments_of_the_start_carry_the_chat_to_what_the_process_launches: this system is not Linux, and the pointer needs /proc"
         );
         return Ok(());
     }
