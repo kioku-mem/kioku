@@ -201,6 +201,23 @@ impl Store {
             .optional()?
             .unwrap_or(false))
     }
+
+    /// Whether `task` is open work that nobody holds: not an idea, an area or a task that waits for the owner. A task
+    /// that does not exist is not one.
+    ///
+    /// # Errors
+    /// Returns an error when the database does not answer.
+    pub fn is_unheld(&self, task: &str) -> Result<bool> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT state = 'open' AND idea = 0 AND area = 0 AND for_owner = 0 FROM task WHERE id = ?1",
+                [task],
+                |row| row.get(0),
+            )
+            .optional()?
+            .unwrap_or(false))
+    }
 }
 
 #[cfg(test)]

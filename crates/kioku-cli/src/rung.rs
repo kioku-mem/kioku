@@ -58,6 +58,22 @@ pub(crate) fn finish(
     }
 }
 
+/// Says, after a memory or a note fell in an open task that nobody holds, the order that takes it: such a task is in
+/// progress for nobody, and the brief of the next session has no row that says so. Writing does not take: a take
+/// parks what the caller holds in the drawer. A task that cannot be read says nothing.
+///
+/// # Errors
+/// Returns the failure of writing the output.
+pub(crate) fn unheld(out: &mut dyn Write, store: &Store, task: &str) -> Result<(), Failure> {
+    if !store.is_unheld(task).unwrap_or(false) {
+        return Ok(());
+    }
+    say(
+        out,
+        &format!("nobody holds {task} | when you work on it: kioku take {task}\n"),
+    )
+}
+
 /// A task that the caller handed over to another agent is no longer where the session goes: when the rung of the
 /// session of the caller is that task, it is taken away and the answer says so. Other sessions keep what they noted.
 /// Without a session, or with a rung that is another task, nothing is written. Like `finish`, it never fails the

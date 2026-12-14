@@ -232,6 +232,7 @@ pub fn run(command: &TaskCommand, out: &mut dyn Write) -> Result<(), Failure> {
             let (caller, mut store) = open_store()?;
             let id = store.note_task(&caller, task, text)?;
             say(out, &format!("noted {id}\n"))?;
+            rung::unheld(out, &store, &id)?;
             rung::finish(out, &store, &id, How::Touch)
         }
         TaskCommand::Reopen { task, reason } => {

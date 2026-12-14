@@ -129,7 +129,10 @@ pub fn save(
         &names_saved(&mut store, &caller, saved.id, request.things),
     )?;
     match &saved.task {
-        Some(task) => rung::finish(out, &store, task, How::Touch),
+        Some(task) => {
+            rung::unheld(out, &store, task)?;
+            rung::finish(out, &store, task, How::Touch)
+        }
         None => Ok(()),
     }
 }

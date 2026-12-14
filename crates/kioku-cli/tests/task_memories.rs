@@ -15,6 +15,8 @@ use tasks::{count, open, opened_id, ready, run, said, said_past_the_door, snapsh
 fn a_memory_saved_in_a_task_takes_its_drawer_and_says_its_task() -> TestResult {
     let (sandbox, app) = ready()?;
     let fence = open(&sandbox, "ana", "Paint the fence")?;
+    // held, so that each answer is the one line of the saving
+    said(&sandbox, "ana", 0, &["take", &fence])?;
     let out = said(
         &sandbox,
         "ana",
