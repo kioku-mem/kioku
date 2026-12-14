@@ -2,15 +2,18 @@
 //! tools, once for each session, when what is used of the context reaches ninety percent of the threshold at which the
 //! platform compacts, the model is told that little room is left and where the notes of the session are written.
 
-use super::figures::{PERCENT_WHOLE, WARN_PERCENT};
+use super::figures::{PERCENT_WHOLE, PROMPT_EVENT, WARN_PERCENT};
 use super::settings::load;
 use super::threshold::{Seen, compact_threshold};
 use super::{mark, tail, watch};
 use crate::hook::{Moment, Outcome};
+use crate::hook_agy_watch::{Watching, begin};
 use crate::hook_input::Fields;
 use crate::hook_own::Work;
 use crate::nucleus_disk::Folder;
-use crate::session::{current_dir, declared_agent, declared_session, locate_home, open_store};
+use crate::session::{
+    Call, current_dir, declared_agent, declared_session, locate_home, open_store, within,
+};
 use kioku_core::AgentKind;
 use serde_json::{Map, Value};
 use std::path::PathBuf;
@@ -42,17 +45,34 @@ pub(super) fn batch_work(given: &Work<'_>) -> Outcome {
     work(given, Kind::Batch)
 }
 
+/// Begins the watch of the moment that runs when the person writes, on its own thread and with the call of the hook; the
+/// other moment has no watch.
+fn watching(given: &Work<'_>) -> Option<Watching> {
+    if given.moment.event != PROMPT_EVENT {
+        return None;
+    }
+    let (fields, ends, stop) = (given.fields.clone(), given.ends, watch::cutoff(given));
+    let call = Call {
+        dir: fields.dir.clone(),
+        session: fields.session.clone(),
+    };
+    Some(begin(stop, move || {
+        within(call, || watch::line(&fields, stop, ends))
+    }))
+}
+
 /// What the moments say: the warning of the window, which leaves its mark, and the line of the watch, which leaves
-/// nothing. They are independent: the warning is decided first, each one in its own `catch_unwind`, so that one that
-/// fails does not silence the other and what one has to say does not depend on the other. When both speak, the context
-/// is the warning, a line break and the line of the watch.
+/// nothing. They are independent: the watch looks on its own thread while the warning is decided, each one behind its
+/// own `catch_unwind`, so that one that fails does not silence the other and what one has to say does not depend on the
+/// other. The line of the watch is waited for until the watch had to stop and no longer, so that a record that is slow
+/// to read never costs the moment its warning. When both speak, the context is the warning, a line break and the line
+/// of the watch.
 fn work(given: &Work<'_>, kind: Kind) -> Outcome {
+    let watching = watching(given);
     let warned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| decide(given, kind)))
         .ok()
         .flatten();
-    let watched = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| watch::line(given)))
-        .ok()
-        .flatten();
+    let watched = watching.and_then(Watching::line);
     match (warned, watched) {
         (Some((text, record)), Some(line)) => Outcome::Recorded {
             text: format!("{text}\n{line}"),

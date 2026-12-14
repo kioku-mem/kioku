@@ -45,7 +45,10 @@ pub(crate) fn start(work: &Work<'_>) -> Watching {
 
 /// Begins `look` on its own thread, so that it does not hold what the moment answers; it is waited for until `stop`.
 /// A panic inside it, or a thread that cannot start, is silence: the opening still comes.
-fn begin(stop: Instant, look: impl FnOnce() -> Option<String> + Send + 'static) -> Watching {
+pub(crate) fn begin(
+    stop: Instant,
+    look: impl FnOnce() -> Option<String> + Send + 'static,
+) -> Watching {
     let (send, said) = channel();
     std::thread::Builder::new()
         .stack_size(STACK)

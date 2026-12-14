@@ -4,7 +4,7 @@
 //! read only to count the messages of the person. It does not stop anything, it opens no turn and it says nothing to the
 //! person. It writes only the mark of when its count began, and every failure of it is silence.
 
-use super::figures::{CORRECTIONS, PROMPT_EVENT, WATCH_EVERY, WATCH_QUOTES, WATCH_REST};
+use super::figures::{CORRECTIONS, WATCH_EVERY, WATCH_QUOTES, WATCH_REST};
 use super::watch_phrases::{Phrases, load};
 use super::watch_record::{Looked, look};
 use super::watch_writes::{Written, count, last, shown};
@@ -114,11 +114,11 @@ pub(super) fn cutoff(given: &Work<'_>) -> Instant {
     given.ends.checked_sub(rest).unwrap_or(given.ends)
 }
 
-/// The line of the watch for the moment that is working, or `None` when the watch has nothing to say or cannot work. It
-/// speaks only in the moment that runs when the person writes.
-pub(super) fn line(given: &Work<'_>) -> Option<String> {
-    let fields = given.fields;
-    if given.moment.event != PROMPT_EVENT || of_a_subagent(fields) {
+/// The line of the watch for a call with `fields` in the moment that runs when the person writes, or `None` when the
+/// watch has nothing to say or cannot work. The look back ends at `stop`, and nothing is said once the deadline of the
+/// moment is over, at `ends`.
+pub(super) fn line(fields: &Fields, stop: Instant, ends: Instant) -> Option<String> {
+    if of_a_subagent(fields) {
         return None;
     }
     let name = declared_agent().ok()??;
@@ -130,9 +130,9 @@ pub(super) fn line(given: &Work<'_>) -> Option<String> {
     let began = count(&folder, &session, &store)?;
     let written = last(&store, &name, &began, &folder, &session).ok()?;
     let after = written.as_ref().map(|write| write.at.as_str());
-    let looked = look(&record, after, cutoff(given))?;
+    let looked = look(&record, after, stop)?;
     let said = speaks(&looked, &load(&home, CORRECTIONS))?;
-    if given.is_late() {
+    if Instant::now() >= ends {
         return None;
     }
     Some(text_with(

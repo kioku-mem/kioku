@@ -1927,9 +1927,9 @@ command, option, dependency or migration for it: the table of moments, the limit
   message that counts), so that the look stays inside the deadline of the moment on a record with huge lines; a line of the
   agent in it (`"type":"assistant"`, with no `"isSidechain":true`), found by its bytes, is an answer of the agent. The look
   may use the first 60 percent of the deadline of the moment; if it is not over by then the watch says nothing, so that a
-  long record never costs the moment its answer (the warning of the window comes first). The same holds for the watch of
-  Antigravity, which looks on its own thread while the opening is gathered: the hook waits for it until then and leaves
-  it behind if it is still looking, even in the middle of a line.
+  long record never costs the moment its answer. The watch looks on its own thread while the warning of the window is
+  decided: the hook waits for it until then and leaves it behind if it is still looking, even in the middle of a line.
+  The same holds for the watch of Antigravity, which looks while the opening is gathered.
 - **When it speaks.** With the messages counted from that point: a message is **suspect** when its first 1500 letters hold
   a phrase of the file of phrases (below). It speaks when there is at least one suspect, or when 15 or more messages are
   counted. **It rests**: when the look stopped at a line of the watch itself and fewer than 15 messages have been counted

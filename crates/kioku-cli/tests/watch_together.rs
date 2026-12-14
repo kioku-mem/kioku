@@ -439,8 +439,8 @@ fn a_slow_watch_does_not_cost_the_warning() -> Res<()> {
     Ok(())
 }
 
-// the deadline of the moment covers the watch: a database that another writer holds makes the answer empty at the
-// deadline, and the next call speaks once the writer lets go.
+// the deadline of the moment covers the watch: a database that another writer holds makes the answer empty once the
+// watch had to stop, at sixty percent of the deadline, and the next call speaks once the writer lets go.
 #[test]
 fn a_database_that_is_held_is_silence_at_the_deadline() -> Res<()> {
     let win = house()?;
@@ -463,7 +463,7 @@ fn a_database_that_is_held_is_silence_at_the_deadline() -> Res<()> {
     drop(writer);
     assert!(!held.warned());
     assert!(
-        time >= Duration::from_millis(1_500) && time < Duration::from_millis(4_500),
+        time >= Duration::from_millis(1_000) && time < Duration::from_millis(4_500),
         "{time:?}"
     );
     assert!(win.answer(&call)?.warned());
