@@ -16,12 +16,27 @@ fn hint(id: &str) -> String {
     format!("nobody holds {id} | when you work on it: kioku take {id}")
 }
 
+/// A text of invented words that only this title has, so that the door of the memories that look alike lets it in.
+fn body_of(title: &str) -> String {
+    let tag: String = title
+        .chars()
+        .filter(char::is_ascii_alphabetic)
+        .take(8)
+        .collect::<String>()
+        .to_lowercase();
+    (1..=12)
+        .map(|n| format!("{tag}{n:02}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn save(
     sandbox: &Sandbox,
     agent: &str,
     task: &str,
     title: &str,
 ) -> Result<Out, Box<dyn std::error::Error>> {
+    let body = body_of(title);
     said(
         sandbox,
         agent,
@@ -32,10 +47,9 @@ fn save(
             task,
             "--kind",
             "knowledge",
-            "--new",
             "--",
             title,
-            "What was found, with where it comes from",
+            &body,
         ],
     )
 }
@@ -55,6 +69,7 @@ fn saving_or_noting_in_a_task_nobody_holds_tells_how_to_take_it() -> TestResult 
         lines(&saved),
         [
             format!("saved #1 | drawer home | task {id} | kind knowledge"),
+            "names: none of its words is a thing of home".to_owned(),
             hint(&id)
         ],
         "{saved:?}"

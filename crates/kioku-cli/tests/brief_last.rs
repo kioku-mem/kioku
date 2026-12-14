@@ -33,18 +33,32 @@ fn open_in(
     Ok(opened_id(&said(sandbox, agent, 0, &args)?))
 }
 
-/// Saves a memory in `task` as `agent`; the door of the ones that look alike is not what these tests look at.
+/// A text of invented words that only this title has, so that the door of the memories that look alike lets it in.
+fn body_of(title: &str) -> String {
+    let tag: String = title
+        .chars()
+        .filter(char::is_ascii_alphabetic)
+        .take(8)
+        .collect::<String>()
+        .to_lowercase();
+    (1..=12)
+        .map(|n| format!("{tag}{n:02}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Saves a memory in `task` as `agent`.
 fn save_in(sandbox: &Sandbox, agent: &str, task: &str, title: &str) -> TestResult {
+    let body = body_of(title);
     let args = [
         "save",
         "--task",
         task,
         "--kind",
         "knowledge",
-        "--new",
         "--",
         title,
-        "What was found, with where it comes from",
+        &body,
     ];
     said(sandbox, agent, 0, &args)?;
     Ok(())
