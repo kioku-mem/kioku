@@ -6,6 +6,7 @@ mod brief;
 mod brief_areas;
 mod brief_decide;
 mod brief_extra;
+mod brief_last;
 pub mod brief_layout;
 pub mod brief_new;
 mod brief_owner;
@@ -188,7 +189,7 @@ pub mod tokenizer;
 
 pub use agent::{AgentInfo, AgentKind};
 pub use brief::{Brief, BriefRow, Commit, DrawerCard, Place, Rows};
-pub use brief_extra::{AreaLine, Areas, CommonLine, Extra, Pick, Picks, Quiet, Tail};
+pub use brief_extra::{AreaLine, Areas, CommonLine, Extra, Last, Pick, Picks, Quiet, Tail};
 pub use common_area::{CommonMark, CommonPlace, CommonTarget, MarkedArea};
 pub use common_read::{CommonCard, CommonScope, CommonSeen};
 pub use connection::{Options, Store};

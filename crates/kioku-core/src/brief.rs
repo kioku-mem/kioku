@@ -11,7 +11,7 @@ use crate::drawer;
 use crate::error::{Error, Result};
 use crate::repo_log;
 use crate::search::Scope;
-use crate::{brief_areas, brief_decide, brief_owner, brief_quiet};
+use crate::{brief_areas, brief_decide, brief_last, brief_owner, brief_quiet};
 use rusqlite::Connection;
 
 /// A task as a row of the brief.
@@ -192,7 +192,15 @@ impl Store {
             caller: &agent.name,
             drawer: drawer.as_deref(),
         };
+        let active = rows(&tx, look, Kind::Active, ACTIVE_ROWS)?;
+        let parked = rows(&tx, look, Kind::Parked, PARKED_ROWS)?;
+        let open = rows(&tx, look, Kind::Open, OPEN_ROWS)?;
+        let shown: Vec<&str> = [&active, &parked, &open]
+            .iter()
+            .flat_map(|section| section.rows.iter().map(|row| row.id.as_str()))
+            .collect();
         let extra = Extra {
+            last: brief_last::read(&tx, &agent.name, &shown)?,
             waiting: brief_owner::waiting(&tx, look)?,
             oks: brief_owner::oks(&tx, look)?,
             areas: brief_areas::read(&tx, look)?,
@@ -203,9 +211,9 @@ impl Store {
         Ok(Brief {
             owner,
             place,
-            active: rows(&tx, look, Kind::Active, ACTIVE_ROWS)?,
-            parked: rows(&tx, look, Kind::Parked, PARKED_ROWS)?,
-            open: rows(&tx, look, Kind::Open, OPEN_ROWS)?,
+            active,
+            parked,
+            open,
             extra,
         })
     }

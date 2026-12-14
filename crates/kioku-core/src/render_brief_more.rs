@@ -1,7 +1,8 @@
-//! Showing the sections of the second delivery of the brief: what waits for the owner, the owner's oks, the areas,
-//! the tasks with every part closed, the tasks that come from a memory that no longer counts and the quiet tasks.
+//! Showing the sections of the second delivery of the brief: where the caller wrote last, what waits for the owner,
+//! the owner's oks, the areas, the tasks with every part closed, the tasks that come from a memory that no longer
+//! counts and the quiet tasks.
 
-use crate::brief_extra::{Areas, Pick, Picks, Quiet, Tail};
+use crate::brief_extra::{Areas, Last, Pick, Picks, Quiet, Tail};
 use crate::idle::DEFAULT_DAYS;
 use crate::render::escape_line;
 use crate::render_brief::place_options;
@@ -32,6 +33,34 @@ fn called(owner: &str, caller: &str) -> String {
         "you".to_owned()
     } else {
         escape_line(owner)
+    }
+}
+
+/// Where the one who comes in wrote last: the state and the holder of each task, the day and the note it has.
+pub(crate) fn last(out: &mut Vec<String>, rows: &[Last], caller: &str) {
+    if rows.is_empty() {
+        return;
+    }
+    out.push("where you wrote last, in any drawer:".to_owned());
+    for row in rows {
+        let holder = match row.holder.as_deref() {
+            Some(holder) if holder == caller => "you".to_owned(),
+            Some(holder) => escape_line(holder),
+            None => "nobody".to_owned(),
+        };
+        let head = format!(
+            "  {} | {}, held by {holder} | {} | ",
+            row.id, row.state, row.day
+        );
+        out.push(match &row.note {
+            Some(note) => fit(&[
+                Piece::fixed(head),
+                Piece::free(&row.title, 2),
+                Piece::fixed(" | note: "),
+                Piece::free(note, 1).keeping(NOTE_UNITS),
+            ]),
+            None => fit(&[Piece::fixed(head), Piece::free(&row.title, 1)]),
+        });
     }
 }
 

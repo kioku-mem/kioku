@@ -1,5 +1,6 @@
-//! What the brief tells besides the work and the commits: what waits for the owner, the owner's oks, the areas, the
-//! tasks with every part closed, the tasks that come from a memory that no longer counts and the quiet tasks.
+//! What the brief tells besides the work and the commits: where the caller wrote last, what waits for the owner, the
+//! owner's oks, the areas, the tasks with every part closed, the tasks that come from a memory that no longer counts and
+//! the quiet tasks.
 
 /// A task as a line of a section that says more than a row of work: who closed it, how long it was quiet, or why it
 /// is there.
@@ -15,6 +16,25 @@ pub struct Pick {
     pub who: Option<String>,
     /// What the section says of it, as written or as the program counted it.
     pub text: String,
+}
+
+/// An alive task where the caller wrote not long ago, as a line of the brief.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Last {
+    /// The id of the task.
+    pub id: String,
+    /// The id of its drawer.
+    pub drawer: String,
+    /// Its title, as written.
+    pub title: String,
+    /// Its state: `open`, `active` or `parked`.
+    pub state: String,
+    /// The agent that holds it.
+    pub holder: Option<String>,
+    /// The UTC day the caller wrote in it last.
+    pub day: String,
+    /// The newest note that a person wrote on it.
+    pub note: Option<String>,
 }
 
 /// The lines of one section and how many more the section had no room for.
@@ -119,6 +139,8 @@ impl Default for Quiet {
 /// The sections of the second delivery.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Extra {
+    /// The alive tasks where the caller wrote last that the rows of work do not show, of any drawer.
+    pub last: Vec<Last>,
     /// The tasks that wait for the owner.
     pub waiting: Picks,
     /// The tasks the owner said yes to in the last day; the text is the first line of the phrase.

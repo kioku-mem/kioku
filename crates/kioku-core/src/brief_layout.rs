@@ -8,7 +8,7 @@ pub const TOTAL_UNITS: usize = 10_000;
 /// The most lines of the brief when only the sections of the first delivery are there.
 pub const FIRST_LINES: usize = 27;
 /// The most lines of the brief with every section there.
-pub const MOST_LINES: usize = 58;
+pub const MOST_LINES: usize = 62;
 
 /// How many active tasks the brief shows.
 pub const ACTIVE_ROWS: usize = 3;
@@ -16,6 +16,8 @@ pub const ACTIVE_ROWS: usize = 3;
 pub const PARKED_ROWS: usize = 3;
 /// How many open tasks the brief shows.
 pub const OPEN_ROWS: usize = 2;
+/// How many tasks where the caller wrote last the brief shows.
+pub const LAST_ROWS: usize = 3;
 /// How many commits the brief shows.
 pub const COMMIT_ROWS: usize = 3;
 /// How many areas the brief shows.
@@ -48,11 +50,12 @@ const fn slot(name: &'static str, lines: usize, built: bool) -> Slot {
 
 /// Every section of the brief in the order it comes out, with its most lines. A section that is not built has its
 /// place and its limit reserved, so that adding it changes no other.
-pub const LAYOUT: [Slot; 12] = [
+pub const LAYOUT: [Slot; 13] = [
     slot("top", 6, true),
     slot("active", 5, true),
     slot("parked", 5, true),
     slot("open", 4, true),
+    slot("last", 4, true),
     slot("areas", 7, true),
     slot("parents", 5, true),
     slot("commits", 4, true),
@@ -106,6 +109,7 @@ mod tests {
             ("active", ACTIVE_ROWS),
             ("parked", PARKED_ROWS),
             ("open", OPEN_ROWS),
+            ("last", LAST_ROWS),
             ("commits", COMMIT_ROWS),
             ("parents", MOTHER_ROWS),
             ("owner", OWNER_ROWS),

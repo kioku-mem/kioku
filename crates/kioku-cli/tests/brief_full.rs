@@ -1,5 +1,5 @@
 //! `kioku brief`: a drawer with every section full, with titles, phrases and names that are far too long, never goes
-//! over 58 lines, 160 units in a line or 10000 units in all, whichever way the drawer is chosen.
+//! over 62 lines, 160 units in a line or 10000 units in all, whichever way the drawer is chosen.
 
 #[path = "support/brief.rs"]
 mod brief_help;
@@ -147,24 +147,49 @@ fn fill_decisions(sandbox: &Sandbox) -> TestResult {
     Ok(())
 }
 
+/// Writes, as `ana`, in more tasks of the drawer `app` than the brief tells of where she wrote last.
+fn fill_last(sandbox: &Sandbox) -> TestResult {
+    for n in 0..5 {
+        let out = said(
+            sandbox,
+            "ana",
+            0,
+            &[
+                "open",
+                "--drawer",
+                "app",
+                "--why",
+                "Because it is needed",
+                "--",
+                &long(&format!("Far{n}")),
+            ],
+        )?;
+        let id = tasks::opened_id(&out);
+        said(sandbox, "ana", 0, &["note", &id, &long("Left")])?;
+    }
+    Ok(())
+}
+
 fn fill_all(sandbox: &Sandbox) -> TestResult {
     fill(sandbox)?;
     fill_owner(sandbox)?;
-    fill_decisions(sandbox)
+    fill_decisions(sandbox)?;
+    fill_last(sandbox)
 }
 
-// every section with more than it shows keeps the brief within 58 lines, from the folder, with the drawer and for the
+// every section with more than it shows keeps the brief within 62 lines, from the folder, with the drawer and for the
 // whole house; the sections are all there.
 #[test]
-fn a_full_house_fits_in_58_lines_and_the_units() -> TestResult {
+fn a_full_house_fits_in_62_lines_and_the_units() -> TestResult {
     let (sandbox, _) = ready()?;
     fill_all(&sandbox)?;
     let by_drawer = brief(&sandbox, "ana", &["--drawer", "home"])?;
-    assert_fits(&by_drawer, 58);
+    assert_fits(&by_drawer, 62);
     for start in [
         "active:",
         "parked, with where it was left:",
         "open:",
+        "where you wrote last, in any drawer:",
         "areas:",
         "decide, all their parts are closed:",
         "last commits:",
@@ -180,7 +205,7 @@ fn a_full_house_fits_in_58_lines_and_the_units() -> TestResult {
     }
     assert!(by_drawer.stdout.lines().count() >= 40, "{by_drawer:?}");
     let all = brief(&sandbox, "ana", &["--all"])?;
-    assert_fits(&all, 58);
+    assert_fits(&all, 62);
     assert!(all.stdout.lines().count() >= 40, "{all:?}");
     Ok(())
 }

@@ -196,9 +196,13 @@ pub fn brief_report(scope: Scope<'_>, caller: &str, health: &str, brief: &Brief)
             &brief.open,
             (scope, &|row| open_row(row, every)),
         );
-        if lines.len() == before && brief.extra.waiting.rows.is_empty() {
+        if lines.len() == before
+            && brief.extra.waiting.rows.is_empty()
+            && brief.extra.last.is_empty()
+        {
             lines.push(NOTHING.to_owned());
         }
+        more::last(&mut lines, &brief.extra.last, caller);
         more::areas(&mut lines, &brief.extra.areas, scope);
         more::mothers(&mut lines, &brief.extra.mothers, (scope, every));
     }

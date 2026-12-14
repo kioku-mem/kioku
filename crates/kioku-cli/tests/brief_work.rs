@@ -89,7 +89,14 @@ fn parked_work_keeps_the_note_it_was_left_with() -> TestResult {
             "  and 1 more | kioku list --parked".to_owned(),
         ]
     );
-    assert!(!out.stdout.contains(&oil), "{out:?}");
+    // the one with no room among the parked rows was written by the caller: it comes where the caller wrote last
+    assert_eq!(
+        section(&out, "where you wrote last, in any drawer:"),
+        [format!(
+            "  {oil} | parked, held by you | {} | Oil the hinges | note: Waiting for oil",
+            day(&sandbox, 0)?
+        )]
+    );
     assert!(!out.stdout.contains("active:"), "{out:?}");
     Ok(())
 }
