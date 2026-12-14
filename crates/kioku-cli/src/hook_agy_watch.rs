@@ -1,7 +1,8 @@
 //! The watch in `pre-invocation` of Antigravity: the line that the watch has, if it has one, is joined to what the moment
 //! already answers, with a blank line between them. The watch looks on its own thread and is waited for until it had to
 //! stop, so that it never costs the moment its answer. The watch itself is in `hook_claude_code`, with the phrases and
-//! the text that it shares with the watch of Claude Code.
+//! the text that it shares with the watch of Claude Code, and the thread of this file (`begin` and `Watching`) is the
+//! one that the watch of Claude Code looks on too.
 
 use crate::hook::{Outcome, STACK};
 use crate::hook_antigravity::inject;

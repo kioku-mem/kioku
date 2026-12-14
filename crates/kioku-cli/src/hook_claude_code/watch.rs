@@ -108,7 +108,7 @@ pub(super) fn text_with(
 }
 
 /// When the look back in the record must stop: the first sixty percent of the deadline of the moment are the most it may
-/// take, so that a long record never costs the moment its answer (the warning of the window comes first).
+/// take, so that a long record never costs the moment its answer.
 pub(super) fn cutoff(given: &Work<'_>) -> Instant {
     let rest = Duration::from_millis(given.seconds.saturating_mul(400));
     given.ends.checked_sub(rest).unwrap_or(given.ends)
