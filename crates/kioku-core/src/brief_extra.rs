@@ -141,6 +141,8 @@ impl Default for Quiet {
 pub struct Extra {
     /// The alive tasks where the caller wrote last that the rows of work do not show, of any drawer.
     pub last: Vec<Last>,
+    /// Whether the task the caller wrote in last is one of those, so that they are told before the rows of work.
+    pub last_first: bool,
     /// The tasks that wait for the owner.
     pub waiting: Picks,
     /// The tasks the owner said yes to in the last day; the text is the first line of the phrase.

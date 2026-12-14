@@ -199,8 +199,10 @@ impl Store {
             .iter()
             .flat_map(|section| section.rows.iter().map(|row| row.id.as_str()))
             .collect();
+        let (last, last_first) = brief_last::read(&tx, &agent.name, &shown)?;
         let extra = Extra {
-            last: brief_last::read(&tx, &agent.name, &shown)?,
+            last,
+            last_first,
             waiting: brief_owner::waiting(&tx, look)?,
             oks: brief_owner::oks(&tx, look)?,
             areas: brief_areas::read(&tx, look)?,

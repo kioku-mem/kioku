@@ -45,8 +45,9 @@ fn query() -> String {
 }
 
 /// Reads up to `LAST_ROWS` tasks where `caller` wrote last, leaving out the ones in `shown`, which the brief already
-/// tells in its rows of work.
-pub(crate) fn read(conn: &Connection, caller: &str, shown: &[&str]) -> Result<Vec<Last>> {
+/// tells in its rows of work. The second value says whether the task written last of all is one of those left in:
+/// then what the caller left last is not in the rows of work, and the brief tells these tasks before them.
+pub(crate) fn read(conn: &Connection, caller: &str, shown: &[&str]) -> Result<(Vec<Last>, bool)> {
     let room = i64::try_from(LAST_ROWS.saturating_add(shown.len())).unwrap_or(i64::MAX);
     let mut statement = conn.prepare(&query())?;
     let rows = statement
@@ -62,9 +63,13 @@ pub(crate) fn read(conn: &Connection, caller: &str, shown: &[&str]) -> Result<Ve
             })
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
-    Ok(rows
+    let first = rows
+        .first()
+        .is_some_and(|row| !shown.contains(&row.id.as_str()));
+    let rows = rows
         .into_iter()
         .filter(|row| !shown.contains(&row.id.as_str()))
         .take(LAST_ROWS)
-        .collect())
+        .collect();
+    Ok((rows, first))
 }

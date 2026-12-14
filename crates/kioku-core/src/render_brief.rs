@@ -158,7 +158,8 @@ fn commits(commits: &[Commit], out: &mut Vec<String>) {
 
 /// The brief, line by line. `health` is the first line, as `kioku health` and the caller worked it out. Sections
 /// come in the order of the contract: the top, the work, the commits and the foot; a section with nothing in it does
-/// not come.
+/// not come. Where the caller wrote last comes after the rows of work, and before them when the task written last of
+/// all is not in those rows.
 #[must_use]
 pub fn brief_report(scope: Scope<'_>, caller: &str, health: &str, brief: &Brief) -> String {
     let mut lines = vec![health.to_owned()];
@@ -177,6 +178,9 @@ pub fn brief_report(scope: Scope<'_>, caller: &str, health: &str, brief: &Brief)
         description(card, &mut lines);
     }
     if !matches!(brief.place, Place::Outside | Place::Personal) {
+        if brief.extra.last_first {
+            more::last(&mut lines, &brief.extra.last, caller);
+        }
         let before = lines.len();
         section(
             &mut lines,
@@ -202,7 +206,9 @@ pub fn brief_report(scope: Scope<'_>, caller: &str, health: &str, brief: &Brief)
         {
             lines.push(NOTHING.to_owned());
         }
-        more::last(&mut lines, &brief.extra.last, caller);
+        if !brief.extra.last_first {
+            more::last(&mut lines, &brief.extra.last, caller);
+        }
         more::areas(&mut lines, &brief.extra.areas, scope);
         more::mothers(&mut lines, &brief.extra.mothers, (scope, every));
     }

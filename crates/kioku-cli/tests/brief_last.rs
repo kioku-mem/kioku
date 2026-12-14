@@ -228,3 +228,28 @@ fn a_long_row_is_cut_to_the_line_and_the_drawer_of_the_work_does_not_repeat_it()
     assert!(section(&there, LAST).is_empty(), "{there:?}");
     Ok(())
 }
+
+// the last thing the caller wrote is in a task that the rows of work do not show, and the drawer has older work of
+// its own in course: the section comes before the rows of work, so that what is read first is what was left last.
+// Once the caller writes in the work of the drawer, that work comes first again.
+#[test]
+fn what_was_written_last_outside_the_rows_comes_before_the_work_of_the_drawer() -> TestResult {
+    let (sandbox, _) = ready()?;
+    let old = open(&sandbox, "ana", "Sort the shelves")?;
+    take(&sandbox, "ana", &old)?;
+    save_in(&sandbox, "ana", &old, "The shelves have labels")?;
+    age_writing(&sandbox, &old, 3)?;
+    let leak = open_in(&sandbox, "ana", "app", "The window leaks")?;
+    save_in(&sandbox, "ana", &leak, "The leak comes from the frame")?;
+    let out = brief(&sandbox, "ana", &[])?;
+    let at = |text: &str| out.stdout.find(text).unwrap_or(usize::MAX);
+    assert_eq!(ids(&out, "active:"), std::slice::from_ref(&old), "{out:?}");
+    assert_eq!(section(&out, LAST).len(), 1, "{out:?}");
+    assert!(at(LAST) < at("active:"), "{out:?}");
+    said(&sandbox, "ana", 0, &["note", &old, "The top shelf is done"])?;
+    let out = brief(&sandbox, "ana", &[])?;
+    let at = |text: &str| out.stdout.find(text).unwrap_or(usize::MAX);
+    assert_eq!(section(&out, LAST).len(), 1, "{out:?}");
+    assert!(at("active:") < at(LAST), "{out:?}");
+    Ok(())
+}
