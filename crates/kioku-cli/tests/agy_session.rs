@@ -40,11 +40,30 @@ fn in_session(sandbox: &Sandbox, app: &Path, session: &str) -> TestResult {
 
 // both moments that start a chat leave the pointer of the process that launched them, with the folder and the session of
 // the input, and the session follows the last chat; an input without its folder, or with a session that is not a name,
-// moves nothing; a pointer that cannot be written changes nothing else of the answer.
+// moves nothing; a pointer that cannot be written changes nothing else of the answer. A system without `/proc` (macOS)
+// neither writes nor reads the pointer: there the start still answers, and the command stays without a session.
 #[test]
 fn the_moments_of_the_start_carry_the_chat_to_what_the_process_launches() -> TestResult {
     let (sandbox, app) = ready()?;
     assert_eq!(show(&sandbox, &app)?.code, 2);
+    if !Path::new("/proc/self").exists() {
+        let input = chat_input("SessionStart", &app, CHAT, "/nowhere/record.jsonl");
+        let out = hook(
+            &sandbox,
+            "session-start",
+            Some("bo"),
+            &app,
+            input.as_bytes(),
+        )?;
+        let (text, notice) = injected(&out)?;
+        assert_eq!(text, expected_start(&sandbox, "bo", &app)?);
+        assert_eq!(notice, None);
+        assert_eq!(show(&sandbox, &app)?.code, 2);
+        eprintln!(
+            "SKIPPED the pointer of the_moments_of_the_start_carry_the_chat_to_what_the_process_launches: this system has no /proc"
+        );
+        return Ok(());
+    }
 
     let input = chat_input("SessionStart", &app, CHAT, "/nowhere/record.jsonl");
     let out = hook(

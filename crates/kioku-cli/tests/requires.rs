@@ -21,8 +21,8 @@ use harness::TestResult;
 use machine::{Machine, text, world};
 use package::{claude, install, opencode};
 use requires::{
-    AGENT_DIR, HOUSE_DIR, PACKAGE_DIR, USER_DIR, agent, calls, give, mark, missing, refuses,
-    requirement, script, there,
+    AGENT_DIR, ELSEWHERE, HERE, HOUSE_DIR, PACKAGE_DIR, SH, USER_DIR, agent, calls, give, mark,
+    missing, refuses, requirement, script, there,
 };
 use serde_json::{Value, json};
 use std::path::Path;
@@ -141,15 +141,19 @@ fn a_requirement_that_stays_missing_refuses_the_run() -> TestResult {
     assert!(!claude(&user).exists());
 
     machine.reset(&["claude"])?;
-    let elsewhere =
-        json!({"name": "elsewhere", "check": ["/bin/false"], "install": {"macos": ["/bin/true"]}});
+    let elsewhere = json!({
+        "name": "elsewhere",
+        "check": [SH, "-c", "exit 1"],
+        "install": {ELSEWHERE: [SH, "-c", "exit 0"]}
+    });
     give(&dir, json!([elsewhere]))?;
     let before = world(&[&user])?;
     for args in [&[][..], &["--yes"][..]] {
         let out = install(&machine, &dir, args)?;
         assert_eq!(out.code, 1, "{out:?}");
-        let cause =
-            "kioku: the requirement elsewhere is missing and has no command to put it on linux\n";
+        let cause = format!(
+            "kioku: the requirement elsewhere is missing and has no command to put it on {HERE}\n"
+        );
         assert_eq!(out.stderr, cause);
         assert_eq!(world(&[&user])?, before);
     }
@@ -247,7 +251,7 @@ fn a_command_that_does_not_end_is_stopped() -> TestResult {
     let machine = Machine::new(&["claude"])?;
     let user = machine.user();
     let dir = package::copy(&machine)?;
-    let slow = json!({"name": "slow", "check": ["/bin/sleep", "30"], "install": {"linux": ["/bin/sleep", "30"]}});
+    let slow = json!({"name": "slow", "check": ["/bin/sleep", "30"], "install": {HERE: ["/bin/sleep", "30"]}});
     give(&dir, json!([slow]))?;
     let folder = text(&dir);
     let args = ["--agent", "bo", "--package", folder.as_str()];
@@ -293,7 +297,7 @@ fn requirements_that_are_not_right_are_refused_whole() -> TestResult {
     let machine = Machine::new(&["claude"])?;
     let user = machine.user();
     let check = script("missing.sh", &["check", USER_DIR]);
-    let put = json!({"linux": script("missing.sh", &["put", USER_DIR])});
+    let put = json!({HERE: script("missing.sh", &["put", USER_DIR])});
     let with = |field: &str, value: Value| {
         let mut one = missing();
         if let Some(object) = one.as_object_mut() {

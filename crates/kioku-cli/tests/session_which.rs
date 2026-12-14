@@ -48,7 +48,8 @@ fn a_dead_process() -> Result<u32, Box<dyn std::error::Error>> {
 // the id of Claude Code is the session when nothing else is given; the hook of a start of any kind leaves a pointer for
 // the process that launched it, which a command launched by the same process reads before that id; a pointer whose
 // process is not the one alive with that number is not read, and the stale pointers go when one is written; a shell
-// between the launcher and the command is skipped; KIOKU_SESSION wins over both.
+// between the launcher and the command is skipped; KIOKU_SESSION wins over both. A system without `/proc` (macOS)
+// neither writes nor reads the pointer: there only what does not need it is looked at.
 #[test]
 fn the_session_comes_from_kioku_session_then_the_pointer_then_claude_code() -> TestResult {
     let (sandbox, app) = ready()?;
@@ -59,6 +60,14 @@ fn the_session_comes_from_kioku_session_then_the_pointer_then_claude_code() -> T
         first_line(&out),
         format!("session {CLAUDE} | 0 of 8 | rung none")
     );
+    if !Path::new("/proc/self").exists() {
+        let wins = show(&sandbox, &app, &[id[0], ("KIOKU_SESSION", "k-wins")])?;
+        assert_eq!(first_line(&wins), "session k-wins | 0 of 8 | rung none");
+        eprintln!(
+            "SKIPPED the pointer of the_session_comes_from_kioku_session_then_the_pointer_then_claude_code: this system has no /proc"
+        );
+        return Ok(());
+    }
 
     let ours = pointers(&sandbox).join(std::process::id().to_string());
     std::fs::create_dir_all(pointers(&sandbox))?;

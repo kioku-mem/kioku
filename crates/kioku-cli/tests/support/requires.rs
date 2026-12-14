@@ -15,6 +15,13 @@ pub const PACKAGE_DIR: &str = "{{package_dir}}";
 pub const USER_DIR: &str = "{{user_dir}}";
 pub const HOUSE_DIR: &str = "{{house_dir}}";
 pub const AGENT_DIR: &str = "{{agent_dir}}";
+/// The system the test runs on, as a list of requirements names it, and one that is not it.
+pub const HERE: &str = std::env::consts::OS;
+pub const ELSEWHERE: &str = if cfg!(target_os = "macos") {
+    "linux"
+} else {
+    "macos"
+};
 
 /// A command that starts the made-up script `name` of the package with `words`.
 pub fn script(name: &str, words: &[&str]) -> Value {
@@ -23,10 +30,10 @@ pub fn script(name: &str, words: &[&str]) -> Value {
     json!(all)
 }
 
-/// A requirement named `name` that `check` looks for and that `put` puts on Linux.
+/// A requirement named `name` that `check` looks for and that `put` puts on the system of the test.
 pub fn requirement(name: &str, check: Value, put: Value) -> Value {
     let mut install = serde_json::Map::new();
-    install.insert("linux".to_owned(), put);
+    install.insert(HERE.to_owned(), put);
     let mut one = serde_json::Map::new();
     one.insert("name".to_owned(), json!(name));
     one.insert("check".to_owned(), check);

@@ -157,7 +157,7 @@ fn what_a_command_says_keeps_its_letters() -> TestResult {
     let says = json!({
         "name": "says",
         "check": ["/bin/sh", "-c", "test -f \"$0\"", "{{user_dir}}/said"],
-        "install": {"linux": ["/bin/sh", "-c", "printf '%s\\n' \"$1\"; : > \"$0\"", "{{user_dir}}/said", words]}
+        "install": {std::env::consts::OS: ["/bin/sh", "-c", "printf '%s\\n' \"$1\"; : > \"$0\"", "{{user_dir}}/said", words]}
     });
     set(&dir, ("", None), "requires", json!([says]))?;
     let mut tells = check(

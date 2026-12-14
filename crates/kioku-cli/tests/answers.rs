@@ -123,7 +123,7 @@ fn the_answers_go_in_settings_and_requirements() -> TestResult {
     let named = json!({
         "name": "named",
         "check": ["/bin/sh", "-c", "test -f \"$0\"", mark],
-        "install": {"linux": ["/bin/sh", "-c", ": > \"$0\"", mark]}
+        "install": {std::env::consts::OS: ["/bin/sh", "-c", ": > \"$0\"", mark]}
     });
     set(&dir, ("", None), "requires", json!([named]))?;
     let args = ["--answer", NAME_ZEB, "--answer", "language=es", "--yes"];
