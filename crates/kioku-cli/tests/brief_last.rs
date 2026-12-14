@@ -90,6 +90,8 @@ fn work_saved_in_another_drawer_is_told_in_the_brief_of_the_folder() -> TestResu
     );
     let at = |text: &str| out.stdout.find(text).unwrap_or(usize::MAX);
     assert!(at(LAST) < at("kioku search"), "{out:?}");
+    // the drawer has no work of its own, and the brief does not say that nothing is alive
+    assert!(!out.stdout.contains("nothing alive"), "{out:?}");
     // another agent did not write there: its brief does not tell it
     let other = brief(&sandbox, "bo", &[])?;
     assert!(section(&other, LAST).is_empty(), "{other:?}");
