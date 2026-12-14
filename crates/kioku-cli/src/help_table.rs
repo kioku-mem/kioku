@@ -56,9 +56,9 @@ pub(crate) const MEMORY: &[Entry] = &[
     ),
     entry(
         "save",
-        "Saves a memory, loose or in a task. A body of - is read from the standard input. Saving in a task stops (status 4) when a current memory is alike; --new saves anyway.",
+        "Saves a memory, loose or in a task. A body of - is read from the standard input. Saving stops (status 4) when a current memory is alike, shows it and gives a ticket in its last line; the same command with --new <ticket> saves anyway.",
         &[
-            "save [--drawer <id> | --task <task> [--new]] --kind <task|lesson|knowledge|decision> [--origin <source>] [--thing <name>[:<kind>]]... [--] <title> <body>",
+            "save [--drawer <id> | --task <task>] [--new <ticket>] --kind <task|lesson|knowledge|decision> [--origin <source>] [--thing <name>[:<kind>]]... [--] <title> <body>",
         ],
     ),
     entry(

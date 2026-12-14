@@ -69,6 +69,10 @@ fn the_usage_names_the_options_of_the_command() -> TestResult {
     for wanted in ["--kind", "--task", "--drawer", "--thing"] {
         assert!(save.stdout.contains(wanted), "{wanted}: {save:?}");
     }
+    // `--new` takes the ticket of the stop, and the help says so: a bare `--new` is refused.
+    assert!(save.stdout.contains("[--new <ticket>]"), "{save:?}");
+    assert!(save.stdout.contains("gives a ticket"), "{save:?}");
+    assert!(!save.stdout.contains("--new saves anyway"), "{save:?}");
     let install = sandbox
         .kioku(&["admin", "install", "--help"])
         .no_home()
