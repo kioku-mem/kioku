@@ -110,6 +110,14 @@ runs the tests, packs `kioku` and `kioku-mcp` into one package for each system, 
 the release with the section as its notes. The packages are named without the version, `kioku-macos-universal.tar.gz`
 and `kioku-linux-x86_64.tar.gz`, so the address of the newest one does not change. No release is made by hand.
 
+The release is a draft until every file is in it. When the publish job fails halfway, run that job again: it goes on
+with the draft, uploads over what it holds and publishes at the end. It refuses to touch a version that is already
+published.
+
+To rehearse, start the release workflow by hand on a branch. It does everything for the workspace version except
+publishing, and keeps the packages and `checksums.txt` as the artifact `packages` of the run. Rehearse after changing
+either workflow: the two share the names of the artifacts.
+
 ## Review by hand
 
 Three rules have no program that can verify them, so `cargo xtask check` prints them as a `warn review` line:

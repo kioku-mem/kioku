@@ -1,11 +1,15 @@
 # Hands out a version. A tag v<version> is refused unless it is the workspace version and CHANGELOG.md has its
 # section. Then the build workflow builds and tests the two programs, each system gets one package with both programs
 # and a line in checksums.txt, and the release is published with the section of CHANGELOG.md as its notes.
+#
+# Started by hand, on a branch, it is a rehearsal: it does everything for the workspace version except publishing,
+# and keeps the packages as an artifact of the run. A rehearsal proves the names that the two workflows share.
 name: release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,9 +21,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Toolchain
         run: rustup show active-toolchain || rustup toolchain install stable
-      - name: The notes of the version
+      - name: Check the tag and write the notes
         run: |
-          cargo xtask release-notes "$GITHUB_REF_NAME" > notes.md
+          # A rehearsal has no tag: it takes the one that the workspace version would have.
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag=$GITHUB_REF_NAME
+          else
+            tag="v$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)"
+          fi
+          cargo xtask release-notes "$tag" > notes.md
           cat notes.md
       - uses: actions/upload-artifact@v4
         with:
@@ -31,31 +41,67 @@ jobs:
     needs: notes
     uses: ./.github/workflows/build.yml
 
+  pack:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      # With no name, every artifact of the run comes down into a folder that has its name.
+      - uses: actions/download-artifact@v4
+      - name: Pack
+        run: |
+          # Packs the two programs of one artifact of build.yml. The artifact and its files are named there, in the
+          # upload step of each job: the folder is kioku-<built>, and it holds kioku-<built> and kioku-mcp-<built>.
+          # An artifact does not keep the mode of its files, so the programs are made executable again here.
+          pack() {
+            built=$1
+            package=$2
+            mkdir "pack-$package"
+            cp "kioku-$built/kioku-$built" "pack-$package/kioku"
+            cp "kioku-$built/kioku-mcp-$built" "pack-$package/kioku-mcp"
+            chmod 755 "pack-$package/kioku" "pack-$package/kioku-mcp"
+            tar -C "pack-$package" --owner=0 --group=0 --numeric-owner -czf "kioku-$package.tar.gz" kioku kioku-mcp
+          }
+          pack macos-universal macos-universal
+          # The package of Linux says the system and the processor; that it is built with musl is not for its name.
+          pack linux-x86_64-musl linux-x86_64
+          sha256sum kioku-*.tar.gz > checksums.txt
+          cat checksums.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: |
+            kioku-*.tar.gz
+            checksums.txt
+          if-no-files-found: error
+
   publish:
-    needs: [notes, build]
+    if: github.ref_type == 'tag'
+    needs: [notes, pack]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
-      - name: Pack
-        run: |
-          # An artifact does not keep the mode of its files: the programs are made executable again here.
-          pack() {
-            mkdir "pack-$3"
-            cp "$1/kioku-$2" "pack-$3/kioku"
-            cp "$1/kioku-mcp-$2" "pack-$3/kioku-mcp"
-            chmod 755 "pack-$3/kioku" "pack-$3/kioku-mcp"
-            tar -C "pack-$3" --owner=0 --group=0 --numeric-owner -czf "kioku-$3.tar.gz" kioku kioku-mcp
-          }
-          pack kioku-macos-universal macos-universal macos-universal
-          pack kioku-linux-x86_64-musl linux-x86_64-musl linux-x86_64
-          sha256sum kioku-*.tar.gz > checksums.txt
-          cat checksums.txt
+      # The only job that can write to the repository takes its one action by its commit, not by a tag that can move.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: notes
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: packages
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Kioku ${GITHUB_REF_NAME#v}" --notes-file notes/notes.md \
-            kioku-*.tar.gz checksums.txt
+          # The release is a draft until every file is in it, so this step can be run again after it failed halfway:
+          # it takes the draft that is there, uploads over what it holds and publishes at the end. A version that is
+          # already published is never touched.
+          state=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          case "$state" in
+            none) gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+                    --title "Kioku ${TAG#v}" --notes-file notes.md ;;
+            true) echo "a draft of $TAG is there: going on with it" ;;
+            *) echo "the version $TAG is already published" >&2; exit 1 ;;
+          esac
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber kioku-*.tar.gz checksums.txt
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

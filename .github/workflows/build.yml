@@ -1,7 +1,10 @@
-# Builds the kioku binary for macOS (Apple silicon and Intel) and for Linux as a static musl binary,
-# keeps each binary as a downloadable artifact, and then runs the test suite on macOS. The binaries are
-# kept before the tests run, so a failing test does not hide them. The release workflow calls this one to build a
-# version: it packs these artifacts, so their names and the names of their files are part of that contract.
+# Builds the two programs, kioku and kioku-mcp, for macOS (Apple silicon and Intel) and for Linux as static musl
+# binaries, keeps them as a downloadable artifact for each system, and then runs the test suite on macOS. The binaries
+# are kept before the tests run, so a failing test does not hide them.
+#
+# The release workflow calls this one to build a version and packs what it keeps. The pack step of release.yml reads
+# an artifact named kioku-<built> that holds the files kioku-<built> and kioku-mcp-<built>: a name changed in an upload
+# step here is changed there too, and a rehearsal of the release workflow proves it.
 name: build
 
 on:
