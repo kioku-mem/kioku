@@ -65,16 +65,18 @@ pub fn check(tree: &Tree) -> Outcome {
     }
 }
 
-/// The notes of the release that `tag` names: the section of the version of the workspace.
+/// The notes of a release: the section of the version of the workspace. With a tag, the tag has to name that version.
 ///
 /// # Errors
 /// Returns the problem when the tag is not `v` and the version of the workspace, or when the version has no section
 /// that says something.
-pub fn notes(tree: &Tree, tag: &str) -> Result<String, String> {
+pub fn notes(tree: &Tree, tag: Option<&str>) -> Result<String, String> {
     let Some(version) = version(tree) else {
         return Err("the workspace names no version".to_owned());
     };
-    if tag != format!("v{version}") {
+    if let Some(tag) = tag
+        && tag != format!("v{version}")
+    {
         return Err(format!(
             "the tag `{tag}` is not the version of the workspace, `v{version}`"
         ));
@@ -154,12 +156,16 @@ mod tests {
     #[test]
     fn the_notes_of_a_tag_are_the_section_of_the_version_it_names() {
         let dir = house(Some("## 0.2.0\n\n- One.\n"));
-        assert_eq!(notes(&dir.tree(), "v0.2.0").as_deref(), Ok("- One."));
-        let other = notes(&dir.tree(), "v0.1.0");
+        assert_eq!(notes(&dir.tree(), Some("v0.2.0")).as_deref(), Ok("- One."));
+        assert_eq!(notes(&dir.tree(), None).as_deref(), Ok("- One."));
+        let other = notes(&dir.tree(), Some("v0.1.0"));
         assert!(other.is_err_and(|problem| problem.contains("`v0.2.0`")));
-        let bare = notes(&dir.tree(), "0.2.0");
+        let bare = notes(&dir.tree(), Some("0.2.0"));
         assert!(bare.is_err_and(|problem| problem.contains("`v0.2.0`")));
-        let silent = notes(&house(Some("## 0.1.0\n\n- First.\n")).tree(), "v0.2.0");
+        let silent = notes(
+            &house(Some("## 0.1.0\n\n- First.\n")).tree(),
+            Some("v0.2.0"),
+        );
         assert!(silent.is_err_and(|problem| problem.contains("## 0.2.0")));
     }
 }

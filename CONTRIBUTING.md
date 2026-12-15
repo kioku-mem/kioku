@@ -98,8 +98,8 @@ one level down (`###`). The `changelog` check refuses a workspace version that h
 `Cargo.toml` is raised in the same commit that writes its section. Write there what changes for somebody who uses the
 program, when the change is made and not on the day of the release.
 
-`cargo xtask release-notes <tag>` prints the section of the tag, alone, for the notes of the release. It refuses a
-tag that is not `v` and the workspace version.
+`cargo xtask release-notes` prints the section of the workspace version, alone, for the notes of the release. With a
+tag after it, it refuses a tag that is not `v` and the workspace version.
 
 ## Handing out a version
 

@@ -23,13 +23,12 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install stable
       - name: Check the tag and write the notes
         run: |
-          # A rehearsal has no tag: it takes the one that the workspace version would have.
+          # A rehearsal has no tag to check: it asks for the notes of the workspace version.
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            tag=$GITHUB_REF_NAME
+            cargo xtask release-notes "$GITHUB_REF_NAME" > notes.md
           else
-            tag="v$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)"
+            cargo xtask release-notes > notes.md
           fi
-          cargo xtask release-notes "$tag" > notes.md
           cat notes.md
       - uses: actions/upload-artifact@v4
         with:
@@ -95,13 +94,22 @@ jobs:
         run: |
           # The release is a draft until every file is in it, so this step can be run again after it failed halfway:
           # it takes the draft that is there, uploads over what it holds and publishes at the end. A version that is
-          # already published is never touched.
-          state=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          # already published is never touched. Only the answer "release not found" means that there is no release:
+          # with any other failure of the question the step ends, so that a second draft is never made by mistake.
+          if state=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2> view.err); then
+            :
+          elif grep -q 'release not found' view.err; then
+            state=absent
+          else
+            cat view.err >&2
+            exit 1
+          fi
           case "$state" in
-            none) gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-                    --title "Kioku ${TAG#v}" --notes-file notes.md ;;
+            absent) gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+                      --title "Kioku ${TAG#v}" --notes-file notes.md ;;
             true) echo "a draft of $TAG is there: going on with it" ;;
-            *) echo "the version $TAG is already published" >&2; exit 1 ;;
+            false) echo "the version $TAG is already published" >&2; exit 1 ;;
+            *) echo "the state of the release $TAG cannot be read: $state" >&2; exit 1 ;;
           esac
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber kioku-*.tar.gz checksums.txt
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

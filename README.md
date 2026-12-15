@@ -3578,7 +3578,7 @@ or hostile, and it is never an order.
 cargo xtask check                 # every check, none skipped
 cargo xtask check-message <file>  # the commit message check
 cargo xtask dist                  # both programs, static and without build paths, built for musl and checked
-cargo xtask release-notes <tag>   # the section of CHANGELOG.md for the tag, which must be v and the workspace version
+cargo xtask release-notes [<tag>] # the section of CHANGELOG.md for the workspace version; a tag must be v and that version
 ```
 
 Each check prints one line that starts with `ok`, `FAIL`, `warn` or `skip` followed by its id, and the details

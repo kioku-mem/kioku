@@ -19,8 +19,7 @@ pub struct Context<'a> {
     pub color: bool,
 }
 
-const USAGE: &str =
-    "usage: cargo xtask check | check-message <file> | stage <folder> | dist | release-notes <tag>";
+const USAGE: &str = "usage: cargo xtask check | check-message <file> | stage <folder> | dist | release-notes [<tag>]";
 
 /// Rules that no program can verify; they are listed on every run so a reviewer reads them.
 fn review() -> Outcome {
@@ -96,9 +95,9 @@ pub fn run_stage(ctx: &Context, folder: &Path, emit: &mut dyn FnMut(Outcome)) {
     }
 }
 
-/// Prints the notes of the release that `tag` names, alone on `out` so they can be kept in a file; a refusal goes to
-/// `err`. Returns the exit status.
-fn run_notes(ctx: &Context, tag: &str, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+/// Prints the notes of the version of the workspace, alone on `out` so they can be kept in a file; a refusal goes to
+/// `err`. With a tag, the tag has to name that version. Returns the exit status.
+fn run_notes(ctx: &Context, tag: Option<&str>, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     let found = Tree::load(ctx.root, ctx.runner)
         .map_err(|error| format!("cannot list the files: {error}"))
         .and_then(|tree| changelog::notes(&tree, tag));
@@ -112,13 +111,14 @@ fn run_notes(ctx: &Context, tag: &str, out: &mut dyn Write, err: &mut dyn Write)
     u8::from(found.is_err() || written.is_err())
 }
 
-/// Runs a command (`check`, `check-message <file>`, `stage <folder>`, `dist` or `release-notes <tag>`) and returns
+/// Runs a command (`check`, `check-message <file>`, `stage <folder>`, `dist` or `release-notes [<tag>]`) and returns
 /// the exit status.
 pub fn dispatch(args: &[String], ctx: &Context, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
-    if let [command, tag] = args
+    if let [command, tag @ ..] = args
         && command == "release-notes"
+        && tag.len() <= 1
     {
-        return run_notes(ctx, tag, out, err);
+        return run_notes(ctx, tag.first().map(String::as_str), out, err);
     }
     let mut failed = false;
     let mut broken = false;
@@ -303,6 +303,8 @@ mod tests {
         let fake = Fake::new(&[]);
         let good = command(&dir, &fake, &["release-notes", "v0.2.0"]);
         assert_eq!((good.0, good.1.as_str()), (0, "- One.\n"));
+        let bare = command(&dir, &fake, &["release-notes"]);
+        assert_eq!((bare.0, bare.1.as_str()), (0, "- One.\n"));
         let old = command(&dir, &fake, &["release-notes", "v0.1.0"]);
         assert_eq!((old.0, old.1.as_str()), (1, ""));
         assert!(old.2.starts_with("FAIL release-notes\n"), "{}", old.2);
@@ -365,7 +367,6 @@ mod tests {
             &["nope"][..],
             &["check", "extra"][..],
             &["check-message"][..],
-            &["release-notes"][..],
             &["release-notes", "v0.2.0", "extra"][..],
         ] {
             let (status, out, err) = command(&project(), &Fake::new(&[]), args);
