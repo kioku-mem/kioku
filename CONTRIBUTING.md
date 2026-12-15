@@ -59,6 +59,7 @@ refused even when the folder holds a fixed copy. `.githooks/commit-msg` runs `ca
 | `manifest` | A root manifest with code, missing lint settings, or overridden profile checks. |
 | `lockfile` | A missing, untracked or out-of-date `Cargo.lock`. |
 | `main-thin` | A `main.rs` that holds more than `main`. |
+| `changelog` | A workspace version with no section in `CHANGELOG.md`, or with a section that says nothing. |
 | `outdated` | Only warns, and only when there are dependencies. |
 
 If the list of security flaws cannot be refreshed, the copy already on disk is used and the output says so. With
@@ -88,6 +89,16 @@ changing a command, write it again:
 ```
 KIOKU_WRITE_REFERENCE=1 cargo test -p kioku-cli help_page
 ```
+
+## The list of changes
+
+`CHANGELOG.md` has one section for each version, the newest first, under a heading `## <version>`; a date may follow
+the version after a space. The `changelog` check refuses a workspace version that has no section, so the version in
+`Cargo.toml` is raised in the same commit that writes its section. Write there what changes for somebody who uses the
+program, when the change is made and not on the day of the release.
+
+`cargo xtask release-notes <tag>` prints the section of the tag, alone, for the notes of the release. It refuses a
+tag that is not `v` and the workspace version.
 
 ## Review by hand
 

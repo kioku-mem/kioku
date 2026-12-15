@@ -1,5 +1,6 @@
 //! Repository checks that run before a commit is accepted.
 
+pub mod changelog;
 pub mod check;
 pub mod deps;
 pub mod dist;

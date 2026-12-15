@@ -3,7 +3,7 @@
 use crate::report::{Outcome, Status, render};
 use crate::runner::{Runner, SystemRunner};
 use crate::tree::Tree;
-use crate::{deps, dist, message, private, source, stage, text, tools, workspace};
+use crate::{changelog, deps, dist, message, private, source, stage, text, tools, workspace};
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
@@ -19,7 +19,8 @@ pub struct Context<'a> {
     pub color: bool,
 }
 
-const USAGE: &str = "usage: cargo xtask check | check-message <file> | stage <folder> | dist";
+const USAGE: &str =
+    "usage: cargo xtask check | check-message <file> | stage <folder> | dist | release-notes <tag>";
 
 /// Rules that no program can verify; they are listed on every run so a reviewer reads them.
 fn review() -> Outcome {
@@ -68,6 +69,7 @@ pub fn run_all(ctx: &Context, emit: &mut dyn FnMut(Outcome)) {
     emit(text::size(&tree));
     emit(source::cheats(&tree));
     emit(source::main_thin(&tree));
+    emit(changelog::check(&tree));
     emit(review());
 }
 
@@ -94,8 +96,30 @@ pub fn run_stage(ctx: &Context, folder: &Path, emit: &mut dyn FnMut(Outcome)) {
     }
 }
 
-/// Runs a command (`check`, `check-message <file>` or `stage <folder>`) and returns the exit status.
+/// Prints the notes of the release that `tag` names, alone on `out` so they can be kept in a file; a refusal goes to
+/// `err`. Returns the exit status.
+fn run_notes(ctx: &Context, tag: &str, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+    let found = Tree::load(ctx.root, ctx.runner)
+        .map_err(|error| format!("cannot list the files: {error}"))
+        .and_then(|tree| changelog::notes(&tree, tag));
+    let written = match &found {
+        Ok(notes) => writeln!(out, "{notes}"),
+        Err(problem) => {
+            let refusal = Outcome::fail("release-notes", vec![problem.clone()]);
+            err.write_all(render(&refusal, ctx.color).as_bytes())
+        }
+    };
+    u8::from(found.is_err() || written.is_err())
+}
+
+/// Runs a command (`check`, `check-message <file>`, `stage <folder>`, `dist` or `release-notes <tag>`) and returns
+/// the exit status.
 pub fn dispatch(args: &[String], ctx: &Context, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
+    if let [command, tag] = args
+        && command == "release-notes"
+    {
+        return run_notes(ctx, tag, out, err);
+    }
     let mut failed = false;
     let mut broken = false;
     let mut emit = |outcome: Outcome| {
@@ -252,6 +276,37 @@ mod tests {
         assert_eq!(status, 1);
         assert!(out.lines().any(|l| l == "FAIL deny"), "{out}");
         assert!(out.contains("`time`"));
+    }
+
+    fn versioned(changes: &str) -> TempDir {
+        let dir = project();
+        dir.write("Cargo.toml", "[workspace]\nmembers = [\"crates/a\"]\n\n[workspace.package]\nversion = \"0.2.0\"\n\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n\n[profile.release]\noverflow-checks = true\n");
+        dir.write("CHANGELOG.md", changes);
+        dir
+    }
+
+    #[test]
+    fn a_version_with_no_section_in_the_list_of_changes_fails_the_check() {
+        let told = versioned("# Changelog\n\n## 0.2.0\n\n- One.\n");
+        let (status, out, _) = command(&told, &Fake::new(&[]), &["check"]);
+        assert_eq!(status, 0, "{out}");
+        assert!(out.lines().any(|l| l == "ok changelog"), "{out}");
+        let silent = versioned("# Changelog\n\n## 0.1.0\n\n- First.\n");
+        let (status, out, _) = command(&silent, &Fake::new(&[]), &["check"]);
+        assert_eq!(status, 1);
+        assert!(out.lines().any(|l| l == "FAIL changelog"), "{out}");
+    }
+
+    #[test]
+    fn release_notes_prints_the_section_of_the_tag_and_refuses_any_other_tag() {
+        let dir = versioned("# Changelog\n\n## 0.2.0\n\n- One.\n\n## 0.1.0\n\n- First.\n");
+        let fake = Fake::new(&[]);
+        let good = command(&dir, &fake, &["release-notes", "v0.2.0"]);
+        assert_eq!((good.0, good.1.as_str()), (0, "- One.\n"));
+        let old = command(&dir, &fake, &["release-notes", "v0.1.0"]);
+        assert_eq!((old.0, old.1.as_str()), (1, ""));
+        assert!(old.2.starts_with("FAIL release-notes\n"), "{}", old.2);
+        assert!(old.2.contains("`v0.2.0`"));
     }
 
     #[test]

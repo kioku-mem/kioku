@@ -1,0 +1,14 @@
+# Changelog
+
+What changed in each version of Kioku for somebody who uses it, the newest first. No version is handed out without
+its section here: a check of the repository refuses a workspace version that has none, and the notes of each release
+are its section.
+
+## 0.1.0
+
+- The first version that is handed out: the `kioku` program and the `kioku-mcp` server for assistants.
+- Memories kept in drawers, never edited or deleted: a new one replaces the old one, which stays with who, when and
+  why.
+- Tasks with their whole cycle, the map of things and the search by words.
+- The installer for Claude Code, Antigravity and OpenCode: `kioku admin install` shows what it would write, and
+  writes it with `--yes`.
