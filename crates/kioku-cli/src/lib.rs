@@ -25,6 +25,8 @@ mod hash_hint;
 mod health;
 mod help;
 mod help_admin;
+#[cfg(test)]
+mod help_page;
 mod help_table;
 mod help_tasks;
 mod hook;

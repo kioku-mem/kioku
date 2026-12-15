@@ -79,6 +79,16 @@ no copy at all the check fails.
 - Patterns that a check searches for, and the bad text in tests, are built at run time from pieces, so no file in
   the repository contains text that its own check refuses.
 
+## The page of the commands
+
+`docs/reference/commands.md` is written from the tables that `kioku help` answers from, and a test of `kioku-cli`
+compares the two: a command that changes without its page fails the `tests` check. Do not edit the page. After
+changing a command, write it again:
+
+```
+KIOKU_WRITE_REFERENCE=1 cargo test -p kioku-cli help_page
+```
+
 ## Review by hand
 
 Three rules have no program that can verify them, so `cargo xtask check` prints them as a `warn review` line:

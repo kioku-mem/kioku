@@ -46,7 +46,8 @@ Later:
 - To take it out: `kioku admin uninstall --yes`. The memory (the `.kioku` folder of the house) and the copies stay.
 - Hooks of Kioku that somebody set up by hand are never doubled: the installer refuses and says how many it found.
 
-The rest of this file is the reference, and the design of the installer is in `docs/INSTALL-DESIGN.md`.
+The rest of this file is the reference, and the design of the installer is in `docs/INSTALL-DESIGN.md`. Every command
+with its forms and options, as the program says them, is in `docs/reference/commands.md`.
 
 ## Layout
 
