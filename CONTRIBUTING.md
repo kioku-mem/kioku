@@ -100,6 +100,15 @@ program, when the change is made and not on the day of the release.
 `cargo xtask release-notes <tag>` prints the section of the tag, alone, for the notes of the release. It refuses a
 tag that is not `v` and the workspace version.
 
+## Handing out a version
+
+A version is handed out by its tag. With the workspace version raised and its section written, tag the commit
+`v<version>` and push the tag. `.github/workflows/release.yml` does the rest: it refuses a tag that is not the
+workspace version or has no section, calls the build workflow, which builds both programs for macOS and for Linux and
+runs the tests, packs `kioku` and `kioku-mcp` into one package for each system, writes `checksums.txt` and publishes
+the release with the section as its notes. The packages are named without the version, `kioku-macos-universal.tar.gz`
+and `kioku-linux-x86_64.tar.gz`, so the address of the newest one does not change. No release is made by hand.
+
 ## Review by hand
 
 Three rules have no program that can verify them, so `cargo xtask check` prints them as a `warn review` line:

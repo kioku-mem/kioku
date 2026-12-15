@@ -1,12 +1,14 @@
 # Builds the kioku binary for macOS (Apple silicon and Intel) and for Linux as a static musl binary,
 # keeps each binary as a downloadable artifact, and then runs the test suite on macOS. The binaries are
-# kept before the tests run, so a failing test does not hide them.
+# kept before the tests run, so a failing test does not hide them. The release workflow calls this one to build a
+# version: it packs these artifacts, so their names and the names of their files are part of that contract.
 name: build
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

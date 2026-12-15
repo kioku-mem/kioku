@@ -1,0 +1,61 @@
+# Hands out a version. A tag v<version> is refused unless it is the workspace version and CHANGELOG.md has its
+# section. Then the build workflow builds and tests the two programs, each system gets one package with both programs
+# and a line in checksums.txt, and the release is published with the section of CHANGELOG.md as its notes.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: rustup show active-toolchain || rustup toolchain install stable
+      - name: The notes of the version
+        run: |
+          cargo xtask release-notes "$GITHUB_REF_NAME" > notes.md
+          cat notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notes
+          path: notes.md
+          if-no-files-found: error
+
+  build:
+    needs: notes
+    uses: ./.github/workflows/build.yml
+
+  publish:
+    needs: [notes, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+      - name: Pack
+        run: |
+          # An artifact does not keep the mode of its files: the programs are made executable again here.
+          pack() {
+            mkdir "pack-$3"
+            cp "$1/kioku-$2" "pack-$3/kioku"
+            cp "$1/kioku-mcp-$2" "pack-$3/kioku-mcp"
+            chmod 755 "pack-$3/kioku" "pack-$3/kioku-mcp"
+            tar -C "pack-$3" --owner=0 --group=0 --numeric-owner -czf "kioku-$3.tar.gz" kioku kioku-mcp
+          }
+          pack kioku-macos-universal macos-universal macos-universal
+          pack kioku-linux-x86_64-musl linux-x86_64-musl linux-x86_64
+          sha256sum kioku-*.tar.gz > checksums.txt
+          cat checksums.txt
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Kioku ${GITHUB_REF_NAME#v}" --notes-file notes/notes.md \
+            kioku-*.tar.gz checksums.txt
