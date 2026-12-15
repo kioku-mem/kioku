@@ -72,6 +72,22 @@ fn file() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/commands.md")
 }
 
+/// The number of the first line where `kept` is not `page`, when they are not the same text. The ends of line that a
+/// checkout of Windows writes count as plain ones.
+fn difference(kept: &str, page: &str) -> Option<usize> {
+    let kept = kept.replace("\r\n", "\n");
+    if kept == page {
+        return None;
+    }
+    let shorter = kept.lines().count().min(page.lines().count());
+    let same = kept
+        .lines()
+        .zip(page.lines())
+        .position(|(one, other)| one != other)
+        .unwrap_or(shorter);
+    Some(same.saturating_add(1))
+}
+
 // a command with two forms has both under its heading, and the marks of Markdown in what it does are made plain.
 #[test]
 fn a_command_is_a_heading_what_it_does_and_its_forms() {
@@ -110,6 +126,15 @@ fn the_page_has_every_command_under_its_part() {
     }
 }
 
+// the ends of line of a checkout of Windows are not a difference, and a real one names its first line.
+#[test]
+fn the_difference_is_the_first_line_that_is_not_the_same() {
+    assert_eq!(difference("a\r\nb\r\n", "a\nb\n"), None);
+    assert_eq!(difference("a\nb\n", "a\nc\n"), Some(2));
+    assert_eq!(difference("a\n", "a\nb\n"), Some(2));
+    assert_eq!(difference("", "a\n"), Some(1));
+}
+
 // the file of the repository is the page: a command that changes without its page fails here.
 #[test]
 fn the_page_of_the_repository_is_what_the_tables_say() {
@@ -120,9 +145,11 @@ fn the_page_of_the_repository_is_what_the_tables_say() {
         std::fs::write(&file, page).expect("the page is written");
         return;
     }
-    let kept = std::fs::read_to_string(&file).unwrap_or_default();
-    assert!(
-        kept == page,
-        "docs/reference/commands.md is not what the program says: run {WRITE}=1 cargo test -p kioku-cli help_page"
-    );
+    let again = format!("run {WRITE}=1 cargo test -p kioku-cli help_page");
+    let Ok(kept) = std::fs::read_to_string(&file) else {
+        panic!("docs/reference/commands.md cannot be read: {again}");
+    };
+    if let Some(line) = difference(&kept, &page) {
+        panic!("docs/reference/commands.md is not what the program says from line {line}: {again}");
+    }
 }
