@@ -105,6 +105,16 @@ fn looks_like_host(domain: &str) -> bool {
     domain.chars().next().is_some_and(char::is_alphanumeric)
         && last_has_letter
         && !version_tag(domain)
+        && !commit_id(domain)
+}
+
+/// Whether the text after the `@` is a whole commit id, as in an action pinned by its commit, and not a host: forty
+/// digits and small letters from `a` to `f`, and nothing else.
+fn commit_id(domain: &str) -> bool {
+    domain.len() == 40
+        && domain
+            .chars()
+            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
 }
 
 /// Whether the text after the `@` is a version tag, as in a pinned action (`checkout@v4`), and not a host.
@@ -216,6 +226,20 @@ mod tests {
             Kind::Email
         ));
         assert!(found(&["user", "@", "host"].concat(), Kind::Email));
+    }
+
+    // an action pinned by its whole commit id is not an address; anything else made of the same letters still is one.
+    #[test]
+    fn an_action_pinned_by_its_commit_is_not_an_email() {
+        let id = "d3f86a106a0bac45b974a628896c90dbdf5c8093";
+        let pinned = format!("uses: actions/download-artifact@{id} # v4");
+        assert!(!found(&pinned, Kind::Email), "{pinned}");
+        let short = ["user", "@", "d3f86a106a0b"].concat();
+        assert!(found(&short, Kind::Email), "{short}");
+        let host = ["user", "@", id, ".", "org"].concat();
+        assert!(found(&host, Kind::Email), "{host}");
+        let upper = ["user", "@", &id.to_uppercase()].concat();
+        assert!(found(&upper, Kind::Email), "{upper}");
     }
 
     #[test]
