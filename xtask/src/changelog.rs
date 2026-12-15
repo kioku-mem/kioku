@@ -24,8 +24,9 @@ fn heads(line: &str, version: &str) -> bool {
         .is_some_and(|after| after.is_empty() || after.starts_with(' '))
 }
 
-/// The text under the heading of `version` in `text`, up to the next heading of a version and without the blank lines
-/// around it. It is empty when the section says nothing.
+/// The text under the heading of `version` in `text`, without the blank lines around it. The section ends at the next
+/// line that starts with `## `, whatever it names: a heading inside a section goes one level down. It is empty when
+/// the section says nothing.
 #[must_use]
 pub fn section(text: &str, version: &str) -> Option<String> {
     let mut lines = text.lines().skip_while(|line| !heads(line, version));
@@ -106,6 +107,16 @@ mod tests {
         assert_eq!(section(text, "0.2.0").as_deref(), Some("- One.\n- Two."));
         assert_eq!(section(text, "0.1.0").as_deref(), Some("- First."));
         assert_eq!(section(text, "0.3.0"), None);
+    }
+
+    #[test]
+    fn a_heading_one_level_down_stays_in_its_section_and_one_of_the_same_level_ends_it() {
+        let text =
+            "## 0.2.0\n\n### Added\n\n- One.\n\n## Notes\n\n- Apart.\n\n## 0.1.0\n\n- First.\n";
+        assert_eq!(
+            section(text, "0.2.0").as_deref(),
+            Some("### Added\n\n- One.")
+        );
     }
 
     #[test]

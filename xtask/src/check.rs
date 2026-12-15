@@ -365,6 +365,8 @@ mod tests {
             &["nope"][..],
             &["check", "extra"][..],
             &["check-message"][..],
+            &["release-notes"][..],
+            &["release-notes", "v0.2.0", "extra"][..],
         ] {
             let (status, out, err) = command(&project(), &Fake::new(&[]), args);
             assert_eq!(status, 2, "{args:?}");

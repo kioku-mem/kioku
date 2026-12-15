@@ -93,7 +93,8 @@ KIOKU_WRITE_REFERENCE=1 cargo test -p kioku-cli help_page
 ## The list of changes
 
 `CHANGELOG.md` has one section for each version, the newest first, under a heading `## <version>`; a date may follow
-the version after a space. The `changelog` check refuses a workspace version that has no section, so the version in
+the version after a space. A section ends at the next line that starts with `## `, so a heading inside a section goes
+one level down (`###`). The `changelog` check refuses a workspace version that has no section, so the version in
 `Cargo.toml` is raised in the same commit that writes its section. Write there what changes for somebody who uses the
 program, when the change is made and not on the day of the release.
 
