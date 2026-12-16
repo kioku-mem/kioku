@@ -673,10 +673,10 @@ mod tests {
         }
     }
 
-    // the README carries the fixed texts, so that a hookup can give the same.
+    // the page of the moments of Claude Code carries the fixed texts, so that a hookup can give the same.
     #[test]
-    fn the_readme_carries_the_fixed_texts() {
-        let readme = include_str!("../../../README.md");
+    fn the_page_carries_the_fixed_texts() {
+        let page = include_str!("../../../docs/reference/hooks-claude-code.md");
         for text in [
             crate::hook_fit::FIRST,
             HEADER_AGENT,
@@ -687,7 +687,7 @@ mod tests {
             TOO_LATE,
             HOOK_FAILED,
         ] {
-            assert!(readme.contains(text), "{text}");
+            assert!(page.contains(text), "{text}");
         }
     }
 

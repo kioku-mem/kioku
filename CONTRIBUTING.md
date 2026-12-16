@@ -1,5 +1,25 @@
 # Contributing
 
+## Layout
+
+| Path | What it is |
+|---|---|
+| `crates/kioku-core` | The library: the schema, the safe connection, agents, drawers, memories and the search index. |
+| `crates/kioku-cli` | The `kioku` program: it reads the arguments, calls the library and prints. |
+| `crates/kioku-mcp` | The `kioku-mcp` program: a server of the Model Context Protocol with a tool for each common command of `kioku` and a generic one for the rest. |
+| `xtask` | The repository checks and the release build, written with the standard library only. |
+| `.githooks` | Git hooks that call the checks before a commit is accepted. |
+| `docs` | The library: how to start, guides, concepts and the reference. |
+
+## Build and run
+
+```sh
+cargo build --release
+./target/release/kioku --version
+```
+
+The stable Rust toolchain is required (see `rust-toolchain.toml`). SQLite is compiled into the executable.
+
 ## Set up
 
 Run these once in a fresh clone, before the first commit:
@@ -36,6 +56,18 @@ A failure names the file and the line and says which entry of the list matched. 
 The same scan also rejects: a path inside a user's home folder, an e-mail address that is not on a reserved domain
 (`.invalid`, `example.*`, `.test`), an IPv4 address that is not local or reserved for documentation, and any mark
 that says an automated tool wrote or signed the text.
+
+## Checks
+
+```sh
+cargo xtask check                 # every check, none skipped
+cargo xtask check-message <file>  # the commit message check
+cargo xtask dist                  # both programs, static and without build paths, built for musl and checked
+cargo xtask release-notes [<tag>] # the section of CHANGELOG.md for the workspace version; a tag must be v and that version
+```
+
+Each check prints one line that starts with `ok`, `FAIL`, `warn` or `skip` followed by its id, and the details
+needed to fix it. The command exits with 1 when any check fails.
 
 ## What runs before a commit
 
@@ -141,11 +173,37 @@ signatures. There is no license file yet; the owner picks the license on the day
 
 ## The release build
 
-`cargo xtask dist` builds the executables that are handed out, for `x86_64-unknown-linux-musl`, and checks them. It
-passes `--remap-path-prefix` for the repository folder, the build folder, the cargo folder and the compiler folder,
+`cargo xtask dist` builds the release executables that are handed out, `kioku` and `kioku-mcp`, for the target
+`x86_64-unknown-linux-musl`, and checks them. They are static: they ask for no loader and no library, so they do not
+depend on the C library of the machine where they run. They are left in `x86_64-unknown-linux-musl/release/kioku` and
+`x86_64-unknown-linux-musl/release/kioku-mcp` of the build folder (`target` unless `CARGO_TARGET_DIR` says otherwise),
+and the command says where.
+
+It passes `--remap-path-prefix` for the repository folder, the build folder, the cargo folder and the compiler folder,
 through `--config build.rustflags`, so the executable holds no path of the machine that built it. It refuses to run when
 `RUSTFLAGS` or `CARGO_ENCODED_RUSTFLAGS` is set, because those would override the mapping. For the same reason no
 `[target.<name>] rustflags` entry goes in any cargo configuration file: cargo reads the flags from one source only, and a
-target entry would switch the mapping off without a word. Before it builds, `dist` says in one line what the machine
-lacks for the target (the standard library of Rust for it, or `musl-gcc`). After it builds, it ends well only when both
-programs are static, hold none of the build folders and run a new house; `README.md` ("Build and run") lists each check.
+target entry would switch the mapping off without a word.
+
+To build for that target the machine needs the standard library of Rust for it (`rustup target add
+x86_64-unknown-linux-musl`, or the package `rust-musl` of a distribution) and the C compiler `musl-gcc` (the package
+`musl`). The C compiler of the system is not enough: it builds SQLite against the wrong C library and the link fails
+`[ran]`. When something is missing, the command says what in one line and stops before it builds anything.
+
+The command ends well only when it has checked what it built. For each program: (1) it is static, read from the file
+itself (no loader and no library named in it); (2) none of these folders is written inside it: the repository, the build
+folder, the cargo folder, the `lib/rustlib` of the compiler and the home folder of whoever builds. Then, with both
+programs, a new house in a scratch folder runs `kioku admin init`, `admin agent add`, `brief`, `save` and `search`, and
+`search` finds what `save` kept; `kioku-mcp` starts and ends with status 0 when its input is closed. The scratch folder is
+removed also when a check fails. A failed check ends the command with status 1 and says which check and which program.
+`cargo xtask check` does not build for musl.
+
+What was measured, once, on the test machine with this build:
+
+- `file` says `ELF 64-bit LSB pie executable, x86-64, ... static-pie linked, ... stripped` for both programs, and `ldd`
+  says `statically linked` `[ran]`.
+- `kioku` weighs 6726120 bytes and `kioku-mcp` 9354376 bytes `[ran]`.
+- The C code of SQLite left no path of the build machine in them, so `dist` needed no extra option for it `[ran]`.
+- The C compiler that was needed is the one of the package `musl` (`musl-gcc`); with the one of the system the link fails with
+  undefined symbols such as `fcntl64` and `pread64` `[ran]`.
+- Not tried: a Linux with a C library older than 2.39, because none is at hand `[not verified]`.

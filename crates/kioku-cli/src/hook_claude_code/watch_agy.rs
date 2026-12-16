@@ -231,15 +231,15 @@ mod tests {
         assert!(asks_to_save(&words(8, ".")));
     }
 
-    // the line of the watch of Antigravity begins with its own start, which is not the one of Claude Code, and the README
+    // the line of the watch of Antigravity begins with its own start, which is not the one of Claude Code, and the page
     // carries it as the program builds it, with a write and the quotes, and with no write.
     #[test]
-    fn the_readme_carries_the_two_forms_of_the_line() {
+    fn the_page_carries_the_two_forms_of_the_line() {
         assert!(!START.starts_with(super::super::watch::START));
         assert!(!super::super::watch::START.starts_with(START));
-        let readme = include_str!("../../../../README.md");
+        let page = include_str!("../../../../docs/reference/hooks-antigravity.md");
         let template = super::super::watch::template;
-        assert!(readme.contains(&template(START, QUOTES_HEAD, "chat", true)));
-        assert!(readme.contains(&template(START, QUOTES_HEAD, "chat", false)));
+        assert!(page.contains(&template(START, QUOTES_HEAD, "chat", true)));
+        assert!(page.contains(&template(START, QUOTES_HEAD, "chat", false)));
     }
 }

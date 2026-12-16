@@ -123,10 +123,14 @@ fn the_moments_of_the_start_carry_the_chat_to_what_the_process_launches() -> Tes
     Ok(())
 }
 
-// the README says that the two moments leave the pointer, and that the pointer is not only the one of Claude Code.
+// the library says that the two moments leave the pointer, and that the pointer is not only the one of Claude Code.
 #[test]
-fn the_readme_says_that_the_chat_reaches_what_its_process_launches() {
-    let readme = include_str!("../../../README.md");
+fn the_library_says_that_the_chat_reaches_what_its_process_launches() {
+    let readme = [
+        include_str!("../../../docs/reference/hooks-antigravity.md"),
+        include_str!("../../../docs/concepts/sessions.md"),
+    ]
+    .concat();
     for text in [
         "and leaves the pointer of the session (see Sessions) from the process that launched it to the `conversationId`",
         "`pre-invocation` leaves the same pointer before anything else, on every call",

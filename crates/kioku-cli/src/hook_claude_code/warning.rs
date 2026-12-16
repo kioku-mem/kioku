@@ -470,11 +470,11 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    // the README carries a copy of each text, so that a hookup and a reader can compare.
+    // the page of the moments of Claude Code carries a copy of each text, so that a hookup and a reader can compare.
     #[test]
-    fn the_readme_carries_the_two_texts() {
-        let readme = include_str!("../../../../README.md");
-        assert!(readme.contains(FOR_OWNER));
-        assert!(readme.contains(FOR_WORKER));
+    fn the_page_carries_the_two_texts() {
+        let page = include_str!("../../../../docs/reference/hooks-claude-code.md");
+        assert!(page.contains(FOR_OWNER));
+        assert!(page.contains(FOR_WORKER));
     }
 }

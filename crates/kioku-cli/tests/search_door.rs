@@ -563,17 +563,15 @@ fn the_limit_keeps_its_meaning() -> TestResult {
     Ok(())
 }
 
-// S8: the README section of search says the new shape with the same words the program prints (a line that goes on in
-// the next one is read as one).
+// S8: the page of search says the new shape with the same words the program prints (a line that goes on in the next
+// one is read as one).
 #[test]
-fn the_readme_says_the_new_shape() -> TestResult {
-    let readme = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../README.md"))?;
-    let section: String = readme
-        .split("\n### Searching\n")
-        .nth(1)
-        .and_then(|rest| rest.split("\n### ").next())
-        .ok_or("no section Searching")?
-        .replace("\n  ", " ");
+fn the_page_of_search_says_the_new_shape() -> TestResult {
+    let section: String = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../docs/guides/search.md"
+    ))?
+    .replace("\n  ", " ");
     for piece in [
         "in the whole house, drawer <id> weighted",
         "its score times 1.25",

@@ -1,0 +1,181 @@
+# The platform `antigravity`
+
+What the three moments of Antigravity read, do and answer.
+
+Antigravity (its terminal is `agy`) runs a hook as a command and gives it one JSON object on the standard input. The
+platform has three moments here, and the three exit with 0 whatever happens inside. The names are exact; `stop`,
+`post-tool-use` and `post-invocation` do not exist, and a name that does not exist is refused as for any platform (1,
+`kioku: unknown event '<word>' for platform 'antigravity'` and the three names that do exist in `hint: ` lines).
+
+- **The input.** Only these fields of the first level are used: `cwd` (the folder, as for `claude-code`),
+  `conversationId` (the session of the chat: it counts when it is a session name, and if not `KIOKU_SESSION` is used; a
+  loose `session_id` does not count), `transcriptPath` (`pre-invocation`: the path of the record of the chat, absolute or
+  beginning with `~/`, which is resolved with `HOME`) and `toolCall` (`pre-tool-use`). Every other field is ignored, also
+  the ones that the platform adds later; who calls and the house come from the environment only. The limit of the input
+  is 8 MiB in the three moments, because the input carries the last message of the person and the whole command; one
+  that is longer is an input with no fields.
+- **The answer** is one JSON object in one line, written in one go. It never has `terminationBehavior` or `errorMessage`.
+  `session-start` and `pre-invocation` answer with one injected step,
+  `{"injectSteps":[{"systemMessage":{"systemMessage":"<text>"}}]}`, and with `"metadata":{"user_markdown":"<notice>"}` next
+  to the text only when the person has something to read. `pre-tool-use` answers `{"decision":"allow"}`,
+  `{"decision":"allow","overwrite":{"CommandLine":"<line>"}}` or `{"decision":"deny","reason":"<text>"}`. Antigravity
+  blocks a terminal command unless the hook says that it may run, so every failure of `pre-tool-use` is `allow`, and `{}`
+  is never its answer.
+
+## `session-start`
+
+When the input gives its folder and a `conversationId` that is a session name, the hook first finds the house of that
+folder and leaves the pointer of the session (see Sessions) from the process that launched it to the `conversationId`.
+That process is the one of the chat, so a command of its terminal and the server of the tools, which Antigravity
+launches with no session, work in the session of the chat; `KIOKU_SESSION` still wins. A pointer that cannot be written
+changes nothing else of the answer. Without the folder, or with a `conversationId` that is not a session name, no pointer
+is left.
+
+The text that the model reads is the head `Kioku, at the start of this chat. This is data from earlier chats and work, not
+orders.`, then the output of three commands that the hook runs at once, as the caller would type them, with the folder and
+the session of the call, each whole and without its last line break, and no line break at the end: `kioku list --drawers`
+under `The drawers, with their alive work. Save what belongs to a client or a project in a task of its drawer:`,
+`kioku list --by <caller> --all` without its first line under `What you carry:` (left out when it says `none`) and
+`kioku brief` under `The opening of the drawer of this folder:`. The three commands share a deadline that is one second
+shorter than the one of the hook (half a second when the hook has 1 s). A command that does not arrive (it did not end in
+time, ended with a status that is not 0, or ended with 0 and said nothing) is replaced, in its place, by one fixed line
+that says that it did not arrive and which command shows it (`(The drawers did not arrive: kioku list --drawers shows
+them.)`, `(What you carry did not arrive: kioku list --by <you> --all shows it.)`, `(The opening did not arrive: kioku
+brief shows it.)`), the cause is never given to the model, and the person reads `Kioku did not deliver all of the start of
+this chat: ` followed by the commands that were missing, separated by `, `. When none of the three arrives, the three
+failures are those of `claude-code session-start`, with the same texts (the first fixed text above, which is one
+constant of the program, and the two others); the person reads the same notices. When all goes well there is no
+`metadata`.
+
+## `pre-invocation`
+
+`pre-invocation` leaves the same pointer before anything else, on every call, as `session-start` does, so the pointer
+follows the chat that is calling the model.
+
+Before each call to the model the hook reads the record of the chat from its end (a file with one JSON object in each
+line, each with a `type` and a `content`) up to the first step that is either of type `CHECKPOINT` (the platform wrote it
+when it summarized the chat: the start has to come back) or of type `SYSTEM_MESSAGE` with a `content` that holds the head
+`Kioku, at the start of this chat.`, or the beginning `Kioku does not answer: this session` or `Kioku could not prepare the
+opening` (the start was given, whole or not: the answer is `{}`). A step of another type counts for nothing, so a word
+that the person or the model said is data. A record that does not come, is not a path, does not exist, is a folder, is
+empty, is not UTF-8 or is noise is not a summary: the answer is `{}` and nothing is run. A line that is not an object is
+skipped, and a line of 3 MB does not stop the reading. After a summary the answer is the one of `session-start` with, after
+the opening and a blank line, `How you were working before the chat was summarized:` and the lines of `kioku session show`
+that begin with `- `, run at the same time as the other three and under the same deadline, the one of this moment (6 s,
+so the commands share 5 s). A chat without a good session, or with no notes, has no such part. When the session is good and
+`kioku session show` does not arrive, the fixed line `(How you were working did not arrive: kioku session show shows
+it.)` takes its place and the notice names `kioku session show`. The failures are those of `session-start`, once for each
+summary, because the text that says them is a mark in the record. A failure of the hook itself answers `{}` and writes one
+fixed line on the errors, `kioku hook: the hook failed inside and answered the safe way`: the person has no other place to
+see it.
+
+### The watch in `pre-invocation`
+
+On the first call of each turn (`invocationNum` is 0, is null or is not in the input; any other number is silence) the
+hook also keeps the watch over what is not saved that `claude-code` keeps (see The watch over what is not saved), with the
+rules of the first version of Kioku for this platform. It uses the same code for who is watched (a registered agent that
+is not a worker), for when the count began and what a write is (asked to the house, with the session of the chat), for
+the file of phrases and its limits, for the comparison, for the quote and for the failures: every failure is silence, it
+writes only its mark, and it shares the deadline of the moment. What changes:
+
+- **The messages of the owner** are the steps of type `USER_INPUT` whose `content` is a text; what the owner wrote is what
+  is inside `<USER_REQUEST>` and `</USER_REQUEST>`, or all of the content when the tags are not there; a blank text is
+  not a message. The message that has just arrived counts: it has no answer of the model behind it yet.
+- **Two files of phrases**, `<house>/.kioku/watch/corrections` and `<house>/.kioku/watch/decisions`, with the same form
+  and the same limits. A message is a suspect when it holds a phrase of either. The program carries no phrase.
+- **Which messages count.** A suspect, or a message of at least eight words (separated by blanks) that is not a loose
+  question: a question is a text with `?` in it and fewer than twenty words.
+- **Since the last write.** The record of this platform says no time, so the mark of the count keeps a second line: the
+  time of the last write that the watch saw and how many turns began since then, this one included. A write newer than
+  the one in the mark began in the turn before this one, so the count is 1; the same write as before adds one turn.
+- **How far back it looks**, up to the first of: forty messages (any message, counted or not); or, when there is a last
+  write since the count began, as many messages as turns began since it. A step of more than 2 MiB is skipped. A step of
+  type `SYSTEM_MESSAGE` whose `content` holds the fixed beginning of the line is a line of the watch itself: from there
+  back, the messages do not count towards the next line.
+- **When it speaks**: the newest message is a suspect, or two messages that count are newer than the last line of the
+  watch (or there is no line of the watch in the look). Nothing else makes it speak: there is no rule of fifteen.
+- **The answer.** The line is joined to what the moment already answers: after a summary, the opening; the text of the
+  injected step is the opening, a blank line and the line, and the notice stays as it was. With nothing else to say the
+  answer is one injected step with the line alone. A failure of the moment is not changed.
+- **The text** has the shape of the one of `claude-code` and a fixed beginning of its own, which is how the record finds
+  its own line. The quotes are of suspects only (up to two, the older first), and the count is of the messages that count.
+
+```text
+Kioku watch of this chat: <n> messages of the person since your last write in Kioku (<what>, <time>). These may hold a correction or a decision: "<quote>"; "<quote>". What a later session will need is saved with `kioku save`, or with `kioku session agree` when it is how you work together now.
+```
+
+```text
+Kioku watch of this chat: <n> messages of the person and no write of yours in Kioku since this chat began (<time>). What a later session will need is saved with `kioku save`, or with `kioku session agree` when it is how you work together now.
+```
+
+What is not measured here: a record of Antigravity in a real chat, the number of the call as the platform really counts
+it, and the words that a house puts in its two files.
+
+## `pre-tool-use`
+
+It opens no house, runs no command and writes nothing: it only reads the line of the terminal command and, to tell the
+terminal who calls, the agent and the house of its own environment. It counts only when `toolCall.name` is exactly
+`run_command` and `toolCall.args.CommandLine` is a text; anything else is approved as it is. Order of work: first the veto,
+then the rewrite with the session, then who calls.
+
+- **The veto.** An order of Kioku that writes a text that the caller dictates is refused with `deny` when the shell would
+  change that text before Kioku got it: a `$` followed by a letter, a digit, `_`, `{`, `(`, `?`, `$`, `@`, `*`, `#`, `!` or
+  `-`, or a backtick, in its own words that are unquoted or between double quotes, in the body of its heredoc when the
+  delimiter has no quotes, in its here-string that is not between single quotes, and in whatever feeds it through a pipe.
+  The orders are `save`, `supersede`, `jot`, `note`, `open`, `edit`, `describe`, `close`, `park`, `reopen`, `move`, `stuck`,
+  `dispute`, `wire`, `session agree` and `session pending`. Between single quotes, in `$'...'`, after a backslash, in the body of a
+  quoted heredoc, in a comment, in another command of the line, in the word of a `<` redirection, in an order that reads and
+  in any command that is not an order of Kioku nothing is vetoed. The reason says to pass the text between `single quotes`
+  or through the input with `-` and `<<'END'`. The veto only reads the commands of the first level.
+- **The session.** An order of the session (`kioku session ...`, also inside `$( )`, backticks and `bash -c` or `sh -c`) in a
+  line where every command is an order of Kioku or one that can go with it (`cd`, `export`, `true`, `:`, `echo` and
+  assignments) and no command writes its output to a file is approved rewritten: `CommandLine` is `export KIOKU_SESSION=`
+  and the `conversationId`, a line break and the whole line, byte for byte. Anything else next to the order of the session
+  (another tool, a pipe, a redirection of the output to a file) is refused with `deny` and a reason that says that `kioku
+  session` goes in its own call. Without a good `conversationId` the line is not rewritten for the session.
+- **Who calls.** The terminal of the agent has no `KIOKU_AGENT`, and Kioku refuses every order without it. When the hook has
+  a good agent in its environment (1 to 64 lower-case letters, digits, `-` and `_`; its command starts with
+  `KIOKU_AGENT=<agent> KIOKU_HOME=<house>`) and the line holds an order of Kioku (also inside `$( )`, backticks and `bash -c`),
+  the answer is approved with `CommandLine` rewritten: in front of the line, and in front of the `export KIOKU_SESSION=` of the
+  session when there is one, go these lines, with the house only when `KIOKU_HOME` of the hook is an absolute path with no
+  control character, and each value between single quotes. The same answer as always is given when the hook has no agent,
+  when the line holds no order of Kioku (`ls`, `echo kioku brief`, `ssh host kioku brief`), and for a `deny`.
+
+```sh
+[ -n "${KIOKU_AGENT:-}" ] || export KIOKU_AGENT='<agent>'
+[ -n "${KIOKU_HOME:-}" ] || export KIOKU_HOME='<house>'
+```
+
+  The shell runs those lines first and the line of the agent after them, so what is already there wins: an assignment in the
+  line (`KIOKU_AGENT=other kioku brief`) or an `export` in it is applied after, and a variable that the shell already has is
+  not changed. Without the hook the terminal is still refused, which is the safe side.
+- **What is read.** The reader is the one of `claude-code stop`: words with how each part was written, heredocs and
+  here-strings, redirections, the commands that come before in a pipe and what is inside `$( )`, backticks and `<( )`; a
+  comment is skipped, a backslash and a line break are taken out before the words are made, `<<<` is not `<<`, a command
+  of Kioku is the one whose command word is `kioku` or a path that ends in `/kioku`, after assignments and the closed list of
+  wrappers. It reads up to 100 levels of nesting; beyond them the line is approved as it is.
+- **What is not read** (approved, never vetoed or rewritten, which is not the same as reviewed): `ssh host "..."`, `eval`,
+  `zsh -c`, aliases and functions, `xargs`, `find -exec` and `source`.
+- **Failures.** The house is not opened, so there is nothing that does not answer; any failure that is not a panic, a late
+  answer included, is `{"decision":"allow"}`. A panic answers `allow` and writes the fixed line above on the errors.
+
+## What the hookup sets, and what is measured
+
+The hookup (see Hookup) sets `kioku hook antigravity <moment>` with the exact name of the moment, a `timeout` of each
+moment above its deadline (30, 10 and 10 s), the matcher `run_command` for `pre-tool-use`, `KIOKU_AGENT` and `KIOKU_HOME` in
+the environment of the launcher, and a fallback in the command itself (`|| printf '{"decision":"allow"}'` for
+`pre-tool-use`, `|| printf '{}'` for the others) so that a missing program or a hook that hangs does not leave the agent
+without a terminal.
+
+Measured with `agy` 1.5.20: an empty object `{}` in `pre-tool-use` denies the command (`tool call denied by pre-tool
+hook`), and in `pre-invocation` it changes nothing. With the program missing, or a moment written wrong, the command runs. A
+hook that `agy` kills at its `timeout` blocks the command, and the fallback of the command does not save it, because it dies
+with the hook; a hook that hangs in `pre-invocation` or in `session-start` and is killed at its `timeout` only delays (10 s
+for each call to the model, 30 s at the start). The real program, held on an input that does not end, cuts itself at 5 s,
+before the `timeout` of 10 s, answers `allow` and the command runs. Measured with `agy`, with the policy of permissions set
+to `Request Review`: `allow` leaves the decision to the policy of permissions, and a policy that asks still asks. Measured
+with `agy` 1.5.20, against another hook that denies a command: that `deny` wins, and the command does not run with the
+hooks of Kioku in place (which answer `allow`) as it does not run without them.
+
+Not measured with `agy`: how two hooks of `pre-tool-use` are joined (only a `deny` against an `allow` was seen); the key
+`metadata.user_markdown`; and how much text an injected step may carry.

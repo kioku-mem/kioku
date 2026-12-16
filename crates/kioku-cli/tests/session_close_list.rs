@@ -212,11 +212,11 @@ fn the_end_of_a_session_archives_without_the_list() -> TestResult {
     Ok(())
 }
 
-// the README says where the session comes from, the list of the close with its last line, the end that archives
-// anyway and the refusal of a note that does not fit with its command.
+// the page of sessions says where the session comes from, the list of the close with its last line, the end that
+// archives anyway and the refusal of a note that does not fit with its command.
 #[test]
-fn the_readme_says_how_the_session_is_found_and_closed() {
-    let readme = include_str!("../../../README.md");
+fn the_page_says_how_the_session_is_found_and_closed() {
+    let readme = include_str!("../../../docs/concepts/sessions.md");
     for text in [
         "CLAUDE_CODE_SESSION_ID",
         "<house>/.kioku/session/process/<pid>",

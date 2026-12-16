@@ -132,10 +132,11 @@ fn has_dashes_word(text: &str) -> bool {
     })
 }
 
-/// The commands the program has, taken from its README and confirmed by the program itself: a candidate is a
-/// command when the program does not say it is unknown. Forms of several words (`admin relocate`) come whole.
+/// The commands the program has, taken from its README and its library and confirmed by the program itself: a
+/// candidate is a command when the program does not say it is unknown. Forms of several words (`admin relocate`) come
+/// whole.
 pub fn commands(sandbox: &Sandbox) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
-    let readme = readme()?;
+    let readme = library()?;
     let mut forms: Vec<Vec<String>> = Vec::new();
     for piece in readme.split("`kioku ").skip(1) {
         let words: Vec<String> = piece
@@ -176,10 +177,10 @@ pub fn commands(sandbox: &Sandbox) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
     Ok(known)
 }
 
-/// The options the program has, taken from its README and sorted by what the reader answers to `list --x` and
-/// `open --x`: `(with a value, without one)`. `area` takes a value only in `open`, and comes out of both lists.
+/// The options the program has, taken from its README and its library and sorted by what the reader answers to
+/// `list --x` and `open --x`: `(with a value, without one)`. `area` takes a value only in `open`, and comes out of both lists.
 pub fn options(sandbox: &Sandbox) -> Result<(Vec<String>, Vec<String>), Box<dyn Error>> {
-    let readme = readme()?;
+    let readme = library()?;
     let mut names: Vec<String> = Vec::new();
     for piece in readme.split("--").skip(1) {
         let name: String = piece
@@ -209,10 +210,26 @@ pub fn options(sandbox: &Sandbox) -> Result<(Vec<String>, Vec<String>), Box<dyn 
     Ok((valued, plain))
 }
 
-fn readme() -> Result<String, Box<dyn Error>> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("README.md");
-    Ok(std::fs::read_to_string(path)?)
+/// The text of the README and of every page of the library under `docs/`, one after the other.
+pub fn library() -> Result<String, Box<dyn Error>> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let mut text = std::fs::read_to_string(root.join("README.md"))?;
+    let mut folders = vec![root.join("docs")];
+    let mut pages = Vec::new();
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|extension| extension == "md") {
+                pages.push(path);
+            }
+        }
+    }
+    pages.sort();
+    for page in pages {
+        text.push('\n');
+        text.push_str(&std::fs::read_to_string(page)?);
+    }
+    Ok(text)
 }

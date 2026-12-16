@@ -1,9 +1,11 @@
 //! The door of `kioku save` as the writing door: the stop shows the alike memories whole with the command that corrects each,
-//! saving anyway takes the ticket that only the stop gives, loose memories pass the door too, and the README and the usage
+//! saving anyway takes the ticket that only the stop gives, loose memories pass the door too, and the library and the usage
 //! say the new form.
 
 #[path = "support/harness.rs"]
 mod harness;
+#[path = "support/reader.rs"]
+mod reader;
 #[path = "support/saves.rs"]
 mod saves;
 #[path = "support/tasks.rs"]
@@ -164,9 +166,9 @@ fn a_loose_memory_passes_the_door() -> TestResult {
     Ok(())
 }
 
-// the README and the usage that `save` prints say that `--new` takes the ticket, and `admin wire-text` is gone from both.
+// the library and the usage that `save` prints say that `--new` takes the ticket, and `admin wire-text` is gone from both.
 #[test]
-fn the_readme_and_the_usage_say_the_new_forms() -> TestResult {
+fn the_library_and_the_usage_say_the_new_forms() -> TestResult {
     let (sandbox, _) = ready()?;
     let form = "kioku save [--drawer <id>] [--task <task>] [--new <ticket>] --kind <kind> [--thing <name>[:<kind>]]... <title> <body>";
     let out = run(
@@ -176,15 +178,17 @@ fn the_readme_and_the_usage_say_the_new_forms() -> TestResult {
     )?;
     assert_eq!(out.code, 2, "{out:?}");
     assert_eq!(out.stderr, format!("kioku: usage: {form}\n"), "{out:?}");
-    let readme =
-        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../README.md"))?;
+    let summary = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/summary.md"),
+    )?;
     assert!(
-        readme.contains("| `kioku save [--drawer <id> \\| --task <task>] [--new <ticket>] --kind <task\\|lesson\\|knowledge\\|decision>"),
-        "the README row of save"
+        summary.contains("| `kioku save [--drawer <id> \\| --task <task>] [--new <ticket>] --kind <task\\|lesson\\|knowledge\\|decision>"),
+        "the row of save in the summary of the commands"
     );
+    let library = reader::library()?;
     assert!(
-        !readme.contains("admin wire-text"),
-        "the README still names admin wire-text"
+        !library.contains("admin wire-text"),
+        "the README or the library still names admin wire-text"
     );
     let gone = sandbox
         .kioku(&["admin", "wire-text", "--all", "--yes"])

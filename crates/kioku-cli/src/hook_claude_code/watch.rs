@@ -54,7 +54,7 @@ fn compose(start: &str, head: &str, count: &str, since: &Since<'_>, quotes: &str
     )
 }
 
-/// The line of a watch as the README shows it: with the count, the write, the time and the quotes as places to fill.
+/// The line of a watch as the library shows it: with the count, the write, the time and the quotes as places to fill.
 #[cfg(test)]
 pub(super) fn template(start: &str, head: &str, place: &str, written: bool) -> String {
     let since = if written {
@@ -221,12 +221,13 @@ mod tests {
         }
     }
 
-    // the README carries the line as the program builds it, with a write and the quotes, and with no write.
+    // the page of the moments of Claude Code carries the line as the program builds it, with a write and the quotes, and
+    // with no write.
     #[test]
-    fn the_readme_carries_the_two_forms_of_the_line() {
-        let readme = include_str!("../../../../README.md");
-        assert!(readme.contains(&template(START, QUOTES_HEAD, "session", true)));
-        assert!(readme.contains(&template(START, QUOTES_HEAD, "session", false)));
+    fn the_page_carries_the_two_forms_of_the_line() {
+        let page = include_str!("../../../../docs/reference/hooks-claude-code.md");
+        assert!(page.contains(&template(START, QUOTES_HEAD, "session", true)));
+        assert!(page.contains(&template(START, QUOTES_HEAD, "session", false)));
     }
 
     // a count of one is a message, more are messages, the write and the beginning are said with their time, and the quotes

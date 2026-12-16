@@ -1,0 +1,320 @@
+# Hookup
+
+What `kioku admin hookup` shows for each platform, block by block.
+
+`kioku admin hookup <platform> --agent <name>` shows what to put in the settings of a platform so that it starts the hooks
+and the program for assistants (`kioku-mcp`) as that agent. **It writes no file.** It does not open or write a file of
+settings or a folder of a platform (the folders of Claude Code, of Antigravity and of OpenCode, in the folder of the user or
+in a project): a person, or a later step with permission, writes what it shows. The only thing it writes is what every
+command writes when it opens the house. `<platform>` is one of the names that `kioku hook` has (`claude-code`,
+`antigravity`, `opencode`). `--agent` is required, is written `--agent <name>` or `--agent=<name>`, and only this command
+takes it. Only the owner of the house runs it, as for every `admin` command.
+
+The agent has to be registered, and **it cannot be the owner of the house**: a setting cannot give the orders of the owner
+to a model. A `worker` is valid, because it has fewer permissions and not more. The refusal of the owner says
+`kioku: agent '<name>' is the owner of the house; a platform has to start an agent that is not the owner` and, in a
+`hint: ` line, that `kioku admin agent add` registers one. A name that is not registered says
+`kioku: agent '<name>' is not registered; ask the owner to add it`.
+
+The checks run in this order and the first refusal is the answer; none of them leaves anything written. The shape of the
+command (2); the house and who calls (3 or 1); the platform (1); the agent is registered (1); the agent is not the owner
+(1); the program can be trusted (1); the paths fit in a line of settings (1). Exit statuses: 0 shown, 1 refused with its
+cause, 2 the command is badly written, 3 the house does not answer.
+
+## The form of the output
+
+On the standard output, and only there, in ASCII with no control byte:
+
+```text
+hookup <platform> | agent <name> | <n> blocks
+executable <path of the kioku program>
+block <name> | <where it goes>
+<the body of the block, one or more lines>
+end block
+note: <one line of text>
+```
+
+The first line says the platform, the agent and how many blocks come out. The second says the executable. Each block starts
+with `block <name> | <where it goes>` and ends with a line that is exactly `end block`; the body never has a line equal to
+that. Outside the blocks every line starts with `hookup `, `executable `, `block `, `end block` or `note: `. The blocks
+come in this order: `claude-code` has `settings` and `mcp`, `antigravity` has `hooks` and `mcp`, and `opencode` has
+`plugin` and `mcp`. `settings`, `hooks` and `mcp` are valid JSON (the one of `opencode` too, though its file is called
+`.jsonc`) and `plugin` is JavaScript, an ES module. The text of "where it goes" is documentation (which file and for
+which reach): **the program does not read or check those paths, and it does not check that the files of the platform are
+where the text says.** When `kioku-mcp` is not in the same folder as `kioku` there is no block `mcp` and a line `note: `
+names `kioku-mcp`:
+
+```text
+note: kioku-mcp is not in the same folder as kioku, so there is no mcp block; put the program for assistants next to kioku and run this again
+```
+
+**What is shown is added, not pasted over what the person has.** Pasted whole, a block would replace the hooks or the
+servers that the person already has. Each platform says it in a line with the words `add` and `do not replace`, and
+`claude-code` and `antigravity` say with the words `first version` what to take out: the hooks of the first version of
+Kioku (the ones that start `kioku.sh`), when they are still in that file, are taken out first, or the opening arrives
+twice.
+
+## The program that is shown
+
+The executable is the one that is running (`current_exe`), resolved: no link, no `.` and no `..`, absolute. It is not
+searched in `PATH` or in any variable: what is shown is what will be started. `kioku-mcp` is the one in the same folder,
+with that name, resolved the same way. The house that the setting writes is the one that the other commands find (from
+`KIOKU_HOME` or from the folders above the folder where it runs), absolute and resolved: never the working folder or the
+text of the variable as it was written. Every command of a hook starts with `KIOKU_AGENT=<name> KIOKU_HOME=<house> ` and
+every block `mcp` has `KIOKU_AGENT` and `KIOKU_HOME` in its environment (`env` in `claude-code` and `antigravity`,
+`environment` in `opencode`). The setting sets no other variable, and none that says what kind of agent calls.
+
+**What can be trusted.** Before it says anything the hookup checks that the executable, `kioku-mcp` when there is one, and
+every folder of the path up to `/` can be trusted. A file or a folder can be trusted when it belongs to the user that runs
+the program or to root, and nobody else can write it: the write bit of the group and the one of everybody else are off
+(`0o022`). The one exception is a folder of root with the sticky bit, as the folder for temporary files is; a folder with
+the sticky bit that belongs to the user does not count. The user that runs the program is the owner of `/proc/self`; a
+system without it is refused with a sentence that says so, and the hookup does not guess. What cannot be looked at cannot
+be trusted. The refusal is status 1, nothing on the standard output, and on the errors
+`kioku: the executable cannot be hooked up: <path> is writable by other users` (or `is not owned by you or root`) and
+`hint: ` lines that say to take the write permission of the group and of others away with `chmod`, or to install the program
+in another folder. The path is written escaped, as the reader of commands escapes what a person wrote. **It is checked when
+the setting is shown and not each time the platform starts the hook**: the setting starts the executable directly, with no
+script that checks again, so a file that is changed after the hookup is not looked at again; checking at each launch is a
+layer that the house can add.
+
+**The characters that fit in a line.** The path of the executable, the one of `kioku-mcp` and the one of the house are
+written as they are inside a text of JSON, a command with single quotes and a file of JavaScript. They are valid only when
+every byte is in `A-Za-z0-9_./+-`. If one has another byte (a space, a quote, a `$`, a letter that is not ASCII), the status
+is 1, there is nothing on the standard output and the first line of the errors is `kioku: <what> cannot be written in a
+settings line: it has characters outside A-Za-z0-9_./+-`, with `<what>` one of `the executable path`, `the kioku-mcp path`
+and `the house path`, followed by a `hint: ` line that says to move the program or the house to a path with only those
+characters. It is checked after the trust and before anything is written. The name of the agent has no sentence of its own:
+only names of 1 to 64 lowercase letters, digits, `-` and `_` can be registered, so another byte is an agent that is not
+registered. `the kioku-mcp path` can only come out when `kioku-mcp` is a link to a file whose path has another byte.
+
+## `claude-code`
+
+Block `settings`, which goes in `~/.claude/settings.json` for every project, `.claude/settings.json` for one project or
+`.claude/settings.local.json` for you alone in one project. It is an object with only the key `hooks`. Each event is a
+list of groups with `hooks` and, when the moment has one, `matcher`; each hook is `{"type": "command", "command": ...,
+"timeout": <seconds>}`. The `timeout` of each hook is the one of the row of its moment in the table of `kioku hook` (the
+column "Timeout of the hookup" of Hooks) and is higher than its deadline, because Claude Code throws away what a hook
+wrote when it cuts it. The settings have no `onFailure`, `async`, `asyncRewake` or `shell`: a hook that fails does not
+stop an action.
+
+| Event | `matcher` | Moment (`kioku hook claude-code ...`) | `timeout` |
+|---|---|---|---|
+| `SessionStart` | `startup\|clear` | `session-start` | 30 |
+| `SessionStart` | none, the key is absent | `session-start-compact` | 30 |
+| `SessionStart` | none, the key is absent | the command of the session of the terminal (below) | 5 |
+| `SessionEnd` | none | `session-end` | 5 |
+| `Stop` | none | `stop` | 10 |
+| `UserPromptSubmit` | none | `user-prompt-submit` | 10 |
+| `PostToolBatch` | none | `post-tool-batch` | 10 |
+
+`SessionStart` has its three groups in that order. `session-start` goes with `startup|clear` because a new session and a
+`/clear` start with no context (in `resume` and `fork` the model already has the conversation) and its hook does not look at
+`source`, so the matcher is the only thing that ties it. `session-start-compact` has no matcher: it runs on every start to
+leave the pointer from the process of Claude Code to the session (see Sessions), and it looks at `source` to give back
+only after a compact. There is no `PostCompact`: it delivers nothing to the model.
+
+**The opening that answers when the program is not there.** The command of `session-start`, and only the one of
+`session-start`, ends in ` || printf '%s\n' '<json>'`. `<json>` is one line with only `hookSpecificOutput` (with
+`hookEventName` `SessionStart` and `additionalContext`) and `systemMessage`. The `additionalContext` is the constant of the
+program that `kioku hook claude-code session-start` gives the model when the house does not answer, byte for byte, so a
+program that is missing (127), that cannot start (126) or a moment written wrong (1) gives the model the same text. The
+`systemMessage`, which the person reads, is the second line below:
+
+```text
+Kioku does not answer: this session runs without memory, and the owner of the house does not know yet. Whether something is in Kioku cannot be known today.
+```
+
+```text
+Kioku does not answer, so this session goes without memory: the kioku program was not found or did not start
+```
+
+**The session in the terminal.** Claude Code gives its hooks the session in `session_id` and puts no variable with it in
+the terminal of the agent. The one documented way is that a hook of `SessionStart` writes lines `export` in the file that
+`CLAUDE_ENV_FILE` names, which the platform runs before each command of the terminal. The third group of `SessionStart` does
+that, with no matcher so that it runs on `startup`, `resume`, `clear`, `compact` and `fork`. Its command reads the input of
+the hook, and appends (`>>`, never `>`) one line `export KIOKU_SESSION=<id>` that ends in a line break, only when the id is a
+session name (1 to 128 letters, digits, `-` and `_`), so nothing else that comes in the input reaches a file that the
+platform runs. Without `CLAUDE_ENV_FILE`, without `session_id` or with an id that is not valid, it writes nothing, says
+nothing and exits with 0. It is the same rule that `kioku hook` applies to `session_id`:
+
+```sh
+{ [ -n "$CLAUDE_ENV_FILE" ] && id="$(sed -n -E 's/.*"session_id" *: *"([A-Za-z0-9_-]{1,128})".*/\1/p' | head -n 1)" && [ -n "$id" ] && printf 'export KIOKU_SESSION=%s\n' "$id" >> "$CLAUDE_ENV_FILE"; } 2>/dev/null; exit 0
+```
+
+**`SessionEnd` is in the settings and not in a plugin.** Claude Code gives 1.5 s to all the hooks of `SessionEnd` and raises
+that budget only with the `timeout` of a settings file; the one of a plugin does not raise it. The output says so:
+
+```text
+note: the timeout of SessionEnd is 5 s and goes in settings.json and not in a plugin: Claude Code gives 1.5 s to all the hooks of SessionEnd and raises that only with the timeout of a settings file
+```
+
+The notes of `claude-code` that say what to add and what to take out:
+
+```text
+note: add these groups to the hooks that settings.json already has; do not replace the file
+note: if the hooks of the first version of Kioku (the ones that start kioku.sh) are still in that file, take them out first or the opening arrives twice
+```
+
+Block `mcp`, which goes in `.mcp.json` in the root of the project (Claude Code asks the person to approve it the first time
+the project is opened): `{"mcpServers": {"kioku": {"command": "<kioku-mcp>", "args": [], "env": {...}}}}`. **`claude mcp add`
+does not take a JSON**: it takes the name, one `--env` for each of the two variables and, after `--`, the program, all
+written by hand. (`claude mcp add-json` takes the JSON of one server, the object under `kioku`, and not the whole block.)
+The block shows what to put, not a command. What the documentation says about `claude mcp add` and `claude mcp add-json` was
+read and not run. Measured with Claude Code 2.1.332: the block `mcp` saved as `.mcp.json` in the root of the project is read
+and connects the server. A session without a screen asks no approval, so the question of approval was not seen.
+
+## `antigravity`
+
+Block `hooks`, which goes in `~/.gemini/config/hooks.json` for every workspace or `.agents/hooks.json` in one workspace.
+It is an object with the single key `kioku`, the name of the group, with the events `SessionStart`, `PreInvocation` and
+`PreToolUse` and no other: `Stop`, `PostToolUse` and `PostInvocation` are not tied. `SessionStart` and `PreInvocation` are a
+list of hooks; `PreToolUse` is a list with one group `{"matcher": "run_command", "hooks": [...]}`. There is no `enabled`.
+
+| Event | Moment (`kioku hook antigravity ...`) | `timeout` | Fallback in the command itself |
+|---|---|---|---|
+| `SessionStart` | `session-start` | 30 | `\|\| printf '{}'` |
+| `PreInvocation` | `pre-invocation` | 10 | `\|\| printf '{}'` |
+| `PreToolUse`, matcher `run_command` | `pre-tool-use` | 10 | `\|\| printf '{"decision":"allow"}'` |
+
+Antigravity takes silence for a no, so a program that is missing (127), a moment written wrong (1) or a hook that exits
+with a status that is not 0 would leave the agent without a terminal. The fallback is written in the command as it is in
+the table. It does not cover a hook that hangs: the deadline of the program does, and it is lower than the `timeout`. The
+veto of `pre-tool-use` is a help and not a barrier: if it fails, the command is approved. The session of the terminal in
+Antigravity is already given by `pre-tool-use`, which rewrites the command of the session with
+`export KIOKU_SESSION=<conversationId>`, and who calls and the house go the same way (see Who calls in the terminal of the
+agent), so the hookup sets nothing more. Block `mcp`: the same form as `claude-code`, in
+`~/.gemini/config/mcp_config.json` for every workspace or `.agents/mcp_config.json` in one workspace.
+
+```text
+note: add the kioku group to the hooks.json that already exists; do not replace the file
+note: if the hooks of the first version of Kioku (the ones that start kioku.sh) are still in that file, take them out first or the opening arrives twice
+note: measured with agy 1.5.20: an empty object {} in pre-tool-use denies the command, and in pre-invocation it changes nothing
+note: measured with agy: allow leaves the decision to the permission policy, and a policy that asks still asks
+note: measured with agy 1.5.20: a hook that the platform kills at its timeout blocks the command; the hook of Kioku ends by itself before that and allows
+note: measured with agy 1.5.20: a deny of another hook wins over the allow of Kioku
+```
+
+## `opencode`
+
+Block `plugin`, which goes in `kioku/index.js`: a folder named `kioku` with this file inside, in `.opencode/plugins/` of a
+project or in `~/.config/opencode/plugins/` for every project. It is an ES module with a default export
+`{ id: "kioku", async setup(ctx) { ... } }`, no package and only `node:child_process`. The executable, the agent, the house,
+the wait in milliseconds and the constant of the failure are literals at the top of the file, and the other lines are the
+same for every house. It registers two hooks. The first, `ctx.session.hook("context", ...)`, pushes in each call to the model
+of each session one text in `event.system`. The text of a session is asked for once: the promise is kept before it is
+waited for, so the calls that arrive at the same time share it, and a failure is kept like any other text and is not tried
+again. The command is `<executable> hook opencode session-start`, started without a shell, with the folder of the plugin
+(`ctx.location.directory`) as its working folder, the environment of the process plus `KIOKU_AGENT` and `KIOKU_HOME`, and
+`{"cwd": <folder>, "sessionID": <session>}` on its input. The output is read as UTF-8 text without cutting a letter between
+two pieces and its field `additionalContext` is the text. The wait is the `timeout` of the row of its moment, 30000 ms,
+written once in the file (OpenCode sets none); when it runs out the process is killed with `SIGKILL`, so a program that
+ignores `TERM` does not stay alive. Whatever fails (the program is missing or does not start, does not answer in time, does
+not say a JSON object with a text in `additionalContext`, or the plugin itself breaks) the text is the constant of the
+program that is copied above, and the hook never throws, so no failure stops the call to the model. The `systemMessage` that
+the output may carry is not used. The plugin does not put `KIOKU_SESSION` in the terminal of OpenCode: the hook of its
+terminal (`shell.create.before`) does not receive the session, according to the documentation that was read. It does put who
+calls: the plugin registers a second hook, `ctx.shell.hook("create.before", ...)`, which sets `KIOKU_AGENT` and `KIOKU_HOME`
+(the agent and the house that the file has as literals) in `event.env` for each variable that `event.env` does not have yet,
+and which never throws (see Who calls in the terminal of the agent).
+
+Block `mcp`, which goes in `opencode.jsonc` in the root of the project or in `~/.config/opencode/opencode.jsonc` for every
+project: `{"mcp": {"servers": {"kioku": {"type": "local", "command": ["<kioku-mcp>"], "environment": {...}}}}}`. It has no
+`enabled`.
+
+```text
+note: add the mcp block to the key mcp of opencode.jsonc and keep the plugin in its own folder kioku; do not replace the file
+note: measured with OpenCode 2.4.2: the plugin loads as the folder kioku with index.js, as the single file kioku.js and from the global folder, without Plugin.define
+note: measured with OpenCode 2.4.2: one instance of the plugin runs for each project, and each session receives the drawer of its project
+note: KIOKU_SESSION is not set in the terminal of OpenCode, because the hook of its terminal does not receive the session; this is not measured with OpenCode
+```
+
+## The program for assistants in the three platforms
+
+The block `mcp` of each platform starts `kioku-mcp` by its whole path with `KIOKU_AGENT` and `KIOKU_HOME` in its environment,
+and the server is named `kioku`. A server started with only what the block says runs a command (`list`) as the agent of the
+setting. None of the three platforms is documented as giving the session of the chat to the server, except OpenCode, which
+sends it in each call in `params._meta["ai.opencode/sessionID"]` and says it may be missing; the server does not read it, so
+the commands that need a session say what the terminal says without one. Measured with OpenCode 2.4.2: it runs the calls to
+the server inside a block of code of its own, and when one call comes back marked as an error it cuts the block, so a model
+that asked for two calls together sees only the one that failed. That is the conduct of OpenCode and not of the server.
+
+## What the setting says, from the table
+
+There is no second list of moments, deadlines and `timeout` written by hand: the `timeout` of each hook comes from the row
+of its moment in the table of its platform, and so does the event. A test of the repository goes through the table of each
+platform and checks that every moment appears exactly once in the setting of its platform with its `timeout` and with a
+deadline lower than it (with `opencode`, in the plugin: its wait is the `timeout` of its row), and that no moment appears
+that is not in the table. Another passes every command of a hook that the hookup shows through the reader of commands, with
+the input closed or empty and a house to use and throw, and it has to exit with 0. To add a platform or a moment, the file
+that changes is the table of the platform in `crates/kioku-cli/src/hook.rs` (the row of the moment and the module of its
+answer), the builder of its setting in `admin_hookup.rs`, and the matcher or the fallback of the platform when it has one.
+
+**What a hand-written exit 2 does.** This is why the setting is shown and not asked to be written by hand: a hook of Claude
+Code that exits with 2 does not mean the same in each moment (according to its documentation, read on 29 November). In
+`user-prompt-submit` it rejects the message of the person. In `post-tool-batch` it cuts the batch before the next call to
+the model. In `stop` it does not let the agent stop: it goes on working with the text of the error as a new instruction,
+and while the hook stays badly written it happens again at each close of a turn. The same holds for the warning of a full
+window, which rests on `user-prompt-submit` and `post-tool-batch`. A moment written wrong in a setting exits with 1,
+not 2, for this reason (see Hooks).
+
+## What is measured, and what is not
+
+The output says it and this section says it again, with the same text. What was run with the real platform says the
+platform and its version; what is said as not measured was not run.
+
+- `antigravity`, measured with `agy` 1.5.20: an empty object `{}` in `pre-tool-use` denies the command, and in
+  `pre-invocation` it changes nothing; a hook that the platform kills at its `timeout` blocks the command, and the hook of
+  Kioku ends by itself before that and allows. Measured with `agy`: `allow` leaves the decision to the permission policy, and
+  a policy that asks still asks. With the program missing, a moment written wrong or the real program held on an input that
+  does not end, the command of the terminal runs. A `deny` of another hook wins over the `allow` of Kioku. Not measured: how
+  two hooks of `pre-tool-use` are joined (only a `deny` against an `allow` was seen), the key `metadata.user_markdown` and
+  how much text an injected step may carry.
+- `opencode`, measured with OpenCode 2.4.2: the plugin loads as the folder `kioku` with `index.js`, as the single file
+  `kioku.js` and from the global folder, without `Plugin.define`; one instance of the plugin runs for each project, and each
+  session receives the drawer of its project (the projects were run with the plugin in the folder of each project, and the
+  global folder with a session of one project); the block `mcp` of `opencode.jsonc` is read and connects the server; when a
+  call to the server comes back marked as an error, OpenCode cuts the block of code in which it runs several calls. Not
+  measured: a session with a screen (only `opencode run` was used) and the clash with another plugin, because no other
+  plugin was loaded. `KIOKU_SESSION` is not set in its terminal, and that is not measured with OpenCode either.
+- `claude-code`, measured with Claude Code 2.1.332: `systemMessage` in `SessionStart` is seen on the screen; the file of
+  `CLAUDE_ENV_FILE` is run, because `KIOKU_SESSION` in the terminal of the agent is the `session_id` (after a new session, a
+  `resume` and a `fork`), also in a subagent; after a compact the ladder with the notes of the session comes back once; the
+  block `mcp` read from the project as `.mcp.json` connects the server. Not measured: the question of approval of the
+  `.mcp.json` on a screen (a session without a screen asks none); that Claude Code reads the block `settings` from the
+  `.claude/settings.json` of the project (it was given on the command line); and that the `timeout` of 5 s of `SessionEnd`
+  lengthens the wait of 1.5 s, because a slow hook was not tried.
+
+## Who calls in the terminal of the agent
+
+Every command of `kioku` except `admin` is refused with status 2 and `KIOKU_AGENT is not set; the launcher must say who is
+calling` when the variable is not set. The hooks carry it in their command. The terminal of the agent (the shell that the agent
+runs when it types `kioku brief`) does not, unless the tool puts it there. Each tool has its own way, and none needs a
+launcher, a program in front of the tool or a line in a shell profile. The agent is the one of the tool and the house is the
+one of its hooks, in the simple mode and in the multi mode.
+
+| Tool | What gives its terminal `KIOKU_AGENT` and `KIOKU_HOME` | Who writes it |
+|---|---|---|
+| `claude-code` | The key `env` of its settings file, with the two variables. A key `env.KIOKU_AGENT` or `env.KIOKU_HOME` that the file already has with another value is refused: nothing is written and the cause is `exists and is not from this installer`. | `kioku admin install` |
+| `antigravity` | The answer of `kioku hook antigravity pre-tool-use`: two lines in front of a line that holds an order of Kioku (see the platform `antigravity`). | The hook, with no setting |
+| `opencode` | The hook `create.before` of the shell, which the plugin registers: it sets the two variables in `event.env`. | The plugin that `install` writes |
+
+What the user already says is respected. In Antigravity the shell runs the two lines first, so an assignment or an `export` in
+the line of the agent, and a variable that the shell already has, win. In OpenCode a variable that `event.env` already has is
+not changed, and an assignment in the command wins because the shell applies it after the environment. In Claude Code a key
+of the file with another value is refused and never overwritten.
+
+An installation made by an earlier version of the program is brought up to date with `kioku admin sync --yes`: the plugin of
+OpenCode is a file that changed, and `sync` writes it again with a copy first; the settings of Claude Code and the hooks of
+Antigravity are as they were. `kioku admin uninstall` leaves nothing of any of this.
+
+What was run: the answer of the hook of Antigravity to sample lines, and the line it gives run by `sh` with the real program
+(`kioku health` answers `kioku ok` where it was refused); the text of the plugin of OpenCode run with `node` and a stand-in
+`ctx`; the keys of `env` of Claude Code, written and refused; `sync` over a plugin of before. **What is not measured: any of
+the three with the real tool.** That a session of Claude Code, of Antigravity and of OpenCode runs `kioku health` in its
+terminal and sees `kioku ok` and not `KIOKU_AGENT is not set` is not done, because it spends the quota of the owner of the
+house and the owner decides when. Open questions of that measurement: whether `env` of Claude Code reaches a subagent (one earlier
+run of Claude Code 2.1.335, written in `docs/INSTALL-DESIGN.md`, saw it in the terminal of the main agent); whether the terminal of an OpenCode session started
+through its shared service sees what the hook of the shell sets; whether Antigravity runs the two lines in a `sh`, and which
+shell it uses on Windows. If a tool does not give the variables, its terminal is refused with `KIOKU_AGENT is not set` and
+does not act as someone else.

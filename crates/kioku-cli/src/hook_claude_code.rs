@@ -306,16 +306,16 @@ mod tests {
         );
     }
 
-    // the text of the house that does not answer is the one the README shows, so that a hookup can give the same.
+    // the text of the house that does not answer is the one the page of hooks shows, so that a hookup can give the same.
     #[test]
-    fn the_text_of_a_house_that_does_not_answer_is_in_the_readme() {
-        let readme = include_str!("../../../README.md");
+    fn the_text_of_a_house_that_does_not_answer_is_in_the_page_of_hooks() {
+        let page = include_str!("../../../docs/reference/hooks.md");
         assert!(
-            readme.contains(NO_ANSWER),
-            "the README does not carry the text"
+            page.contains(NO_ANSWER),
+            "the page of hooks does not carry the text"
         );
-        assert!(readme.contains(&without_opening("it failed with code <n>")));
-        assert!(readme.contains(&without_opening("the hook itself failed")));
+        assert!(page.contains(&without_opening("it failed with code <n>")));
+        assert!(page.contains(&without_opening("the hook itself failed")));
     }
 
     // the texts for the model say facts: no order, no cause, nothing outside ASCII.

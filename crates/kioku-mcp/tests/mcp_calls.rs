@@ -1,5 +1,5 @@
 //! How a call of a named tool is refused or answered: a wrong field, a call without a caller and a stop that asks; and
-//! the section of the server in the README.
+//! the page of the server in the library.
 
 #[path = "support/house.rs"]
 mod house;
@@ -218,21 +218,12 @@ fn m10_the_stop_of_save_keeps_its_shape() -> TestResult {
     Ok(())
 }
 
-// M6: the section of the server in the README names every tool the server lists, and no longer the one tool of before.
+// M6: the page of the server in the library names every tool the server lists, and no longer the one tool of before.
 #[test]
-fn m6_the_readme_section_of_the_server_names_every_tool() -> TestResult {
-    let readme = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../README.md"),
+fn m6_the_page_of_the_server_names_every_tool() -> TestResult {
+    let section = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/server.md"),
     )?;
-    let start = readme
-        .find("## The server for assistants")
-        .ok_or("no section")?;
-    let rest = readme.get(start..).unwrap_or_default();
-    let end = rest
-        .get(3..)
-        .and_then(|tail| tail.find("\n## "))
-        .unwrap_or(rest.len());
-    let section = rest.get(..end.saturating_add(3)).unwrap_or(rest);
     let sandbox = Sandbox::new()?;
     let mut server = sandbox.launch().start()?;
     server.handshake()?;
@@ -243,7 +234,7 @@ fn m6_the_readme_section_of_the_server_names_every_tool() -> TestResult {
     server.finish()?;
     assert!(
         !section.contains("It has one tool"),
-        "the section still says one tool"
+        "the page still says one tool"
     );
     Ok(())
 }

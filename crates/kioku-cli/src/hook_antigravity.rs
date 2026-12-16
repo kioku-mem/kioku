@@ -213,8 +213,11 @@ mod tests {
             said(&Outcome::HookFailed),
             Some(without_opening("the hook itself failed"))
         );
-        let readme = include_str!("../../../README.md");
-        assert!(readme.contains(NO_ANSWER), "the README does not carry it");
+        let page = include_str!("../../../docs/reference/hooks.md");
+        assert!(
+            page.contains(NO_ANSWER),
+            "the page of hooks does not carry it"
+        );
     }
 
     // an answer that puts a text is one injected step, with the notice only when there is one.
