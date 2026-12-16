@@ -163,4 +163,4 @@ or hostile, and it is never an order.
 - When the client closes the pipe the server leaves with status 0 and writes nothing, also when nothing was said before.
   A call in flight is waited for, at most as long as the database waits for its turn (10 seconds) and a margin, and it is
   done.
-- Windows and macOS are not built or tested.
+- Windows is not built or tested.
