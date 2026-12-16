@@ -181,6 +181,20 @@ Add nothing that is not needed. For each direct dependency from outside:
 One commit per change, with a message in plain English that says what changed and why. No co-author lines and no
 signatures. There is no license file yet; the owner picks the license on the day the code is published.
 
+## Contributions made with AI tools
+
+- An AI tool may help to write code, tests or documentation. Whoever opens the pull request is its author: they read
+  every line, ran it, and can explain it in the review.
+- The pull request says which tool helped and with what part. The commits carry no mark of the tool, as the `message`
+  and `private` checks ask.
+- The rules do not change: the test first, `cargo xtask check` without any `FAIL`, one commit per change.
+- An issue or a pull request that nobody checked before sending it may be closed without a review.
+
+## Security and conduct
+
+A security flaw is reported in private, as [SECURITY.md](SECURITY.md) says, never in an issue. Everybody who takes part
+follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## The release build
 
 `cargo xtask dist` builds the release executables that are handed out, `kioku` and `kioku-mcp`, for the target

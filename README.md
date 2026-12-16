@@ -58,3 +58,5 @@ The home folder is shown as `/srv/user`. [A first session](docs/start/first-sess
 - [The documentation](docs/README.md): start, guides, concepts and the reference of every command.
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to build, check and change the code.
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version.
+- [SECURITY.md](SECURITY.md): how to report a security flaw in private.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): how people treat each other here.
