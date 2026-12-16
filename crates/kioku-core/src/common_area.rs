@@ -210,7 +210,7 @@ impl Store {
         )?;
         if twice {
             return Err(Error::Refused(format!(
-                "the area {area} is already marked with {}: `kioku admin common` lists the marks",
+                "the area {area} is already marked with {}; `kioku admin common` lists the marks",
                 shown(&given)
             )));
         }

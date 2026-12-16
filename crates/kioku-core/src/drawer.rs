@@ -144,11 +144,7 @@ impl Store {
         names::check_drawer(id)?;
         names::check_path(path)?;
         let long = name.unwrap_or(id);
-        if long.trim().is_empty() || long.chars().count() > 200 {
-            return Err(Error::Usage(
-                "the long name of a drawer has 1 to 200 characters".to_owned(),
-            ));
-        }
+        crate::drawer_name::check_long_name(long)?;
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;

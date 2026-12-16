@@ -1,7 +1,7 @@
 //! Showing a task with what it holds: the memories with their body or, when there are many, as an index of titles,
 //! what no longer counts, and the unverified jots. What people wrote comes out with its control characters escaped.
 
-use crate::render::escape_line;
+use crate::render::{escape_line, plural};
 use crate::render_jots::write_jot_lines;
 use crate::render_search::{hit_header, write_hit, write_hops};
 use crate::render_task::task_card;
@@ -69,7 +69,7 @@ fn contents_report(task: &str, contents: &TaskContents, viewer: &str) -> String 
     if contents.more > 0 {
         writeln!(
             out,
-            "{} more; find them by their words with: kioku search --task {task} -- <words>",
+            "{} more; find them by their words with: kioku search --task {task} <words>",
             contents.more
         )
         .ok();
@@ -79,8 +79,8 @@ fn contents_report(task: &str, contents: &TaskContents, viewer: &str) -> String 
     if contents.more_jots > 0 {
         writeln!(
             out,
-            "{} more jots; find them by their words with: kioku search --task {task} -- <words>",
-            contents.more_jots
+            "{}; find them by their words with: kioku search --task {task} <words>",
+            plural(contents.more_jots, "more jot", "more jots")
         )
         .ok();
     }
@@ -141,8 +141,9 @@ pub fn taken_report(taken: &Taken, viewer: &str) -> String {
         if contents.more_decisions > 0 {
             writeln!(
                 text,
-                "{} more decisions; see them with: kioku show {}",
-                contents.more_decisions, taken.id
+                "{}; see them with: kioku show {}",
+                plural(contents.more_decisions, "more decision", "more decisions"),
+                taken.id
             )
             .ok();
         }

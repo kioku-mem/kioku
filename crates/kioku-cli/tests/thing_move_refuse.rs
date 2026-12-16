@@ -57,7 +57,7 @@ fn what_is_personal_and_the_same_drawer_are_refused() -> TestResult {
     house.drawer_alias("app", "workshop")?;
     house.thing("app", "Brake Pedal", "brake pedal", "machine", "bo")?;
     house.thing("personal", "Budget", "budget", "data", "ana")?;
-    let text = "kioku: what is personal does not cross: drawer personal is the personal drawer and its things are never moved to or from another drawer\n";
+    let text = "kioku: what is personal does not cross: the things of drawer personal are never moved to or from another drawer\n";
     for (name, from, to) in [
         ("Budget", "personal", "app"),
         ("Brake Pedal", "app", "personal"),

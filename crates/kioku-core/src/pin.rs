@@ -123,7 +123,7 @@ impl Store {
         }
         if row.owner != caller {
             return Err(Error::Refused(format!(
-                "memory #{number} is owned by {}; only its owner pins it. To pin a copy of your own: kioku adopt {number}, then kioku pin <number of the copy> <paper>",
+                "memory #{number} is owned by {}; only its owner pins it; to pin a copy of your own, adopt it with `kioku adopt {number}` and pin the copy with `kioku pin <number of the copy> <paper>`",
                 row.owner
             )));
         }

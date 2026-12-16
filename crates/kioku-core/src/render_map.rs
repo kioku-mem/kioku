@@ -12,7 +12,7 @@ fn thing_line(thing: &WiredThing, memory_drawer: &str) -> String {
         thing.kind.as_deref().unwrap_or("no kind")
     );
     if thing.drawer != memory_drawer {
-        line.push_str(" | ");
+        line.push_str(" | drawer ");
         line.push_str(&thing.drawer);
     }
     if let Some(alias) = &thing.via {
@@ -85,7 +85,7 @@ pub fn wired_report(wired: &Wired) -> String {
                 "    other state {} | {} | {} | declared by {}",
                 escape_line(&other.state),
                 other.said_on,
-                other.origin,
+                escape_line(&other.origin),
                 escape_line(&other.agent)
             )
             .ok();
@@ -103,6 +103,6 @@ pub fn wired_report(wired: &Wired) -> String {
 pub fn not_noted_line(memory: i64, why: &str) -> String {
     let why = why.replace(['\n', '\r'], " ");
     format!(
-        "note: memory #{memory} is saved, but its things were not noted ({why}); note them with: kioku wire {memory} --thing \"<name>:<kind>\"\n"
+        "note: memory #{memory} is saved, but its things were not noted ({why}); wire them with: kioku wire {memory} --thing \"<name>:<kind>\"\n"
     )
 }

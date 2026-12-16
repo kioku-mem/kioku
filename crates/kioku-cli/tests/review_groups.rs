@@ -41,7 +41,7 @@ fn with_nothing_to_report_the_answer_says_what_was_checked() -> TestResult {
     let all = read(&sandbox, "ana", 0, &["review", "--all"])?;
     assert_eq!(
         all.stdout,
-        "nothing smells wrong in every drawer but personal: no duplicates, no typos, no ids or numbers that do not exist, no pinned memory without its paper\n"
+        "nothing smells wrong in every drawer except personal and system: no duplicates, no typos, no ids or numbers that do not exist, no pinned memory without its paper\n"
     );
     let in_app = sandbox.kioku(&["review"]).agent("ana").dir(&app).run()?;
     assert!(
@@ -261,8 +261,9 @@ fn titles_are_data_and_each_drawer_has_its_own_groups() -> TestResult {
     assert!(!home.stdout.contains("Net mending"), "{home:?}");
     let all = read(&sandbox, "ana", 0, &["review", "--all"])?;
     assert!(
-        all.stdout
-            .starts_with("review of every drawer but personal (reads only, changes nothing):\n"),
+        all.stdout.starts_with(
+            "review of every drawer except personal and system (reads only, changes nothing):\n"
+        ),
         "{all:?}"
     );
     assert!(

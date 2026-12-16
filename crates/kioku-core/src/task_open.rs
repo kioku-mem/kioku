@@ -141,7 +141,7 @@ impl Store {
         task_door::check(&tx, &drawer, parent.as_deref(), new.title, new.allow_alike)?;
         if new.for_owner && !new.after.is_empty() {
             return Err(Error::Usage(
-                "an owner task is put in order only with the phrase of the owner: open it without --after, then `kioku edit <task> --after <task> --reason <why> --ok <phrase>`".to_owned(),
+                "an owner task is put in order only with the phrase of the owner: open it without --after, then `kioku edit <task> --after <task> --reason <why> --ok \"<what the owner said>\"`".to_owned(),
             ));
         }
         let earlier = task_order::check_opening(&tx, &info, &drawer, new.after)?;

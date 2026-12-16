@@ -2,16 +2,8 @@
 //! says how many live lines were left out, and the line that says how many retired cables there are.
 
 use crate::map_cables::{CableLine, Cables};
-use crate::render::escape_line;
+use crate::render::{escape_line, plural};
 use std::fmt::Write as _;
-
-fn plural(count: usize, one: &str, many: &str) -> String {
-    if count == 1 {
-        format!("{count} {one}")
-    } else {
-        format!("{count} {many}")
-    }
-}
 
 fn line_text(line: &CableLine) -> String {
     let mut text = format!(

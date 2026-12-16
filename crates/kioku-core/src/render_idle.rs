@@ -1,7 +1,7 @@
 //! Showing the quiet tasks: a line for each, the question once at the end, and the way to see what did not fit.
 
 use crate::idle::{IdleTask, IdleTasks, Idled};
-use crate::render::escape_line;
+use crate::render::{escape_line, plural};
 use crate::search::Scope;
 use std::fmt::Write as _;
 
@@ -23,7 +23,7 @@ fn line_of(task: &IdleTask, every_drawer: bool) -> String {
             .as_deref()
             .map(|name| format!("name {}", escape_line(name))),
     );
-    parts.push(format!("quiet {} days", task.quiet_days));
+    parts.push(format!("quiet {}", plural(task.quiet_days, "day", "days")));
     if every_drawer {
         parts.push(format!("drawer {}", task.drawer));
     }
@@ -31,7 +31,10 @@ fn line_of(task: &IdleTask, every_drawer: bool) -> String {
         parts.push(format!("held by {}", escape_line(holder)));
     }
     if let Some(ago) = task.asked_days {
-        parts.push(format!("asked {ago} days ago, no answer"));
+        parts.push(format!(
+            "asked {} ago, no answer",
+            plural(ago, "day", "days")
+        ));
     }
     parts.join(" | ")
 }

@@ -49,7 +49,7 @@ fn drawers(conn: &Connection, owner: &AgentInfo, ask: &MoveAsk<'_>) -> Result<(S
     let (to, to_class) = drawer_named(conn, owner, ask.to)?;
     if from_class == DrawerClass::Personal || to_class == DrawerClass::Personal {
         return Err(Error::Refused(
-            "what is personal does not cross: drawer personal is the personal drawer and its things are never moved to or from another drawer"
+            "what is personal does not cross: the things of drawer personal are never moved to or from another drawer"
                 .to_owned(),
         ));
     }

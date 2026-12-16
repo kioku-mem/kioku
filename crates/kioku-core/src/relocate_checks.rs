@@ -61,7 +61,11 @@ pub(crate) fn check_root(conn: &Connection, root: &TaskRow) -> Result<Option<(St
     if drawer == root.drawer
         && let Some(other) = way_out(conn, root)?
     {
-        let phrase = if root.for_owner { " --ok <phrase>" } else { "" };
+        let phrase = if root.for_owner {
+            " --ok \"<what the owner said>\""
+        } else {
+            ""
+        };
         return Err(Error::Refused(format!(
             "task {id} hangs from the area {mother}, and an area stays in its drawer: take it out of the area first with `kioku move {id} --to {other} --reason <why>{phrase}`, then relocate it",
             id = root.id

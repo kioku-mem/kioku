@@ -104,18 +104,13 @@ pub fn jotted_line(jotted: &Jotted) -> String {
 /// The one line that says where a replacement fell and which memories it replaced.
 #[must_use]
 pub fn replaced_line(replaced: &Replaced) -> String {
-    let numbers = replaced
-        .supersedes
-        .iter()
-        .map(|number| format!("#{number}"))
-        .collect::<Vec<_>>()
-        .join(", ");
     format!(
-        "saved #{} | drawer {} | {} | kind {} | supersedes {numbers}",
+        "saved #{} | drawer {} | {} | kind {} | supersedes {}",
         replaced.id,
         replaced.drawer,
         task_part(replaced.task.as_ref()),
-        replaced.kind.as_str()
+        replaced.kind.as_str(),
+        numbers(&replaced.supersedes)
     )
 }
 
@@ -137,6 +132,19 @@ fn numbers(list: &[i64]) -> String {
         .map(|number| format!("#{number}"))
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// The count followed by the noun: `one` when the count is 1, `many` otherwise.
+pub(crate) fn plural<N: std::fmt::Display + PartialEq + From<u8> + Copy>(
+    count: N,
+    one: &str,
+    many: &str,
+) -> String {
+    if count == N::from(1) {
+        format!("{count} {one}")
+    } else {
+        format!("{count} {many}")
+    }
 }
 
 /// The one line that says what a link did.
@@ -218,7 +226,7 @@ pub fn memory_card(memory: &MemoryView, viewer: &str) -> String {
         memory.id, memory.state, memory.kind, memory.drawer, owner, memory.created_at
     );
     if let Some(task) = &memory.task {
-        writeln!(out, "task {task}").ok();
+        writeln!(out, "task: {task}").ok();
     }
     if let Some(commit) = &memory.commit_hash {
         writeln!(out, "commit: {commit}").ok();
@@ -278,6 +286,13 @@ mod tests {
             escape_line("la decisi\u{f3}n \u{51b3}\u{5b9a}"),
             "la decisi\u{f3}n \u{51b3}\u{5b9a}"
         );
+    }
+
+    #[test]
+    fn a_count_of_one_takes_the_singular_and_any_other_the_plural() {
+        assert_eq!(plural(1_usize, "more jot", "more jots"), "1 more jot");
+        assert_eq!(plural(0_usize, "more jot", "more jots"), "0 more jots");
+        assert_eq!(plural(2_i64, "day", "days"), "2 days");
     }
 
     #[test]

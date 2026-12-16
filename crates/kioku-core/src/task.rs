@@ -154,7 +154,7 @@ pub(crate) fn check_may_write(conn: &Connection, agent: &AgentInfo, task: &TaskR
 /// The refusal for text that is blank, too long or holds a NUL character.
 pub(crate) fn check_text(what: &str, text: &str, most: usize) -> Result<()> {
     if text.trim().is_empty() {
-        return Err(Error::Usage(format!("the {what} cannot be empty")));
+        return Err(Error::Usage(format!("the {what} cannot be blank")));
     }
     if text.len() > most || text.contains('\0') {
         return Err(Error::Usage(format!(

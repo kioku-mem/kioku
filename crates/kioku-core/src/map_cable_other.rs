@@ -4,7 +4,6 @@ use crate::error::Result;
 use crate::map_lists::STATES;
 use crate::map_reach::{DrawerClass, DrawerPlace, MapRow, map_reach};
 use crate::map_resolve::{Resolved, Resolver};
-use crate::render::escape_line;
 
 /// A cable that the same union has, in another state, as the answer says it.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -75,7 +74,7 @@ impl Resolver<'_> {
             }
             let origin = match (memory, paper) {
                 (Some(number), _) => format!("#{number}"),
-                (None, Some(paper)) => format!("paper {}", escape_line(&paper)),
+                (None, Some(paper)) => format!("paper {paper}"),
                 (None, None) => continue,
             };
             newest.push(OtherState {

@@ -40,7 +40,7 @@ const OWNER_WORD: &str = "owner";
 fn check_owner_way(row: &TaskRow, receiver: &AgentInfo, word: bool) -> Result<()> {
     if receiver.kind == AgentKind::Owner && !word {
         return Err(Error::Refused(format!(
-            "the owner is given a task with --for owner, not with the name of the owner; `kioku edit {} --for owner --reason <why> --ok <phrase>`",
+            "the owner is given a task with --for owner, not with the name of the owner; `kioku edit {} --for owner --reason <why> --ok \"<what the owner said>\"`",
             row.id
         )));
     }
@@ -60,7 +60,7 @@ fn check_owner_way(row: &TaskRow, receiver: &AgentInfo, word: bool) -> Result<()
 fn check_receiver(conn: &Connection, row: &TaskRow, to: &str) -> Result<AgentInfo> {
     let Some(receiver) = crate::agent::load(conn, to)? else {
         return Err(Error::Refused(format!(
-            "'{}' is not an agent; the agents are: {}",
+            "there is no agent '{}'; the agents are: {}",
             escape_line(to),
             agents(conn)?
         )));

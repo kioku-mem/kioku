@@ -20,7 +20,7 @@ fn checked(language: Language) -> &'static str {
 
 fn place_words(found: &Reviewed) -> String {
     found.drawer.as_ref().map_or_else(
-        || "every drawer but personal".to_owned(),
+        || "every drawer except personal and system".to_owned(),
         |drawer| format!("drawer {drawer}"),
     )
 }

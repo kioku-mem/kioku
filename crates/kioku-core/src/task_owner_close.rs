@@ -52,7 +52,7 @@ pub(crate) fn gate(
     }
     if close.result == "done" {
         return Err(Error::Usage(format!(
-            "task {} is an owner task: it is closed as done with the phrase of whoever closes it, `kioku close {} --done --reason <why> --ok \"<what the owner said>\"`, or with a proof that is a decision of this task that you saved",
+            "task {} is an owner task: it is closed as done with the phrase of the owner, `kioku close {} --done --reason <why> --ok \"<what the owner said>\"`, or with a proof that is a decision of this task that you saved",
             row.id, row.id
         )));
     }

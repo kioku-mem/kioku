@@ -2,7 +2,7 @@
 //! the memories the map connects.
 
 use crate::hops::HopKind;
-use crate::render::{escape_line, quote_body, shell_word};
+use crate::render::{escape_line, plural, quote_body, shell_word};
 use crate::render_jots::write_jots;
 use crate::render_search_common::write_block;
 use crate::render_search_map::{write_neighbours, write_things};
@@ -218,8 +218,8 @@ fn write_tasks(out: &mut String, found: &Found, words: &[String]) {
         let typed: Vec<String> = words.iter().map(|word| shell_word(word)).collect();
         writeln!(
             out,
-            "{} more tasks; see them with: kioku search {} --limit {total} -- {}",
-            found.more_tasks,
+            "{}; see them with: kioku search {} --limit {total} -- {}",
+            plural(found.more_tasks, "more task", "more tasks"),
             scope_option(&found.searched),
             typed.join(" ")
         )

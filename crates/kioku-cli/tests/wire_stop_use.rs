@@ -219,8 +219,9 @@ fn without_here_the_thing_of_home_is_used() -> TestResult {
     house.thing(&home, "Plotter", "plotter", "machine", "bo")?;
     let out = house.wired("bo", memory, &["--thing", "Plotter:machine"])?;
     assert!(
-        out.stdout
-            .contains(&format!("  thing Plotter | used | machine | {home}\n")),
+        out.stdout.contains(&format!(
+            "  thing Plotter | used | machine | drawer {home}\n"
+        )),
         "{out:?}"
     );
     assert_eq!(house.things_in("app")?, "0");

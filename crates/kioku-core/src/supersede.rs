@@ -185,16 +185,17 @@ impl Store {
         chain::require_writer(&agent, "adopt")?;
         let row = chain::find(&tx, &agent, number)?;
         if row.owner == caller {
-            let note = if row.state == "current" {
-                String::new()
+            let (now, note) = if row.state == "current" {
+                (number, String::new())
             } else {
-                format!(
-                    " It is not current; the one that counts today is #{}.",
-                    chain::today(&tx, number)?
+                let now = chain::today(&tx, number)?;
+                (
+                    now,
+                    format!("; it is not current, the one that counts today is #{now}"),
                 )
             };
             return Err(Error::Refused(format!(
-                "memory #{number} is already yours, so there is nothing to adopt; change it with `kioku supersede <number> --reason <why> <title> <body>`.{note}"
+                "memory #{number} is already yours, so there is nothing to adopt{note}; change it with `kioku supersede {now} --reason <why> <title> <body>`"
             )));
         }
         if let Some(copy) = chain::copy_of(&tx, caller, &row)? {
