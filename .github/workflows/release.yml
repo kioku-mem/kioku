@@ -60,9 +60,12 @@ jobs:
             chmod 755 "pack-$package/kioku" "pack-$package/kioku-mcp"
             tar -C "pack-$package" --owner=0 --group=0 --numeric-owner -czf "kioku-$package.tar.gz" kioku kioku-mcp
           }
+          # This makes kioku-macos-universal.tar.gz, kioku-linux-x86_64.tar.gz and kioku-linux-aarch64.tar.gz: install.sh
+          # downloads them by these names.
           pack macos-universal macos-universal
-          # The package of Linux says the system and the processor; that it is built with musl is not for its name.
+          # The packages of Linux say the system and the processor; that they are built with musl is not for their name.
           pack linux-x86_64-musl linux-x86_64
+          pack linux-aarch64-musl linux-aarch64
           sha256sum kioku-*.tar.gz > checksums.txt
           cat checksums.txt
       - uses: actions/upload-artifact@v4

@@ -147,10 +147,11 @@ tag after it, it refuses a tag that is not `v` and the workspace version.
 
 A version is handed out by its tag. With the workspace version raised and its section written, tag the commit
 `v<version>` and push the tag. `.github/workflows/release.yml` does the rest: it refuses a tag that is not the
-workspace version or has no section, calls the build workflow, which builds both programs for macOS and for Linux and
-runs the tests, packs `kioku` and `kioku-mcp` into one package for each system, writes `checksums.txt` and publishes
-the release with the section as its notes. The packages are named without the version, `kioku-macos-universal.tar.gz`
-and `kioku-linux-x86_64.tar.gz`, so the address of the newest one does not change. No release is made by hand.
+workspace version or has no section, calls the build workflow, which builds both programs for macOS and for Linux on
+x86_64 and on aarch64 and runs the tests, packs `kioku` and `kioku-mcp` into one package for each system, writes
+`checksums.txt` and publishes the release with the section as its notes. The packages are named without the version,
+`kioku-macos-universal.tar.gz`, `kioku-linux-x86_64.tar.gz` and `kioku-linux-aarch64.tar.gz`, so the address of the
+newest one does not change. No release is made by hand.
 `install.sh` downloads a package by that name, and `checksums.txt`, from the newest release: renaming a package
 changes it too. No check of the repository runs it.
 
@@ -199,11 +200,13 @@ follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## The release build
 
-`cargo xtask dist` builds the release executables that are handed out, `kioku` and `kioku-mcp`, for the target
-`x86_64-unknown-linux-musl`, and checks them. They are static: they ask for no loader and no library, so they do not
-depend on the C library of the machine where they run. They are left in `x86_64-unknown-linux-musl/release/kioku` and
-`x86_64-unknown-linux-musl/release/kioku-mcp` of the build folder (`target` unless `CARGO_TARGET_DIR` says otherwise),
-and the command says where.
+`cargo xtask dist` builds the release executables that are handed out, `kioku` and `kioku-mcp`, for the musl target of
+the processor of the machine that builds, and checks them: `x86_64-unknown-linux-musl` on x86_64 and
+`aarch64-unknown-linux-musl` on aarch64. On any other processor it says so in one line and builds nothing. The
+executables are static: they ask for no loader and no library, so they do not depend on the C library of the machine
+where they run. They are left in `<target>/release/kioku` and `<target>/release/kioku-mcp` of the build folder (`target`
+unless `CARGO_TARGET_DIR` says otherwise), and the command says where. The release workflow builds each one on a runner
+of its processor, so that `dist` can run what it built.
 
 It passes `--remap-path-prefix` for the repository folder, the build folder, the cargo folder and the compiler folder,
 through `--config build.rustflags`, so the executable holds no path of the machine that built it. It refuses to run when
@@ -211,9 +214,9 @@ through `--config build.rustflags`, so the executable holds no path of the machi
 `[target.<name>] rustflags` entry goes in any cargo configuration file: cargo reads the flags from one source only, and a
 target entry would switch the mapping off without a word.
 
-To build for that target the machine needs the standard library of Rust for it (`rustup target add
-x86_64-unknown-linux-musl`, or the package `rust-musl` of a distribution) and the C compiler `musl-gcc` (the package
-`musl`). The C compiler of the system is not enough: it builds SQLite against the wrong C library and the link fails
+To build for that target the machine needs the standard library of Rust for it (`rustup target add <target>`, or the
+package `rust-musl` of a distribution) and the C compiler `musl-gcc` (the package `musl`, or `musl-tools` on Debian and
+Ubuntu). The C compiler of the system is not enough: it builds SQLite against the wrong C library and the link fails
 `[ran]`. When something is missing, the command says what in one line and stops before it builds anything.
 
 The command ends well only when it has checked what it built. For each program: (1) it is static, read from the file
@@ -224,7 +227,8 @@ programs, a new house in a scratch folder runs `kioku admin init`, `admin agent 
 removed also when a check fails. A failed check ends the command with status 1 and says which check and which program.
 `cargo xtask check` does not build for musl.
 
-What was measured, once, on the test machine with this build:
+What was measured, once, on the test machine with this build for x86_64 (the build for aarch64 has not been run on a
+machine of that processor yet `[not verified]`):
 
 - `file` says `ELF 64-bit LSB pie executable, x86-64, ... static-pie linked, ... stripped` for both programs, and `ldd`
   says `statically linked` `[ran]`.

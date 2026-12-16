@@ -14,3 +14,5 @@ are its section.
   writes it with `--yes`.
 - `install.sh` puts both programs on a Mac or on a 64-bit Linux with one line, after it checks the sum of the
   package.
+- Linux on 64-bit ARM has a static package of its own, `kioku-linux-aarch64.tar.gz`, which `install.sh` picks on that
+  processor.

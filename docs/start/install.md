@@ -1,6 +1,6 @@
 # Install
 
-Put the two programs, `kioku` and `kioku-mcp`, on a Mac or on a 64-bit Linux of Intel or AMD.
+Put the two programs, `kioku` and `kioku-mcp`, on a Mac or on a 64-bit Linux of Intel, AMD or ARM.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/OWNER/kioku/main/install.sh | sh
@@ -41,13 +41,15 @@ holds the SHA-256 sum of each package:
 |---|---|
 | macOS | `kioku-macos-universal.tar.gz` |
 | Linux, 64-bit Intel or AMD | `kioku-linux-x86_64.tar.gz` |
+| Linux, 64-bit ARM | `kioku-linux-aarch64.tar.gz` |
 
-Windows and Linux on ARM are not built.
+`install.sh` picks the Linux package by what `uname -m` says: `x86_64` or `amd64`, and `aarch64` or `arm64`. Windows is
+not built.
 
 ## By hand
 
-On Linux, download `kioku-linux-x86_64.tar.gz` and `checksums.txt` from the newest release into one folder, check the
-sum, unpack the package and put both programs in a folder that is in `PATH`:
+On Linux, download the package of the processor and `checksums.txt` from the newest release into one folder, check the
+sum, unpack the package and put both programs in a folder that is in `PATH`. On Intel or AMD:
 
 ```sh
 sha256sum --check --ignore-missing checksums.txt

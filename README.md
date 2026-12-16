@@ -20,7 +20,7 @@ Kioku is a memory store for AI assistants, written in Rust on top of SQLite.
 curl -fsSL https://raw.githubusercontent.com/OWNER/kioku/main/install.sh | sh
 ```
 
-It runs on macOS and on 64-bit Linux of Intel or AMD. Windows and Linux on ARM are not built. The other ways to
+It runs on macOS and on 64-bit Linux of Intel, AMD or ARM. Windows is not built. The other ways to
 install are in [Install](docs/start/install.md).
 
 ## A first session
