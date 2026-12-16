@@ -183,6 +183,15 @@ Add nothing that is not needed. For each direct dependency from outside:
 One commit per change, with a message in plain English that says what changed and why. No co-author lines and no
 signatures. There is no license file yet; the owner picks the license on the day the code is published.
 
+## Pull requests
+
+A pull request goes to `main`, and `.github/workflows/build.yml` runs on it: the job `macos` builds both programs for
+macOS, starts them and runs the tests; the job `linux-musl` builds the static programs for Linux with
+`cargo xtask dist`, which checks them. The workflows of a pull request from outside the project may wait until the
+maintainer approves them. The maintainer is the one who merges.
+
+GitHub does not run `cargo xtask check`: run it before you push, as the hooks do.
+
 ## Contributions made with AI tools
 
 - An AI tool may help to write code, tests or documentation. Whoever opens the pull request is its author: they read

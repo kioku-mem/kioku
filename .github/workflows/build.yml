@@ -10,6 +10,9 @@ name: build
 on:
   push:
     branches: [main]
+  # Every pull request to main runs both jobs, macos and linux-musl, which the rules of main can require to pass.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
   workflow_call:
 
