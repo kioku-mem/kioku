@@ -1,6 +1,119 @@
-# Kioku
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/header-dark.webp">
+    <source media="(prefers-color-scheme: light)" srcset=".github/readme/header-light.webp">
+    <img alt="Kioku: a paper crane outlined in gold, with a gold trail behind it" src=".github/readme/header-dark.webp" width="100%">
+  </picture>
+</p>
 
-Kioku is a memory store for AI assistants, written in Rust on top of SQLite.
+<h3 align="center">Change what your agents know without losing what they knew.</h3>
+
+<p align="center">
+When a memory is replaced, the old one stays whole, with who replaced it, when and why.<br>
+Written in Rust, with SQLite inside the program: your memories live in one file on your machine, and Kioku never
+goes to the network.
+</p>
+
+<p align="center">
+  <a href="CHANGELOG.md"><img alt="version: 0.1.0" src=".github/readme/badge-version.svg"></a>
+  <a href="docs/start/install.md#the-systems"><img alt="systems: macOS, Linux x86_64" src=".github/readme/badge-systems.svg"></a>
+  <a href="docs/guides/connect-tools.md"><img alt="connects: Claude Code, Antigravity, OpenCode" src=".github/readme/badge-tools.svg"></a>
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> &middot;
+  <a href="#connect-your-agent">Connect your agent</a> &middot;
+  <a href="docs/README.md">Docs</a> &middot;
+  <a href="CHANGELOG.md">Changelog</a> &middot;
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+## A decision, replaced
+
+An agent saves a decision, and later replaces it with the reason. A search finds both, the old one marked
+`superseded`; `kioku show` gives the old one whole with its reason, and `kioku history` says who replaced it and when.
+
+<p align="center">
+  <img alt="A terminal running five kioku commands: save, supersede, search, show and history. The same session is written out below." src=".github/readme/demo-supersede.png" width="100%">
+</p>
+
+<details>
+<summary>The same session as text</summary>
+
+```text
+$ kioku save --drawer shop --kind decision "Deploys run on Fridays" "The shop deploys every Friday afternoon, after the orders of the week are packed."
+saved #1 | drawer shop | loose | kind decision
+names: none of its words is a thing of shop or of home
+
+$ kioku supersede 1 --reason "A Friday deploy broke checkout and nobody could fix it until Monday." "Deploys run on Tuesdays" "The shop deploys on Tuesday mornings, so a broken release has the whole week to be fixed."
+saved #2 | drawer shop | loose | kind decision | supersedes #1
+names: none of its words is a thing of shop or of home
+
+$ kioku search deploys
+search for "deploys" in every drawer except personal and system
+#2 | decision | yours | 2026-12-16 | drawer shop | Deploys run on Tuesdays
+> The shop deploys on Tuesday mornings, so a broken release has the whole week to be fixed.
+#1 | decision | yours | 2026-12-16 | drawer shop | superseded | Deploys run on Fridays
+  the one that counts today is #2; read it with: kioku show 2
+  superseded by #2: Deploys run on Tuesdays
+
+$ kioku show 1
+memory #1
+state: superseded
+kind: decision
+drawer: shop
+owner: yours
+saved: 2026-12-16T20:03:03.843Z
+superseded by: #2
+reason: A Friday deploy broke checkout and nobody could fix it until Monday.
+valid today: #2
+title: Deploys run on Fridays
+body:
+> The shop deploys every Friday afternoon, after the orders of the week are packed.
+
+$ kioku history 2
+history of memory #2
+#1 -> #2 | claude | 2026-12-16T20:03:03.865Z | A Friday deploy broke checkout and nobody could fix it until Monday.
+valid today: #2
+```
+
+</details>
+
+## Install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/OWNER/kioku/main/install.sh | sh
+```
+
+It downloads the package of the system from the newest release, checks its SHA-256 sum against `checksums.txt`, and
+puts `kioku` and `kioku-mcp` in `~/.local/bin`. It asks for no `sudo` and changes no file of the shell.
+
+It runs on macOS and on 64-bit Linux of Intel or AMD. Windows and Linux on ARM are not built. The other ways to
+install are in [Install](docs/start/install.md).
+
+## Connect your agent
+
+Go to the folder that will hold the memory, the one above your projects. `detect` says which tools it found, and
+`install` without `--yes` says every file it would write:
+
+```sh
+cd ~/work
+kioku admin detect
+kioku admin install --home . --owner <your name>
+```
+
+Then write it, for every tool it found, or for one:
+
+```sh
+kioku admin install --home . --owner <your name> --yes
+kioku admin install --home . --owner <your name> --only claude-code --yes
+kioku admin install --home . --owner <your name> --only antigravity --yes
+kioku admin install --home . --owner <your name> --only opencode --yes
+```
+
+Every settings file that changes is copied first, and the same command can be said again: the second time it writes
+nothing. Open the tool in that folder and say hello: the agent runs a short first interview, then reads `kioku brief`
+when a session starts. [Connect the AI tools](docs/guides/connect-tools.md) has the whole walk-through.
 
 ## What it does
 
@@ -13,15 +126,6 @@ Kioku is a memory store for AI assistants, written in Rust on top of SQLite.
 - An installer for Claude Code, Antigravity and OpenCode: `kioku admin install` shows what it would write, and writes
   it with `--yes`.
 - `kioku-mcp`, a server of the Model Context Protocol, so that an assistant can use the memory without a terminal.
-
-## Install
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/OWNER/kioku/main/install.sh | sh
-```
-
-It runs on macOS and on 64-bit Linux of Intel or AMD. Windows and Linux on ARM are not built. The other ways to
-install are in [Install](docs/start/install.md).
 
 ## A first session
 
@@ -50,8 +154,7 @@ opened home-74o0 | drawer home | open
 kioku ok | memories 1 | current 1 | jots 0
 ```
 
-The home folder is shown as `/srv/user`. [A first session](docs/start/first-session.md) goes on with the task, and
-[Connect the AI tools](docs/guides/connect-tools.md) puts the memory to work in the tools of the machine.
+The home folder is shown as `/srv/user`. [A first session](docs/start/first-session.md) goes on with the task.
 
 ## More
 
