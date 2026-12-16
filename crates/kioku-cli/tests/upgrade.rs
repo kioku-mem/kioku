@@ -65,7 +65,7 @@ fn a_house_from_the_previous_program_is_upgraded_and_keeps_its_events() -> TestR
     Ok(())
 }
 
-/// A house made by the previous piece: schema 3, with a replacement, a link and the events they left.
+/// A house at schema 3, with a replacement, a link and the events they left.
 fn house_with_replacements(sandbox: &Sandbox) -> TestResult {
     std::fs::create_dir_all(sandbox.house().join(".kioku"))?;
     let old = sandbox.raw()?;
@@ -86,7 +86,7 @@ fn house_with_replacements(sandbox: &Sandbox) -> TestResult {
 
 // the jots appear, every event of the old house stays as it was, and the triggers that write events still work.
 #[test]
-fn a_house_of_the_previous_piece_gets_jots_and_keeps_its_history() -> TestResult {
+fn a_house_at_schema_3_gets_jots_and_keeps_its_history() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_with_replacements(&sandbox)?;
     let events = "SELECT group_concat(id || action || coalesce(memory, '-') || coalesce(detail, ''), ';') FROM event";

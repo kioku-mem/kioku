@@ -1,4 +1,4 @@
-//! A house made by the pieces before this one, at schema 12, with tasks held and parked, notes, memories and jots and
+//! A house at schema 12, with tasks held and parked, notes, memories and jots and
 //! all their events, is upgraded so that a take can name its session; every event it had stays exactly as it was and
 //! the tasks it held behave as before: taken with no session they still count as one active task of the agent.
 
@@ -51,7 +51,7 @@ fn house_with_history(sandbox: &Sandbox) -> TestResult {
 // the old events and tasks stay as they were; a task taken before sessions counts as the one of the agent with no
 // session and is parked by the next take, a take from a session works, and the new events follow the old ones.
 #[test]
-fn a_house_of_the_previous_piece_gets_sessions_and_keeps_its_events() -> TestResult {
+fn a_house_at_schema_12_gets_sessions_and_keeps_its_events() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_with_history(&sandbox)?;
     let before: String = sandbox.raw()?.query_row(EVENTS, [], |row| row.get(0))?;

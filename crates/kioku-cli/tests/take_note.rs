@@ -213,10 +213,10 @@ fn the_newest_note_of_a_person_is_the_one_that_shows() -> TestResult {
     )
 }
 
-// a task parked by hand keeps showing the note it was parked with: nothing changes for it, and a note of a person that
-// comes later does not take its place in the brief.
+// a task parked by hand keeps showing the note it was parked with, and a note of a person that comes later does not take
+// its place in the brief.
 #[test]
-fn a_task_parked_by_hand_is_shown_as_before() -> TestResult {
+fn a_task_parked_by_hand_is_shown_with_the_note_it_was_parked_with() -> TestResult {
     let (sandbox, _) = ready()?;
     let a = open(&sandbox, "ana", "Paint fence")?;
     take(&sandbox, "ana", &a)?;

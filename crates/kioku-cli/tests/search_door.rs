@@ -563,15 +563,20 @@ fn the_limit_keeps_its_meaning() -> TestResult {
     Ok(())
 }
 
-// S8: the page of search says the new shape with the same words the program prints (a line that goes on in the next
-// one is read as one).
+// S8: the page of search, Searching, which is one section with no section below it, says the shape of the answer with the
+// same words the program prints (a line that goes on in the next one is read as one).
 #[test]
-fn the_page_of_search_says_the_new_shape() -> TestResult {
-    let section: String = std::fs::read_to_string(concat!(
+fn the_page_of_search_says_the_shape_of_the_answer() -> TestResult {
+    let text = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../docs/guides/search.md"
-    ))?
-    .replace("\n  ", " ");
+    ))?;
+    assert!(text.starts_with("# Searching\n"), "the page of search");
+    assert!(
+        !text.contains("\n## "),
+        "the page of search is cut in sections"
+    );
+    let page = text.replace("\n  ", " ");
     for piece in [
         "in the whole house, drawer <id> weighted",
         "its score times 1.25",
@@ -587,10 +592,10 @@ fn the_page_of_search_says_the_new_shape() -> TestResult {
         "A memory that only mentions a thing one cable away is not brought",
         "a memory already printed above as a hit is not in it",
     ] {
-        assert!(section.contains(piece), "the section lacks: {piece}");
+        assert!(page.contains(piece), "the page lacks: {piece}");
     }
-    assert!(!section.contains("Outside a drawer it exits with 1"));
-    assert!(!section.contains("then in the rest of the house"));
-    assert!(!section.contains("in the room left"));
+    assert!(!page.contains("Outside a drawer it exits with 1"));
+    assert!(!page.contains("then in the rest of the house"));
+    assert!(!page.contains("in the room left"));
     Ok(())
 }

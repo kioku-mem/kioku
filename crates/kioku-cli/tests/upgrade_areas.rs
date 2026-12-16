@@ -1,4 +1,4 @@
-//! A house made by the pieces before this one, at schema 16, with tasks, edits, moves, orders, owner tasks and all their
+//! A house at schema 16, with tasks, edits, moves, orders, owner tasks and all their
 //! events, is upgraded so that areas can be made; every event, task, step and memory it had stays exactly as it was,
 //! and the old tasks are not areas.
 
@@ -59,7 +59,7 @@ fn house_with_history(sandbox: &Sandbox) -> TestResult {
 // the tasks keep their text and every event; none of them is an area; the old rules still write their events after
 // the old history, and in the upgraded house a task becomes an area with its events.
 #[test]
-fn a_house_of_the_previous_piece_gets_areas_and_keeps_its_events() -> TestResult {
+fn a_house_at_schema_16_gets_areas_and_keeps_its_events() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_with_history(&sandbox)?;
     let before: String = sandbox.raw()?.query_row(EVENTS, [], |row| row.get(0))?;

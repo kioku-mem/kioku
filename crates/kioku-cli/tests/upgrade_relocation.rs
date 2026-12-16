@@ -1,4 +1,4 @@
-//! A house made by the pieces before this one, at schema 17, with live and closed tasks, children, a move between
+//! A house at schema 17, with live and closed tasks, children, a move between
 //! drawers, an order, an idea, memories and jots in tasks and all their events, is upgraded by a migration that
 //! rebuilds the tables task and event: every event and every row stays as it was, no foreign key is broken, and every
 //! trigger and index keeps its text and its order, except the ones the migration names.
@@ -158,7 +158,7 @@ fn names(rows: &[Entry], kind: &str, table: &str) -> Vec<String> {
 // the rows and the events of the old house stay as they were; no foreign key is broken; the program opens the house
 // and still refuses a twin of a live task.
 #[test]
-fn a_house_of_the_previous_piece_is_rebuilt_and_keeps_every_event_and_row() -> TestResult {
+fn a_house_at_schema_17_is_rebuilt_and_keeps_every_event_and_row() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_at_17(&sandbox)?;
     let events: String = sandbox.raw()?.query_row(EVENTS, [], |row| row.get(0))?;

@@ -126,7 +126,7 @@ fn the_moments_of_the_start_carry_the_chat_to_what_the_process_launches() -> Tes
 // the library says that the two moments leave the pointer, and that the pointer is not only the one of Claude Code.
 #[test]
 fn the_library_says_that_the_chat_reaches_what_its_process_launches() {
-    let readme = [
+    let pages = [
         include_str!("../../../docs/reference/hooks-antigravity.md"),
         include_str!("../../../docs/concepts/sessions.md"),
     ]
@@ -136,6 +136,6 @@ fn the_library_says_that_the_chat_reaches_what_its_process_launches() {
         "`pre-invocation` leaves the same pointer before anything else, on every call",
         "Antigravity leave the same pointer, from the process of the chat to its `conversationId`",
     ] {
-        assert!(readme.contains(text), "{text}");
+        assert!(pages.contains(text), "{text}");
     }
 }

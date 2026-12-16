@@ -216,7 +216,7 @@ fn the_end_of_a_session_archives_without_the_list() -> TestResult {
 // archives anyway and the refusal of a note that does not fit with its command.
 #[test]
 fn the_page_says_how_the_session_is_found_and_closed() {
-    let readme = include_str!("../../../docs/concepts/sessions.md");
+    let page = include_str!("../../../docs/concepts/sessions.md");
     for text in [
         "CLAUDE_CODE_SESSION_ID",
         "<house>/.kioku/session/process/<pid>",
@@ -226,6 +226,6 @@ fn the_page_says_how_the_session_is_found_and_closed() {
         "archives the notes by itself",
         "cut at its last whole word that fits",
     ] {
-        assert!(readme.contains(text), "{text}");
+        assert!(page.contains(text), "{text}");
     }
 }

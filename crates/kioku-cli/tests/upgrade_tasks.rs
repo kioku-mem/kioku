@@ -1,4 +1,4 @@
-//! A house made by the previous piece, with jots and their events, is upgraded to hold tasks and loses nothing.
+//! A house at schema 4, with jots and their events, is upgraded to hold tasks and loses nothing.
 
 #[path = "support/harness.rs"]
 mod harness;
@@ -27,7 +27,7 @@ fn house_with_jots(sandbox: &Sandbox) -> TestResult {
 // the tables of tasks appear, every event of the old house stays as it was, and the triggers that write events
 // before and after the rebuild of the event table still work.
 #[test]
-fn a_house_of_the_previous_piece_gets_tasks_and_keeps_its_history() -> TestResult {
+fn a_house_at_schema_4_gets_tasks_and_keeps_its_history() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_with_jots(&sandbox)?;
     let events = "SELECT group_concat(id || action || coalesce(memory, '-') || coalesce(detail, ''), ';') FROM (SELECT * FROM event ORDER BY id)";

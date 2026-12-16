@@ -192,9 +192,9 @@ fn a_closed_session_is_dead() -> TestResult {
 }
 
 // taking a task that was taken without a session, or relaying one nobody holds, is an ordinary take; the task of
-// another agent is refused as before and says who holds it.
+// another agent is refused and says who holds it.
 #[test]
-fn taking_what_has_no_session_and_what_is_another_agents_goes_as_before() -> TestResult {
+fn taking_what_has_no_session_is_ordinary_and_what_is_another_agents_is_refused() -> TestResult {
     let (sandbox, _) = ready()?;
     let (a, b) = (
         open(&sandbox, "ana", "Mend the gate")?,

@@ -1,4 +1,4 @@
-//! A house made by the pieces before this one, at schema 19, with memories, a replacement, a link, tasks, notes and all
+//! A house at schema 19, with memories, a replacement, a link, tasks, notes and all
 //! their events, is upgraded when the program opens it so that it has the map: the five tables are born empty, the version
 //! of the rule of the plain form is in `meta`, and everything the house had stays exactly as it was.
 

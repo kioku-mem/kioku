@@ -1,4 +1,4 @@
-//! A house made by the pieces before this one, at schema 15, with tasks, edits, handovers, moves, memories and jots and
+//! A house at schema 15, with tasks, edits, handovers, moves, memories and jots and
 //! all their events, is upgraded so that a task can wait for the owner and memories can be disputed; every event it had
 //! stays exactly as it was, and the rules of the older tasks still hold.
 
@@ -61,7 +61,7 @@ fn house_with_history(sandbox: &Sandbox) -> TestResult {
 // the tasks keep their text, their parents and every event, the events that the old rules write still come after the
 // old history, and a task for the owner and a dispute work in the upgraded house.
 #[test]
-fn a_house_of_the_previous_piece_gets_owner_tasks_and_keeps_its_events() -> TestResult {
+fn a_house_at_schema_15_gets_owner_tasks_and_keeps_its_events() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_with_history(&sandbox)?;
     let before: String = sandbox.raw()?.query_row(EVENTS, [], |row| row.get(0))?;
