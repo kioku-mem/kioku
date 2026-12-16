@@ -6,6 +6,32 @@ Put the two programs, `kioku` and `kioku-mcp`, on a Mac or on a 64-bit Linux of 
 curl -fsSL https://raw.githubusercontent.com/OWNER/kioku/main/install.sh | sh
 ```
 
+## What the installer does
+
+`install.sh` downloads the package of the system and `checksums.txt` from the newest release, checks the SHA-256 sum
+of the package, and puts `kioku` and `kioku-mcp` in `~/.local/bin`, with permission to run. When the sum is not the one
+in `checksums.txt`, nothing is installed and it exits with 1. On a system that has no package it says so, downloads
+nothing and exits with 1. At the end it says which command to run next.
+
+Two variables change where it works:
+
+- `KIOKU_INSTALL_DIR`: the folder for the two programs, instead of `~/.local/bin`.
+- `KIOKU_DOWNLOAD_URL`: the address to download from, instead of the newest release: a folder that holds the package
+  and `checksums.txt`.
+
+This is a run with the package in a folder of the machine, on a Linux where `~/.local/bin` is not in `PATH`:
+
+```sh
+KIOKU_DOWNLOAD_URL="file://$HOME/release" sh install.sh
+```
+
+```text
+kioku install: downloading kioku-linux-x86_64.tar.gz from file:///srv/user/release
+kioku install: installed kioku and kioku-mcp in /srv/user/.local/bin
+kioku install: /srv/user/.local/bin is not in PATH; add it there, or call the programs by their full path
+kioku install: next, from the folder that will hold the memory: /srv/user/.local/bin/kioku admin detect
+```
+
 ## The systems
 
 Each release has one package for each system it is built for, with both programs inside, and `checksums.txt`, which

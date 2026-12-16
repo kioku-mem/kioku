@@ -12,3 +12,5 @@ are its section.
 - Tasks with their whole cycle, the map of things and the search by words.
 - The installer for Claude Code, Antigravity and OpenCode: `kioku admin install` shows what it would write, and
   writes it with `--yes`.
+- `install.sh` puts both programs on a Mac or on a 64-bit Linux with one line, after it checks the sum of the
+  package.

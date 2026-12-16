@@ -151,6 +151,8 @@ workspace version or has no section, calls the build workflow, which builds both
 runs the tests, packs `kioku` and `kioku-mcp` into one package for each system, writes `checksums.txt` and publishes
 the release with the section as its notes. The packages are named without the version, `kioku-macos-universal.tar.gz`
 and `kioku-linux-x86_64.tar.gz`, so the address of the newest one does not change. No release is made by hand.
+`install.sh` downloads a package by that name, and `checksums.txt`, from the newest release: renaming a package
+changes it too. No check of the repository runs it.
 
 The release is a draft until every file is in it. When the publish job fails halfway, run that job again: it goes on
 with the draft, uploads over what it holds and publishes at the end. It refuses to touch a version that is already
