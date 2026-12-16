@@ -92,6 +92,7 @@ refused even when the folder holds a fixed copy. `.githooks/commit-msg` runs `ca
 | `lockfile` | A missing, untracked or out-of-date `Cargo.lock`. |
 | `main-thin` | A `main.rs` that holds more than `main`. |
 | `changelog` | A workspace version with no section in `CHANGELOG.md`, or with a section that says nothing. |
+| `docs` | A page of `docs/` that the index of its folder does not name, an index that names a file that does not exist, a relative link that leads to nothing, or a page that does not start with its title and a paragraph that says what it holds. |
 | `outdated` | Only warns, and only when there are dependencies. |
 
 If the list of security flaws cannot be refreshed, the copy already on disk is used and the output says so. With
@@ -121,6 +122,15 @@ changing a command, write it again:
 ```
 KIOKU_WRITE_REFERENCE=1 cargo test -p kioku-cli help_page
 ```
+
+## The library
+
+`docs/` has four sections, in this order: `start`, `guides`, `concepts` and `reference`. Each is a folder of one level
+with a `README.md` that names each of its pages in a line `- [Title](file.md): one phrase`, in the order they are read;
+`docs/README.md` names the sections the same way. Every page starts with its title (`# Title`), a blank line and a
+paragraph that says what the page holds. Links between pages are relative and point at the `.md` file. File names are
+lowercase, with digits and hyphens. `docs/INSTALL-DESIGN.md` is a paper for whoever changes the code and is not a page
+of the library. The `docs` check refuses a library out of this shape.
 
 ## The list of changes
 

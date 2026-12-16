@@ -3,7 +3,7 @@
 use crate::report::{Outcome, Status, render};
 use crate::runner::{Runner, SystemRunner};
 use crate::tree::Tree;
-use crate::{changelog, deps, dist, message, private, source, stage, text, tools, workspace};
+use crate::{changelog, deps, dist, docs, message, private, source, stage, text, tools, workspace};
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
@@ -69,6 +69,7 @@ pub fn run_all(ctx: &Context, emit: &mut dyn FnMut(Outcome)) {
     emit(source::cheats(&tree));
     emit(source::main_thin(&tree));
     emit(changelog::check(&tree));
+    emit(docs::check(&tree));
     emit(review());
 }
 
