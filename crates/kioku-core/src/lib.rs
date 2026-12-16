@@ -267,7 +267,7 @@ pub use task_show::{ChildView, NoteView, TaskView};
 pub use task_stuck::Marked;
 pub use tokenizer::Tokenizer;
 
-/// Returns the version of the package.
+/// The version of the package, from its manifest.
 #[must_use]
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")

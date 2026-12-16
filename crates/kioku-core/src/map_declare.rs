@@ -1,4 +1,5 @@
-//! Declaring what a memory talks about: the things it names, the other names it gives them and the mention of each thing. It is
+//! Declaring what a memory talks about: the things it names, the other names it gives them, the cables it says and the
+//! ones it retires, and the mention of each thing. It is
 //! one transaction that takes the turn to write: when something fails nothing is written, and the good things are not either.
 //! The order is done in steps (`map_steps`): the things with a kind, the aliases, the other things, and then the mentions.
 

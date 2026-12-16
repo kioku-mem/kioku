@@ -136,7 +136,7 @@ impl Default for Quiet {
     }
 }
 
-/// The sections of the second delivery.
+/// The sections of the brief that come after the rows of work.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Extra {
     /// The alive tasks where the caller wrote last that the rows of work do not show, of any drawer.

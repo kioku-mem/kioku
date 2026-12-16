@@ -1,5 +1,5 @@
 //! Closing a task of the owner: the proof is a decision of the task saved by whoever closes it, which is what
-//! `--ok` writes. The owner abandons a task of his own without one.
+//! `--ok` writes. The owner abandons an owner task without one.
 
 use crate::agent::{AgentInfo, AgentKind};
 use crate::error::{Error, Result};

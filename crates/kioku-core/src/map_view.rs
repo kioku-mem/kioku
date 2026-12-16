@@ -190,7 +190,7 @@ fn named_by_text(
     Ok(())
 }
 
-/// The memories that name the thing by a mention or by their text (rule N) and are seen, each once, newest first: how
+/// The memories that name the thing by a mention or by their text and are seen, each once, newest first: how
 /// many, and the first `MEMORIES_SHOWN`. A mention that was retired does not count. The limit is put after the rows that
 /// are not seen are gone.
 fn memories_of(
@@ -271,7 +271,8 @@ fn search(
 }
 
 impl Store {
-    /// Shows the thing that a name stands for, for `caller`: its name, kind, drawer, aliases and memories. It only reads.
+    /// Shows the thing that a name stands for, for `caller`: its name, kind, drawer, aliases, cables and memories. It only
+    /// reads.
     ///
     /// The thing is looked for in the drawer of the folder, in the one asked for or in every drawer, and in `home` after a single
     /// drawer. Whatever is shown of it is what the caller sees: the aliases and memories are filtered by the rule of the map, with

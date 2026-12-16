@@ -58,7 +58,7 @@ fn write_whole(out: &mut String, hit: &Hit, viewer: &str, text: &str, cut: bool)
     write_hops(out, hit);
 }
 
-/// Writes the memories found: a memory that no longer counts as before; a current one that another agent corrected as its
+/// Writes the memories found: a memory that no longer counts with its title and what replaced it; a current one that another agent corrected as its
 /// first line and a line for each correction, with no body; the first other current one whole up to
 /// `FIRST_LETTERS` letters; each other current one whole while the bodies written stay within `WHOLE_LETTERS`, and as its
 /// first line under `TITLES_HEAD` when it does not fit.

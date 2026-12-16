@@ -36,7 +36,7 @@ fn agents(conn: &Connection) -> Result<String> {
 const OWNER_WORD: &str = "owner";
 
 /// Refuses a handing over that would not be the way of an owner task: the owner is given a task with the word
-/// `owner`, never with his name; only a task that nobody holds goes to him.
+/// `owner`, never with the owner's name; only a task that nobody holds goes to the owner.
 fn check_owner_way(row: &TaskRow, receiver: &AgentInfo, word: bool) -> Result<()> {
     if receiver.kind == AgentKind::Owner && !word {
         return Err(Error::Refused(format!(

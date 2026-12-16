@@ -1,5 +1,4 @@
-//! Editing a task: its title, its reason, its description and its short name change with a reason, and the history
-//! keeps the text from before.
+//! Editing a task: each field given changes with a reason, and the history keeps the text from before.
 
 use crate::connection::Store;
 use crate::error::{Error, Result};
@@ -40,7 +39,7 @@ pub struct EditTask<'a> {
     pub after: &'a [String],
     /// The tasks it stops going after, as the person named them.
     pub drop_after: &'a [String],
-    /// The phrase of the owner that lets a task that waits for him change, kept as a decision of the task.
+    /// The phrase of the owner that lets a task that waits for the owner change, kept as a decision of the task.
     pub ok: Option<&'a str>,
     /// Whether the task becomes an area.
     pub area: bool,
@@ -157,7 +156,8 @@ fn check_given(edit: &EditTask<'_>) -> Result<()> {
     Ok(())
 }
 
-/// The options of an edit that need the phrase of the owner when the task waits for him: everything but the name.
+/// The options of an edit that need the phrase of the owner when the task waits for the owner: everything but the
+/// name.
 fn asked(edit: &EditTask<'_>) -> Vec<&'static str> {
     let mut named = Vec::new();
     let flags = [

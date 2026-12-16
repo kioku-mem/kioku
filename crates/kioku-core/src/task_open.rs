@@ -38,7 +38,7 @@ pub struct NewTask<'a> {
     pub decision: Option<i64>,
     /// The tasks it goes after, as the person named them.
     pub after: &'a [String],
-    /// Whether the task waits for the owner of the house: it is born parked and held by him.
+    /// Whether the task waits for the owner of the house: it is born parked and held by the owner.
     pub for_owner: bool,
 }
 

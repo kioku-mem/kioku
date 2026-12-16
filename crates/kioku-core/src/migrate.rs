@@ -34,7 +34,8 @@ const JOT_INDEX_VERSION: i64 = 4;
 const TASK_INDEX_VERSION: i64 = 6;
 /// The migrations that rebuild a table that other tables point to. Each runs with foreign keys off, outside its
 /// transaction, and with `legacy_alter_table` on, and checks every foreign key before it commits (the procedure of
-/// the SQLite documentation for changing a table). A migration that is not in this list runs as it always did.
+/// the SQLite documentation for changing a table). A migration that is not in this list runs in its transaction with
+/// the settings of the connection.
 const REBUILDING: [i64; 1] = [18];
 
 /// The newest schema version this program knows.

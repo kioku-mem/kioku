@@ -1,5 +1,5 @@
 //! The memories that the map connects to a search: current memories that do not match the words but name a thing that
-//! the words name (rule N: by a mention or by their text), in the place searched. Whatever the caller does not see is
+//! the words name (by a mention or by their text), in the place searched. Whatever the caller does not see is
 //! left out before anything is counted.
 
 use crate::agent::AgentInfo;

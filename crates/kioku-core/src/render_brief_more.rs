@@ -1,4 +1,4 @@
-//! Showing the sections of the second delivery of the brief: where the caller wrote last, what waits for the owner,
+//! Showing the sections of the brief that come after the rows of work: where the caller wrote last, what waits for the owner,
 //! the owner's oks, the areas, the tasks with every part closed, the tasks that come from a memory that no longer
 //! counts and the quiet tasks.
 

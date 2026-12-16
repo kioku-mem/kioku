@@ -92,7 +92,7 @@ pub struct Brief {
     pub parked: Rows,
     /// The open tasks.
     pub open: Rows,
-    /// The sections of the second delivery.
+    /// The sections that come after the rows of work.
     pub extra: Extra,
 }
 

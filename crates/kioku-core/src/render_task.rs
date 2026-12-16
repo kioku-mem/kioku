@@ -57,8 +57,7 @@ pub fn opened_line(opened: &Opened) -> String {
     line
 }
 
-/// The answer for a task of the owner: the first line is always the same, and where it hangs and what it goes after
-/// come under it.
+/// The answer for a task of the owner: the first line is always the same, and where it hangs comes under it.
 fn owner_line(opened: &Opened) -> String {
     let mut text = format!(
         "opened {} | drawer {} | parked | for owner\n",

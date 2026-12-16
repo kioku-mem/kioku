@@ -103,7 +103,7 @@ pub struct MemoryView {
     pub tasks: Vec<crate::task_hanging::HangingTask>,
     /// How many more tasks are pinned to it than the ones listed.
     pub more_tasks: usize,
-    /// The disputes that name it: the question for the owner, or his answer.
+    /// The disputes that name it: the question for the owner, or the answer.
     pub disputes: crate::dispute::Disputes,
 }
 

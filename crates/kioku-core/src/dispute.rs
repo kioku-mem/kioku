@@ -1,4 +1,4 @@
-//! Disputing two memories that clash: one question for the owner of the house, as a task that waits for him. The
+//! Disputing two memories that clash: one question for the owner of the house, as a task that waits for the owner. The
 //! memories stay current while the owner has not answered.
 
 use crate::agent::AgentInfo;
@@ -147,10 +147,10 @@ fn check_current(first: &Row, second: &Row) -> Result<()> {
 }
 
 impl Store {
-    /// Puts two memories that clash to the owner of the house as one task that waits for him, written by `caller`,
-    /// in the drawer of the first memory. The same pair, in any order, is not asked twice: while the owner has not
-    /// answered, the one who asks again is told where the question is; once he answered, it is refused with his
-    /// answer.
+    /// Puts two memories that clash to the owner of the house as one task that waits for the owner, written by
+    /// `caller`, in the drawer of the first memory. The same pair, in any order, is not asked twice: while the owner
+    /// has not answered, the one who asks again is told where the question is; once the owner answered, it is
+    /// refused with the answer.
     ///
     /// # Errors
     /// Returns an error when the reason is not allowed, the caller is a worker or may not write in the drawer of the

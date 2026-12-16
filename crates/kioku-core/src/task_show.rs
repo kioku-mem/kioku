@@ -1,4 +1,4 @@
-//! Reading one task: what it says now and everything that happened to it.
+//! Reading one task: what it says now, what it holds, its notes and its children.
 
 use crate::connection::Store;
 use crate::error::Result;
@@ -22,12 +22,12 @@ pub struct NoteView {
     pub text: String,
 }
 
-/// A live child of a task.
+/// A child of a task as its card lists it: a live child, or a closed step.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ChildView {
     /// The id.
     pub id: String,
-    /// `open`, `active` or `parked`.
+    /// `open`, `active` or `parked`; `closed` for a closed step.
     pub state: String,
     /// The title.
     pub title: String,

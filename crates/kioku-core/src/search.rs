@@ -150,7 +150,7 @@ pub struct Found {
     pub more_tasks: usize,
     /// The memories of the common areas of the drawer that match, apart from the rest.
     pub common: CommonFound,
-    /// When nothing was found: how many memories and unverified jots of the personal drawer match, if the caller
+    /// When nothing was found: how many memories, unverified jots and tasks of the personal drawer match, if the caller
     /// may read them and did not ask for that drawer; 0 otherwise.
     pub personal: usize,
 }

@@ -22,7 +22,8 @@ fn thing_line(thing: &WiredThing, memory_drawer: &str) -> String {
     line
 }
 
-/// The answer of `wire`: one line with the counts, a line for each thing and a line for each alias.
+/// The answer of `wire`: one line with the counts, then a line for each thing, alias, retired cable and cable, the other
+/// states of each cable, and the mentions that were retired.
 #[must_use]
 pub fn wired_report(wired: &Wired) -> String {
     let new_aliases = wired.aliases.iter().filter(|given| !given.already).count();
