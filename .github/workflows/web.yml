@@ -1,0 +1,31 @@
+# Asks Netlify to build the web again when main changes what the web reads: the docs, the README, the changelog and
+# the version in Cargo.toml. The web lives in its own repo and clones this one when it builds.
+#
+# The build hook is the secret NETLIFY_BUILD_HOOK. Anyone who holds it can start a build, so it lives only in the
+# secrets of the repo. Without it the job says so and ends green: a fork or a repo without the web is not red.
+name: web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "Cargo.toml"
+
+permissions: {}
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rebuild the web on Netlify
+        env:
+          HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "No NETLIFY_BUILD_HOOK secret: the web is not rebuilt."
+            exit 0
+          fi
+          curl --fail --silent --show-error -X POST -d '{}' "$HOOK"
