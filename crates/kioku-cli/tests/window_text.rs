@@ -126,13 +126,19 @@ fn the_class_of_the_agent_is_read_and_nothing_is_written() -> Res<()> {
         let mut found: Vec<String> = std::fs::read_dir(dir)?
             .map(|e| e.map(|e| e.file_name().to_string_lossy().into_owned()))
             .collect::<Result<_, _>>()?;
-        found.retain(|n| n != "session" && !n.ends_with("-shm"));
+        found.retain(|n| n != "session" && !n.ends_with("-shm") && !n.ends_with("-wal"));
         found.sort();
         Ok(found)
     };
     let before = names(&kioku)?;
+    let wal = kioku.join("kioku.db-wal");
+    let wal_before = std::fs::metadata(&wal).map(|m| m.len()).ok();
     worker(&warning(&win, PROMPT)?);
     assert_eq!(names(&kioku)?, before);
+    if wal_before.is_none() {
+        // two connections that close at once can leave the journal behind, empty; one with pages would be a write
+        assert_eq!(std::fs::metadata(&wal).map_or(0, |m| m.len()), 0);
+    }
     std::fs::write(
         win.sandbox.database(),
         "this is not a database, just text that is long enough",
