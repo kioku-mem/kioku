@@ -151,6 +151,28 @@ fn home_names_a_house_that_is_there() -> TestResult {
     Ok(())
 }
 
+// a house in the home folder of the user is not the house of a folder outside it: from there, `--home` names the house the
+// plan is for, as it does when the home folder has none.
+#[test]
+fn a_house_in_the_home_folder_does_not_stand_for_a_folder_outside() -> TestResult {
+    let machine = Machine::new(ALL)?;
+    let sandbox = &machine.rig.sandbox;
+    let opened = sandbox
+        .kioku(&["admin", "init", "--owner", "uma"])
+        .home_var(&machine.user().to_string_lossy())
+        .run()?;
+    assert_eq!(opened.code, 0, "{opened:?}");
+    let out = machine
+        .call(&["--home", &machine.house()])
+        .no_home()
+        .dir(&sandbox.outside())
+        .run()?;
+    assert_eq!(out.code, 0, "{out:?}");
+    let line = format!("house | exists | {}", machine.house());
+    assert!(out.stdout.lines().any(|found| found == line), "{out:?}");
+    Ok(())
+}
+
 /// The command of the first time, said again as it was.
 fn first_command(
     sandbox: &Sandbox,

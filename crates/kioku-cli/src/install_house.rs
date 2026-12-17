@@ -4,7 +4,7 @@
 use crate::failure::Failure;
 use crate::hookup_trust::plain;
 use crate::install_file::shown;
-use crate::session::{current_dir, locate_home};
+use crate::session::{HOME_VAR, current_dir};
 use kioku_core::{AgentKind, Store, names};
 use std::path::{Path, PathBuf};
 
@@ -105,7 +105,15 @@ pub(crate) fn find_house(
     (home, owner): (Option<&str>, Option<&str>),
     caller: Option<&str>,
 ) -> Result<House, Failure> {
-    if let Ok(found) = locate_home() {
+    // The house kept in the home folder of the user is not the house of a folder outside it: taking it here would refuse
+    // every `--home` that opens or names another house.
+    let var = std::env::var_os(HOME_VAR);
+    let near = current_dir().ok().and_then(|cwd| {
+        kioku_core::home::locate_near(var.as_deref(), &cwd)
+            .ok()
+            .flatten()
+    });
+    if let Some(found) = near {
         return existing(here(found, home)?, owner, caller);
     }
     let Some(given) = home else {

@@ -60,6 +60,57 @@ fn without_the_variable_the_first_marked_folder_above_is_the_house() -> TestResu
     Ok(())
 }
 
+/// Opens a house in the home folder of the user, owned by `uma`.
+fn open_in_user_home(sandbox: &Sandbox) -> TestResult {
+    let opened = sandbox
+        .kioku(&["admin", "init", "--owner", "uma"])
+        .home_var(&sandbox.user_home().to_string_lossy())
+        .run()?;
+    assert_eq!(opened.code, 0, "{opened:?}");
+    Ok(())
+}
+
+// with no variable and no house above, the house is the home folder of the user when it has a .kioku folder.
+#[test]
+fn with_no_house_above_the_home_folder_of_the_user_is_the_house() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    open_in_user_home(&sandbox)?;
+    let listed = sandbox
+        .kioku(&["admin", "agent", "list"])
+        .no_home()
+        .dir(&sandbox.outside())
+        .run()?;
+    assert_eq!(listed.code, 0, "{listed:?}");
+    assert!(listed.stdout.contains("uma"), "{listed:?}");
+    Ok(())
+}
+
+// a house above the folder, and KIOKU_HOME, both win over the home folder of the user.
+#[test]
+fn a_house_above_and_the_variable_win_over_the_home_folder() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &[])?;
+    open_in_user_home(&sandbox)?;
+    let deep = sandbox.house().join("a/b");
+    std::fs::create_dir_all(&deep)?;
+    let above = sandbox
+        .kioku(&["admin", "agent", "list"])
+        .no_home()
+        .dir(&deep);
+    let named = sandbox
+        .kioku(&["admin", "agent", "list"])
+        .dir(&sandbox.outside());
+    for run in [above, named] {
+        let listed = run.run()?;
+        assert_eq!(listed.code, 0, "{listed:?}");
+        assert!(
+            listed.stdout.contains("pat") && !listed.stdout.contains("uma"),
+            "{listed:?}"
+        );
+    }
+    Ok(())
+}
+
 #[test]
 fn no_house_exits_with_3_and_names_the_variable() -> TestResult {
     let sandbox = Sandbox::new()?;
