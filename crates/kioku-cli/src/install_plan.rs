@@ -5,7 +5,7 @@
 use crate::admin_hookup::{Setup, Shown, unknown_platform};
 use crate::failure::Failure;
 use crate::hookup_trust::plain;
-use crate::install_agents::platform;
+use crate::install_agents::installable;
 use crate::install_file::{Body, Target, Want};
 use crate::install_other::Watch;
 use crate::install_paper;
@@ -264,6 +264,8 @@ pub(crate) fn build(
     (shown, setup): (&Shown, &Setup<'_>),
     folders: &Folders,
 ) -> Result<Built, Failure> {
-    let row = platform(name).ok_or_else(|| unknown_platform(name))?;
-    (row.plan)(shown, setup, folders)
+    let plan = installable(name)
+        .and_then(|row| row.plan)
+        .ok_or_else(|| unknown_platform(name))?;
+    plan(shown, setup, folders)
 }

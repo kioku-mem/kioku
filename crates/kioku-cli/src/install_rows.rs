@@ -3,7 +3,7 @@
 use crate::admin_detect::{Status, Surroundings, status_of};
 use crate::admin_hookup::unknown_platform;
 use crate::failure::Failure;
-use crate::install_agents::platforms;
+use crate::install_agents::{installable, platforms};
 use crate::install_file::shown;
 use std::fmt::Write;
 
@@ -24,17 +24,18 @@ pub(crate) fn choose(
 ) -> Result<Vec<Row>, Failure> {
     let wanted: Option<Vec<&str>> = only.map(|text| text.split(',').collect());
     for word in wanted.iter().flatten() {
-        if !platforms().iter().any(|platform| platform.name == *word) {
+        if installable(word).is_none() {
             return Err(unknown_platform(word));
         }
     }
     let rows: Vec<Row> = platforms()
         .iter()
+        .filter(|platform| platform.plan.is_some())
         .map(|platform| {
             let status = status_of(platform, around);
             let chosen = match &wanted {
                 Some(names) => names.contains(&platform.name),
-                None => matches!(status, Status::Found { .. }),
+                None => status.found(),
             };
             Row {
                 name: platform.name,
@@ -69,6 +70,7 @@ pub(crate) fn status_line(name: &str, status: &Status) -> String {
             }
             text
         }
+        Status::Configured(config) => format!("platform {name} | found | config {}", shown(config)),
         Status::ConfigOnly(config) => {
             format!("platform {name} | config-only | config {}", shown(config))
         }

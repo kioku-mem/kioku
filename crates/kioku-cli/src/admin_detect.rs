@@ -1,10 +1,10 @@
-//! `kioku admin detect`: says which of the tools that Kioku hooks into (Claude Code, Antigravity and `OpenCode`) are on the
-//! machine, and whether their settings already have another memory set up. It only reads: it looks at file and folder names
-//! and at the settings of the tools, opens no file of another memory, starts no tool, writes nothing and needs no house.
+//! `kioku admin detect`: says which of the tools of the table of `install_agents` are on the machine, and whether their
+//! settings already have another memory set up. It only reads: it looks at file and folder names and at the settings of the
+//! tools, opens no file of another memory, starts no tool, writes nothing and needs no house.
 
 use crate::admin::say;
 use crate::failure::Failure;
-use crate::install_agents::{Platform, platforms};
+use crate::install_agents::{Platform, Under, platforms};
 use crate::install_other::{Watch, others_in, others_named};
 use crate::session::{current_dir, declared_agent, locate_home};
 use kioku_core::Store;
@@ -13,9 +13,11 @@ use kioku_core::render::escape_line;
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
-/// What the program runs in: the home folder of the user, the folders of `PATH` and the folder of the command.
+/// What the program runs in: the home folder of the user, the folder of the data of the applications on Windows, the folders
+/// of `PATH` and the folder of the command.
 pub(crate) struct Surroundings {
     pub(crate) home: Option<PathBuf>,
+    pub(crate) app_data: Option<PathBuf>,
     path: Vec<PathBuf>,
     pub(crate) cwd: PathBuf,
 }
@@ -23,6 +25,10 @@ pub(crate) struct Surroundings {
 impl Surroundings {
     pub(crate) fn read() -> Result<Self, Failure> {
         let home = user_home();
+        let app_data = std::env::var_os("APPDATA")
+            .filter(|_| cfg!(windows))
+            .map(PathBuf::from)
+            .filter(|dir| dir.is_absolute());
         let path = std::env::var_os("PATH").map_or_else(Vec::new, |value| {
             std::env::split_paths(&value)
                 .filter(|dir| dir.is_absolute())
@@ -30,14 +36,19 @@ impl Surroundings {
         });
         Ok(Self {
             home,
+            app_data,
             path,
             cwd: current_dir()?,
         })
     }
 
-    fn under_home(&self, relative: &[&str]) -> Vec<PathBuf> {
-        match &self.home {
-            Some(home) => relative.iter().map(|name| home.join(name)).collect(),
+    fn under(&self, base: Under, relative: &[&str]) -> Vec<PathBuf> {
+        let root = match base {
+            Under::Home => self.home.as_ref(),
+            Under::AppData => self.app_data.as_ref(),
+        };
+        match root {
+            Some(root) => relative.iter().map(|name| root.join(name)).collect(),
             None => Vec::new(),
         }
     }
@@ -49,8 +60,17 @@ pub(crate) enum Status {
         program: PathBuf,
         config: Option<PathBuf>,
     },
+    /// The configuration folder of a tool that its folder alone shows to be there.
+    Configured(PathBuf),
     ConfigOnly(PathBuf),
     Absent,
+}
+
+impl Status {
+    /// Whether the tool is on the machine.
+    pub(crate) fn found(&self) -> bool {
+        matches!(self, Self::Found { .. } | Self::Configured(_))
+    }
 }
 
 /// A file that can run: a file, once links are followed, with a permission to run.
@@ -80,13 +100,27 @@ fn names_of(program: &str) -> Vec<String> {
 }
 
 fn program_of(platform: &Platform, around: &Surroundings) -> Option<PathBuf> {
-    let names = names_of(platform.program);
+    let names: Vec<String> = platform
+        .programs
+        .iter()
+        .flat_map(|program| names_of(program))
+        .collect();
     let in_path = around
         .path
         .iter()
         .flat_map(|dir| names.iter().map(|name| dir.join(name)));
-    let in_default = around.under_home(platform.default_programs).into_iter();
+    let in_default = around
+        .under(Under::Home, platform.default_programs)
+        .into_iter();
     in_path.chain(in_default).find(|path| runs(path))
+}
+
+/// Whether `dir` is a configuration folder of the tool: a folder, holding the file that marks it when the tool has one.
+fn holds_config(platform: &Platform, dir: &Path) -> bool {
+    dir.is_dir()
+        && platform
+            .config_mark
+            .is_none_or(|mark| dir.join(mark).is_file())
 }
 
 fn config_of(platform: &Platform, around: &Surroundings) -> Option<PathBuf> {
@@ -96,17 +130,18 @@ fn config_of(platform: &Platform, around: &Surroundings) -> Option<PathBuf> {
         .filter(|value| !value.is_empty());
     if let Some(value) = given {
         let dir = around.cwd.join(value);
-        return dir.is_dir().then_some(dir);
+        return holds_config(platform, &dir).then_some(dir);
     }
     around
-        .under_home(platform.config_dirs)
+        .under(platform.config_under, platform.config_dirs)
         .into_iter()
-        .find(|dir| dir.is_dir())
+        .find(|dir| holds_config(platform, dir))
 }
 
 pub(crate) fn status_of(platform: &Platform, around: &Surroundings) -> Status {
     match (program_of(platform, around), config_of(platform, around)) {
         (Some(program), config) => Status::Found { program, config },
+        (None, Some(config)) if platform.found_by_config => Status::Configured(config),
         (None, Some(config)) => Status::ConfigOnly(config),
         (None, None) => Status::Absent,
     }
@@ -126,6 +161,7 @@ fn line(name: &str, status: &Status) -> String {
             }
             text
         }
+        Status::Configured(config) => format!("{name} | found | config {}", escaped(config)),
         Status::ConfigOnly(config) => format!("{name} | config-only | config {}", escaped(config)),
         Status::Absent => format!("{name} | absent"),
     }
@@ -228,10 +264,7 @@ pub(crate) fn run(out: &mut dyn std::io::Write) -> Result<(), Failure> {
         .iter()
         .map(|platform| (platform.name, status_of(platform, &around)))
         .collect();
-    let found = rows
-        .iter()
-        .filter(|(_, status)| matches!(status, Status::Found { .. }))
-        .count();
+    let found = rows.iter().filter(|(_, status)| status.found()).count();
     let mut text = format!("detect | {} platforms | {found} found\n", rows.len());
     for (name, status) in &rows {
         text.push_str(&line(name, status));

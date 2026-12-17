@@ -157,8 +157,8 @@ fn detect_names_another_memory_in_each_platform() -> TestResult {
     assert!(out.stderr.is_empty(), "{out:?}");
     assert_eq!(notes(&out), wanted, "{out:?}");
     let lines: Vec<&str> = out.stdout.lines().collect();
-    assert_eq!(lines.len(), 4 + wanted.len(), "{out:?}");
-    assert_eq!(lines.first(), Some(&"detect | 3 platforms | 3 found"));
+    assert_eq!(lines.len(), 12 + wanted.len(), "{out:?}");
+    assert_eq!(lines.first(), Some(&"detect | 11 platforms | 3 found"));
 
     let elsewhere = sandbox.root().join("claude-config");
     let state = elsewhere.join(".claude.json");

@@ -9,56 +9,168 @@ use crate::install_plan::{Built, Folders, antigravity, claude, opencode};
 /// How the plan of a tool is made: from what `hookup` shows for its agent and the folders of the settings.
 pub(crate) type Plan = fn(&Shown, &Setup<'_>, &Folders) -> Result<Built, Failure>;
 
-/// One tool on one system. Every relative path is under the home folder of the user.
+/// The folder that the configuration folders of a tool are under.
+#[derive(Clone, Copy)]
+pub(crate) enum Under {
+    /// The home folder of the user.
+    Home,
+    /// The folder of the data of the applications of the user, `APPDATA`, which only Windows has.
+    AppData,
+}
+
+/// One tool on one system. The places of the programs are under the home folder of the user.
 pub(crate) struct Platform {
     pub(crate) name: &'static str,
-    /// The file name of the program.
-    pub(crate) program: &'static str,
-    /// The places of the program besides `PATH`.
+    /// The file names of its programs: any one of them is the tool.
+    pub(crate) programs: &'static [&'static str],
+    /// The places of a program besides `PATH`.
     pub(crate) default_programs: &'static [&'static str],
     /// The environment variable that moves the configuration folder, when the tool has one.
     pub(crate) config_var: Option<&'static str>,
+    pub(crate) config_under: Under,
     /// The configuration folders, in the order they are looked for.
     pub(crate) config_dirs: &'static [&'static str],
-    pub(crate) plan: Plan,
+    /// The file that a configuration folder holds when it is this tool's and not another tool's that shares the folder.
+    pub(crate) config_mark: Option<&'static str>,
+    /// Whether the configuration folder alone says the tool is there: an application may put no program in `PATH`.
+    pub(crate) found_by_config: bool,
+    /// How the plan is made, for a tool that the installer writes in.
+    pub(crate) plan: Option<Plan>,
 }
 
 const CLAUDE_CODE: Platform = Platform {
     name: "claude-code",
-    program: "claude",
+    programs: &["claude"],
     default_programs: &[".local/bin/claude"],
     config_var: Some("CLAUDE_CONFIG_DIR"),
+    config_under: Under::Home,
     config_dirs: &[".claude"],
-    plan: claude,
+    config_mark: None,
+    found_by_config: false,
+    plan: Some(claude),
 };
 
 const ANTIGRAVITY: Platform = Platform {
     name: "antigravity",
-    program: "agy",
+    programs: &["agy"],
     default_programs: &[".local/bin/agy"],
     config_var: None,
+    config_under: Under::Home,
     config_dirs: &[".gemini/config", ".gemini/antigravity-cli"],
-    plan: antigravity,
+    config_mark: None,
+    found_by_config: false,
+    plan: Some(antigravity),
 };
 
 const OPENCODE: Platform = Platform {
     name: "opencode",
-    program: "opencode",
+    programs: &["opencode"],
     default_programs: &[".opencode/bin/opencode"],
     config_var: None,
+    config_under: Under::Home,
     config_dirs: &[".config/opencode"],
-    plan: opencode,
+    config_mark: None,
+    found_by_config: false,
+    plan: Some(opencode),
 };
 
-/// The tools on Linux and macOS.
-static UNIX: [Platform; 3] = [CLAUDE_CODE, ANTIGRAVITY, OPENCODE];
+/// A tool that is found by one of its programs in `PATH` or by its folder alone, under the home folder of the user.
+const fn tool(
+    name: &'static str,
+    programs: &'static [&'static str],
+    (config_var, config_dirs): (Option<&'static str>, &'static [&'static str]),
+) -> Platform {
+    Platform {
+        name,
+        programs,
+        default_programs: &[],
+        config_var,
+        config_under: Under::Home,
+        config_dirs,
+        config_mark: None,
+        found_by_config: true,
+        plan: None,
+    }
+}
 
-/// The tools on Windows: only Claude Code, whose places its documentation names. Where Antigravity and `OpenCode` keep
-/// their configuration on Windows has not been measured.
-static WINDOWS: [Platform; 1] = [Platform {
-    default_programs: &[".local/bin/claude.exe"],
-    ..CLAUDE_CODE
-}];
+/// The application has no program to look for; its folder is the one of its documentation for each system.
+const CLAUDE_DESKTOP: Platform = tool(
+    "claude-desktop",
+    &[],
+    (
+        None,
+        if cfg!(target_os = "macos") {
+            &["Library/Application Support/Claude"]
+        } else {
+            &[".config/Claude"]
+        },
+    ),
+);
+
+const CODEX: Platform = tool("codex", &["codex"], (Some("CODEX_HOME"), &[".codex"]));
+
+/// The folder `.gemini` is Antigravity's too: it is Gemini CLI's only when it holds the settings of Gemini CLI.
+const GEMINI_CLI: Platform = Platform {
+    config_mark: Some("settings.json"),
+    ..tool("gemini-cli", &["gemini"], (None, &[".gemini"]))
+};
+
+/// The folder is the one of the application; `grok` is the program of its terminal.
+const CURSOR: Platform = tool("cursor", &["grok"], (None, &[".cursor"]));
+
+/// The folder is the one that Copilot in VS Code shares with the other tools of Copilot.
+const VSCODE: Platform = tool("vscode", &["code"], (Some("COPILOT_HOME"), &[".copilot"]));
+
+const DEVIN: Platform = tool(
+    "devin",
+    &["devin", "devin-desktop"],
+    (None, &[".config/devin"]),
+);
+
+const KIRO: Platform = tool(
+    "kiro",
+    &["kiro", "kiro-cli"],
+    (Some("KIRO_HOME"), &[".kiro"]),
+);
+
+const PI: Platform = tool("pi", &["pi"], (Some("PI_CODING_AGENT_DIR"), &[".pi/agent"]));
+
+/// The tools on Linux and macOS.
+static UNIX: [Platform; 11] = [
+    CLAUDE_CODE,
+    ANTIGRAVITY,
+    OPENCODE,
+    CLAUDE_DESKTOP,
+    CODEX,
+    GEMINI_CLI,
+    CURSOR,
+    VSCODE,
+    DEVIN,
+    KIRO,
+    PI,
+];
+
+/// The tools on Windows whose documentation says where their settings are there. Where Antigravity and `OpenCode` keep
+/// them has not been measured, and the documentation of Cursor, Kiro and Pi does not say it.
+static WINDOWS: [Platform; 6] = [
+    Platform {
+        default_programs: &[".local/bin/claude.exe"],
+        ..CLAUDE_CODE
+    },
+    Platform {
+        config_under: Under::AppData,
+        config_dirs: &["Claude"],
+        ..CLAUDE_DESKTOP
+    },
+    CODEX,
+    GEMINI_CLI,
+    VSCODE,
+    Platform {
+        config_under: Under::AppData,
+        config_dirs: &["devin"],
+        ..DEVIN
+    },
+];
 
 /// The table of the system the program runs on.
 pub(crate) fn platforms() -> &'static [Platform] {
@@ -68,6 +180,11 @@ pub(crate) fn platforms() -> &'static [Platform] {
 /// The row of a tool, by its name.
 pub(crate) fn platform(name: &str) -> Option<&'static Platform> {
     platforms().iter().find(|row| row.name == name)
+}
+
+/// The row of a tool that the installer writes in, by its name.
+pub(crate) fn installable(name: &str) -> Option<&'static Platform> {
+    platform(name).filter(|row| row.plan.is_some())
 }
 
 #[cfg(test)]
@@ -96,7 +213,7 @@ mod tests {
         for name in names(&WINDOWS) {
             assert!(unix.contains(&name), "{name} is only on Windows");
         }
-        for row in &UNIX {
+        for row in UNIX.iter().filter(|row| row.plan.is_some()) {
             assert!(builder(row.name).is_some(), "{} has no plan", row.name);
         }
     }

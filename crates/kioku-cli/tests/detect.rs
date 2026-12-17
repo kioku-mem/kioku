@@ -1,5 +1,4 @@
-//! `kioku admin detect` says which of Claude Code, Antigravity and `OpenCode` are on the machine, with the path that is the
-//! evidence. It only reads: it starts no tool, writes nothing, needs no house and is run by the owner. Each test starts the
+//! `kioku admin detect` says which of the eleven tools are on the machine, with the path that is the evidence. It only reads: it starts no tool, writes nothing, needs no house and is run by the owner. Each test starts the
 //! executable with a throwaway `HOME` and a `PATH` that holds only programs the test makes; none of them is ever started.
 #![cfg(unix)]
 
@@ -31,6 +30,15 @@ fn folder(path: &Path) -> TestResult {
     Ok(())
 }
 
+/// A file of settings that holds an empty object.
+fn put_text(path: &Path) -> TestResult {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, "{}\n")?;
+    Ok(())
+}
+
 fn text(path: &Path) -> String {
     path.display().to_string()
 }
@@ -49,6 +57,23 @@ fn lines(out: &Out) -> Vec<String> {
     assert_eq!(out.code, 0, "{out:?}");
     assert!(out.stderr.is_empty(), "{out:?}");
     out.stdout.lines().map(str::to_owned).collect()
+}
+
+/// The lines of the three tools that Kioku hooks into, followed by the lines of the other tools when none of them is there.
+fn and_the_others_absent(mut lines: Vec<String>) -> Vec<String> {
+    for name in [
+        "claude-desktop",
+        "codex",
+        "gemini-cli",
+        "cursor",
+        "vscode",
+        "devin",
+        "kiro",
+        "pi",
+    ] {
+        lines.push(format!("{name} | absent"));
+    }
+    lines
 }
 
 /// The line of one platform.
@@ -97,8 +122,8 @@ fn a_program_in_path_wins_over_the_default_place_and_only_a_file_that_runs_count
     let out = detect(&sandbox, &text(&bin)).run()?;
     assert_eq!(
         lines(&out),
-        vec![
-            "detect | 3 platforms | 1 found".to_owned(),
+        and_the_others_absent(vec![
+            "detect | 11 platforms | 1 found".to_owned(),
             format!(
                 "claude-code | found | program {} | config {}",
                 text(&bin.join("claude")),
@@ -106,7 +131,7 @@ fn a_program_in_path_wins_over_the_default_place_and_only_a_file_that_runs_count
             ),
             "antigravity | absent".to_owned(),
             "opencode | absent".to_owned(),
-        ]
+        ])
     );
     Ok(())
 }
@@ -126,8 +151,8 @@ fn the_default_place_finds_the_program_and_a_folder_alone_is_config_only() -> Te
     let out = detect(&sandbox, "").run()?;
     assert_eq!(
         lines(&out),
-        vec![
-            "detect | 3 platforms | 2 found".to_owned(),
+        and_the_others_absent(vec![
+            "detect | 11 platforms | 2 found".to_owned(),
             format!(
                 "claude-code | found | program {}",
                 text(&user.join(".local/bin/claude"))
@@ -138,7 +163,7 @@ fn the_default_place_finds_the_program_and_a_folder_alone_is_config_only() -> Te
                 text(&user.join(".gemini/config"))
             ),
             "opencode | absent".to_owned(),
-        ]
+        ])
     );
 
     let sandbox = Sandbox::new()?;
@@ -149,8 +174,8 @@ fn the_default_place_finds_the_program_and_a_folder_alone_is_config_only() -> Te
     let out = detect(&sandbox, "").run()?;
     assert_eq!(
         lines(&out),
-        vec![
-            "detect | 3 platforms | 0 found".to_owned(),
+        and_the_others_absent(vec![
+            "detect | 11 platforms | 0 found".to_owned(),
             format!(
                 "claude-code | config-only | config {}",
                 text(&user.join(".claude"))
@@ -163,7 +188,7 @@ fn the_default_place_finds_the_program_and_a_folder_alone_is_config_only() -> Te
                 "opencode | config-only | config {}",
                 text(&user.join(".config/opencode"))
             ),
-        ]
+        ])
     );
     Ok(())
 }
@@ -236,7 +261,7 @@ fn it_writes_nothing_starts_nothing_and_needs_no_house() -> TestResult {
     let mut before = Vec::new();
     snapshot(sandbox.root(), &mut before)?;
     let out = detect(&sandbox, &text(&bin)).run()?;
-    assert_eq!(lines(&out).len(), 4, "{out:?}");
+    assert_eq!(lines(&out).len(), 12, "{out:?}");
     assert!(lines(&out)[0].ends_with("3 found"), "{out:?}");
     let mut after = Vec::new();
     snapshot(sandbox.root(), &mut after)?;
@@ -261,7 +286,7 @@ fn the_owner_runs_it_and_another_agent_is_refused() -> TestResult {
     for agent in [None, Some("pat")] {
         let out = ask(agent)?;
         assert!(
-            lines(&out)[0].starts_with("detect | 3 platforms | "),
+            lines(&out)[0].starts_with("detect | 11 platforms | "),
             "{out:?}"
         );
     }
@@ -273,7 +298,7 @@ fn the_owner_runs_it_and_another_agent_is_refused() -> TestResult {
         Some("kioku: only the owner can do this; ask the owner")
     );
     let no_house = detect(&sandbox, "").agent("bo").run()?;
-    assert_eq!(lines(&no_house).len(), 4, "{no_house:?}");
+    assert_eq!(lines(&no_house).len(), 12, "{no_house:?}");
     Ok(())
 }
 
@@ -287,5 +312,67 @@ fn opencode_is_found_where_its_own_installer_leaves_it() -> TestResult {
     let out = detect(&sandbox, "").run()?;
     let wanted = format!("opencode | found | program {}", text(&program));
     assert_eq!(line_of(&out, "opencode"), wanted);
+    Ok(())
+}
+
+/// The folder of the settings of Claude Desktop under the home folder of the user, which its documentation gives per system.
+fn claude_desktop() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Library/Application Support/Claude"
+    } else {
+        ".config/Claude"
+    }
+}
+
+// each of the eight tools is found by one of its programs in PATH or by the folder of its settings alone: the folder is
+// enough, since some of them are an application with no program in PATH. A folder `.gemini` without `settings.json` is
+// Antigravity's, not Gemini CLI's, and a variable that moves the folder of a tool is that folder.
+#[test]
+fn the_eight_tools_are_found_by_a_program_or_by_their_folder() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let user = sandbox.user_home();
+    let bin = sandbox.root().join("bin");
+    let codex = sandbox.root().join("codex-home");
+    folder(&user.join(claude_desktop()))?;
+    stub(&bin.join("codex"))?;
+    folder(&codex)?;
+    put_text(&user.join(".gemini/settings.json"))?;
+    folder(&user.join(".cursor"))?;
+    stub(&bin.join("code"))?;
+    stub(&bin.join("devin-desktop"))?;
+    folder(&user.join(".kiro"))?;
+    folder(&user.join(".pi/agent"))?;
+    let out = detect(&sandbox, &text(&bin))
+        .env("CODEX_HOME", &text(&codex))
+        .run()?;
+    let all = lines(&out);
+    assert_eq!(
+        all.first().map(String::as_str),
+        Some("detect | 11 platforms | 8 found")
+    );
+    let found = |name: &str, evidence: String| format!("{name} | found | {evidence}");
+    let program = |name: &str| format!("program {}", text(&bin.join(name)));
+    let config = |path: &Path| format!("config {}", text(path));
+    assert_eq!(
+        all.get(4..).unwrap_or_default(),
+        [
+            found("claude-desktop", config(&user.join(claude_desktop()))),
+            found(
+                "codex",
+                format!("{} | {}", program("codex"), config(&codex))
+            ),
+            found("gemini-cli", config(&user.join(".gemini"))),
+            found("cursor", config(&user.join(".cursor"))),
+            found("vscode", program("code")),
+            found("devin", program("devin-desktop")),
+            found("kiro", config(&user.join(".kiro"))),
+            found("pi", config(&user.join(".pi/agent"))),
+        ]
+    );
+
+    let sandbox = Sandbox::new()?;
+    folder(&sandbox.user_home().join(".gemini/config"))?;
+    let out = detect(&sandbox, "").run()?;
+    assert_eq!(line_of(&out, "gemini-cli"), "gemini-cli | absent");
     Ok(())
 }

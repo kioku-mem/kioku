@@ -1,5 +1,6 @@
 //! `kioku admin detect` on Windows: the home of the user is `USERPROFILE` and `HOME` is not read, Claude Code is found by
-//! the endings of `PATHEXT` in `PATH` and as `.local\bin\claude.exe`, and it is the only platform looked for.
+//! the endings of `PATHEXT` in `PATH` and as `.local\bin\claude.exe`, and the tools are the ones whose documentation says
+//! where their settings are on Windows, two of them under `APPDATA`.
 #![cfg(windows)]
 
 #[path = "support/harness.rs"]
@@ -54,7 +55,7 @@ fn the_home_of_the_user_is_userprofile() -> TestResult {
     assert_eq!(
         answer(&out),
         format!(
-            "detect | 1 platforms | 0 found\nclaude-code | config-only | config {}\n",
+            "detect | 6 platforms | 0 found\nclaude-code | config-only | config {}\n{OTHERS_ABSENT}",
             printed(&user.join(".claude"))
         )
     );
@@ -70,14 +71,14 @@ fn claude_code_is_found_by_the_endings_of_pathext() -> TestResult {
     let out = detect(&sandbox, &text(&bin)).run()?;
     assert_eq!(
         answer(&out),
-        "detect | 1 platforms | 0 found\nclaude-code | absent\n"
+        format!("detect | 6 platforms | 0 found\nclaude-code | absent\n{OTHERS_ABSENT}")
     );
     put(&bin.join("claude.cmd"))?;
     let out = detect(&sandbox, &text(&bin)).run()?;
     assert_eq!(
         answer(&out),
         format!(
-            "detect | 1 platforms | 1 found\nclaude-code | found | program {}\n",
+            "detect | 6 platforms | 1 found\nclaude-code | found | program {}\n{OTHERS_ABSENT}",
             printed(&bin.join("claude.cmd"))
         )
     );
@@ -87,7 +88,7 @@ fn claude_code_is_found_by_the_endings_of_pathext() -> TestResult {
     assert_eq!(
         answer(&out),
         format!(
-            "detect | 1 platforms | 1 found\nclaude-code | found | program {}\n",
+            "detect | 6 platforms | 1 found\nclaude-code | found | program {}\n{OTHERS_ABSENT}",
             printed(&installed)
         )
     );
@@ -121,6 +122,33 @@ fn another_memory_is_noted_only_from_claude_code() -> TestResult {
             "note: another memory is set up in {}: recall",
             printed(&claude)
         )]
+    );
+    Ok(())
+}
+
+/// The lines of the tools other than Claude Code when none of them is on the machine.
+const OTHERS_ABSENT: &str = "claude-desktop | absent\ncodex | absent\ngemini-cli | absent\nvscode | absent\ndevin | absent\n";
+
+// Claude Desktop and Devin keep their settings under APPDATA, and the folder alone says the tool is there; the other tools
+// keep them under USERPROFILE.
+#[test]
+fn claude_desktop_and_devin_are_found_under_appdata() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let app_data = sandbox.root().join("AppData").join("Roaming");
+    std::fs::create_dir_all(app_data.join("Claude"))?;
+    std::fs::create_dir_all(app_data.join("devin"))?;
+    std::fs::create_dir_all(sandbox.user_home().join(".codex"))?;
+    let out = detect(&sandbox, "")
+        .env("APPDATA", &text(&app_data))
+        .run()?;
+    assert_eq!(
+        answer(&out),
+        format!(
+            "detect | 6 platforms | 3 found\nclaude-code | absent\nclaude-desktop | found | config {}\ncodex | found | config {}\ngemini-cli | absent\nvscode | absent\ndevin | found | config {}\n",
+            printed(&app_data.join("Claude")),
+            printed(&sandbox.user_home().join(".codex")),
+            printed(&app_data.join("devin"))
+        )
     );
     Ok(())
 }

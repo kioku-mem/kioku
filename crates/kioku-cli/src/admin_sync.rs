@@ -5,7 +5,7 @@
 //! `kioku admin install --mode` over an install is the same run with another agent for some platforms (`admin_modes`).
 
 use crate::admin::say;
-use crate::admin_detect::{Status, Surroundings, check_caller, status_of};
+use crate::admin_detect::{Surroundings, check_caller, status_of};
 use crate::admin_uninstall::named;
 use crate::failure::Failure;
 use crate::hookup_trust::{check_trusted, mcp_beside, path_text, running_executable};
@@ -68,13 +68,16 @@ fn chosen<'a>(
 /// The notes for the platforms of the machine that the run asks about, that are found and that the manifest does not have.
 fn not_installed(loaded: &Loaded, only: &[String], around: &Surroundings) -> Vec<String> {
     let mut notes = Vec::new();
-    for platform in platforms() {
+    for platform in platforms()
+        .iter()
+        .filter(|platform| platform.plan.is_some())
+    {
         let asked = only.is_empty() || only.iter().any(|name| name == platform.name);
         let there = loaded
             .records
             .iter()
             .any(|record| record.platform == platform.name);
-        if asked && !there && matches!(status_of(platform, around), Status::Found { .. }) {
+        if asked && !there && status_of(platform, around).found() {
             notes.push(format!(
                 "{0} found, not installed; run kioku admin install --only {0}",
                 platform.name
