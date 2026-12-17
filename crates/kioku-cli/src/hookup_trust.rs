@@ -49,10 +49,28 @@ pub(crate) fn plain(text: &str) -> String {
     out
 }
 
+/// The text of a path of Windows as a line shows it: without the long form `\\?\` that a resolved path has, and with `/`
+/// where it has `\`, which Windows reads as the same path. A line doubles every `\`.
+fn slashed(text: &str) -> String {
+    let short = match text.strip_prefix(r"\\?\") {
+        Some(rest) => rest
+            .strip_prefix(r"UNC\")
+            .map_or_else(|| rest.to_owned(), |share| format!(r"\\{share}")),
+        None => text.to_owned(),
+    };
+    short.replace('\\', "/")
+}
+
+/// The text of a path for a line that a person reads, before the line escapes it.
+pub(crate) fn seen(path: &Path) -> String {
+    let text = path.display().to_string();
+    if cfg!(windows) { slashed(&text) } else { text }
+}
+
 fn cannot(path: &Path, why: &str) -> Failure {
     Failure::refused(format!(
         "the executable cannot be hooked up: {} {why}\nhint: {TRUST_HINT}",
-        plain(&path.display().to_string())
+        plain(&seen(path))
     ))
 }
 
@@ -195,6 +213,17 @@ mod tests {
         let text = plain("a\nb\u{1b}[0m caf\u{e9} \\");
         assert!(text.bytes().all(|b| (0x20..0x7f).contains(&b)), "{text}");
         assert_eq!(text, "a\\nb\\u{1b}[0m caf\\u{e9} \\\\");
+    }
+
+    // a line shows a path of Windows with `/` and without its long form, on a disk and on a server; a path that has
+    // no `\` stays as it is.
+    #[test]
+    fn a_line_shows_a_path_of_windows_with_slashes() {
+        assert_eq!(slashed(r"C:\a\b.exe"), "C:/a/b.exe");
+        assert_eq!(slashed(r"\\?\C:\a\b.exe"), "C:/a/b.exe");
+        assert_eq!(slashed(r"\\server\x\b"), "//server/x/b");
+        assert_eq!(slashed(r"\\?\UNC\server\x\b"), "//server/x/b");
+        assert_eq!(slashed("C:/a/b"), "C:/a/b");
     }
 
     // on Windows a path on a disk with a letter is written with `/`, also when it comes in its long form; a path of a

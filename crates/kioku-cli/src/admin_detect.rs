@@ -4,6 +4,7 @@
 
 use crate::admin::say;
 use crate::failure::Failure;
+use crate::hookup_trust::seen;
 use crate::install_agents::{Platform, Under, platforms};
 use crate::install_other::{Watch, others_in, others_named};
 use crate::session::{current_dir, declared_agent, locate_home};
@@ -161,7 +162,7 @@ pub(crate) fn status_of(platform: &Platform, around: &Surroundings) -> Status {
 
 /// The path in a line, escaped as any text of a line is: a letter outside ASCII stays as it is.
 fn escaped(path: &Path) -> String {
-    escape_line(&path.display().to_string())
+    escape_line(&seen(path))
 }
 
 fn line(name: &str, status: &Status) -> String {

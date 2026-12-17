@@ -2,7 +2,7 @@
 //! nothing else: it never writes, and a cause never repeats a value that is in the file, only the names of the places and
 //! of the keys of the installer.
 
-use crate::hookup_trust::plain;
+use crate::hookup_trust::{plain, seen};
 use crate::install_apply::apply;
 use crate::install_disk::writable;
 use crate::install_foreign::{stops, strip};
@@ -119,7 +119,7 @@ impl Judged {
 
 /// The path of a file in a line, in plain ASCII.
 pub(crate) fn shown(path: &Path) -> String {
-    plain(&path.display().to_string())
+    plain(&seen(path))
 }
 
 fn judge_json(target: &Target, wants: &[Want], found: Option<&[u8]>) -> Judged {
