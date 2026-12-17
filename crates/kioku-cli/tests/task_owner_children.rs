@@ -131,9 +131,9 @@ fn the_owner_passes_the_children_on() -> TestResult {
     Ok(())
 }
 
-// children that do not wait for the owner are passed on by an agent as before.
+// children that do not wait for the owner are passed on by an agent.
 #[test]
-fn ordinary_children_are_passed_on_as_before() -> TestResult {
+fn ordinary_children_are_passed_on_by_an_agent() -> TestResult {
     let (sandbox, _app) = ready()?;
     let mother = open(&sandbox, "ana", "Paint the fence")?;
     let other = open(&sandbox, "ana", "Mend the gate")?;

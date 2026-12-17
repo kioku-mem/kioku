@@ -1,4 +1,4 @@
-//! A house made by the pieces before this one, at schema 14, with events and memories that carry old dates, is
+//! A house at schema 14, with events and memories that carry old dates, is
 //! upgraded when it is opened: every event and every memory is exactly as it was, with its old date, and from then on
 //! what is written by hand with a date that is not the one of the database is refused.
 
@@ -58,7 +58,7 @@ fn house_with_old_dates(sandbox: &Sandbox) -> TestResult {
 // the upgrade keeps every event and every memory as it was, old dates included, and the program goes on writing with
 // the date of the database; the new rules of the dates refuse what is written by hand with another one.
 #[test]
-fn a_house_of_the_previous_piece_keeps_its_old_dates_and_refuses_new_ones() -> TestResult {
+fn a_house_at_schema_14_keeps_its_old_dates_and_refuses_new_ones() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_with_old_dates(&sandbox)?;
     let events: String = sandbox.raw()?.query_row(EVENTS, [], |row| row.get(0))?;

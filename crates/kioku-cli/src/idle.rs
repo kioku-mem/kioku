@@ -33,7 +33,7 @@ fn days(parsed: &Parsed) -> Result<i64, Failure> {
 /// Returns a usage failure when the command line is not understood.
 pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["days", "no-mark", "drawer", "all", "limit"], "idle")?;
-    parsed.exactly(0, "idle")?;
+    parsed.exactly::<0>("idle")?;
     let drawer = parsed.one("drawer")?;
     let all = parsed.flag("all");
     if all && drawer.is_some() {

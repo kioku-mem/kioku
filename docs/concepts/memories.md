@@ -22,7 +22,8 @@ How a memory is replaced, merged, adopted from another agent and linked to anoth
   correction whose memory of today lives in a drawer the caller does not see is not named.
 - `link` has no direction and never repeats: joining two memories that are joined says so and adds nothing.
   Joining a memory to itself, to one that does not exist or to one that is superseded is refused.
-- `save --origin engram:<1 to 18 digits>` keeps where a memory came from. Any other origin is refused and points at
+- `save --origin engram:<1 to 18 digits>` keeps where a memory came from: its number in Engram, another memory
+  store for assistants, when the memory was brought over from there. Any other origin is refused and points at
   `kioku adopt`. An owner does not hold the same origin twice while it is current; another owner may, and a
   replaced memory frees its origin. `kioku search engram:<number>` as the whole search finds the memories with
   that origin in any drawer, replaced ones included.

@@ -50,6 +50,45 @@ fn find(words: &[String]) -> Option<&'static Entry> {
         .max_by_key(|entry| entry.words.split(' ').count())
 }
 
+/// The usage of the command named by `words`, for a command line that does not fit it: `usage:` and the first form,
+/// then `or:` and each other form, one per line, as `kioku help` prints them. The forms are the ones that begin with
+/// `words` (`session drop` gives one of the five of `session`, `admin thing` the two of its commands), or every form of
+/// the command that `words` names when none does.
+pub(crate) fn usage(words: &str) -> String {
+    let begins = |text: &str| {
+        text.strip_prefix(words)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+    };
+    let mut forms: Vec<&str> = entries()
+        .flat_map(|entry| entry.usage.iter().copied())
+        .filter(|line| begins(line))
+        .collect();
+    if forms.is_empty() {
+        let named: Vec<String> = words.split(' ').map(str::to_owned).collect();
+        forms = find(&named).map_or_else(Vec::new, |entry| entry.usage.to_vec());
+    }
+    let lines: Vec<String> = forms
+        .iter()
+        .enumerate()
+        .map(|(at, line)| {
+            let lead = if at == 0 { "usage:" } else { "\n   or:" };
+            format!("{lead} kioku {line}")
+        })
+        .collect();
+    lines.concat()
+}
+
+/// The line that sends to the list of the commands.
+pub(crate) const LIST_HINT: &str = "hint: `kioku --help` lists the commands";
+
+/// The refusal of a first word that is no command.
+pub(crate) fn unknown(word: &str) -> Failure {
+    Failure::usage(format!(
+        "unknown command '{}'\n{LIST_HINT}",
+        escape_line(word)
+    ))
+}
+
 /// The command that prints the usage asked for with `words`.
 ///
 /// # Errors
@@ -58,18 +97,16 @@ pub(crate) fn command(words: Vec<String>) -> Result<Command, Failure> {
     if let Some(first) = words.first()
         && find(&words).is_none()
     {
-        return Err(Failure::usage(format!(
-            "unknown command '{}'",
-            escape_line(first)
-        )));
+        return Err(unknown(first));
     }
     Ok(Command::Help { words })
 }
 
-/// What a command does, up to its first semicolon or full stop.
+/// What a command does, up to its first semicolon or full stop, without the stop.
 fn summary(about: &str) -> &str {
     let clause = about.split_once(';').map_or(about, |(first, _)| first);
-    clause.split_once(". ").map_or(clause, |(first, _)| first)
+    let clause = clause.split_once(". ").map_or(clause, |(first, _)| first);
+    clause.strip_suffix('.').unwrap_or(clause)
 }
 
 /// The text of the usage asked for with `words`: the whole list of commands with none.
@@ -77,6 +114,11 @@ fn text(words: &[String]) -> String {
     let Some(entry) = find(words) else {
         return list();
     };
+    let asked = words.join(" ");
+    let more = format!("{asked} ");
+    if entry.words != asked && entries().any(|other| other.words.starts_with(&more)) {
+        return format!("{}\n", usage(&asked));
+    }
     if entry.words == GROUP {
         return group(entry);
     }
@@ -106,12 +148,12 @@ fn list() -> String {
     )
 }
 
-/// The forms of `kioku admin`, the main usage line of each.
+/// The commands of `kioku admin`, every usage line of each.
 fn group(entry: &Entry) -> String {
     let lines: Vec<String> = ADMIN
         .iter()
         .filter(|form| form.words != GROUP)
-        .filter_map(|form| form.usage.first())
+        .flat_map(|form| form.usage)
         .map(|line| format!("  kioku {line}\n"))
         .collect();
     format!(
@@ -126,8 +168,7 @@ fn group(entry: &Entry) -> String {
 /// # Errors
 /// Returns a refusal when the output cannot be written.
 pub(crate) fn run(words: &[String], out: &mut dyn Write) -> Result<(), Failure> {
-    write!(out, "{}", text(words))
-        .map_err(|error| Failure::refused(format!("cannot write the output: {error}")))
+    write!(out, "{}", text(words)).map_err(|error| Failure::unwritten(&error))
 }
 
 #[cfg(test)]
@@ -219,5 +260,21 @@ mod tests {
             Some("admin")
         );
         assert!(find(&words(&["bogus"])).is_none());
+    }
+
+    // the usage of a refusal is the forms that begin with the words of the command, the forms of the commands under a
+    // group, or every form of the command when no form begins with its words.
+    #[test]
+    fn the_usage_of_a_refusal_is_the_forms_of_its_words() {
+        assert_eq!(usage("session drop"), "usage: kioku session drop <key>");
+        assert_eq!(
+            usage("admin thing"),
+            "usage: kioku admin thing merge <name> --into <name>\n   or: kioku admin thing move <name> --from <drawer> --to <drawer>"
+        );
+        assert_eq!(
+            usage("admin drawer folder add"),
+            "usage: kioku admin drawer folder add|remove <drawer> <path>\n   or: kioku admin drawer folder list [<drawer>]"
+        );
+        assert_eq!(usage("bogus"), "");
     }
 }

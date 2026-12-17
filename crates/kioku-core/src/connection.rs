@@ -9,8 +9,10 @@ use rusqlite::{Connection, OpenFlags};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// The oldest SQLite that is safe with several writers: 3.51.3.
+/// The oldest SQLite that is safe with several writers.
 const MIN_SQLITE: i32 = 3_051_003;
+/// `MIN_SQLITE` as a person writes it.
+pub(crate) const MIN_SQLITE_TEXT: &str = "3.51.3";
 /// The mark that says a database file was made by this program ("KIOK").
 pub(crate) const APPLICATION_ID: i32 = 0x4B49_4F4B;
 /// The most memory SQLite may use, in bytes.
@@ -60,7 +62,7 @@ pub struct Store {
 /// Checks the version of the SQLite library.
 ///
 /// # Errors
-/// Returns `OldSqlite` when `number` is older than 3.51.3.
+/// Returns `OldSqlite` when `number` is older than `MIN_SQLITE`.
 pub fn check_sqlite_version(number: i32, text: &str) -> Result<()> {
     if number < MIN_SQLITE {
         return Err(Error::OldSqlite {

@@ -34,7 +34,7 @@ pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
         "list",
     )?;
     let only = only(parsed)?;
-    parsed.exactly(0, "list")?;
+    parsed.exactly::<0>("list")?;
     let states: Vec<&'static str> = STATES
         .into_iter()
         .filter(|state| parsed.flag(state))
@@ -47,7 +47,7 @@ pub(crate) fn list(parsed: &Parsed) -> Result<Command, Failure> {
     let ready = parsed.flag("ready");
     if ready && parsed.flag("by") {
         return Err(Failure::usage(
-            "--ready lists what nobody holds, so it does not go with --by; use --ready alone, or --by with --active or --parked",
+            "--ready lists what nobody holds, so it does not go with --by\nhint: use --ready alone, or --by with --active or --parked",
         ));
     }
     if ready && (parsed.flag("ideas") || parsed.flag("today")) {
@@ -124,7 +124,7 @@ fn looking(parsed: &Parsed, has_state: bool) -> Result<Looking, Failure> {
 
 /// Reads `kioku list --drawers`, which goes alone.
 pub(crate) fn drawers(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.exactly(0, "list")?;
+    parsed.exactly::<0>("list")?;
     if parsed.options.len() > 1 {
         return Err(Failure::usage(
             "--drawers lists every drawer with its work and goes alone: leave out the other options",

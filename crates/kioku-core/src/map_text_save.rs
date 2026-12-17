@@ -32,8 +32,7 @@ impl Store {
     /// # Errors
     /// Returns an error when the caller is not registered, the memory is not current, or the database cannot be read.
     pub fn text_names(&self, caller: &str, memory: i64) -> Result<TextThings> {
-        let agent = agent::load(&self.conn, caller)?
-            .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
+        let agent = agent::require(&self.conn, caller)?;
         let (drawer, class, text) = memory_text(&self.conn, memory)?;
         let viewer = MapViewer::new(&agent, class == DrawerClass::Personal);
         text_names(&self.conn, &viewer, &drawer, &text)

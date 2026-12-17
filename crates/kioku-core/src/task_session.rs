@@ -194,13 +194,7 @@ impl Store {
     /// # Errors
     /// Returns an error when the database does not answer.
     pub fn is_idea(&self, task: &str) -> Result<bool> {
-        Ok(self
-            .conn
-            .query_row("SELECT idea <> 0 FROM task WHERE id = ?1", [task], |row| {
-                row.get(0)
-            })
-            .optional()?
-            .unwrap_or(false))
+        self.task_flag(task, "idea <> 0")
     }
 
     /// Whether `task` is an area, which nobody holds: the rung of a session never points at one. A task that does
@@ -209,13 +203,7 @@ impl Store {
     /// # Errors
     /// Returns an error when the database does not answer.
     pub fn is_area(&self, task: &str) -> Result<bool> {
-        Ok(self
-            .conn
-            .query_row("SELECT area = 1 FROM task WHERE id = ?1", [task], |row| {
-                row.get(0)
-            })
-            .optional()?
-            .unwrap_or(false))
+        self.task_flag(task, "area = 1")
     }
 
     /// Whether `task` is open work that nobody holds: not an idea, an area or a task that waits for the owner. A task
@@ -224,10 +212,18 @@ impl Store {
     /// # Errors
     /// Returns an error when the database does not answer.
     pub fn is_unheld(&self, task: &str) -> Result<bool> {
+        self.task_flag(
+            task,
+            "state = 'open' AND idea = 0 AND area = 0 AND for_owner = 0",
+        )
+    }
+
+    /// What the expression `test` says of `task`, which is false for a task that does not exist.
+    fn task_flag(&self, task: &str, test: &str) -> Result<bool> {
         Ok(self
             .conn
             .query_row(
-                "SELECT state = 'open' AND idea = 0 AND area = 0 AND for_owner = 0 FROM task WHERE id = ?1",
+                &format!("SELECT {test} FROM task WHERE id = ?1"),
                 [task],
                 |row| row.get(0),
             )

@@ -261,7 +261,7 @@ fn questions_and_checks_that_are_not_right_are_refused_whole() -> TestResult {
         ),
         (
             field("checks", Some(0), "agents", json!(["cursor"])),
-            "the agent cursor is not one of claude-code, antigravity, opencode",
+            "unknown platform 'cursor'; the platforms are claude-code, antigravity, opencode",
         ),
         (
             field(

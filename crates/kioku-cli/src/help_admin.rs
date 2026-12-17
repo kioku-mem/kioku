@@ -88,11 +88,11 @@ pub(crate) const ADMIN: &[Entry] = &[
     entry(
         "admin common",
         "Marks an area as common to the drawers under a folder or to one drawer; with no words it lists the marked areas.",
-        &["admin common [<area> (--folder <path> | --drawer <drawer>) [--remove]]"],
+        &["admin common [<area> (--folder <path> | --drawer <id>) [--remove]]"],
     ),
     entry(
         "admin detect",
-        "Says which of Claude Code, Antigravity and OpenCode are on the machine. It writes nothing.",
+        "Says which of Claude Code, Antigravity and OpenCode are on the machine, and whether their settings already have another memory. It writes nothing.",
         &["admin detect"],
     ),
     entry(

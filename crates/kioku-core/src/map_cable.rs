@@ -73,7 +73,7 @@ impl Written {
 fn by_database(error: rusqlite::Error) -> Error {
     if error.sqlite_error_code() == Some(ErrorCode::ConstraintViolation) {
         return Error::Refused(
-            "the cable is refused as it is written: check its two things, its kind and its state with kioku thing, and say it again"
+            "the cable is refused as it is written: check its two things, its kind and its state with `kioku thing`, and say it again"
                 .to_owned(),
         );
     }
@@ -196,7 +196,7 @@ impl Resolver<'_> {
             .collect::<Vec<_>>()
             .join(" or ");
         Err(Error::Refused(format!(
-            "the phrase does not name {list} as a whole word, by its name or by an alias, without counting capitals or accents: copy a second phrase that names it (the cable then ends with | <phrase> | <second phrase>), or give the name that the memory uses as an alias with {aliases}"
+            "the phrase does not name {list} as a whole word, by its name or by an alias, without counting capitals or accents: copy a second phrase that names it (the line then ends with | <phrase> | <second phrase>), or give the name that the memory uses as an alias with {aliases}"
         )))
     }
 

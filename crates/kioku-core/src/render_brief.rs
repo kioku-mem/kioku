@@ -165,7 +165,7 @@ pub fn brief_report(scope: Scope<'_>, caller: &str, health: &str, brief: &Brief)
     let mut lines = vec![health.to_owned()];
     let every = matches!(brief.place, Place::Everywhere);
     lines.push(match &brief.place {
-        Place::Outside => "no drawer here | pass --drawer <drawer> to open one".to_owned(),
+        Place::Outside => "no drawer here | pass --drawer <id> to open one".to_owned(),
         Place::Personal => PERSONAL.to_owned(),
         Place::Everywhere => fit(&[Piece::fixed(format!(
             "every drawer of the house | you enter as {}",

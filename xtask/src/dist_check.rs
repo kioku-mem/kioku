@@ -4,8 +4,16 @@ use crate::runner::{Ran, Runner};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-/// The target the executables are built for.
-pub const TARGET: &str = "x86_64-unknown-linux-musl";
+/// The target the executables are built for on a machine whose processor is `arch`, as Rust names it
+/// (`std::env::consts::ARCH`), or `None` when no executable is handed out for that processor.
+#[must_use]
+pub fn target_for(arch: &str) -> Option<&'static str> {
+    match arch {
+        "x86_64" => Some("x86_64-unknown-linux-musl"),
+        "aarch64" => Some("aarch64-unknown-linux-musl"),
+        _ => None,
+    }
+}
 /// The C compiler that SQLite needs for the target: the one of the system links against the wrong C library.
 const C_COMPILER: &str = "musl-gcc";
 /// The title that `save` keeps and `search` has to find in the new house.
@@ -17,14 +25,14 @@ const PT_INTERP: u64 = 3;
 /// The entry of the dynamic segment that names a library.
 const DT_NEEDED: u64 = 1;
 
-/// What the machine lacks to build for the target, in one line, or `None` when it has everything.
+/// What the machine lacks to build for `target`, in one line, or `None` when it has everything.
 #[must_use]
-pub fn lacking(runner: &dyn Runner, root: &Path) -> Option<String> {
+pub fn lacking(runner: &dyn Runner, root: &Path, target: &str) -> Option<String> {
     let mut missing = Vec::new();
     let has_library = runner
         .run(
             "rustc",
-            &["--print", "target-libdir", "--target", TARGET],
+            &["--print", "target-libdir", "--target", target],
             root,
         )
         .ok()
@@ -32,7 +40,7 @@ pub fn lacking(runner: &dyn Runner, root: &Path) -> Option<String> {
         .is_some_and(|ran| Path::new(ran.output.trim()).is_dir());
     if !has_library {
         missing.push(format!(
-            "the Rust standard library for {TARGET} (`rustup target add {TARGET}`, or the package rust-musl)"
+            "the Rust standard library for {target} (`rustup target add {target}`, or the package rust-musl)"
         ));
     }
     if runner.run(C_COMPILER, &["--version"], root).is_err() {
@@ -40,7 +48,7 @@ pub fn lacking(runner: &dyn Runner, root: &Path) -> Option<String> {
     }
     (!missing.is_empty()).then(|| {
         format!(
-            "cannot build for {TARGET}: missing {}",
+            "cannot build for {target}: missing {}",
             missing.join(" and ")
         )
     })
@@ -242,6 +250,8 @@ mod tests {
     use crate::runner::fake::Fake;
     use crate::testutil::{PT_DYNAMIC, PT_INTERP, PT_LOAD, TempDir, dynamic, elf, static_elf};
 
+    const TARGET: &str = "x86_64-unknown-linux-musl";
+
     #[test]
     fn a_static_executable_is_told_from_one_that_asks_for_a_loader_or_a_library() {
         assert_eq!(not_static(&static_elf()), None);
@@ -277,7 +287,7 @@ mod tests {
             ("target-libdir", Some((0, "/no/such/folder\n"))),
             ("musl-gcc", None),
         ]);
-        let line = lacking(&both, Path::new("/work/repo")).unwrap_or_default();
+        let line = lacking(&both, Path::new("/work/repo"), TARGET).unwrap_or_default();
         assert!(!line.contains('\n'), "{line}");
         assert!(
             line.contains(TARGET) && line.contains("rust-musl"),
@@ -286,12 +296,12 @@ mod tests {
         assert!(line.contains("musl-gcc"), "{line}");
         let only_the_compiler =
             Fake::new(&[("target-libdir", Some((0, "/\n"))), ("musl-gcc", None)]);
-        let line = lacking(&only_the_compiler, Path::new("/work/repo")).unwrap_or_default();
+        let line = lacking(&only_the_compiler, Path::new("/work/repo"), TARGET).unwrap_or_default();
         assert!(
             line.contains("musl-gcc") && !line.contains("rust-musl"),
             "{line}"
         );
         let all = Fake::new(&[("target-libdir", Some((0, "/\n")))]);
-        assert_eq!(lacking(&all, Path::new("/work/repo")), None);
+        assert_eq!(lacking(&all, Path::new("/work/repo"), TARGET), None);
     }
 }

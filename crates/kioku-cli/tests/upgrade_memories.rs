@@ -1,4 +1,4 @@
-//! A house made by the previous piece, with tasks, notes, memories and jots, is upgraded so that memories and jots
+//! A house at schema 5, with tasks, notes, memories and jots, is upgraded so that memories and jots
 //! can live in a task and the words of the tasks are searched; nothing it held is lost.
 
 #[path = "support/harness.rs"]
@@ -49,7 +49,7 @@ fn found(sandbox: &Sandbox, word: &str) -> Result<String, Box<dyn std::error::Er
 // the upgrade keeps the tasks, the notes, the memories and the jots, indexes the words of the tasks that already
 // exist, and the new rules work in the upgraded house.
 #[test]
-fn a_house_of_the_previous_piece_gets_memories_in_tasks_and_keeps_what_it_held() -> TestResult {
+fn a_house_at_schema_5_gets_memories_in_tasks_and_keeps_what_it_held() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_with_tasks(&sandbox, "unicode61")?;
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;

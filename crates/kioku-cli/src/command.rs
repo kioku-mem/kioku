@@ -132,7 +132,6 @@ pub enum Command {
     /// Search the memories by words.
     Search {
         drawer: Option<String>,
-        all: bool,
         task: Option<String>,
         limit: usize,
         words: Vec<String>,

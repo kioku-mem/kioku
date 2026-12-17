@@ -21,26 +21,19 @@ pub enum ThingOrder {
     },
 }
 
-const MERGE: &str = "admin thing merge <name> --into <name>";
-const MOVE: &str = "admin thing move <name> --from <drawer> --to <drawer>";
-
 /// Reads `kioku admin thing merge|move`. The line is read before the house is opened and before it is asked who calls.
 pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
     match parsed.words.get(2).map(String::as_str) {
         Some("merge") => merge(parsed),
         Some("move") => mv(parsed),
-        _ => Err(Failure::usage(format!(
-            "usage: kioku {MERGE} | move <name> --from <drawer> --to <drawer>"
-        ))),
+        _ => Err(Failure::usage(crate::help::usage("admin thing"))),
     }
 }
 
 fn merge(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["into"], "admin thing merge")?;
     let into = parsed.required("into")?;
-    let [from] = parsed.exactly(1, MERGE)? else {
-        return Err(Failure::usage(format!("usage: kioku {MERGE}")));
-    };
+    let [from] = parsed.exactly::<1>("admin thing merge")?;
     Ok(Command::ThingOrders(ThingOrder::Merge {
         from: from.clone(),
         into,
@@ -51,9 +44,7 @@ fn mv(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["from", "to"], "admin thing move")?;
     let from = parsed.required("from")?;
     let to = parsed.required("to")?;
-    let [name] = parsed.exactly(1, MOVE)? else {
-        return Err(Failure::usage(format!("usage: kioku {MOVE}")));
-    };
+    let [name] = parsed.exactly::<1>("admin thing move")?;
     Ok(Command::ThingOrders(ThingOrder::Move {
         name: name.clone(),
         from,

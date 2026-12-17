@@ -4,8 +4,9 @@ How `kioku admin detect` and `kioku admin install` find the tools of the machine
 
 ## Detect
 
-`kioku admin detect` says which of the three platforms are on the machine. **It only reads**: it looks at the names of files
-and folders, starts no tool, writes no file and needs no house. It takes no argument and no option. It is the first step of
+`kioku admin detect` says which of the three platforms are on the machine, and whether their settings already have another
+memory. **It only reads**: it looks at the names of files and folders and at the settings of the tools, starts no tool,
+writes no file and needs no house. It takes no argument and no option. It is the first step of
 the installer described in `docs/INSTALL-DESIGN.md`; the plan that follows it is `kioku admin install` (see Install).
 
 ```text
@@ -32,6 +33,24 @@ set and not empty (a relative path is taken from the folder where the command ru
 no evidence, and `~/.claude` is not looked at), and `~/.claude` otherwise; for Antigravity `~/.gemini/config` or else
 `~/.gemini/antigravity-cli`; for OpenCode `~/.config/opencode`. A wrapper that sets `CLAUDE_CONFIG_DIR` only for the tool
 cannot be seen from here.
+
+After the lines of the platforms come the lines `note: another memory is set up in <file>: <name>`, one for each file and
+name, when the settings of a tool already have another memory. The words and the rule are the ones of the note of the
+install (see Install): a server whose name, command or arguments have a word of the list, or the word that a hook command
+of another has. `detect` looks in more places than the install, because it does not depend on what the install would
+change:
+
+| Platform | File or folder | What is looked at |
+|---|---|---|
+| Claude Code | `settings.json` of its folder | the hook commands, and the names of `enabledPlugins` |
+| Claude Code | `.claude.json` in `CLAUDE_CONFIG_DIR` when it is set, else in the home folder | the servers of `mcpServers` |
+| Antigravity | `~/.gemini/config/hooks.json` | the hook commands |
+| Antigravity | `~/.gemini/config/mcp_config.json` | the servers of `mcpServers` |
+| OpenCode | `~/.config/opencode/opencode.json` and `opencode.jsonc` | the servers of `mcp.servers`, and the names in `plugins` |
+| OpenCode | `~/.config/opencode/plugins` | the names of what is in the folder |
+
+The entries of Kioku give no note. A file that is not there, or is not strict JSON, gives none either. `detect` reads only
+those files and the names in that folder: it never opens a file of the other memory, starts it or changes it.
 
 The places are the ones of Linux, and macOS looks in the same ones. On Windows only Claude Code is looked for: the program is
 `claude` with one of the endings of `PATHEXT` (`claude.exe`, `claude.cmd`...) in a folder of `PATH`, or
@@ -73,11 +92,12 @@ The options, all optional:
 - `--agent-for <platform>=<name>`: the agent of one platform in the multi mode; it can be given once for each platform. A
   platform without it starts an agent that has the name of the platform. It cannot be the owner. Without `--mode multi` it
   is badly written (status 2), and a platform that the run does not take is refused.
-- `--only <platform>[,<platform>...]`: the platforms to take, from `claude-code`, `antigravity` and `opencode`. Without it the
-  run takes the ones that `kioku admin detect` says are `found`. A platform that is named and is `absent` is refused, unless a
-  requirement of the package puts its program (see [What a package needs on the machine](packages.md#what-a-package-needs-on-the-machine)); a `config-only` one is
-  taken, but for `claude-code` it stops the run, see below. If no platform is taken the run is
-  refused. A platform that is not taken is shown as `skipped`.
+- `--only <platform>[,<platform>...]`: the platforms to take, from `claude-code`, `antigravity` and `opencode`. Without
+  it the run takes the ones that `kioku admin detect` says are `found`. A platform that is named and is `absent` is
+  refused, unless a requirement of the package puts its program (see [What a package needs on the
+  machine](packages.md#what-a-package-needs-on-the-machine)); a `config-only` one is taken, but for `claude-code` it
+  stops the run, see below. If no platform is taken the run is refused. A platform that is not taken is shown as
+  `skipped`.
 - `--home <folder>` and `--owner <name>`: they say which house the run is for, so that the command can be said again from
   anywhere, with the same words each time. If the folder has a house, it is that house, found as if the command ran inside
   it, and the caller has to be its owner as in every command; `--owner`, if it is given, has to be the name of that owner

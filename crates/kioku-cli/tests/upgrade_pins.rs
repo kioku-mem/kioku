@@ -1,4 +1,4 @@
-//! A house made by the previous piece, with tasks, memories, jots and all their events, is upgraded so that memories
+//! A house at schema 9, with tasks, memories, jots and all their events, is upgraded so that memories
 //! can be pinned and quiet tasks asked about; every event it had stays exactly as it was, and the rules that write
 //! events still run in the order they ran before.
 
@@ -54,7 +54,7 @@ fn house_with_history(sandbox: &Sandbox) -> TestResult {
 // every event stays as it was, the rules that write events keep their order, the old rules still write theirs and
 // the new ones follow the number of the last old event.
 #[test]
-fn a_house_of_the_previous_piece_gets_pins_and_questions_and_keeps_its_events() -> TestResult {
+fn a_house_at_schema_9_gets_pins_and_questions_and_keeps_its_events() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_with_history(&sandbox)?;
     let before: String = sandbox.raw()?.query_row(EVENTS, [], |row| row.get(0))?;

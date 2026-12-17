@@ -21,11 +21,7 @@ pub(crate) fn close(parsed: &Parsed) -> Result<Command, Failure> {
         ],
         "close",
     )?;
-    let [id] = parsed.exactly(1, "close <task>")? else {
-        return Err(Failure::usage(
-            "usage: kioku close <task> --done --proof <proof> --reason <why> [--also <step>]... [--keep <step>]... [--keep-all], or kioku close <task> --abandoned --reason <why>, or kioku close <task> --done|--abandoned --reason <why> --ok <phrase> for a task that waits for the owner",
-        ));
-    };
+    let [id] = parsed.exactly::<1>("close")?;
     let done = match (parsed.flag("done"), parsed.flag("abandoned")) {
         (true, false) => true,
         (false, true) => false,

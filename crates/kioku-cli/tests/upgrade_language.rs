@@ -1,4 +1,4 @@
-//! A house made by the pieces before this one (schema version 13), with tasks, memories, jots and their events, is upgraded
+//! A house at schema 13, with tasks, memories, jots and their events, is upgraded
 //! when it is opened: it gets the language setting as `none`, and every event it had stays exactly as it was.
 
 #[path = "support/harness.rs"]

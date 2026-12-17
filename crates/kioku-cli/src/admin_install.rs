@@ -58,7 +58,7 @@ pub struct Request {
     pub answers: Vec<(String, String)>,
     /// Whether to replace the hooks of a Kioku that the installer did not put with its own.
     pub adopt: bool,
-    /// Whether to write.
+    /// `--yes`: write what the preview shows, instead of only showing it.
     pub yes: bool,
 }
 

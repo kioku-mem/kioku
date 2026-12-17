@@ -5,8 +5,6 @@ use crate::failure::Failure;
 use crate::parsed::Parsed;
 use crate::task_args::{TaskCommand, task};
 
-const OPEN_USAGE: &str = "usage: kioku open [--drawer <id>] [--parent <task>] [--debt] [--new] [--name <name>] [--description <text>] [--done-when <text>] [--decision <memory>] [--after <task>] [--for owner] --why <why> [--] <title>, or kioku open [--drawer <id>] [--why <why>] --idea <text>";
-
 fn open_idea(parsed: &Parsed, mut ideas: Vec<String>) -> Result<Command, Failure> {
     let (Some(text), true) = (ideas.pop(), ideas.is_empty()) else {
         return Err(Failure::usage(
@@ -79,7 +77,7 @@ pub(crate) fn open(parsed: &Parsed) -> Result<Command, Failure> {
         return open_idea(parsed, ideas);
     }
     let [title] = parsed.words.get(1..).unwrap_or_default() else {
-        return Err(Failure::usage(OPEN_USAGE));
+        return Err(Failure::usage(crate::help::usage("open")));
     };
     let decision = crate::task_decision_args::given(parsed)?;
     let why = parsed.one("why")?.filter(|text| !text.trim().is_empty());

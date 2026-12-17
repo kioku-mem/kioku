@@ -50,10 +50,10 @@ fn description(tool: &str) -> Result<String, Box<dyn std::error::Error>> {
     Ok(found.to_owned())
 }
 
-// F2: a call with exactly one field its tool does not have, that leaves out exactly one required field, reads the one as
+// a call with exactly one field its tool does not have, that leaves out exactly one required field, reads the one as
 // the other, a number given for a text being its digits; any other wrong field stays a refusal that names the fields.
 #[test]
-fn f2_one_field_with_another_name_is_read_as_the_required_field_left_out() -> TestResult {
+fn one_field_with_another_name_is_read_as_the_required_field_left_out() -> TestResult {
     let sandbox = house_with_a_memory()?;
     for arguments in [
         json!({"number": "1"}),
@@ -121,11 +121,11 @@ fn f2_one_field_with_another_name_is_read_as_the_required_field_left_out() -> Te
     Ok(())
 }
 
-// F3: `words` of the generic tool also takes one line, with or without the first word kioku, split as a shell splits it:
+// `words` of the generic tool also takes one line, with or without the first word kioku, split as a shell splits it:
 // spaces split, both quotes group, a backslash keeps the next letter, and nothing is expanded; a quote that does not close
-// is a refusal that says so; with F2, the line in a field `command` runs.
+// is a refusal that says so; read as the required field left out, the line in a field `command` runs.
 #[test]
-fn f3_words_as_one_line_is_split_as_a_shell_splits_it_and_expands_nothing() -> TestResult {
+fn words_as_one_line_is_split_as_a_shell_splits_it_and_expands_nothing() -> TestResult {
     let sandbox = house_with_a_memory()?;
     let line = r#"kioku save --kind lesson -- 'Fence "x"'\ post\ $HOME "Paint it \"green\", 'not' blue; ~ * `id` stay.""#;
     let words = [
@@ -162,10 +162,10 @@ fn f3_words_as_one_line_is_split_as_a_shell_splits_it_and_expands_nothing() -> T
     Ok(())
 }
 
-// F4: the generic tool runs any command but `hook`, the ones that have a tool of their own included, with the same session
+// the generic tool runs any command but `hook`, the ones that have a tool of their own included, with the same session
 // as the named tools; `hook` stays refused as a list and as a line; its description no longer speaks of a refusal.
 #[test]
-fn f4_the_generic_tool_runs_any_command_but_hook() -> TestResult {
+fn the_generic_tool_runs_any_command_but_hook() -> TestResult {
     let sandbox = house_with_a_memory()?;
     let search = ["search", "--limit", "1", "gate"];
     same_as(&sandbox, &search, None, &Call::words(&search, None))?;
@@ -224,10 +224,10 @@ fn f4_the_generic_tool_runs_any_command_but_hook() -> TestResult {
     Ok(())
 }
 
-// F6: the description of memory_save says what its door stops, nearly the same words, and what passes, the same in
+// the description of memory_save says what its door stops, nearly the same words, and what passes, the same in
 // other words, so that memory_search goes first when the matter may already be kept.
 #[test]
-fn f6_the_description_of_save_says_what_its_door_does_not_stop() -> TestResult {
+fn the_description_of_save_says_what_its_door_does_not_stop() -> TestResult {
     let said = description("memory_save")?;
     assert!(said.contains("nearly the same words"), "{said}");
     let after = said.split("other words").nth(1).ok_or("no other words")?;
@@ -235,10 +235,10 @@ fn f6_the_description_of_save_says_what_its_door_does_not_stop() -> TestResult {
     Ok(())
 }
 
-// F8: the description of memory_search says, in its first sentence or right after it, that a name the model does not
+// the description of memory_search says, in its first sentence or right after it, that a name the model does not
 // know is a moment to call it, and the server instructions say it in the line of memory_search.
 #[test]
-fn f8_a_name_the_model_does_not_know_is_a_moment_to_search() -> TestResult {
+fn a_name_the_model_does_not_know_is_a_moment_to_search() -> TestResult {
     let said = description("memory_search")?;
     let first_two: Vec<&str> = said.splitn(3, ". ").take(2).collect();
     let first_two = first_two.join(". ");

@@ -36,7 +36,7 @@ pub fn mark_line(mark: &CommonMark, removed: bool) -> String {
 #[must_use]
 pub fn marks_report(areas: &[MarkedArea]) -> String {
     if areas.is_empty() {
-        return "common areas: none\nmark one with `kioku admin common <area> --folder <path>` or `kioku admin common <area> --drawer <drawer>`\n".to_owned();
+        return "common areas: none\nmark one with `kioku admin common <area> --folder <path>` or `kioku admin common <area> --drawer <id>`\n".to_owned();
     }
     let mut text = format!("common areas: {}\n", areas.len());
     for area in areas {

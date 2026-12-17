@@ -1,4 +1,4 @@
-//! A house made by the previous piece, with tasks, steps, notes, memories and jots and all their events, is upgraded
+//! A house at schema 6, with tasks, steps, notes, memories and jots and all their events, is upgraded
 //! so that tasks can be edited and handed over; every event it had stays exactly as it was.
 
 #[path = "support/harness.rs"]
@@ -46,7 +46,7 @@ fn house_with_history(sandbox: &Sandbox) -> TestResult {
 // the tasks keep their text and every event stays as it was; the rules of the house after the upgrade work, the
 // events of the old triggers still come, and the ones after the last old event follow its number.
 #[test]
-fn a_house_of_the_previous_piece_gets_edits_and_handovers_and_keeps_its_events() -> TestResult {
+fn a_house_at_schema_6_gets_edits_and_handovers_and_keeps_its_events() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_with_history(&sandbox)?;
     let before: String = sandbox.raw()?.query_row(EVENTS, [], |row| row.get(0))?;

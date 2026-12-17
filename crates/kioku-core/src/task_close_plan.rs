@@ -166,7 +166,7 @@ pub(crate) fn plan(
     info: &AgentInfo,
     row: &TaskRow,
     close: &CloseTask<'_>,
-    where_to: (&Path, Option<&str>),
+    (home, proof): (&Path, Option<&str>),
 ) -> Result<Plan> {
     let given = !close.also.is_empty() || !close.keep.is_empty() || close.keep_all;
     if close.result != "done" {
@@ -232,7 +232,6 @@ pub(crate) fn plan(
         });
         return Err(Error::Asked(stop(row, &asks, &sees)));
     }
-    let (home, proof) = where_to;
     for step in &also {
         task::check_may_write(conn, info, step)?;
         if let Some(holder) = step.holder.as_deref().filter(|holder| *holder != info.name) {

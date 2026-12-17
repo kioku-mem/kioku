@@ -6,7 +6,7 @@
 
 use crate::hook::{Outcome, STACK};
 use crate::hook_antigravity::inject;
-use crate::hook_claude_code::{agy_watch_line, agy_watch_stop};
+use crate::hook_claude_code::{antigravity_watch_line, antigravity_watch_stop};
 use crate::hook_own::Work;
 use crate::session::{Call, within};
 use serde_json::{Map, Value};
@@ -34,13 +34,13 @@ impl Watching {
 
 /// Begins the watch for the call that is working, with the call of the hook.
 pub(crate) fn start(work: &Work<'_>) -> Watching {
-    let (fields, ends, stop) = (work.fields.clone(), work.ends, agy_watch_stop(work));
+    let (fields, ends, stop) = (work.fields.clone(), work.ends, antigravity_watch_stop(work));
     let call = Call {
         dir: fields.dir.clone(),
         session: fields.session.clone(),
     };
     begin(stop, move || {
-        within(call, || agy_watch_line(&fields, stop, ends))
+        within(call, || antigravity_watch_line(&fields, stop, ends))
     })
 }
 

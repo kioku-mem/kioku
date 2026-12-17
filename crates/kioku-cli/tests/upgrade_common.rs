@@ -1,4 +1,4 @@
-//! A house made by the pieces before this one, at schema 18, with an area, its tasks, a task of the owner, memories, a
+//! A house at schema 18, with an area, its tasks, a task of the owner, memories, a
 //! relocation that was done and all their events, is upgraded so that areas can be marked as common; every event, task,
 //! memory and rule it had stays exactly as it was, no area is common to anything, and the table of the marks points at
 //! the table task that the relocation rebuilt.
@@ -65,7 +65,7 @@ fn house_with_areas(sandbox: &Sandbox) -> TestResult {
 // the history, the tasks, the memories and every rule of the old house stay as they were, the new table is empty, and
 // the first mark is written like in a house that was born with it.
 #[test]
-fn a_house_of_the_previous_piece_gets_common_areas_and_keeps_everything() -> TestResult {
+fn a_house_at_schema_18_gets_common_areas_and_keeps_everything() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_with_areas(&sandbox)?;
     let old = sandbox.raw()?;

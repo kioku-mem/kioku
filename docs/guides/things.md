@@ -55,17 +55,18 @@ memories (7; newest 5):
   denies it retired it (`wire --retire` with a phrase) and the caller sees that memory, in `from #<memory>`. The option
   goes anywhere among the options and changes nothing else.
 - A thing that is not there is refused (status 1) with its name and where it looked; when it is in other drawers the
-  caller sees, the answer says which and how to ask with `--drawer`.
-  When it is not there anywhere the caller looks, the answer goes on with `similar things, the nearest first:` and one
-  line for each thing that looks like the name, `  <name> | <kind or no kind> | drawer <id>` (five at most, then
-  `  and <k> more`). A thing looks like the name from 0.20 up, counted with whole numbers (`common * 5 >= union`) on the plain
-  names and on the aliases the caller sees, in the drawer that was looked at and in `home`, or in every drawer the caller
-  sees with `--all` (never the personal one unless it was asked for). When nothing looks like it the line is
-  `none looks like it; look in every drawer with --all`, and with `--all` just `none looks like it`. When the name exists in another drawer
-  the caller sees, that is said instead and no list comes. A thing that the caller cannot see is never named. Several things that answer to the name are refused
-  with how many there are, in which drawer, and one line for each that starts with two spaces and `kioku thing ` and can
-  be typed as it is, from any folder: with `--drawer` or `--all` each line carries its drawer. When their kinds differ the
-  answer asks for the kind and each line is `<name>:<kind>`; when they have the same kind it does not.
+  caller sees, the answer says which and how to ask with `--drawer`. When it is not there anywhere the caller looks, the
+  answer goes on with `similar things, the nearest first:` and one line for each thing that looks like the name, `
+  <name> | <kind or no kind> | drawer <id>` (five at most, then `  and <k> more`). A thing looks like the name from 0.20
+  up, counted with whole numbers (`common * 5 >= union`) on the plain names and on the aliases the caller sees, in the
+  drawer that was looked at and in `home`, or in every drawer the caller sees with `--all` (never the personal one
+  unless it was asked for). When nothing looks like it the line is `none looks like it; look in every drawer with
+  --all`, and with `--all` just `none looks like it`. When the name exists in another drawer the caller sees, that is
+  said instead and no list comes. A thing that the caller cannot see is never named. Several things that answer to the
+  name are refused with how many there are, in which drawer, and one line for each that starts with two spaces and
+  `kioku thing ` and can be typed as it is, from any folder: with `--drawer` or `--all` each line carries its drawer.
+  When their kinds differ the answer asks for the kind and each line is `<name>:<kind>`; when they have the same kind it
+  does not.
 - The personal drawer is looked at only with `--drawer personal`, by whoever sees it: `--all` never brings it, no refusal
   names it and no list of drawers has it. A personal memory or alias never shows on a thing that is not personal, even
   when the personal drawer was asked for. An agent tied to some drawers sees only those: what is in another drawer is for

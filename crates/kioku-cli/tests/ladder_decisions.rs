@@ -46,7 +46,7 @@ fn a_relabelled_decision_keeps_the_age_of_its_original() -> TestResult {
     assert_eq!(numbers.len(), 10, "{out:?}");
     assert_eq!(numbers.first(), Some(&newer), "{out:?}");
     assert_eq!(
-        lines_with(&out, "  1 more decisions: kioku search --task "),
+        lines_with(&out, "  1 more decision: kioku search --task "),
         1
     );
     assert_eq!(lines_with(&out, "old0a"), 0);

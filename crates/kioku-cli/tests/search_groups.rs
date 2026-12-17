@@ -498,14 +498,14 @@ fn the_lines_of_more_tasks_and_more_jots_repeat_the_group() -> Res<()> {
     assert!(
         has_line(
             &out,
-            "1 more tasks; see them with: kioku search --all --limit 2 -- '3-dec'"
+            "1 more task; see them with: kioku search --all --limit 2 -- '3-dec'"
         ),
         "{out:?}"
     );
     assert!(
         has_line(
             &out,
-            "1 more jots; see them with: kioku search --all --limit 2 -- '3-dec'"
+            "1 more jot; see them with: kioku search --all --limit 2 -- '3-dec'"
         ),
         "{out:?}"
     );
@@ -542,10 +542,10 @@ fn the_count_of_the_personal_drawer_counts_the_group_as_a_phrase() -> Res<()> {
     Ok(())
 }
 
-// with the splitter of three letters the search stays as it was: the words of a group are looked for one by one, joined
-// with OR, in any order; the first line still shows the group.
+// with the splitter of three letters the words of a group are looked for one by one, joined with OR, in any order; the
+// first line still shows the group.
 #[test]
-fn with_the_trigram_splitter_a_group_is_looked_for_word_by_word_as_before() -> Res<()> {
+fn with_the_trigram_splitter_a_group_is_looked_for_word_by_word() -> Res<()> {
     let c = corpus()?;
     owner(
         &c.world.sandbox,

@@ -361,34 +361,37 @@ command, option, dependency or migration for it: the table of moments, the limit
   be read or left is silence.
 - **What a write is.** Anything that the agent of the call wrote in the house since the count began: an entry of the
   history of the house with its name (a memory saved or superseded, a jot, a task opened, taken, parked, noted, closed,
-  reopened, edited or moved, a pin, a link and the rest), except the question that the opening asks by itself about a task
-  that is quiet; a change of the map (a cable made or retired, an alias, a memory that starts to talk about a thing, which
-  is also how a thing is made, and a thing merged or moved; a mention retired goes with its cable, and a mention that comes
-  back after it was retired keeps its first time and does not count); and a note of the session of the call (the time its file was last written). The newest of them is the last
-  write. Two sessions of the same agent share their writes: the house does not keep which session wrote.
+  reopened, edited or moved, a pin, a link and the rest), except the question that the opening asks by itself about a
+  task that is quiet; a change of the map (a cable made or retired, an alias, a memory that starts to talk about a
+  thing, which is also how a thing is made, and a thing merged or moved; a mention retired goes with its cable, and a
+  mention that comes back after it was retired keeps its first time and does not count); and a note of the session of
+  the call (the time its file was last written). The newest of them is the last write. Two sessions of the same agent
+  share their writes: the house does not keep which session wrote.
 - **What is a message of the person**, in the record of the conversation (`transcript_path`), read from its end with the
-  reader and the limits of the warning: a `user` line that the moment `stop` takes for a line of the person (the same rule
-  and the same code), or an `attachment` line whose attachment has `type` equal to `queued_command` (the way a message sent
-  in the middle of a turn is kept), a `prompt` that is a text, `commandMode` absent or equal to `prompt`, and `origin`
-  absent or with `kind` equal to `human` (the notices of tasks have `kind` equal to `task-notification` and do not count),
-  and a line that does not say `isMeta` true. Nothing with `isSidechain` true counts. **The text is cleaned**: when it begins with `<pasted_content` that opening
-  tag is taken away (up to its `>`) and, when it ends with a tag `</pasted_content...>`, that one too, and what is inside
-  counts; any other text that begins with `<` is not the person talking (a local command, a notice of the system); a blank
-  text does not count. **A `user` line with a list of blocks is judged block by block**: each block of type `text` is
-  cleaned alone, a block that is not the person talking is dropped (not the whole message), and the message is what is left
-  of the blocks of the person, joined with a blank. **A message counts only when a line of the agent that is not a subagent's is already behind it in
-  the record**: the agent has had its chance to write. The `prompt` of the input of `user-prompt-submit` is never judged.
-- **How far back it looks**, up to the first of: a compact (`compact_boundary`); a message of the person that is not newer
-  than the last write, comparing the `timestamp` of its line with the time of the write as texts (a message whose line
-  has no `timestamp` is taken as older, when there is a last write); a line of the watch itself (an attachment `hook_additional_context` of the
-  event `UserPromptSubmit` or `PostToolBatch` whose `content`, a text or a list of texts, holds the fixed beginning of the
-  line); or 40 messages counted. A line of the record of more than 2 MiB is skipped (it is not parsed and cannot be a
-  message that counts), so that the look stays inside the deadline of the moment on a record with huge lines; a line of the
-  agent in it (`"type":"assistant"`, with no `"isSidechain":true`), found by its bytes, is an answer of the agent. The look
-  may use the first 60 percent of the deadline of the moment; if it is not over by then the watch says nothing, so that a
-  long record never costs the moment its answer. The watch looks on its own thread while the warning of the window is
-  decided: the hook waits for it until then and leaves it behind if it is still looking, even in the middle of a line.
-  The same holds for the watch of Antigravity, which looks while the opening is gathered.
+  reader and the limits of the warning: a `user` line that the moment `stop` takes for a line of the person (the same
+  rule and the same code), or an `attachment` line whose attachment has `type` equal to `queued_command` (the way a
+  message sent in the middle of a turn is kept), a `prompt` that is a text, `commandMode` absent or equal to `prompt`,
+  and `origin` absent or with `kind` equal to `human` (the notices of tasks have `kind` equal to `task-notification` and
+  do not count), and a line that does not say `isMeta` true. Nothing with `isSidechain` true counts. **The text is
+  cleaned**: when it begins with `<pasted_content` that opening tag is taken away (up to its `>`) and, when it ends with
+  a tag `</pasted_content...>`, that one too, and what is inside counts; any other text that begins with `<` is not the
+  person talking (a local command, a notice of the system); a blank text does not count. **A `user` line with a list of
+  blocks is judged block by block**: each block of type `text` is cleaned alone, a block that is not the person talking
+  is dropped (not the whole message), and the message is what is left of the blocks of the person, joined with a blank.
+  **A message counts only when a line of the agent that is not a subagent's is already behind it in the record**: the
+  agent has had its chance to write. The `prompt` of the input of `user-prompt-submit` is never judged.
+- **How far back it looks**, up to the first of: a compact (`compact_boundary`); a message of the person that is not
+  newer than the last write, comparing the `timestamp` of its line with the time of the write as texts (a message whose
+  line has no `timestamp` is taken as older, when there is a last write); a line of the watch itself (an attachment
+  `hook_additional_context` of the event `UserPromptSubmit` or `PostToolBatch` whose `content`, a text or a list of
+  texts, holds the fixed beginning of the line); or 40 messages counted. A line of the record of more than 2 MiB is
+  skipped (it is not parsed and cannot be a message that counts), so that the look stays inside the deadline of the
+  moment on a record with huge lines; a line of the agent in it (`"type":"assistant"`, with no `"isSidechain":true`),
+  found by its bytes, is an answer of the agent. The look may use the first 60 percent of the deadline of the moment; if
+  it is not over by then the watch says nothing, so that a long record never costs the moment its answer. The watch
+  looks on its own thread while the warning of the window is decided: the hook waits for it until then and leaves it
+  behind if it is still looking, even in the middle of a line. The same holds for the watch of Antigravity, which looks
+  while the opening is gathered.
 - **When it speaks.** With the messages counted from that point: a message is **suspect** when its first 1500 letters hold
   a phrase of the file of phrases (below). It speaks when there is at least one suspect, or when 15 or more messages are
   counted. **It rests**: when the look stopped at a line of the watch itself and fewer than 15 messages have been counted

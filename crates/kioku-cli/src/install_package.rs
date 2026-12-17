@@ -9,7 +9,7 @@ use crate::install_checks::{Check, read as read_checks};
 use crate::install_fill::check as check_filled;
 use crate::install_manifest::load;
 use crate::install_questions::{Answers, Question, read as read_questions};
-use crate::install_requires::{Requirement, read as read_requires};
+use crate::install_requires::{Requirement, read as read_requires, texts};
 use crate::install_sha::of_bytes;
 use crate::install_state::folder_of;
 use serde_json::{Value, json};
@@ -117,23 +117,15 @@ fn text_of<'a>(raw: &'a Value, name: &str, at: &str) -> Result<&'a str, String> 
         .ok_or_else(|| format!("{at} has no text `{name}`"))
 }
 
-fn texts(raw: &Value, name: &str, at: &str) -> Result<Vec<String>, String> {
-    let list = raw.get(name).and_then(Value::as_array);
-    list.and_then(|all| {
-        all.iter()
-            .map(|one| one.as_str().map(str::to_owned))
-            .collect()
-    })
-    .ok_or_else(|| format!("{at} has no list of texts `{name}`"))
-}
-
 /// A platform that the installer knows.
 pub(crate) fn agent(name: &str) -> Result<(), String> {
     if SETTINGS.iter().any(|(known, _)| *known == name) {
         Ok(())
     } else {
+        let names: Vec<&str> = SETTINGS.iter().map(|(known, _)| *known).collect();
         Err(format!(
-            "the agent {name} is not one of claude-code, antigravity, opencode"
+            "unknown platform '{name}'; the platforms are {}",
+            names.join(", ")
         ))
     }
 }
@@ -168,7 +160,7 @@ fn file(root: &Path, raw: &Value, at: &str) -> Result<Item, String> {
     let to = text_of(raw, "target", at)?;
     let target = relative(to)
         .ok_or_else(|| format!("the target {to} is not a path inside the folder of a platform"))?;
-    let agents = texts(raw, "agents", at)?;
+    let agents = texts(raw.get("agents"), "agents", at)?;
     for name in &agents {
         agent(name)?;
     }
@@ -205,7 +197,7 @@ fn setting(raw: &Value, at: &str) -> Result<Setting, String> {
             "the file {file} is not the file of settings that the installer writes for {name}"
         ));
     }
-    let place = texts(raw, "place", at)?;
+    let place = texts(raw.get("place"), "place", at)?;
     for part in &place {
         named(part)?;
     }

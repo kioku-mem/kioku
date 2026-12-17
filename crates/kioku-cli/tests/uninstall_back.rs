@@ -171,7 +171,7 @@ fn the_memory_and_the_copies_stay_and_no_tool_starts() -> TestResult {
     let now = world(&[&state(&user).join("backups")])?;
     assert!(copies.iter().all(|line| now.contains(line)), "a copy went");
     let last = format!(
-        "copies | kept | {folder}/backups | to delete them by hand: rm -r '{folder}/backups'"
+        "copies | kept | {folder}/backups | to delete them and the folder of the installer by hand: rm -r '{folder}'"
     );
     assert_eq!(out.stdout.lines().last(), Some(last.as_str()), "{out:?}");
     let memory = out

@@ -1,4 +1,4 @@
-//! A house made by the previous piece, with tasks, edits, handovers, memories and jots and all their events, is
+//! A house at schema 10, with tasks, edits, handovers, memories and jots and all their events, is
 //! upgraded so that tasks carry a done-when, a stuck mark and the memory they come from; every event it had stays
 //! exactly as it was.
 
@@ -52,8 +52,7 @@ fn house_with_history(sandbox: &Sandbox) -> TestResult {
 // the tasks keep their text, their edits stay and every event stays as it was; the rules of the house after the
 // upgrade work, the events of the old triggers still come in their order, and the new ones follow the old history.
 #[test]
-fn a_house_of_the_previous_piece_gets_the_rod_the_mark_and_the_memory_and_keeps_its_events()
--> TestResult {
+fn a_house_at_schema_10_gets_the_rod_the_mark_and_the_memory_and_keeps_its_events() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_with_history(&sandbox)?;
     let before: String = sandbox.raw()?.query_row(EVENTS, [], |row| row.get(0))?;
@@ -131,7 +130,7 @@ fn a_house_of_the_previous_piece_gets_the_rod_the_mark_and_the_memory_and_keeps_
     Ok(())
 }
 
-// the pins and the questions of a house of the previous piece stay as they were, and the database goes on writing
+// the pins and the questions of a house at schema 10 stay as they were, and the database goes on writing
 // them, in the same order as before, next to the events of the new piece.
 #[test]
 fn a_house_with_pins_and_questions_keeps_them_and_still_writes_them_in_order() -> TestResult {

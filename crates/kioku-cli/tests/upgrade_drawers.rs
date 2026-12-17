@@ -1,4 +1,4 @@
-//! A house made by the previous piece, with drawers, aliases, tasks and all their events, is upgraded so that
+//! A house at schema 7, with drawers, aliases, tasks and all their events, is upgraded so that
 //! drawers can have more folders and a description; every event it had stays exactly as it was.
 
 #[path = "support/harness.rs"]
@@ -40,8 +40,7 @@ fn house_with_history(sandbox: &Sandbox) -> TestResult {
 
 // the drawers keep their names, paths and aliases and every event stays as it was; the new rules are there.
 #[test]
-fn a_house_of_the_previous_piece_gets_folders_and_descriptions_and_keeps_its_events() -> TestResult
-{
+fn a_house_at_schema_7_gets_folders_and_descriptions_and_keeps_its_events() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_with_history(&sandbox)?;
     let before: String = sandbox.raw()?.query_row(EVENTS, [], |row| row.get(0))?;

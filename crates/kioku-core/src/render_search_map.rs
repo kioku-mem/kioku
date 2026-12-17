@@ -1,7 +1,7 @@
 //! Showing what the map adds to a search: a block for each thing the words name, with its live cables as names, and the
 //! block of the memories the map connects.
 
-use crate::render::escape_line;
+use crate::render::{escape_line, kind_said};
 use crate::render_search::hit_header;
 use crate::search::{Neighbour, ThingBlock};
 use std::fmt::Write;
@@ -14,7 +14,7 @@ fn write_thing(out: &mut String, block: &ThingBlock) {
     write!(
         out,
         "thing {name} | {} | drawer {}",
-        thing.kind.as_deref().unwrap_or("no kind"),
+        kind_said(thing.kind.as_deref()),
         thing.drawer
     )
     .ok();

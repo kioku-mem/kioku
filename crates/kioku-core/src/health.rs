@@ -119,10 +119,9 @@ impl Store {
     /// Returns an error when the house cannot be read at all.
     pub fn health(&mut self, caller: &str) -> Result<Verdict> {
         let Some(info) = agent::load(&self.conn, caller)? else {
-            return Ok(Verdict::Fails(Fault::Agent(format!(
-                "agent '{}' is not registered; ask the owner to add it",
-                escape_line(caller)
-            ))));
+            return Ok(Verdict::Fails(Fault::Agent(
+                Error::UnknownAgent(escape_line(caller)).to_string(),
+            )));
         };
         let (memories, current, jots) = counts(&self.conn, caller)?;
         let read_only = info.kind == AgentKind::Worker;

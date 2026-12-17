@@ -228,7 +228,7 @@ pub(crate) fn check_close(conn: &Connection, row: &TaskRow) -> Result<()> {
         String::new()
     } else {
         format!(
-            "; {} wait for the owner: he closes his own task with `kioku close <task> --abandoned --reason <why>`, and another agent closes it with his phrase, `kioku close <task> --abandoned --reason <why> --ok \"<what the owner said>\"`",
+            "; {} wait for the owner: the owner closes them with `kioku close <task> --abandoned --reason <why>`, and another agent closes them with the owner's phrase, `kioku close <task> --abandoned --reason <why> --ok \"<what the owner said>\"`",
             waiting.join(", ")
         )
     };

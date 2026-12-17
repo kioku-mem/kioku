@@ -16,4 +16,4 @@ What a worker may do, and how a jot leaves a note that is not a memory.
   program reads no other file to find the job.
 - A jot is born `unverified`. The database never lets one be deleted or changed, except that an agent that is not a
   worker may review it once, from `unverified` to `accepted` or `discarded`, and says who in the same statement.
-  Each jot and each review leaves an event. The command that reviews jots is not here yet.
+  Each jot and each review leaves an event.

@@ -145,28 +145,23 @@ impl Parsed {
                 .filter(|n| (1..=search::MAX_LIMIT).contains(n))
                 .ok_or_else(|| {
                     Failure::usage(format!(
-                        "--limit must be a whole number from 1 to {}",
-                        search::MAX_LIMIT
+                        "--limit must be a whole number from 1 to {} (got '{}')",
+                        search::MAX_LIMIT,
+                        escape_line(&text)
                     ))
                 }),
         }
     }
 
-    pub(crate) fn exactly(&self, count: usize, usage: &str) -> Result<&[String], Failure> {
-        let rest = self.words.get(leading_words(usage)..).unwrap_or_default();
-        if rest.len() == count {
-            Ok(rest)
-        } else {
-            Err(Failure::usage(format!("usage: kioku {usage}")))
-        }
+    /// The `N` words that follow the words of the command, `command`; with more or fewer, its usage.
+    pub(crate) fn exactly<const N: usize>(&self, command: &str) -> Result<&[String; N], Failure> {
+        let rest = self
+            .words
+            .get(command.split(' ').count()..)
+            .unwrap_or_default();
+        rest.try_into()
+            .map_err(|_| Failure::usage(crate::help::usage(command)))
     }
-}
-
-fn leading_words(usage: &str) -> usize {
-    usage
-        .split(' ')
-        .take_while(|word| !word.starts_with('<') && !word.starts_with('['))
-        .count()
 }
 
 /// The name, without dashes, of an option that the reader knows and that takes a value.

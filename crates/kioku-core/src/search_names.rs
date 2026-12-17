@@ -1,4 +1,4 @@
-//! What each memory found by a search names (rule N): the live things it mentions and the things its text names, that
+//! What each memory found by a search names: the live things it mentions and the things its text names, that
 //! the caller sees, each once, by their plain names.
 
 use crate::agent::AgentInfo;

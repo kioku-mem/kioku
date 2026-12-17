@@ -5,8 +5,6 @@ use crate::failure::Failure;
 use crate::parsed::Parsed;
 use crate::task_args::{TaskCommand, task};
 
-const AREA_USAGE: &str = "usage: kioku open --area \"<title>\" --name <name> --why <why> [--drawer <id>] [--description <text>] [--new]";
-
 /// The options that make a task something else, and so do not go with an area.
 const OTHER_KINDS: [&str; 7] = [
     "parent",
@@ -32,11 +30,12 @@ pub(crate) fn open_area(parsed: &Parsed) -> Result<Command, Failure> {
     )?;
     if parsed.words.len() > 1 {
         return Err(Failure::usage(format!(
-            "an area has its title after --area and no loose words; {AREA_USAGE}"
+            "an area has its title after --area and no loose words\n{}",
+            crate::help::usage("open --area")
         )));
     }
     let Some(title) = parsed.one("area")? else {
-        return Err(Failure::usage(AREA_USAGE));
+        return Err(Failure::usage(crate::help::usage("open --area")));
     };
     let Some(name) = parsed.one("name")? else {
         return Err(Failure::usage(
@@ -78,7 +77,7 @@ pub(crate) fn list_areas(parsed: &Parsed) -> Result<Command, Failure> {
         }
     }
     parsed.allow(&["areas", "closed", "drawer", "all"], "list --areas")?;
-    parsed.exactly(0, "list")?;
+    parsed.exactly::<0>("list")?;
     let drawer = parsed.one("drawer")?;
     let all = parsed.flag("all");
     if all && drawer.is_some() {

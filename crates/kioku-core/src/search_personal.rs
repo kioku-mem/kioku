@@ -24,7 +24,7 @@ pub(crate) fn count(
     let Some(drawer) = drawer else {
         return Ok(0);
     };
-    let may_read = agent.drawers.is_empty() || agent.drawers.contains(&drawer);
+    let may_read = agent.sees(&drawer);
     let asked = matches!(searched, Searched::Drawer { id, .. } if *id == drawer);
     if !may_read || asked {
         return Ok(0);

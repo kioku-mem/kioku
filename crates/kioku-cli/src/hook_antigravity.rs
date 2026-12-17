@@ -6,8 +6,8 @@
 //! failure of `pre-tool-use` allows the command.
 
 use crate::hook::{Moment, Outcome, Platform};
-use crate::hook_agy_start::{invocation_work, start_work};
-use crate::hook_agy_tool::{TOOL_FIELD, tool_work};
+use crate::hook_antigravity_start::{invocation_work, start_work};
+use crate::hook_antigravity_tool::{TOOL_FIELD, tool_work};
 use crate::hook_claude_code::texts;
 use crate::hook_input::FieldNames;
 use crate::hook_own::Own;

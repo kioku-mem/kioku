@@ -45,13 +45,12 @@ word of its command; the five of tasks add `_task`. The names and the command ea
 | `memory_command` | `words`; `input` | the words of any command but `hook`, as a list (`["list", "--all"]`) or as one line (`kioku list --all`) |
 
 Every field is a text but these: `limit` and `number` are whole numbers, `merge` a list of whole numbers, `things` a
-list of texts, `words` a list of texts or one line (see The generic tool), and `all`, `all_cables`, `for_owner`, `idea`, `new` (of `memory_open_task`) and
-`close_children` true or false. A whole number may also come as its digits in a text and true or false as the text
-`true` or `false`, because some clients send them so; a null is a field left out. `kind`, `outcome` and `do` take only
-the words of their list. Each value is one word of the command, but a line in `words`, which the server splits into
-words itself: no shell and no interpreter reads it, and a line break, a quote or a text that looks like a command or an
-option is data. No tool has a field for another caller, another house
-or another folder.
+list of texts, `words` a list of texts or one line (see The generic tool), and `all`, `all_cables`, `for_owner`, `idea`,
+`new` (of `memory_open_task`) and `close_children` true or false. A whole number may also come as its digits in a text
+and true or false as the text `true` or `false`, because some clients send them so; a null is a field left out. `kind`,
+`outcome` and `do` take only the words of their list. Each value is one word of the command, but a line in `words`,
+which the server splits into words itself: no shell and no interpreter reads it, and a line break, a quote or a text
+that looks like a command or an option is data. No tool has a field for another caller, another house or another folder.
 
 Each tool has a title, a description and the four hints: `memory_search`, `memory_show` and `memory_thing` only read and
 say so, the others do not, none deletes anything and none reaches outside. `memory_brief`, `memory_search`,
@@ -70,7 +69,7 @@ tool, and nothing runs. One field with another name is read, not refused: when a
 does not have and leaves out exactly one field the tool needs, the one is read as the other, so `memory_show` with
 `number`, `id` or `words` is `memory_show` with `what`. Its value is read as that field says, and a number given for a
 text is its digits; a value that does not fit is refused with the name the caller wrote and the field it was read as.
-Two fields the tool does not have, or one beside every field the tool needs, are refused as before. Two refusals are
+Two fields the tool does not have, or one beside every field the tool needs, are refused. Two refusals are
 the protocol's, not a result: a tool that does not exist and `arguments` that
 are not an object. After them the server goes on.
 

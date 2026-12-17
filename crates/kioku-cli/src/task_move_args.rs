@@ -20,11 +20,7 @@ pub struct MoveArgs {
 
 pub(crate) fn mv(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["to", "reason", "ok"], "move")?;
-    let [id] = parsed.exactly(1, "move <task>")? else {
-        return Err(Failure::usage(
-            "usage: kioku move <task> --to <parent task> --reason <why> [--ok <phrase>]",
-        ));
-    };
+    let [id] = parsed.exactly::<1>("move")?;
     let to = parsed
         .one("to")?
         .filter(|text| !text.trim().is_empty())

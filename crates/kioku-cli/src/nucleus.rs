@@ -95,7 +95,7 @@ pub(crate) fn who(text: &str) -> Result<String, Failure> {
 pub(crate) fn text(given: &str) -> Result<String, Failure> {
     let text = given.trim();
     if text.is_empty() {
-        return Err(Failure::usage("the text cannot be empty: write the line"));
+        return Err(Failure::usage("the text cannot be blank: write the line"));
     }
     if text.contains(['\n', '\r']) {
         return Err(Failure::usage(

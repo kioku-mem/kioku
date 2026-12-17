@@ -514,7 +514,7 @@ fn show_tells_whether_the_memory_still_counts() -> TestResult {
     assert!(
         has_line(
             &shown.stdout,
-            &format!("kioku edit {id} --decision {blue} --reason <why>")
+            &format!("to follow the new memory: kioku edit {id} --decision {blue} --reason <why>")
         ),
         "{shown:?}"
     );

@@ -5,8 +5,6 @@
 use kioku_core::{CABLE_KINDS, ListEntry, STATES, THING_KINDS};
 use std::fmt::Write as _;
 
-const USAGE: &str = "usage: kioku wire <number> [--thing <name>[:<kind>][@<drawer>]]... [--cable \"<from> | <cable kind> | <to> | <state> | <phrase>[ | <second phrase>]\"]... [--retire \"<from> | <cable kind> | <to>[ | <phrase>[ | <second phrase>]]\"]... [--alias \"<other name> = <thing>\"]... [--here] [--new]";
-
 const OPTIONS: &str = "\
 Say what memory <number> talks about. Give at least one of --thing, --cable, --retire and --alias; the whole order is written or nothing is.
 
@@ -72,7 +70,8 @@ fn section(title: &str, list: &[ListEntry], example: bool) -> String {
 /// What `kioku wire` shows when the number is missing.
 pub(crate) fn text() -> String {
     format!(
-        "{USAGE}\n\n{OPTIONS}\n{}\n{}\n{}",
+        "{}\n\n{OPTIONS}\n{}\n{}\n{}",
+        crate::help::usage("wire"),
         section("Cable kinds:", &CABLE_KINDS, true),
         section("States:", &STATES, false),
         section("Thing kinds:", &THING_KINDS, false)

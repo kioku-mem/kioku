@@ -164,8 +164,7 @@ fn corrected_in_place(
     draft: &Draft<'_>,
     found: Vec<Alike>,
 ) -> Result<Vec<Alike>> {
-    let agent = crate::agent::load(conn, draft.caller)?
-        .ok_or_else(|| Error::UnknownAgent(draft.caller.escape_debug().to_string()))?;
+    let agent = crate::agent::require(conn, draft.caller)?;
     let mut kept: Vec<Alike> = Vec::new();
     for alike in found {
         let corrections = crate::corrected::of_memory(conn, &agent, alike.id, &alike.owner)?;

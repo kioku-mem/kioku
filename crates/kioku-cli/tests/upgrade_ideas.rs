@@ -1,4 +1,4 @@
-//! A house made by the previous piece, with tasks, notes and events, is upgraded to hold ideas and loses nothing:
+//! A house at schema 8, with tasks, notes and events, is upgraded to hold ideas and loses nothing:
 //! its tasks are tasks of work, its events are the same, and the new rules work in it.
 
 #[path = "support/harness.rs"]
@@ -37,7 +37,7 @@ fn house_with_tasks(sandbox: &Sandbox) -> TestResult {
 // the tasks of the old house are tasks of work, every event stays as it was, and the ideas work in the house once
 // it is upgraded: the first one makes its parent, and the rule of one task in progress leaves it alone.
 #[test]
-fn a_house_of_the_previous_piece_gets_ideas_and_keeps_its_history() -> TestResult {
+fn a_house_at_schema_8_gets_ideas_and_keeps_its_history() -> TestResult {
     let sandbox = Sandbox::new()?;
     house_with_tasks(&sandbox)?;
     let events = "SELECT group_concat(id || action || coalesce(task, '-') || coalesce(memory, '-') || coalesce(detail, ''), ';') FROM (SELECT * FROM event ORDER BY id)";

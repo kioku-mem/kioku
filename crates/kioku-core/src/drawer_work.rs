@@ -38,7 +38,7 @@ impl Store {
         let limit = i64::try_from(TASKS_PER_DRAWER).unwrap_or(i64::MAX);
         let mut work = Vec::new();
         for drawer in self.drawers()? {
-            if !agent.drawers.is_empty() && !agent.drawers.contains(&drawer.id) {
+            if !agent.sees(&drawer.id) {
                 continue;
             }
             if drawer.class == "personal" {

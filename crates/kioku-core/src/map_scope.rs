@@ -42,14 +42,6 @@ impl Looking {
     }
 }
 
-fn home_of(conn: &Connection) -> Result<String> {
-    Ok(
-        conn.query_row("SELECT id FROM drawer WHERE class = 'home'", [], |row| {
-            row.get(0)
-        })?,
-    )
-}
-
 /// A single drawer, and `home` behind it when the caller sees `home` and the drawer is not `home`.
 fn single(
     conn: &Connection,
@@ -60,7 +52,7 @@ fn single(
     let (id, class) = chosen;
     let asked_personal = class == DrawerClass::Personal;
     let viewer = MapViewer::new(agent, asked_personal);
-    let home = home_of(conn)?;
+    let home = crate::map_text::home(conn)?;
     let sees_home = viewer.sees(DrawerPlace {
         drawer: &home,
         class: DrawerClass::Home,
@@ -107,7 +99,7 @@ fn here(conn: &Connection, agent: &AgentInfo, path: Option<&str>) -> Result<Look
                 .to_owned(),
         ));
     };
-    if !agent.drawers.is_empty() && !agent.drawers.contains(&id) {
+    if !agent.sees(&id) {
         return Err(Error::Refused(format!(
             "agent '{}' is tied to other drawers and cannot look here; pass --drawer <id>",
             agent.name

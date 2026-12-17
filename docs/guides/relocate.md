@@ -49,6 +49,6 @@ How a task, the tasks below it and their memories move to another drawer, and ho
   rows refuse the personal drawer, an idea, an area (`an area is not relocated`), the drawer a thing already lives in
   and a task that an agent holds (not the task of the owner that the owner holds parked).
 - The migration that makes this possible rebuilds the tables `task` and `event`, so it runs with foreign keys off and
-  `legacy_alter_table` on (see `migrate.rs`: a migration that rebuilds a table is marked, and no foreign key may be
+  `legacy_alter_table` on (a migration that rebuilds a table is marked, and no foreign key may be
   broken when it ends). The rule about the form of the id of a task is the trigger `task_id_has_a_form`, which looks
   at the birth of the task only.

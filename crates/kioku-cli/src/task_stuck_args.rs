@@ -7,11 +7,7 @@ use crate::task_args::TaskCommand;
 
 pub(crate) fn stuck(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["missing", "clear", "ok"], "stuck")?;
-    let [id] = parsed.exactly(1, "stuck <task>")? else {
-        return Err(Failure::usage(
-            "usage: kioku stuck <task> --missing <what the task lacks> [--ok <phrase>], or kioku stuck <task> --clear [--ok <phrase>]",
-        ));
-    };
+    let [id] = parsed.exactly::<1>("stuck")?;
     let missing = parsed.one("missing")?;
     match (missing, parsed.flag("clear")) {
         (Some(_), true) | (None, false) => Err(Failure::usage(

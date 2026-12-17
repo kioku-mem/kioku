@@ -150,7 +150,7 @@ impl Resolver<'_> {
         );
         if self.has_paper(&union.from, union.kind, &union.to)? {
             text.push_str(
-                "; a cable of a paper is retired by no memory: ask the owner (kioku admin) to retire it",
+                "; a cable of a paper is retired by no memory: ask the owner to retire it with `kioku admin`",
             );
         }
         Ok(Error::Refused(text))

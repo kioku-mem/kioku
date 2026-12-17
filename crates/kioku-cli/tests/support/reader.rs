@@ -136,9 +136,9 @@ fn has_dashes_word(text: &str) -> bool {
 /// candidate is a command when the program does not say it is unknown. Forms of several words (`admin relocate`) come
 /// whole.
 pub fn commands(sandbox: &Sandbox) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
-    let readme = library()?;
+    let pages = library()?;
     let mut forms: Vec<Vec<String>> = Vec::new();
-    for piece in readme.split("`kioku ").skip(1) {
+    for piece in pages.split("`kioku ").skip(1) {
         let words: Vec<String> = piece
             .split(' ')
             .take(3)
@@ -180,9 +180,9 @@ pub fn commands(sandbox: &Sandbox) -> Result<Vec<Vec<String>>, Box<dyn Error>> {
 /// The options the program has, taken from its README and its library and sorted by what the reader answers to
 /// `list --x` and `open --x`: `(with a value, without one)`. `area` takes a value only in `open`, and comes out of both lists.
 pub fn options(sandbox: &Sandbox) -> Result<(Vec<String>, Vec<String>), Box<dyn Error>> {
-    let readme = library()?;
+    let pages = library()?;
     let mut names: Vec<String> = Vec::new();
-    for piece in readme.split("--").skip(1) {
+    for piece in pages.split("--").skip(1) {
         let name: String = piece
             .chars()
             .take_while(|c| c.is_ascii_lowercase() || *c == '-')

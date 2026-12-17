@@ -60,17 +60,7 @@ pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
             "kioku wire 5 --thing <name>:<kind>",
         ));
     }
-    let [text] = exactly_numbered(
-        parsed,
-        1,
-        "wire <number>",
-        (1, "kioku wire 5 --thing <name>:<kind>"),
-    )?
-    else {
-        return Err(Failure::usage(
-            "usage: kioku wire <number> [--thing <name>[:<kind>]]... [--cable \"<cable>\"]... [--retire \"<union>\"]... [--alias \"<other name> = <thing>\"]... [--here] [--new]",
-        ));
-    };
+    let [text] = exactly_numbered::<1>(parsed, "wire", (1, "kioku wire 5 --thing <name>:<kind>"))?;
     let number = memory_args::number(text)?;
     let things = things(parsed)?;
     let aliases = aliases(parsed)?;

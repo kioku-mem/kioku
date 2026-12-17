@@ -30,12 +30,12 @@ mod help_page;
 mod help_table;
 mod help_tasks;
 mod hook;
-mod hook_agy_caller;
-mod hook_agy_record;
-mod hook_agy_start;
-mod hook_agy_tool;
-mod hook_agy_watch;
 mod hook_antigravity;
+mod hook_antigravity_caller;
+mod hook_antigravity_record;
+mod hook_antigravity_start;
+mod hook_antigravity_tool;
+mod hook_antigravity_watch;
 mod hook_args;
 mod hook_claude_code;
 mod hook_compact;
@@ -46,7 +46,7 @@ mod hook_own;
 mod hook_stop;
 mod hook_stop_drawers;
 mod hook_stop_text;
-mod hookup_agy;
+mod hookup_antigravity;
 mod hookup_claude;
 mod hookup_opencode;
 mod hookup_trust;
@@ -153,13 +153,13 @@ use std::io::{Read, Write};
 
 /// Exit status for a successful run.
 const SUCCESS: u8 = 0;
-/// Exit status when the output could not be written.
-const IO_ERROR: u8 = 1;
+/// Exit status when the message of a failure could not be written: the one of any output that cannot be written.
+const IO_ERROR: u8 = failure::REFUSED;
 
 fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Result<(), Failure> {
     match command {
         Command::Version => writeln!(out, "kioku {}", kioku_core::version())
-            .map_err(|error| Failure::refused(format!("cannot write the output: {error}"))),
+            .map_err(|error| Failure::unwritten(&error)),
         Command::Help { words } => help::run(&words, out),
         Command::Save {
             drawer,
@@ -234,7 +234,6 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
         Command::Session(session) => nucleus_cmds::run(&session, out),
         Command::Search {
             drawer,
-            all: _,
             task,
             limit,
             words,

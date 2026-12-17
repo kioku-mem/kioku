@@ -3,6 +3,7 @@
 Each guide shows how to do one thing with Kioku.
 
 - [Connect the AI tools](connect-tools.md): the steps that put the memory to work in Claude Code, Antigravity and OpenCode.
+- [Install with an agent](install-with-an-agent.md): the steps an AI agent follows to install Kioku whole, and what it does with another memory.
 - [Brief](brief.md): what `kioku brief` shows when an agent comes in.
 - [Searching](search.md): how `kioku search` finds memories by words.
 - [Seeing a thing](things.md): how `kioku thing` shows one thing of the map.

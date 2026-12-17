@@ -27,12 +27,18 @@ pub(crate) fn needs_escape(c: char) -> bool {
 /// control, line-separator or direction-changing character is written as an escape.
 #[must_use]
 pub fn escape_line(text: &str) -> String {
+    escape(text, false)
+}
+
+/// The escape of `escape_line`, which writes a tab as it is when `keep_tab` holds.
+fn escape(text: &str, keep_tab: bool) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {
             '\\' => out.push_str("\\\\"),
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
+            '\t' if keep_tab => out.push('\t'),
             '\t' => out.push_str("\\t"),
             c if needs_escape(c) => {
                 write!(out, "\\u{{{:x}}}", u32::from(c)).ok();
@@ -60,7 +66,7 @@ pub fn quote_body(text: &str) -> String {
     let text = text.strip_suffix('\n').unwrap_or(text);
     for line in text.split('\n') {
         let line = line.strip_suffix('\r').unwrap_or(line);
-        let escaped = escape_line(line).replace("\\t", "\t");
+        let escaped = escape(line, true);
         out.push_str("> ");
         out.push_str(&escaped);
         out.push('\n');
@@ -104,18 +110,13 @@ pub fn jotted_line(jotted: &Jotted) -> String {
 /// The one line that says where a replacement fell and which memories it replaced.
 #[must_use]
 pub fn replaced_line(replaced: &Replaced) -> String {
-    let numbers = replaced
-        .supersedes
-        .iter()
-        .map(|number| format!("#{number}"))
-        .collect::<Vec<_>>()
-        .join(", ");
     format!(
-        "saved #{} | drawer {} | {} | kind {} | supersedes {numbers}",
+        "saved #{} | drawer {} | {} | kind {} | supersedes {}",
         replaced.id,
         replaced.drawer,
         task_part(replaced.task.as_ref()),
-        replaced.kind.as_str()
+        replaced.kind.as_str(),
+        numbers(&replaced.supersedes)
     )
 }
 
@@ -137,6 +138,39 @@ fn numbers(list: &[i64]) -> String {
         .map(|number| format!("#{number}"))
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// A text cut to `letters` letters, with `...` after it when it was longer, and escaped after the cut, so that an
+/// escape is never left half written.
+pub(crate) fn cut_escaped(text: &str, letters: usize) -> String {
+    if text.chars().nth(letters).is_none() {
+        return escape_line(text);
+    }
+    let kept: String = text.chars().take(letters).collect();
+    format!("{}...", escape_line(&kept))
+}
+
+/// The day of a stored time: its first ten letters, `YYYY-MM-DD`.
+pub(crate) fn day_of(time: &str) -> String {
+    time.chars().take(10).collect()
+}
+
+/// The kind of a thing as the answers write it: `no kind` when it has none.
+pub(crate) fn kind_said(kind: Option<&str>) -> &str {
+    kind.unwrap_or("no kind")
+}
+
+/// The count followed by the noun: `one` when the count is 1, `many` otherwise.
+pub(crate) fn plural<N: std::fmt::Display + PartialEq + From<u8> + Copy>(
+    count: N,
+    one: &str,
+    many: &str,
+) -> String {
+    if count == N::from(1) {
+        format!("{count} {one}")
+    } else {
+        format!("{count} {many}")
+    }
 }
 
 /// The one line that says what a link did.
@@ -218,7 +252,7 @@ pub fn memory_card(memory: &MemoryView, viewer: &str) -> String {
         memory.id, memory.state, memory.kind, memory.drawer, owner, memory.created_at
     );
     if let Some(task) = &memory.task {
-        writeln!(out, "task {task}").ok();
+        writeln!(out, "task: {task}").ok();
     }
     if let Some(commit) = &memory.commit_hash {
         writeln!(out, "commit: {commit}").ok();
@@ -278,6 +312,13 @@ mod tests {
             escape_line("la decisi\u{f3}n \u{51b3}\u{5b9a}"),
             "la decisi\u{f3}n \u{51b3}\u{5b9a}"
         );
+    }
+
+    #[test]
+    fn a_count_of_one_takes_the_singular_and_any_other_the_plural() {
+        assert_eq!(plural(1_usize, "more jot", "more jots"), "1 more jot");
+        assert_eq!(plural(0_usize, "more jot", "more jots"), "0 more jots");
+        assert_eq!(plural(2_i64, "day", "days"), "2 days");
     }
 
     #[test]

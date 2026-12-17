@@ -10,7 +10,7 @@ use harness::{Sandbox, TestResult, numbers};
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
-const NO_DRAWER: &str = "no drawer here | pass --drawer <drawer> to open one";
+const NO_DRAWER: &str = "no drawer here | pass --drawer <id> to open one";
 
 /// A house with the owner `pat` and the agent `ana`.
 fn house() -> Result<Sandbox, Box<dyn Error>> {

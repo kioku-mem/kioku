@@ -143,14 +143,19 @@ pub fn dispatch(args: &[String], ctx: &Context, out: &mut dyn Write, err: &mut d
             run_stage(ctx, Path::new(folder), &mut emit);
         }
         _ => {
-            return if writeln!(err, "{USAGE}").is_ok() {
-                2
-            } else {
-                1
-            };
+            return badly_called(err, USAGE);
         }
     }
     u8::from(failed || broken)
+}
+
+/// Writes `line` to `err` and gives status 2, or 1 when the line cannot be written.
+fn badly_called(err: &mut dyn Write, line: &str) -> u8 {
+    if writeln!(err, "{line}").is_ok() {
+        2
+    } else {
+        1
+    }
 }
 
 /// The nearest folder above `start` (or `start` itself) that holds a Cargo workspace.
@@ -170,11 +175,7 @@ pub fn find_root(start: &Path) -> Option<PathBuf> {
 pub fn cli(args: &[String]) -> u8 {
     let mut err = std::io::stderr();
     let Some(root) = std::env::current_dir().ok().and_then(|dir| find_root(&dir)) else {
-        return if writeln!(err, "no Cargo workspace found from the current folder").is_ok() {
-            2
-        } else {
-            1
-        };
+        return badly_called(&mut err, "no Cargo workspace found from the current folder");
     };
     let stdout = std::io::stdout();
     let color = stdout.is_terminal() && std::env::var_os("NO_COLOR").is_none();

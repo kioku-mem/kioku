@@ -19,7 +19,7 @@ stops them with `kioku admin language`. The program holds no list of words of an
   Two memories whose titles have words and the same words are alike with 100 whatever their bodies say. With
   `--tasks` it compares only the titles of the live tasks (`open`, `active` and `parked`), wherever they hang from,
   and two are alike when they share more than half of the words of the shorter title; closed tasks do not count.
-  `--by words` is the only way today; `--by vector` is refused with 2 and says so.
+  `--by words` is the only way of comparing; any other value of `--by` is refused with 2.
 - The first line is `pairs of alike memories: <k> in drawer <id>, by words` (`tasks` with `--tasks`, `in every drawer`
   with `--all`, `none` instead of the number when there is no pair and nothing else follows). Then one line for each
   pair, the most alike first: `#<a> ~ #<b> | <percent> % | <title> | <title>`, the lower number first, or the ids of

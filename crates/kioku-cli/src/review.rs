@@ -16,7 +16,7 @@ use std::io::Write;
 /// Returns a usage failure when the command line is not understood.
 pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["drawer", "all", "limit"], "review")?;
-    parsed.exactly(0, "review")?;
+    parsed.exactly::<0>("review")?;
     let drawer = parsed.one("drawer")?;
     let all = parsed.flag("all");
     if all && drawer.is_some() {

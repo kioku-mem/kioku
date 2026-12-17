@@ -1,5 +1,5 @@
 //! The things of the map that a text names: the names and the aliases of the live things that the viewer sees in some drawers,
-//! found as whole words in the plain form of the text (rule N2). A name that several of those things share is left out. It is
+//! found as whole words in the plain form of the text. A name that several of those things share is left out. It is
 //! worked out when it is read: nothing here makes a thing or writes a mention.
 
 use crate::error::Result;
@@ -9,7 +9,7 @@ use crate::map_reach::{DrawerPlace, MapRow, MapViewer, map_reach};
 use rusqlite::Connection;
 
 /// The fewest letters of a name or an alias that is looked for in a text.
-pub(crate) const FEWEST_LETTERS: usize = 4;
+const FEWEST_LETTERS: usize = 4;
 
 /// A thing that a text names.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -221,7 +221,7 @@ pub(crate) fn home(conn: &Connection) -> Result<String> {
     )
 }
 
-/// What a text names for a viewer when it is the text of a memory of `drawer` (rule N2): the live things of that drawer and
+/// What a text names for a viewer when it is the text of a memory of `drawer`: the live things of that drawer and
 /// of `home` that the viewer sees, by name or by alias, as whole words of four letters or more. A name that several of them
 /// share is left out and said apart. It writes nothing; `looked` says the drawers it looked in.
 pub(crate) fn text_names(

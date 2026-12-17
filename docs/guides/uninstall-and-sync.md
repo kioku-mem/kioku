@@ -27,7 +27,7 @@ folder /srv/user/.gemini | removed | made by the installer
 command claude mcp remove kioku --scope user | ran
 uninstalled | restored 1 | removed 4 | updated 0 | left 0 | folders 4 | by hand 0
 memory | not touched | /srv/casa/.kioku | to delete it by hand: rm -r '/srv/casa/.kioku' | this cannot be undone
-copies | kept | /srv/user/.config/kioku/backups | to delete them by hand: rm -r '/srv/user/.config/kioku/backups'
+copies | kept | /srv/user/.config/kioku/backups | to delete them and the folder of the installer by hand: rm -r '/srv/user/.config/kioku'
 ```
 
 What it does with each file of the manifest:
@@ -83,21 +83,24 @@ hint `everything that this run changed was put back`.
 
 The folder `.kioku` of the house, the agents that are registered and the folder of the copies are not touched. The folder of
 the state, `~/.config/kioku`, stays too: it keeps the copies and the lock, and only the manifest goes. The last two lines say
-where the memory and the copies are and how to delete them by hand; deleting the memory has no way back. The line has the
+where the memory and the copies are and how to delete them by hand; deleting the memory has no way back. When the manifest is
+gone, nothing is installed any more, and the line of the copies deletes the whole folder of the state, copies and lock;
+while a manifest is left (a run with `--only`), it deletes the copies alone. The line has the
 `rm -r '<path>'` command only when the path is absolute and made of nothing but letters, digits and `_ . / + -`, which a
 shell reads as it is; with any other letter (a quote, a space) the line shows the folder and says that it is removed by
 hand, with no command, because what is pasted would not take away that folder.
 
 ## Sync
 
-`kioku admin sync [--only <platform>[,<platform>...]] [--yes]` brings up to date what `kioku admin install --yes` wrote, when
-the program or the house is not where the settings say it is (the program was moved or has a new version, the house was
-moved). It reads the manifest of the installer, works out what `install` would write now for the agent of the manifest and
-the program that runs, and puts it against the manifest and against the files. It does not open the house and does not use the
-network; the only tool it starts is `claude`, with `--yes`, to put the server again (see below). Without `--yes` it shows what it would do, in the lines of `install`, writes nothing and ends with
-`nothing was changed: add --yes to do it` (status 0). Without a manifest it is refused with status 1 and a hint that names
-`kioku admin install`; a platform that `--only` names and that is not installed is refused the same way. As every `admin`
-command, only the owner runs it.
+`kioku admin sync [--only <platform>[,<platform>...]] [--yes]` brings up to date what `kioku admin install --yes` wrote,
+when the program or the house is not where the settings say it is (the program was moved or has a new version, the house
+was moved). It reads the manifest of the installer, works out what `install` would write now for the agent of the
+manifest and the program that runs, and puts it against the manifest and against the files. It does not open the house
+and does not use the network; the only tool it starts is `claude`, with `--yes`, to put the server again (see below).
+Without `--yes` it shows what it would do, in the lines of `install`, writes nothing and ends with `nothing was changed:
+add --yes to do it` (status 0). Without a manifest it is refused with status 1 and a hint that names `kioku admin
+install`; a platform that `--only` names and that is not installed is refused the same way. As every `admin` command,
+only the owner runs it.
 
 ```text
 sync | 2 platforms | 5 files | manifest /srv/user/.config/kioku/install.json

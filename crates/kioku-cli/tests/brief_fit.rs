@@ -126,9 +126,9 @@ fn letters_of_two_units_are_never_split_and_the_note_keeps_its_units() -> TestRe
     Ok(())
 }
 
-// a row without a note is cut as it always was: the title gives way down to its dots.
+// a row without a note is cut in its title: the title gives way down to its dots.
 #[test]
-fn a_row_without_a_note_is_cut_as_before() -> TestResult {
+fn a_row_without_a_note_is_cut_in_its_title() -> TestResult {
     let (sandbox, _) = ready()?;
     let id = open(&sandbox, "bo", &title_long())?;
     let out = brief(&sandbox, "ana", &[])?;

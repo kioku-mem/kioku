@@ -369,21 +369,27 @@ fn a_thing_of_another_drawer_is_not_named_by_the_text() -> TestResult {
 }
 
 // A7: the library says, in the pages where search, thing and the map are explained, that a memory names a thing by a
-// mention or by its text (a line that goes on in the next one is read as one).
+// mention or by its text (a line that goes on in the next one is read as one). Each of those pages is one section, The
+// map, Searching and Seeing a thing, with no section below it: the page is read only when its title is that one.
 #[test]
 fn the_library_says_that_the_reading_places_read_the_text() -> TestResult {
-    let section = |page: &str| -> Res<String> {
-        let path = format!("{}/../../docs/{page}", env!("CARGO_MANIFEST_DIR"));
-        Ok(std::fs::read_to_string(&path)
-            .map_err(|error| format!("no page {page}: {error}"))?
-            .replace("\n  ", " "))
+    let page = |file: &str, title: &str| -> Res<String> {
+        let path = format!("{}/../../docs/{file}", env!("CARGO_MANIFEST_DIR"));
+        let text =
+            std::fs::read_to_string(&path).map_err(|error| format!("no page {file}: {error}"))?;
+        assert!(
+            text.starts_with(&format!("# {title}\n")),
+            "{file} is not the page {title}"
+        );
+        assert!(!text.contains("\n## "), "{file} is cut in sections");
+        Ok(text.replace("\n  ", " "))
     };
-    let map = section("concepts/map.md")?;
+    let map = page("concepts/map.md", "The map")?;
     assert!(
         map.contains("`search` (its `names:` line and `connected by the map:`) and `kioku thing` read both ways"),
         "the map"
     );
-    let searching = section("guides/search.md")?;
+    let searching = page("guides/search.md", "Searching")?;
     for piece in [
         "says the things of the map it names, by a mention or by its text,",
         "but name a thing of the blocks above, by a mention or by their text",
@@ -391,7 +397,7 @@ fn the_library_says_that_the_reading_places_read_the_text() -> TestResult {
         assert!(searching.contains(piece), "Searching lacks: {piece}");
     }
     assert!(!searching.contains("says the things of the map it mentions"));
-    let thing = section("guides/things.md")?;
+    let thing = page("guides/things.md", "Seeing a thing")?;
     assert!(
         thing.contains("the memories that name the thing, by a mention or by their text,"),
         "Seeing a thing"

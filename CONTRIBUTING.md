@@ -1,5 +1,8 @@
 # Contributing
 
+How the repository is laid out, how to build it, the checks that every commit passes and the rules for code,
+tests, documentation and releases.
+
 ## Layout
 
 | Path | What it is |
@@ -9,6 +12,7 @@
 | `crates/kioku-mcp` | The `kioku-mcp` program: a server of the Model Context Protocol with a tool for each common command of `kioku` and a generic one for the rest. |
 | `xtask` | The repository checks and the release build, written with the standard library only. |
 | `.githooks` | Git hooks that call the checks before a commit is accepted. |
+| `packaging` | What hands Kioku out through a package manager: the template of the Homebrew formula and the script that fills it in. |
 | `docs` | The library: how to start, guides, concepts and the reference. |
 
 ## Build and run
@@ -24,7 +28,7 @@ The stable Rust toolchain is required (see `rust-toolchain.toml`). SQLite is com
 
 Run these once in a fresh clone, before the first commit:
 
-```
+```sh
 git config core.hooksPath .githooks
 git config kioku.privateTerms /path/to/private-terms.txt
 ```
@@ -102,7 +106,7 @@ no copy at all the check fails.
 
 - Everything is English and ASCII: names, comments, messages, documents and commit messages. Test data in other
   languages goes under a folder named `fixtures`.
-- A comment says what the code does and nothing else.
+- A comment says why, when the code does not say it.
 - No `unsafe`. No `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!` or `dbg!` outside tests.
 - No direct indexing and no plain arithmetic that can overflow; use `get`, `checked_*` or `saturating_*`.
 - Release builds keep overflow checks on.
@@ -121,9 +125,15 @@ no copy at all the check fails.
 compares the two: a command that changes without its page fails the `tests` check. Do not edit the page. After
 changing a command, write it again:
 
-```
+```sh
 KIOKU_WRITE_REFERENCE=1 cargo test -p kioku-cli help_page
 ```
+
+## Adding a platform or a moment of a hook
+
+The table of the platform in `crates/kioku-cli/src/hook.rs` gets the row of the moment and the module of its answer,
+`admin_hookup.rs` the builder of its setting, and the platform its matcher or its fallback when it has one. The `timeout`
+of each hook and its event come from that row: no second list is written by hand.
 
 ## The library
 
@@ -149,10 +159,13 @@ tag after it, it refuses a tag that is not `v` and the workspace version.
 
 A version is handed out by its tag. With the workspace version raised and its section written, tag the commit
 `v<version>` and push the tag. `.github/workflows/release.yml` does the rest: it refuses a tag that is not the
-workspace version or has no section, calls the build workflow, which builds both programs for macOS and for Linux and
-runs the tests, packs `kioku` and `kioku-mcp` into one package for each system, writes `checksums.txt` and publishes
-the release with the section as its notes. The packages are named without the version, `kioku-macos-universal.tar.gz`
-and `kioku-linux-x86_64.tar.gz`, so the address of the newest one does not change. No release is made by hand.
+workspace version or has no section, calls the build workflow, which builds both programs for macOS and for Linux on
+x86_64 and on aarch64 and runs the tests, packs `kioku` and `kioku-mcp` into one package for each system, writes
+`checksums.txt` and publishes the release with the section as its notes. The packages are named without the version,
+`kioku-macos-universal.tar.gz`, `kioku-linux-x86_64.tar.gz` and `kioku-linux-aarch64.tar.gz`, so the address of the
+newest one does not change. The release also carries `kioku.rb`, the Homebrew formula of the version:
+`packaging/homebrew/formula.sh` writes it from `packaging/homebrew/kioku.rb.in` with the version, the repository and the
+sum of each package, and a test of `xtask` runs that script. Copying the formula to a tap is done by hand. No release is made by hand.
 `install.sh` downloads a package by that name, and `checksums.txt`, from the newest release: renaming a package
 changes it too. No check of the repository runs it.
 
@@ -161,8 +174,8 @@ with the draft, uploads over what it holds and publishes at the end. It refuses 
 published.
 
 To rehearse, start the release workflow by hand on a branch. It does everything for the workspace version except
-publishing, and keeps the packages and `checksums.txt` as the artifact `packages` of the run. Rehearse after changing
-either workflow: the two share the names of the artifacts.
+publishing, and keeps the packages, `checksums.txt` and `kioku.rb` as the artifact `packages` of the run. Rehearse
+after changing either workflow: the two share the names of the artifacts.
 
 ## Review by hand
 
@@ -183,7 +196,16 @@ Add nothing that is not needed. For each direct dependency from outside:
 ## Commits
 
 One commit per change, with a message in plain English that says what changed and why. No co-author lines and no
-signatures. There is no license file yet; the owner picks the license on the day the code is published.
+signatures. Kioku is licensed under Apache-2.0 (`LICENSE`): a contribution is accepted under the same license.
+
+## Pull requests
+
+A pull request goes to `main`, and `.github/workflows/build.yml` runs on it: the job `macos` builds both programs for
+macOS, starts them and runs the tests; the job `linux-musl` builds the static programs for Linux with
+`cargo xtask dist`, which checks them. The workflows of a pull request from outside the project may wait until the
+maintainer approves them. The maintainer is the one who merges.
+
+GitHub does not run `cargo xtask check`: run it before you push, as the hooks do.
 
 ## Contributions made with AI tools
 
@@ -201,11 +223,13 @@ follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## The release build
 
-`cargo xtask dist` builds the release executables that are handed out, `kioku` and `kioku-mcp`, for the target
-`x86_64-unknown-linux-musl`, and checks them. They are static: they ask for no loader and no library, so they do not
-depend on the C library of the machine where they run. They are left in `x86_64-unknown-linux-musl/release/kioku` and
-`x86_64-unknown-linux-musl/release/kioku-mcp` of the build folder (`target` unless `CARGO_TARGET_DIR` says otherwise),
-and the command says where.
+`cargo xtask dist` builds the release executables that are handed out, `kioku` and `kioku-mcp`, for the musl target of
+the processor of the machine that builds, and checks them: `x86_64-unknown-linux-musl` on x86_64 and
+`aarch64-unknown-linux-musl` on aarch64. On any other processor it says so in one line and builds nothing. The
+executables are static: they ask for no loader and no library, so they do not depend on the C library of the machine
+where they run. They are left in `<target>/release/kioku` and `<target>/release/kioku-mcp` of the build folder (`target`
+unless `CARGO_TARGET_DIR` says otherwise), and the command says where. The release workflow builds each one on a runner
+of its processor, so that `dist` can run what it built.
 
 It passes `--remap-path-prefix` for the repository folder, the build folder, the cargo folder and the compiler folder,
 through `--config build.rustflags`, so the executable holds no path of the machine that built it. It refuses to run when
@@ -213,10 +237,11 @@ through `--config build.rustflags`, so the executable holds no path of the machi
 `[target.<name>] rustflags` entry goes in any cargo configuration file: cargo reads the flags from one source only, and a
 target entry would switch the mapping off without a word.
 
-To build for that target the machine needs the standard library of Rust for it (`rustup target add
-x86_64-unknown-linux-musl`, or the package `rust-musl` of a distribution) and the C compiler `musl-gcc` (the package
-`musl`). The C compiler of the system is not enough: it builds SQLite against the wrong C library and the link fails
-`[ran]`. When something is missing, the command says what in one line and stops before it builds anything.
+To build for that target the machine needs the standard library of Rust for it (`rustup target add <target>`, or the
+package `rust-musl` of a distribution) and the C compiler `musl-gcc` (the package `musl`, or `musl-tools` on Debian and
+Ubuntu). The C compiler of the system is not enough: it builds SQLite against the wrong C library and the link fails
+with undefined symbols such as `fcntl64` and `pread64`. When something is missing, the command says what in one line and
+stops before it builds anything.
 
 The command ends well only when it has checked what it built. For each program: (1) it is static, read from the file
 itself (no loader and no library named in it); (2) none of these folders is written inside it: the repository, the build
@@ -226,12 +251,10 @@ programs, a new house in a scratch folder runs `kioku admin init`, `admin agent 
 removed also when a check fails. A failed check ends the command with status 1 and says which check and which program.
 `cargo xtask check` does not build for musl.
 
-What was measured, once, on the test machine with this build:
+What a build for x86_64 gives (the build for aarch64 has not been run on a machine of that processor):
 
 - `file` says `ELF 64-bit LSB pie executable, x86-64, ... static-pie linked, ... stripped` for both programs, and `ldd`
-  says `statically linked` `[ran]`.
-- `kioku` weighs 6726120 bytes and `kioku-mcp` 9354376 bytes `[ran]`.
-- The C code of SQLite left no path of the build machine in them, so `dist` needed no extra option for it `[ran]`.
-- The C compiler that was needed is the one of the package `musl` (`musl-gcc`); with the one of the system the link fails with
-  undefined symbols such as `fcntl64` and `pread64` `[ran]`.
-- Not tried: a Linux with a C library older than 2.39, because none is at hand `[not verified]`.
+  says `statically linked`.
+- `kioku` weighs about 6.7 MB and `kioku-mcp` about 9.4 MB.
+- The C code of SQLite leaves no path of the build machine in them, so `dist` needs no extra option for it.
+- The programs have not been run on a Linux whose C library is older than 2.39.

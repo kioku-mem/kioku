@@ -6,7 +6,7 @@
 pub(crate) struct Entry {
     /// The words that name the command, as typed: `save`, `admin install`.
     pub(crate) words: &'static str,
-    /// What the command does, in one sentence.
+    /// What the command does; the list of the commands shows it up to its first stop.
     pub(crate) about: &'static str,
     /// The forms of the command line, the first one the main one.
     pub(crate) usage: &'static [&'static str],
@@ -44,7 +44,7 @@ pub(crate) const MEMORY: &[Entry] = &[
     ),
     entry(
         "thing",
-        "Shows a thing of the map with its kind, aliases, cables and the memories that talk about it. It only reads.",
+        "Shows a thing of the map with its kind, aliases, cables and the memories that talk about it. It writes nothing.",
         &["thing <name>[:<kind>] [--drawer <id> | --all] [--all-cables]"],
     ),
     entry(

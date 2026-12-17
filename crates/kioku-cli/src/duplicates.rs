@@ -10,15 +10,12 @@ use kioku_core::search::Scope;
 use kioku_core::{DEFAULT_LOOK_LIMIT, DuplicatesLook, Store};
 use std::io::Write;
 
-/// Checks the way of comparing: only words are compared today.
+/// Checks the way of comparing: words are the only one.
 fn check_by(parsed: &Parsed) -> Result<(), Failure> {
     match parsed.one("by")?.as_deref() {
         None | Some("words") => Ok(()),
-        Some("vector") => Err(Failure::usage(
-            "--by vector is not there yet: today the memories and the tasks are compared by words; use --by words or leave --by out",
-        )),
         Some(other) => Err(Failure::usage(format!(
-            "--by must be words (got '{}'); today the memories and the tasks are compared by words",
+            "--by must be words (got '{}'): the memories and the tasks are compared by words only\nhint: use --by words or leave --by out",
             escape_line(other)
         ))),
     }
@@ -30,7 +27,7 @@ fn check_by(parsed: &Parsed) -> Result<(), Failure> {
 /// Returns a usage failure when the command line is not understood.
 pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["tasks", "by", "drawer", "all", "limit"], "duplicates")?;
-    parsed.exactly(0, "duplicates")?;
+    parsed.exactly::<0>("duplicates")?;
     let drawer = parsed.one("drawer")?;
     let all = parsed.flag("all");
     if all && drawer.is_some() {

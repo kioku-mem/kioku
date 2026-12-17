@@ -190,7 +190,7 @@ pub mod tokenizer;
 
 pub use agent::{AgentInfo, AgentKind};
 pub use brief::{Brief, BriefRow, Commit, DrawerCard, Place, Rows};
-pub use brief_extra::{AreaLine, Areas, CommonLine, Extra, Last, Pick, Picks, Quiet, Tail};
+pub use brief_extra::{AreaLine, Areas, Extra, Last, Pick, Picks, Quiet, Tail};
 pub use common_area::{CommonMark, CommonPlace, CommonTarget, MarkedArea};
 pub use common_read::{CommonCard, CommonScope, CommonSeen};
 pub use connection::{Options, Store};
@@ -268,7 +268,7 @@ pub use task_show::{ChildView, NoteView, TaskView};
 pub use task_stuck::Marked;
 pub use tokenizer::Tokenizer;
 
-/// Returns the version of the package.
+/// The version of the package, from its manifest.
 #[must_use]
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")

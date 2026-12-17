@@ -4,6 +4,7 @@ use crate::admin_install::Request;
 use crate::admin_relocate::Relocation;
 use crate::args::Command;
 use crate::failure::Failure;
+use crate::help::usage;
 use crate::install_modes::read as read_modes;
 use crate::install_questions::given;
 use crate::parsed::Parsed;
@@ -16,25 +17,25 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
     match (second, third) {
         (Some("init"), _) => {
             parsed.allow(&["owner"], "admin init")?;
-            parsed.exactly(0, "admin init")?;
+            parsed.exactly::<0>("admin init")?;
             Ok(Command::Init {
                 owner: parsed.required("owner")?,
             })
         }
         (Some("doctor"), _) => {
             parsed.allow(&[], "admin doctor")?;
-            parsed.exactly(0, "admin doctor")?;
+            parsed.exactly::<0>("admin doctor")?;
             Ok(Command::Doctor)
         }
         (Some("agent"), Some("list")) => {
             parsed.allow(&[], "admin agent list")?;
-            parsed.exactly(0, "admin agent list")?;
+            parsed.exactly::<0>("admin agent list")?;
             Ok(Command::AgentList)
         }
         (Some("agent"), Some("add")) => agent_add(parsed),
         (Some("drawer"), Some("list")) => {
             parsed.allow(&[], "admin drawer list")?;
-            parsed.exactly(0, "admin drawer list")?;
+            parsed.exactly::<0>("admin drawer list")?;
             Ok(Command::DrawerList)
         }
         (Some("drawer"), Some("add")) => drawer_add(parsed),
@@ -42,11 +43,7 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
         (Some("drawer"), Some("folder")) => folder(parsed),
         (Some("drawer"), Some("alias")) => {
             parsed.allow(&[], "admin drawer alias")?;
-            let [drawer, alias] = parsed.exactly(2, "admin drawer alias <drawer> <alias>")? else {
-                return Err(Failure::usage(
-                    "usage: kioku admin drawer alias <drawer> <alias>",
-                ));
-            };
+            let [drawer, alias] = parsed.exactly::<2>("admin drawer alias")?;
             Ok(Command::DrawerAlias {
                 drawer: drawer.clone(),
                 alias: alias.clone(),
@@ -63,12 +60,28 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
         (Some("sync"), _) => sync(parsed),
         (Some("detect"), _) => {
             parsed.allow(&[], "admin detect")?;
-            parsed.exactly(0, "admin detect")?;
+            parsed.exactly::<0>("admin detect")?;
             Ok(Command::Detect)
         }
-        _ => Err(Failure::usage(
-            "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | thing merge|move | search tokenizer | language | common | detect | install | uninstall | sync | hookup",
-        )),
+        (None, _) => Err(Failure::usage(USAGE)),
+        (Some(other), _) => Err(unknown(other)),
+    }
+}
+
+/// The usage line of `kioku admin` alone: the first word of every command of admin.
+const USAGE: &str = "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | thing merge|move | search tokenizer | language | common | detect | install | uninstall | sync | hookup";
+
+/// The refusal of `kioku admin <word>` when no command of admin is `<word>` followed by what came after it: the usage
+/// of the commands that start with `<word>`, or that there is no such command and the usage line of admin.
+fn unknown(word: &str) -> Failure {
+    let group = usage(&format!("admin {word}"));
+    if group.is_empty() {
+        Failure::usage(format!(
+            "unknown command 'admin {}'\n{USAGE}",
+            escape_line(word)
+        ))
+    } else {
+        Failure::usage(group)
     }
 }
 
@@ -87,7 +100,7 @@ fn install(parsed: &Parsed) -> Result<Command, Failure> {
         "yes",
     ];
     parsed.allow(&allowed, "admin install")?;
-    parsed.exactly(0, "admin install")?;
+    parsed.exactly::<0>("admin install")?;
     let agent = parsed.one("agent")?;
     let package = parsed.one("package")?;
     let answers = given(&parsed.values("answer"), package.is_some())?;
@@ -118,22 +131,19 @@ fn hookup(parsed: &Parsed) -> Result<Command, Failure> {
             platform: platform.clone(),
             agent,
         }),
-        _ => Err(Failure::usage(
-            "usage: kioku admin hookup <platform> --agent <name>",
-        )),
+        _ => Err(Failure::usage(usage("admin hookup"))),
     }
 }
 
 fn relocate(parsed: &Parsed) -> Result<Command, Failure> {
-    const USAGE: &str =
-        "usage: kioku admin relocate [<task> --to <drawer> [--yes] | --undo <number> [--yes]]";
     parsed.allow(&["to", "undo", "yes"], "admin relocate")?;
     let words = parsed.words.get(2..).unwrap_or_default();
     let yes = parsed.flag("yes");
     if let Some(text) = parsed.one("undo")? {
         if !words.is_empty() || parsed.one("to")?.is_some() {
             return Err(Failure::usage(format!(
-                "--undo goes alone: leave out the task and --to; {USAGE}"
+                "--undo goes alone: leave out the task and --to\n{}",
+                usage("admin relocate")
             )));
         }
         let number = text.parse::<i64>().ok().filter(|n| *n >= 1).ok_or_else(|| {
@@ -150,17 +160,13 @@ fn relocate(parsed: &Parsed) -> Result<Command, Failure> {
             to: parsed.required("to")?,
             yes,
         })),
-        _ => Err(Failure::usage(USAGE)),
+        _ => Err(Failure::usage(usage("admin relocate"))),
     }
 }
 
 fn drawer_name(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["alias"], "admin drawer name")?;
-    let [drawer, name] = parsed.exactly(2, "admin drawer name <drawer> <long name>")? else {
-        return Err(Failure::usage(
-            "usage: kioku admin drawer name <drawer> <long name> [--alias <alias>]",
-        ));
-    };
+    let [drawer, name] = parsed.exactly::<2>("admin drawer name")?;
     Ok(Command::DrawerName {
         drawer: drawer.clone(),
         name: name.clone(),
@@ -172,24 +178,14 @@ fn folder(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&[], "admin drawer folder")?;
     match parsed.words.get(3).map(String::as_str) {
         Some("add") => {
-            let [drawer, path] = parsed.exactly(2, "admin drawer folder add <drawer> <path>")?
-            else {
-                return Err(Failure::usage(
-                    "usage: kioku admin drawer folder add <drawer> <path>",
-                ));
-            };
+            let [drawer, path] = parsed.exactly::<2>("admin drawer folder add")?;
             Ok(Command::FolderAdd {
                 drawer: drawer.clone(),
                 path: path.clone(),
             })
         }
         Some("remove") => {
-            let [drawer, path] = parsed.exactly(2, "admin drawer folder remove <drawer> <path>")?
-            else {
-                return Err(Failure::usage(
-                    "usage: kioku admin drawer folder remove <drawer> <path>",
-                ));
-            };
+            let [drawer, path] = parsed.exactly::<2>("admin drawer folder remove")?;
             Ok(Command::FolderRemove {
                 drawer: drawer.clone(),
                 path: path.clone(),
@@ -200,27 +196,21 @@ fn folder(parsed: &Parsed) -> Result<Command, Failure> {
             [drawer] => Ok(Command::FolderList {
                 drawer: Some(drawer.clone()),
             }),
-            _ => Err(Failure::usage(
-                "usage: kioku admin drawer folder list [<drawer>]",
-            )),
+            _ => Err(Failure::usage(usage("admin drawer folder list"))),
         },
-        _ => Err(Failure::usage(
-            "usage: kioku admin drawer folder add|remove <drawer> <path> | list [<drawer>]",
-        )),
+        _ => Err(Failure::usage(usage("admin drawer folder"))),
     }
 }
 
 fn agent_add(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["kind", "personal", "drawer"], "admin agent add")?;
-    let [name] = parsed.exactly(1, "admin agent add <name>")? else {
-        return Err(Failure::usage("usage: kioku admin agent add <name>"));
-    };
+    let [name] = parsed.exactly::<1>("admin agent add")?;
     let kind = match parsed.one("kind")?.as_deref() {
         None | Some("agent") => AgentKind::Agent,
         Some("worker") => AgentKind::Worker,
         Some(other) => {
             return Err(Failure::usage(format!(
-                "unknown agent kind '{}'; use agent or worker",
+                "unknown agent kind '{}'\nhint: the kinds are agent and worker",
                 escape_line(other)
             )));
         }
@@ -235,11 +225,7 @@ fn agent_add(parsed: &Parsed) -> Result<Command, Failure> {
 
 fn drawer_add(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["path", "name"], "admin drawer add")?;
-    let [id] = parsed.exactly(1, "admin drawer add <id>")? else {
-        return Err(Failure::usage(
-            "usage: kioku admin drawer add <id> --path <path>",
-        ));
-    };
+    let [id] = parsed.exactly::<1>("admin drawer add")?;
     Ok(Command::DrawerAdd {
         id: id.clone(),
         path: parsed.required("path")?,
@@ -255,9 +241,7 @@ fn tokenizer(parsed: &Parsed) -> Result<Command, Failure> {
         [value] => Ok(Command::Tokenizer {
             value: Some(value.clone()),
         }),
-        _ => Err(Failure::usage(
-            "usage: kioku admin search tokenizer [unicode61|trigram]",
-        )),
+        _ => Err(Failure::usage(usage("admin search tokenizer"))),
     }
 }
 
@@ -270,7 +254,8 @@ fn language(parsed: &Parsed) -> Result<Command, Failure> {
             value: Some(value.clone()),
         }),
         _ => Err(Failure::usage(format!(
-            "usage: kioku admin language [<language>], with one language of: {}; got '{}'",
+            "{}, with one language of: {}; got '{}'",
+            usage("admin language"),
             Language::list(),
             escape_line(&rest.join(" "))
         ))),
@@ -279,7 +264,7 @@ fn language(parsed: &Parsed) -> Result<Command, Failure> {
 
 fn sync(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["only", "yes"], "admin sync")?;
-    parsed.exactly(0, "admin sync")?;
+    parsed.exactly::<0>("admin sync")?;
     Ok(Command::Sync(crate::admin_sync::Request {
         only: parsed.one("only")?,
         yes: parsed.flag("yes"),
@@ -288,7 +273,7 @@ fn sync(parsed: &Parsed) -> Result<Command, Failure> {
 
 fn uninstall(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["only", "yes"], "admin uninstall")?;
-    parsed.exactly(0, "admin uninstall")?;
+    parsed.exactly::<0>("admin uninstall")?;
     Ok(Command::Uninstall(crate::admin_uninstall::Request {
         only: parsed.one("only")?,
         yes: parsed.flag("yes"),

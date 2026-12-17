@@ -5,7 +5,7 @@
 use crate::admin::say;
 use crate::failure::Failure;
 use crate::hook::PLATFORMS;
-use crate::hookup_agy as agy;
+use crate::hookup_antigravity as antigravity;
 use crate::hookup_claude as claude;
 use crate::hookup_opencode as opencode;
 use crate::hookup_trust::{
@@ -116,12 +116,14 @@ pub(crate) type Builder = fn(&Setup<'_>) -> Result<Shown, Failure>;
 pub(crate) fn builder(platform: &str) -> Option<Builder> {
     match platform {
         "claude-code" => Some(claude::show),
-        "antigravity" => Some(agy::show),
+        "antigravity" => Some(antigravity::show),
         "opencode" => Some(opencode::show),
         _ => None,
     }
 }
 
+/// The refusal of a platform that no table names, with the names of those that exist. Status 1, also from `kioku
+/// hook`, whose status the platform reads.
 pub(crate) fn unknown_platform(word: &str) -> Failure {
     let names: Vec<&str> = PLATFORMS.iter().map(|table| table.name).collect();
     Failure::refused(format!(

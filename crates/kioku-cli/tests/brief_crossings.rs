@@ -128,16 +128,13 @@ fn every_refusal_of_the_brief_says_what_to_do() -> TestResult {
             "ana",
             vec!["brief", "extra"],
             2,
-            vec!["usage: kioku brief [--drawer <drawer> | --all]"],
+            vec!["usage: kioku brief [--drawer <id> | --all]"],
         ),
         (
             "ana",
             vec!["brief", "--limit", "3"],
             2,
-            vec![
-                "does not apply to `kioku brief`",
-                "--drawer <drawer> or --all",
-            ],
+            vec!["does not apply to `kioku brief`", "--drawer <id> or --all"],
         ),
         (
             "ghost",

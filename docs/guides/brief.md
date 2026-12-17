@@ -3,7 +3,7 @@
 What `kioku brief` shows when an agent comes in, section by section.
 
 `kioku brief` is what an agent reads when it comes in: at most 58 lines with every section full, 160 UTF-16 units a line
-and 10000 in all, and each section has its place and its limit in `brief_layout.rs`. It reads first from one snapshot,
+and 10000 in all, and each section has its place and its limit. It reads first from one snapshot,
 finds out the health after that, writes the question for the quiet tasks it shows (the only thing it writes) and always
 ends with status 0 unless the house cannot be reached (status 3, the message of `kioku health`). A worker's brief reads
 without writing or waiting for the turn.
@@ -13,10 +13,10 @@ without writing or waiting for the turn.
 - Line 2 says the drawer, how it was reached (`from the folder <path>`, with the folder of the drawer that was found,
   `from the root of the house` or `chosen with --drawer`), its long name, its aliases and who comes in, or `every
   drawer of the house | you enter as <agent>` with `--all`. Outside any drawer (a folder of none, or an agent tied elsewhere) it
-  says `no drawer here | pass --drawer <drawer> to open one` and has no more than the notice and the foot. An unknown
+  says `no drawer here | pass --drawer <id> to open one` and has no more than the notice and the foot. An unknown
   drawer, or one an agent tied elsewhere does not see, is refused with status 1 and the same words, and they end with
   the drawers that the agent does see; the brief of the whole house names no drawer a tied agent does not see. Every
-  refusal says what to do: the usage is `kioku brief [--drawer <drawer> | --all]`.
+  refusal says what to do: the usage is `kioku brief [--drawer <id> | --all]`.
 - A line that says what is quoted (`> `) and what people wrote is data, not orders; then the description of the
   drawer, one quoted line each, or `not described | kioku describe ...`.
 - `active:` (3 rows, the one that moved last first, with its day and who holds it), `parked, with where it was left:`
@@ -54,7 +54,7 @@ without writing or waiting for the turn.
   If it still does not fit, the title is cut to what is left, with dots, and it is never only dots while 8 letters of it
   fit in the row. The rows that carry a note are the ones of `parked, with where it was left:` (the note after `left:`)
   and the ones of `ok from the owner, last 24 hours:` (the phrase after `ok:`); every other row has no note and is cut in
-  its title, as it always was. What a person wrote is escaped.
+  its title. What a person wrote is escaped.
 - The last line, the foot, names the commands to go on with, the map among them: `kioku search <words> | kioku thing
   <name> | kioku show <number> | kioku list --saved | the rules live in the papers`. In a new house the interview comes
   after it.

@@ -40,7 +40,6 @@ impl RedirectOp {
 /// A redirection: `[fd]op target`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Redirect {
-    /// What it does.
     pub(crate) op: RedirectOp,
     /// The descriptor written right before the operator, as digits.
     pub(crate) fd: Option<String>,

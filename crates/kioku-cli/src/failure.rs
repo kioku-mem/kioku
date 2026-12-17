@@ -16,7 +16,7 @@ pub const CHECKS: u8 = 5;
 /// A command that did not succeed.
 #[derive(Debug, Eq, PartialEq)]
 pub struct Failure {
-    /// The exit status.
+    /// The exit status of the process, one of the constants above.
     pub code: u8,
     /// What to tell the person, in plain ASCII English.
     pub message: String,
@@ -43,6 +43,12 @@ impl Failure {
             message: message.into(),
             whole: false,
         }
+    }
+
+    /// The refusal of an output that could not be written.
+    #[must_use]
+    pub fn unwritten(error: &std::io::Error) -> Self {
+        Self::refused(format!("cannot write the output: {error}"))
     }
 
     /// A problem with the house or its database.
