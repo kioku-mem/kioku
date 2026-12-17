@@ -192,3 +192,80 @@ pub(crate) fn named(name: &str, house: &House, option: &str) -> Result<(String, 
         known => Ok((name.to_owned(), known.is_some())),
     }
 }
+
+/// The owner of a house that `kioku setup` opens: the user of the system, from `USER` or else `LOGNAME` (`USERNAME` on
+/// Windows), as `env` reads them, in the form of a name of Kioku. Letters are lowercased, any other letter becomes `-`,
+/// the name is cut at the longest a name can be and loses the `-` at both ends; `owner` when nothing is left.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "kioku setup calls it, and no other command does")
+)]
+pub(crate) fn system_owner(env: &dyn Fn(&str) -> Option<String>) -> String {
+    let vars: &[&str] = if cfg!(windows) {
+        &["USERNAME"]
+    } else {
+        &["USER", "LOGNAME"]
+    };
+    let user = vars
+        .iter()
+        .filter_map(|name| env(name))
+        .find(|value| !value.is_empty())
+        .unwrap_or_default();
+    let name: String = user
+        .chars()
+        .map(|letter| match letter.to_ascii_lowercase() {
+            kept @ ('a'..='z' | '0'..='9' | '_' | '-') => kept,
+            _ => '-',
+        })
+        .take(names::NAME_MAX)
+        .collect();
+    let name = name.trim_matches('-');
+    if name.is_empty() {
+        "owner".to_owned()
+    } else {
+        name.to_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::system_owner;
+
+    /// The variable that holds the user of the system.
+    const USER: &str = if cfg!(windows) { "USERNAME" } else { "USER" };
+
+    /// The owner taken from an environment that holds only `vars`.
+    fn owner_of(vars: &[(&str, &str)]) -> String {
+        system_owner(&|name| {
+            vars.iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| (*value).to_owned())
+        })
+    }
+
+    // the user of the system becomes a name of Kioku: lowercase, other letters as '-', none at the ends, at most 64.
+    #[test]
+    fn the_owner_is_the_user_of_the_system_as_a_name() {
+        assert_eq!(owner_of(&[(USER, "ana")]), "ana");
+        assert_eq!(owner_of(&[(USER, "John Smith")]), "john-smith");
+        assert_eq!(owner_of(&[(USER, "-Ana.")]), "ana");
+        assert_eq!(owner_of(&[(USER, &"b".repeat(70))]), "b".repeat(64));
+    }
+
+    // with no letter that a name can keep, or with no user, the owner is `owner`.
+    #[test]
+    fn with_nothing_to_keep_the_owner_is_owner() {
+        assert_eq!(owner_of(&[(USER, "\u{e9}.\u{e8}")]), "owner");
+        assert_eq!(owner_of(&[(USER, "")]), "owner");
+        assert_eq!(owner_of(&[]), "owner");
+    }
+
+    // on Linux and macOS, LOGNAME says the user when USER is not there or is empty.
+    #[cfg(not(windows))]
+    #[test]
+    fn logname_stands_in_for_user() {
+        assert_eq!(owner_of(&[("LOGNAME", "bo")]), "bo");
+        assert_eq!(owner_of(&[("USER", ""), ("LOGNAME", "bo")]), "bo");
+        assert_eq!(owner_of(&[("USER", "ana"), ("LOGNAME", "bo")]), "ana");
+    }
+}

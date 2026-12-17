@@ -70,16 +70,26 @@ fn open_in_user_home(sandbox: &Sandbox) -> TestResult {
     Ok(())
 }
 
-// with no variable and no house above, the house is the home folder of the user when it has a .kioku folder.
+// with no variable and no house above, the house is the home folder of the user when it has a .kioku folder, and
+// there is none when it has not.
 #[test]
 fn with_no_house_above_the_home_folder_of_the_user_is_the_house() -> TestResult {
     let sandbox = Sandbox::new()?;
+    let list = || {
+        sandbox
+            .kioku(&["admin", "agent", "list"])
+            .no_home()
+            .dir(&sandbox.outside())
+            .run()
+    };
+    let none = list()?;
+    assert_eq!(none.code, 3, "{none:?}");
+    assert_eq!(
+        none.stderr,
+        "kioku: no house found: set KIOKU_HOME, or work inside a folder that has a .kioku folder\n"
+    );
     open_in_user_home(&sandbox)?;
-    let listed = sandbox
-        .kioku(&["admin", "agent", "list"])
-        .no_home()
-        .dir(&sandbox.outside())
-        .run()?;
+    let listed = list()?;
     assert_eq!(listed.code, 0, "{listed:?}");
     assert!(listed.stdout.contains("uma"), "{listed:?}");
     Ok(())

@@ -2,7 +2,8 @@
 
 use crate::error::{Error, Result};
 
-const NAME_MAX: usize = 64;
+/// The most letters a name can have.
+pub const NAME_MAX: usize = 64;
 
 fn simple_name(text: &str, what: &str) -> Result<()> {
     let ok = !text.is_empty()
