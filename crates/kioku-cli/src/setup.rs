@@ -6,14 +6,15 @@
 use crate::admin::say;
 use crate::admin_install::Planned;
 use crate::failure::Failure;
-use crate::install_file::Verdict;
-use crate::install_house::{DEFAULT_AGENT, House, Settled, named, settle};
+use crate::install_file::{Verdict, shown};
+use crate::install_house::{DEFAULT_AGENT, House, Settled, has_house, named, settle};
 use crate::install_modes::{Mode, Wanted};
 use crate::install_other::others;
-use crate::install_yes::{Ask, install};
+use crate::install_state::folder_of;
+use crate::install_yes::{Ask, Stopped, write_plan};
 use crate::session::declared_agent;
 use crate::setup_ready::{Plans, Ready, plans, ready};
-use crate::setup_report::{Done, Tool, none, set_up};
+use crate::setup_report::{Done, Tool, none, set_up, unfinished};
 use crate::setup_skip::left_of;
 use crate::uninstall_manifest::Loaded;
 use kioku_core::{DrawerChoice, Store};
@@ -55,6 +56,18 @@ fn describe(user: &Path, owner: &str) -> Result<(), Failure> {
     let text = format!("The memory of {owner}");
     store.describe_drawer(owner, DrawerChoice::Named("home"), &text)?;
     Ok(())
+}
+
+/// What a run that stopped says: the refusal of `admin install` when it stopped before any write, and after one the text in
+/// plain words, with status 1.
+fn said_of(stopped: Stopped, user: &Path) -> Failure {
+    if stopped.at.is_none() && !stopped.touched {
+        return stopped.failure;
+    }
+    let stuck: Vec<String> = stopped.stuck.iter().map(|path| shown(path)).collect();
+    let copies = shown(&folder_of(user).join("backups"));
+    let at = (stopped.at.as_ref()).map(|(name, cause)| (name.as_str(), *cause));
+    Failure::answer(1, unfinished(at, &stuck, &copies).trim_end_matches('\n'))
 }
 
 /// What the text says of each tool of the plan.
@@ -163,9 +176,13 @@ pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
         answered: None,
     };
     // The lines of `admin install` name every file and copy; the person reads the plain text, and `--list` the details.
-    install(ask, &mut Vec::new())?;
-    if let Some(owner) = &opened {
+    let stopped = write_plan(ask, &mut Vec::new()).err();
+    // A run that stops after it opened the house keeps the house, so it is described all the same.
+    if let Some(owner) = opened.as_ref().filter(|_| has_house(&home)) {
         describe(&home, owner)?;
+    }
+    if let Some(stopped) = stopped {
+        return Err(said_of(stopped, &user));
     }
     let text = set_up(&tools);
     if left.is_empty() {

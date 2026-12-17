@@ -15,7 +15,7 @@ use crate::install_report::{Said, text};
 use crate::install_rows::Row;
 use crate::install_server::{Ran, Server, add, record};
 use crate::install_state::{State, folder_of};
-use crate::install_write::{Written, file};
+use crate::install_write::{Cause, Written, file};
 use serde_json::Value;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -67,17 +67,22 @@ fn to_write(planned: &[Planned]) -> Vec<Item<'_>> {
         .collect()
 }
 
-/// The steps, in order. What was made goes in `journal` and what was done about the house in `settled`, so that a failure can
-/// undo the first and say the second.
+/// The steps, in order. What was made goes in `journal`, what was done about the house in `settled` and the platform whose
+/// write stopped the run in `at`, so that a failure can undo the first and say the others.
 fn steps(
     (house, agents): (House, &[(String, bool)]),
     (user, facts, planned): (&Path, &Facts<'_>, &[Planned]),
-    (journal, settled): (&mut Journal, &mut Settled),
+    (journal, settled, at): (&mut Journal, &mut Settled, &mut Option<(String, Cause)>),
 ) -> Result<Done, Failure> {
     let todo = to_write(planned);
-    let adds: Vec<&Server> = (planned.iter())
-        .filter_map(|platform| platform.command.as_ref())
-        .filter(|server| !server.added)
+    let adds: Vec<(&str, &Server)> = (planned.iter())
+        .filter_map(|platform| {
+            platform
+                .command
+                .as_ref()
+                .map(|server| (platform.name, server))
+        })
+        .filter(|(_, server)| !server.added)
         .collect();
     let mut state = if todo.is_empty() && adds.is_empty() && facts.put.is_empty() {
         None
@@ -94,16 +99,23 @@ fn steps(
     };
     let mut written = Vec::new();
     for (platform, target, judged) in todo {
-        written.push(file(platform, (target, judged), (held, journal))?);
+        let one = file(platform, (target, judged), (held, journal)).map_err(|halt| {
+            *at = Some((platform.to_owned(), halt.cause));
+            halt.failure
+        })?;
+        written.push(one);
     }
     let records: Vec<Value> = written.iter().map(|done| done.record.clone()).collect();
     let (mut commands, mut ran) = (Vec::new(), None);
-    for server in adds {
+    for (platform, server) in adds {
         let Some(program) = &server.program else {
             continue;
         };
         let config = server.config.as_deref();
-        let copy = add(&server.value, (program, config), user, (held, journal))?;
+        let copy =
+            add(&server.value, (program, config), user, (held, journal)).inspect_err(|_| {
+                *at = Some((platform.to_owned(), Cause::Other));
+            })?;
         ran = Some(Ran { copy });
         commands.push(record(&server.value, program, config));
     }
@@ -170,12 +182,42 @@ fn explain(failure: Failure, left: &Left<'_>) -> Failure {
     }
 }
 
+/// A run that stopped: the refusal of `admin install`, with its paths, and what a text in plain words says of it.
+pub(crate) struct Stopped {
+    pub(crate) failure: Failure,
+    /// The platform whose write stopped the run, and why; none when the run stopped anywhere else.
+    pub(crate) at: Option<(String, Cause)>,
+    /// The run had written something.
+    pub(crate) touched: bool,
+    /// The files that could not be put back.
+    pub(crate) stuck: Vec<PathBuf>,
+}
+
+impl From<Failure> for Stopped {
+    fn from(failure: Failure) -> Self {
+        Self {
+            failure,
+            at: None,
+            touched: false,
+            stuck: Vec::new(),
+        }
+    }
+}
+
 /// Writes the plan.
 ///
 /// # Errors
 /// Returns the refusal of a check that needs no write, or the cause of the first step that failed, after everything that the
 /// run made has been taken away.
 pub(crate) fn install(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> {
+    write_plan(ask, out).map_err(|stopped| stopped.failure)
+}
+
+/// Writes the plan, and says where and why a run stopped.
+///
+/// # Errors
+/// Returns the run that stopped: before any write, or after everything that it made has been taken away.
+pub(crate) fn write_plan(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Stopped> {
     let Ask {
         house,
         wanted,
@@ -211,11 +253,11 @@ pub(crate) fn install(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> 
         put,
         answered,
     };
-    let (mut journal, mut settled) = (Journal::default(), Settled::default());
+    let (mut journal, mut settled, mut at) = (Journal::default(), Settled::default(), None);
     let run = steps(
         (house, agents),
         (user, &facts, planned),
-        (&mut journal, &mut settled),
+        (&mut journal, &mut settled, &mut at),
     );
     match run {
         Ok(done) => {
@@ -228,7 +270,7 @@ pub(crate) fn install(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> 
                 ran: done.ran.as_ref(),
                 manifest: done.manifest.as_deref(),
             };
-            say(out, &text(said, (planned, rows), &done.written))
+            Ok(say(out, &text(said, (planned, rows), &done.written))?)
         }
         Err(failure) => {
             let touched = journal.touched();
@@ -239,7 +281,12 @@ pub(crate) fn install(ask: Ask<'_>, out: &mut dyn Write) -> Result<(), Failure> 
                 home,
                 user,
             };
-            Err(explain(failure, &left))
+            Err(Stopped {
+                failure: explain(failure, &left),
+                at,
+                touched,
+                stuck: left.stuck,
+            })
         }
     }
 }

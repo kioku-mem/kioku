@@ -1,6 +1,7 @@
 //! What `kioku setup` says, in plain words: the names of the tools and sentences, never a path or the name of a file.
 
 use crate::install_house::DEFAULT_AGENT;
+use crate::install_write::Cause;
 use crate::setup_skip::Left;
 use std::fmt::Write;
 
@@ -191,6 +192,44 @@ memory_search before you build something, and memory_save when something is deci
     )
 }
 
+/// What a run says when a write failed after the first one: the tool and the cause in words, and that everything is back as
+/// it was. Only the settings that could not be put back are named by their path, with where their copies are, because the
+/// person puts them back by hand.
+pub(crate) fn unfinished(at: Option<(&str, Cause)>, stuck: &[String], copies: &str) -> String {
+    let head = if stuck.is_empty() {
+        "Kioku could not finish, so nothing was changed."
+    } else {
+        "Kioku could not finish, and some of what it changed could not be put back."
+    };
+    let mut text = format!("{head}\n\n");
+    if let Some((name, cause)) = at {
+        let because = match cause {
+            Cause::ReadOnly => "they are read-only",
+            Cause::Changed => "they changed while Kioku was writing",
+            Cause::Full => "the disk is full",
+            Cause::Other => "something on this computer stopped the write",
+        };
+        writeln!(
+            text,
+            "{}: its settings could not be written, because {because}.",
+            title(name)
+        )
+        .ok();
+    }
+    if stuck.is_empty() {
+        text.push_str("Everything Kioku had changed in this run is back as it was.\n");
+    } else {
+        writeln!(
+            text,
+            "These settings could not be put back as they were: {}\nWhat each one held before is kept in {copies}; one that is not there was made by Kioku and can be deleted.",
+            stuck.join(", ")
+        )
+        .ok();
+    }
+    text.push_str("\nRun kioku setup again. If it stops again, kioku setup --list shows each setting Kioku would change.\n");
+    text
+}
+
 /// What a run that found no tool says.
 pub(crate) fn none() -> String {
     let names: Vec<&str> = TITLES.iter().map(|(_, title)| *title).collect();
@@ -198,4 +237,25 @@ pub(crate) fn none() -> String {
         "Kioku is ready, but it found no AI tool on this computer.\n\nYour memory is in its place, and no setting of any tool was changed.\nWhen you install a tool, run kioku setup again.\n\nKioku knows {}.\nIf you use another tool, kioku setup --other shows the lines to paste in its settings.\n",
         listed(&names)
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unfinished;
+    use crate::install_write::Cause;
+
+    // a setting that could not be put back is named by its path, with where its copy is, and the first line says so.
+    #[test]
+    fn a_setting_that_stays_changed_is_named_with_its_copy() {
+        let stuck = ["/u/.codex/config.toml".to_owned()];
+        let text = unfinished(
+            Some(("codex", Cause::Full)),
+            &stuck,
+            "/u/.config/kioku/backups",
+        );
+        assert_eq!(
+            text,
+            "Kioku could not finish, and some of what it changed could not be put back.\n\nCodex: its settings could not be written, because the disk is full.\nThese settings could not be put back as they were: /u/.codex/config.toml\nWhat each one held before is kept in /u/.config/kioku/backups; one that is not there was made by Kioku and can be deleted.\n\nRun kioku setup again. If it stops again, kioku setup --list shows each setting Kioku would change.\n"
+        );
+    }
 }

@@ -25,6 +25,55 @@ const FILE_MODE: u32 = 0o644;
 /// The bits of a mode that are permissions.
 const MODE_BITS: u32 = 0o7777;
 
+/// Why the write of a file stopped, in words that name no file.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Cause {
+    /// The file or its folder is read-only.
+    ReadOnly,
+    /// The file changed after the plan was made.
+    Changed,
+    /// The disk is full.
+    Full,
+    /// Any other cause.
+    Other,
+}
+
+/// A write that stopped: the refusal, with its paths, and its cause.
+pub(crate) struct Halt {
+    pub(crate) failure: Failure,
+    pub(crate) cause: Cause,
+}
+
+impl From<Failure> for Halt {
+    fn from(failure: Failure) -> Self {
+        Self {
+            failure,
+            cause: Cause::Other,
+        }
+    }
+}
+
+impl From<Halt> for Failure {
+    fn from(halt: Halt) -> Self {
+        halt.failure
+    }
+}
+
+/// The write of `path` that failed with `error`, and its cause.
+fn halted(path: &Path, what: &str, error: &std::io::Error) -> Halt {
+    let cause = match error.kind() {
+        std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::ReadOnlyFilesystem => {
+            Cause::ReadOnly
+        }
+        std::io::ErrorKind::StorageFull | std::io::ErrorKind::QuotaExceeded => Cause::Full,
+        _ => Cause::Other,
+    };
+    Halt {
+        failure: failed(path, what, error),
+        cause,
+    }
+}
+
 /// What was done to one file.
 pub(crate) struct Written {
     pub(crate) path: PathBuf,
@@ -154,9 +203,12 @@ pub(crate) fn file(
     platform: &str,
     (target, judged): (&Target, &Judged),
     (state, journal): (&mut State, &mut Journal),
-) -> Result<Written, Failure> {
+) -> Result<Written, Halt> {
     let held = now(&target.path)?;
-    let wrote = content(target, &held.bytes).ok_or_else(|| changed(&target.path))?;
+    let wrote = content(target, &held.bytes).ok_or_else(|| Halt {
+        failure: changed(&target.path),
+        cause: Cause::Changed,
+    })?;
     let mut done = put(
         platform,
         (&target.path, held),
@@ -178,7 +230,7 @@ pub(crate) fn put(
     (path, held): (&Path, Now),
     (new, marks, before, asked): (Vec<u8>, Vec<Value>, Option<&str>, Option<u32>),
     (state, journal): (&mut State, &mut Journal),
-) -> Result<Written, Failure> {
+) -> Result<Written, Halt> {
     let Now {
         real,
         meta,
@@ -197,12 +249,17 @@ pub(crate) fn put(
     if let Some(parent) = real.parent() {
         journal
             .make_folders(parent, FOLDER_MODE)
-            .map_err(|error| failed(parent, "cannot be made", &error))?;
+            .map_err(|error| halted(parent, "cannot be made", &error))?;
     }
     match replace_if(&real, &new, mode, before) {
         Ok(()) => {}
-        Err(Stop::Changed) => return Err(changed(path)),
-        Err(Stop::Io(error)) => return Err(failed(path, "could not be written", &error)),
+        Err(Stop::Changed) => {
+            return Err(Halt {
+                failure: changed(path),
+                cause: Cause::Changed,
+            });
+        }
+        Err(Stop::Io(error)) => return Err(halted(path, "could not be written", &error)),
     }
     let created = backup.is_none();
     if created {
