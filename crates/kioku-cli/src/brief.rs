@@ -12,9 +12,6 @@ use kioku_core::search::Scope;
 use kioku_core::{Store, Verdict};
 use std::io::Write;
 
-/// The way `kioku brief` is written, as a refusal of its command line shows it.
-const USAGE: &str = "brief [--drawer <drawer> | --all]";
-
 /// Reads `kioku brief` and its options.
 ///
 /// # Errors
@@ -24,11 +21,11 @@ pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
         .allow(&["drawer", "all"], "brief")
         .map_err(|failure| {
             Failure::usage(format!(
-                "{}; it takes --drawer <drawer> or --all",
+                "{}; it takes --drawer <id> or --all",
                 failure.message
             ))
         })?;
-    parsed.exactly(0, USAGE)?;
+    parsed.exactly::<0>("brief")?;
     let drawer = parsed.one("drawer")?;
     let all = parsed.flag("all");
     if all && drawer.is_some() {

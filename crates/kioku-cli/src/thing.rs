@@ -10,13 +10,9 @@ use kioku_core::search::Scope;
 use kioku_core::{Store, ThingAsk, read_name};
 use std::io::Write;
 
-const USAGE: &str = "thing <name>[:<kind>] [--drawer <id> | --all] [--all-cables]";
-
 pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["drawer", "all", "all-cables"], "thing")?;
-    let [text] = parsed.exactly(1, USAGE)? else {
-        return Err(Failure::usage(format!("usage: kioku {USAGE}")));
-    };
+    let [text] = parsed.exactly::<1>("thing")?;
     let drawer = parsed.one("drawer")?;
     let all = parsed.flag("all");
     if all && drawer.is_some() {

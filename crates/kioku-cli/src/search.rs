@@ -38,7 +38,7 @@ fn by_origin(
     let found = store.search_origin(caller, wanted, scope, place.task, limit)?;
     out.write_all(origin_report(&found, wanted, caller).as_bytes())
         .and_then(|()| out.flush())
-        .map_err(|error| Failure::refused(format!("cannot write the output: {error}")))
+        .map_err(|error| Failure::unwritten(&error))
 }
 
 /// Searches the memories by words and prints what was found. Without `--drawer` the search looks in the whole house, with
@@ -61,7 +61,7 @@ pub fn run(
     let terms = typed.words;
     if terms.is_empty() {
         return Err(Failure::usage(
-            "there is no word to search for; write at least one word, for example `kioku search printer setup`",
+            "there is no word to search for\nhint: write at least one word, for example `kioku search printer setup`",
         ));
     }
     let home = locate_home()?;
@@ -93,5 +93,5 @@ pub fn run(
     }
     out.write_all(text.as_bytes())
         .and_then(|()| out.flush())
-        .map_err(|error| Failure::refused(format!("cannot write the output: {error}")))
+        .map_err(|error| Failure::unwritten(&error))
 }

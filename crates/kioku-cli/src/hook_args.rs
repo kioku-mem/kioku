@@ -10,9 +10,7 @@ use crate::parsed::Parsed;
 /// Returns a usage failure when a word is missing or left over, or an option is given.
 pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&[], "hook")?;
-    let [platform, event] = parsed.exactly(2, "hook <platform> <event>")? else {
-        return Err(Failure::usage("usage: kioku hook <platform> <event>"));
-    };
+    let [platform, event] = parsed.exactly::<2>("hook")?;
     Ok(Command::Hook {
         platform: platform.clone(),
         event: event.clone(),

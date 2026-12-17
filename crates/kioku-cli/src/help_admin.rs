@@ -88,7 +88,7 @@ pub(crate) const ADMIN: &[Entry] = &[
     entry(
         "admin common",
         "Marks an area as common to the drawers under a folder or to one drawer; with no words it lists the marked areas.",
-        &["admin common [<area> (--folder <path> | --drawer <drawer>) [--remove]]"],
+        &["admin common [<area> (--folder <path> | --drawer <id>) [--remove]]"],
     ),
     entry(
         "admin detect",

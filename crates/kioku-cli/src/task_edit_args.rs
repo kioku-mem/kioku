@@ -37,11 +37,7 @@ pub(crate) fn edit(parsed: &Parsed) -> Result<Command, Failure> {
         ],
         "edit",
     )?;
-    let [id] = parsed.exactly(1, "edit <task>")? else {
-        return Err(Failure::usage(
-            "usage: kioku edit <task> [--title <title>] [--why <why>] [--description <text>] [--name <name> | --no-name] [--done-when <text>] [--decision <memory> | --no-decision] [--after <task>] [--drop-after <task>] --reason <why> [--ok <phrase>], or kioku edit <task> --area [--name <name>] --reason <why>, or kioku edit <task> --for <agent> | owner --reason <why> [--ok <phrase>]",
-        ));
-    };
+    let [id] = parsed.exactly::<1>("edit")?;
     let reason = crate::task_args::blank_reason(parsed, "say why the task is edited")?;
     let (title, why, description) = (
         parsed.one("title")?,

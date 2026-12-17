@@ -26,16 +26,15 @@ pub(crate) fn with_hint(failure: &Failure, example: &str) -> Failure {
     }
 }
 
-/// The words of a command that takes `numbers` numbers first, as the usage line `usage` says: the failure of
-/// `Parsed::exactly`, with the hint when the number is what is missing, that is, when there are fewer words than
-/// numbers. A number that is there and is wrong, or any other word that is missing, gets no hint.
-pub(crate) fn exactly_numbered<'a>(
+/// The `N` words of the command `command`, which takes `numbers` numbers first: the failure of `Parsed::exactly`,
+/// with the hint when the number is what is missing, that is, when there are fewer words than numbers. A number that
+/// is there and is wrong, or any other word that is missing, gets no hint.
+pub(crate) fn exactly_numbered<'a, const N: usize>(
     parsed: &'a Parsed,
-    count: usize,
-    usage: &str,
+    command: &str,
     (numbers, example): (usize, &str),
-) -> Result<&'a [String], Failure> {
-    parsed.exactly(count, usage).map_err(|failure| {
+) -> Result<&'a [String; N], Failure> {
+    parsed.exactly::<N>(command).map_err(|failure| {
         if parsed.words.len() <= numbers {
             with_hint(&failure, example)
         } else {

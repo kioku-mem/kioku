@@ -50,7 +50,6 @@ const NOTES_CUT_PERSON: &str = "the notes of the session did not fit in what a h
 pub(crate) enum Ladder {
     /// It was not asked for: a worker has no ladder.
     Skipped,
-    /// Its lines.
     Lines(Vec<String>),
     /// It failed: the first line of the failure.
     Failed(String),

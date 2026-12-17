@@ -142,9 +142,7 @@ pub(crate) fn phrase(parsed: &Parsed) -> Result<Option<String>, Failure> {
 
 pub(crate) fn take(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["relay"], "take")?;
-    let [id] = parsed.exactly(1, "take <task>")? else {
-        return Err(Failure::usage("usage: kioku take <task> [--relay]"));
-    };
+    let [id] = parsed.exactly::<1>("take")?;
     Ok(task(TaskCommand::Take {
         task: id.clone(),
         relay: parsed.flag("relay"),
@@ -153,12 +151,12 @@ pub(crate) fn take(parsed: &Parsed) -> Result<Command, Failure> {
 
 pub(crate) fn park(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["note"], "park")?;
-    let how = "usage: kioku park <task> --note \"<where the task stands>\", or kioku park <task> \"<where the task stands>\"";
+    let how = crate::help::usage("park");
     let flagged = parsed.one("note")?;
     let (id, loose) = match parsed.words.get(1..).unwrap_or_default() {
         [id] => (id, None),
         [id, text] => (id, Some(text)),
-        _ => return Err(Failure::usage(how)),
+        _ => return Err(Failure::usage(how.as_str())),
     };
     let note = match (flagged, loose) {
         (Some(_), Some(_)) => {
@@ -170,7 +168,7 @@ pub(crate) fn park(parsed: &Parsed) -> Result<Command, Failure> {
         (None, Some(text)) => text.clone(),
         (None, None) => {
             return Err(Failure::usage(format!(
-                "a note is required to park a task: it says where the task stands. {how}"
+                "a note is required to park a task: it says where the task stands\n{how}"
             )));
         }
     };
@@ -182,9 +180,7 @@ pub(crate) fn park(parsed: &Parsed) -> Result<Command, Failure> {
 
 pub(crate) fn note(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&[], "note")?;
-    let [id, text] = parsed.exactly(2, "note <task> <text>")? else {
-        return Err(Failure::usage("usage: kioku note <task> <text>"));
-    };
+    let [id, text] = parsed.exactly::<2>("note")?;
     Ok(task(TaskCommand::Note {
         task: id.clone(),
         text: text.clone(),
@@ -193,9 +189,7 @@ pub(crate) fn note(parsed: &Parsed) -> Result<Command, Failure> {
 
 pub(crate) fn reopen(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["reason"], "reopen")?;
-    let [id] = parsed.exactly(1, "reopen <task>")? else {
-        return Err(Failure::usage("usage: kioku reopen <task> --reason <why>"));
-    };
+    let [id] = parsed.exactly::<1>("reopen")?;
     let reason = blank_reason(parsed, "say why the task is reopened")?;
     Ok(task(TaskCommand::Reopen {
         task: id.clone(),
@@ -233,7 +227,7 @@ pub(crate) fn ladder(parsed: &Parsed) -> Result<Command, Failure> {
     let task = match parsed.words.get(1..).unwrap_or_default() {
         [] => None,
         [id] => Some(escape_line(id)),
-        _ => return Err(Failure::usage("usage: kioku ladder [<task>]")),
+        _ => return Err(Failure::usage(crate::help::usage("ladder"))),
     };
     Ok(Command::Task(TaskCommand::Ladder { task }))
 }

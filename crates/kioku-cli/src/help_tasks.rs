@@ -68,14 +68,14 @@ pub(crate) const TASKS: &[Entry] = &[
     ),
     entry(
         "ladder",
-        "Shows where the session goes: the work of the task, the steps next to it and the decisions of that line. It only reads.",
+        "Shows where the session goes: the work of the task, the steps next to it and the decisions of that line. It writes nothing.",
         &["ladder [<task>]"],
     ),
     entry(
         "list",
         "Lists tasks (one filter group at a time), the drawers, the areas or the saved memories.",
         &[
-            "list [--open | --active | --parked | --closed] [--ready] [--ideas] [--today] [--for-owner] [--no-live-children] [--stale-decision] [--old-decision] [--by <agent>] [--drawer <id> | --all] [--limit <n>] [--parents]",
+            "list [--open | --active | --parked | --closed | --ready] [--ideas] [--today] [--for-owner] [--no-live-children] [--stale-decision] [--old-decision] [--by <agent>] [--drawer <id> | --all] [--limit <n>] [--parents]",
             "list --areas [--closed] [--drawer <id> | --all]",
             "list --drawers",
             "list --saved [--since <YYYY-MM-DD>] [--drawer <id> | --all] [--limit <n>]",
@@ -88,12 +88,12 @@ pub(crate) const TASKS: &[Entry] = &[
     ),
     entry(
         "duplicates",
-        "Lists the pairs of current memories that say the same, or with --tasks the pairs of live tasks whose titles are alike. It only reads.",
+        "Lists the pairs of current memories that say the same, or with --tasks the pairs of live tasks whose titles are alike. It writes nothing.",
         &["duplicates [--tasks] [--by words] [--drawer <id> | --all] [--limit <n>]"],
     ),
     entry(
         "review",
-        "Lists what does not fit in the memory of a drawer: alike memories, typos, cited numbers that do not exist. It only reads.",
+        "Lists what does not fit in the memory of a drawer: alike memories, typos, cited numbers that do not exist. It writes nothing.",
         &["review [--drawer <id> | --all] [--limit <n>]"],
     ),
     entry(

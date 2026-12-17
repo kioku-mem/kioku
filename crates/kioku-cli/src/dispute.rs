@@ -2,6 +2,7 @@
 
 use crate::args::Command;
 use crate::failure::Failure;
+use crate::help::usage;
 use crate::notes::say;
 use crate::parsed::Parsed;
 use crate::session::{locate_home, required_agent};
@@ -10,37 +11,37 @@ use kioku_core::render::escape_line;
 use kioku_core::render_dispute::disputed_report;
 use std::io::Write;
 
-const USAGE: &str = "usage: kioku dispute <number> --against <number> [--why <text>]";
-
 fn number(text: &str) -> Result<i64, Failure> {
     crate::memory_args::number(text).map_err(|_| {
         Failure::usage(format!(
-            "'{}' is not a memory number; {USAGE}",
-            escape_line(text)
+            "'{}' is not a memory number\n{}",
+            escape_line(text),
+            usage("dispute")
         ))
     })
 }
 
 pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["against", "why"], "dispute")?;
-    let [first] = parsed.exactly(1, "dispute <number>")? else {
-        return Err(Failure::usage(USAGE));
-    };
+    let [first] = parsed.exactly::<1>("dispute")?;
     let Some(second) = parsed.one("against")? else {
         return Err(Failure::usage(format!(
-            "--against is required: say which memory this one clashes with; {USAGE}"
+            "--against is required: say which memory this one clashes with\n{}",
+            usage("dispute")
         )));
     };
     let (first, second) = (number(first)?, number(&second)?);
     if first == second {
         return Err(Failure::usage(format!(
-            "a memory is not disputed against itself; {USAGE}"
+            "a memory is not disputed against itself\n{}",
+            usage("dispute")
         )));
     }
     let why = parsed.one("why")?;
     if why.as_deref().is_some_and(|text| text.trim().is_empty()) {
         return Err(Failure::usage(format!(
-            "--why cannot be blank: leave it out, or say what clashes; {USAGE}"
+            "--why cannot be blank: leave it out, or say what clashes\n{}",
+            usage("dispute")
         )));
     }
     Ok(Command::Dispute { first, second, why })

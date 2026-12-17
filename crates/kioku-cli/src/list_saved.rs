@@ -36,7 +36,7 @@ pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
         &["saved", "since", "drawer", "all", "limit"],
         "list --saved",
     )?;
-    parsed.exactly(0, "list")?;
+    parsed.exactly::<0>("list")?;
     let drawer = parsed.one("drawer")?;
     let all = parsed.flag("all");
     if all && drawer.is_some() {

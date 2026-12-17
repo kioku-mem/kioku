@@ -168,9 +168,9 @@ fn a_loose_memory_passes_the_door() -> TestResult {
 
 // the library and the usage that `save` prints say that `--new` takes the ticket, and `admin wire-text` is gone from both.
 #[test]
-fn the_library_and_the_usage_say_the_new_forms() -> TestResult {
+fn the_library_and_the_usage_say_that_new_takes_the_ticket() -> TestResult {
     let (sandbox, _) = ready()?;
-    let form = "kioku save [--drawer <id>] [--task <task>] [--new <ticket>] --kind <kind> [--thing <name>[:<kind>]]... <title> <body>";
+    let form = "kioku save [--drawer <id> | --task <task>] [--new <ticket>] --kind <task|lesson|knowledge|decision> [--origin <source>] [--thing <name>[:<kind>]]... [--] <title> <body>";
     let out = run(
         &sandbox,
         "ana",
@@ -178,12 +178,12 @@ fn the_library_and_the_usage_say_the_new_forms() -> TestResult {
     )?;
     assert_eq!(out.code, 2, "{out:?}");
     assert_eq!(out.stderr, format!("kioku: usage: {form}\n"), "{out:?}");
-    let summary = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/summary.md"),
+    let commands = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/commands.md"),
     )?;
     assert!(
-        summary.contains("| `kioku save [--drawer <id> \\| --task <task>] [--new <ticket>] --kind <task\\|lesson\\|knowledge\\|decision>"),
-        "the row of save in the summary of the commands"
+        commands.contains(&format!("\n{form}\n")),
+        "the form of save in the page of the commands"
     );
     let library = reader::library()?;
     assert!(

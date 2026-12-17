@@ -5,8 +5,8 @@
 //! of the chat to its session (`session_process`), so what that process launches works in the session of the chat.
 
 use crate::hook::{Inner, Outcome, STACK, first_line};
-use crate::hook_agy_record::compacted;
 use crate::hook_antigravity::inject;
+use crate::hook_antigravity_record::compacted;
 use crate::hook_claude_code::texts;
 use crate::hook_own::Work;
 use crate::nucleus_disk::Folder;
@@ -95,13 +95,13 @@ pub(crate) fn start_work(work: &Work<'_>) -> Outcome {
 /// answers; the watch looks on its own thread while the start is gathered, and does not take from its time.
 pub(crate) fn invocation_work(work: &Work<'_>) -> Outcome {
     point_here();
-    let watching = crate::hook_agy_watch::start(work);
+    let watching = crate::hook_antigravity_watch::start(work);
     let opening = if compacted(work.fields) {
         gather(work, true)
     } else {
         Outcome::Made(Value::Object(Map::new()))
     };
-    crate::hook_agy_watch::joined(opening, watching.line())
+    crate::hook_antigravity_watch::joined(opening, watching.line())
 }
 
 /// When the commands must have said what they say: a second before the deadline of the hook (half a second when the

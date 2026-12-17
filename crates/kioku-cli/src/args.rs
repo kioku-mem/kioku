@@ -10,18 +10,14 @@ use crate::{
     task_close_args, task_edit_args, task_list_args, task_move_args, task_open_args,
     task_stuck_args,
 };
-use kioku_core::{render::escape_line, search};
+use kioku_core::search;
 use std::ffi::OsString;
 
 pub use crate::command::Command;
 
 fn show_command(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["all"], "show")?;
-    let [text] = exactly_numbered(parsed, 1, "show <number>", (1, "kioku show 5"))? else {
-        return Err(Failure::usage(
-            "usage: kioku show <number> | <task> [--all]",
-        ));
-    };
+    let [text] = exactly_numbered::<1>(parsed, "show", (1, "kioku show 5"))?;
     if task_args::is_task_id(text) {
         return Ok(task_args::show(text, parsed.flag("all")));
     }
@@ -53,7 +49,6 @@ fn search_command(parsed: &Parsed) -> Result<Command, Failure> {
     let limit = parsed.limit(search::DEFAULT_LIMIT)?;
     Ok(Command::Search {
         drawer,
-        all,
         task,
         limit,
         words: parsed.words.get(1..).unwrap_or_default().to_vec(),
@@ -66,9 +61,10 @@ fn describe_command(parsed: &Parsed) -> Result<Command, Failure> {
         [] => None,
         [text] => Some(text.clone()),
         _ => {
-            return Err(Failure::usage(
-                "usage: kioku describe [--drawer <id>] [<text>]: the text is one argument, between quotes",
-            ));
+            return Err(Failure::usage(format!(
+                "{}: the text is one argument, between quotes",
+                crate::help::usage("describe")
+            )));
         }
     };
     Ok(Command::Describe {
@@ -89,9 +85,10 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
     let first = parsed.words.first().map(String::as_str);
     match first {
         None if parsed.flag("version") && parsed.options.len() == 1 => Ok(Command::Version),
-        None => Err(Failure::usage(
-            "missing command; try `kioku --version`, `kioku save`, `kioku show`, `kioku search`, `kioku jot`, `kioku health` or `kioku admin`",
-        )),
+        None => Err(Failure::usage(format!(
+            "missing command\n{}",
+            crate::help::LIST_HINT
+        ))),
         Some("admin") => admin_args::admin(&parsed),
         Some("common") => crate::common_args::read(&parsed),
         Some("hook") => crate::hook_args::parse(&parsed),
@@ -127,9 +124,6 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("ladder") => task_args::ladder(&parsed),
         Some("session") => session_args::session(&parsed),
         Some("thing") => crate::thing::parse(&parsed),
-        Some(other) => Err(Failure::usage(format!(
-            "unknown command '{}'",
-            escape_line(other)
-        ))),
+        Some(other) => Err(crate::help::unknown(other)),
     }
 }

@@ -330,11 +330,13 @@ fn requirements_that_are_not_right_are_refused_whole() -> TestResult {
         ),
         (
             with("agents", json!(["cursor"])),
-            "the agent cursor is not one of claude-code, antigravity, opencode".to_owned(),
+            "unknown platform 'cursor'; the platforms are claude-code, antigravity, opencode"
+                .to_owned(),
         ),
         (
             with("provides", json!("cursor")),
-            "the agent cursor is not one of claude-code, antigravity, opencode".to_owned(),
+            "unknown platform 'cursor'; the platforms are claude-code, antigravity, opencode"
+                .to_owned(),
         ),
         (
             json!([missing(), missing()]),

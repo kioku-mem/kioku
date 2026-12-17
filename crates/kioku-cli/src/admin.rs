@@ -17,7 +17,7 @@ use std::io::Write;
 pub(crate) fn say(out: &mut dyn Write, text: &str) -> Result<(), Failure> {
     out.write_all(text.as_bytes())
         .and_then(|()| out.flush())
-        .map_err(|error| Failure::refused(format!("cannot write the output: {error}")))
+        .map_err(|error| Failure::unwritten(&error))
 }
 
 fn init(owner: &str, out: &mut dyn Write) -> Result<(), Failure> {
@@ -77,7 +77,7 @@ fn tokenizer(value: Option<&str>, store: &mut Store, out: &mut dyn Write) -> Res
     };
     let wanted = Tokenizer::parse(text).ok_or_else(|| {
         Failure::usage(format!(
-            "unknown tokenizer '{}'; use {}",
+            "unknown tokenizer '{}'\nhint: the tokenizers are {}",
             escape_line(text),
             Tokenizer::list()
         ))
@@ -98,7 +98,7 @@ fn language(value: Option<&str>, store: &mut Store, out: &mut dyn Write) -> Resu
     };
     let wanted = Language::parse(text).ok_or_else(|| {
         Failure::usage(format!(
-            "unknown language '{}'; use {}",
+            "unknown language '{}'\nhint: the languages are {}",
             escape_line(text),
             Language::list()
         ))

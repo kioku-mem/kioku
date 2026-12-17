@@ -13,7 +13,6 @@ pub(crate) struct BatchFile {
     pub(crate) inside: String,
     /// Its name as it was written.
     pub(crate) name: String,
-    /// Its key.
     pub(crate) key: String,
 }
 

@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 pub struct Request {
     /// The platforms to limit the run to, with commas between them.
     pub only: Option<String>,
-    /// Whether to write.
+    /// `--yes`: write what the preview shows, instead of only showing it.
     pub yes: bool,
 }
 

@@ -24,12 +24,14 @@ pub enum CommonCommand {
 pub enum CommonWhere {
     /// A folder of the house.
     Folder(String),
-    /// A drawer.
+    /// A drawer, by its id or an alias.
     Drawer(String),
 }
 
-const ADMIN_USAGE: &str =
-    "usage: kioku admin common [<area> (--folder <path> | --drawer <drawer>) [--remove]]";
+/// The refusal `cause` of `kioku admin common`, with its usage on the next line.
+fn refused(cause: &str) -> Failure {
+    Failure::usage(format!("{cause}\n{}", crate::help::usage("admin common")))
+}
 
 /// Reads `kioku admin common`: with nothing after it, the list of marks; with an area, a mark to put or to take away.
 pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
@@ -39,15 +41,11 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
     let area = match parsed.words.get(2..).unwrap_or_default() {
         [] => None,
         [area] => Some(area.clone()),
-        _ => {
-            return Err(Failure::usage(format!("one area at a time: {ADMIN_USAGE}")));
-        }
+        _ => return Err(refused("one area at a time")),
     };
     let Some(area) = area else {
         if folder.is_some() || drawer.is_some() || parsed.flag("remove") {
-            return Err(Failure::usage(format!(
-                "--folder, --drawer and --remove go after the area: {ADMIN_USAGE}"
-            )));
+            return Err(refused("--folder, --drawer and --remove go after the area"));
         }
         return Ok(Command::Common(CommonCommand::List));
     };
@@ -55,9 +53,9 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
         (Some(path), None) => CommonWhere::Folder(path),
         (None, Some(id)) => CommonWhere::Drawer(id),
         _ => {
-            return Err(Failure::usage(format!(
-                "give exactly one of --folder <path> and --drawer <drawer>: {ADMIN_USAGE}"
-            )));
+            return Err(refused(
+                "give exactly one of --folder <path> and --drawer <id>",
+            ));
         }
     };
     Ok(Command::Common(CommonCommand::Mark {
@@ -67,10 +65,10 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
     }))
 }
 
-/// Reads `kioku common [--drawer <drawer>]`.
+/// Reads `kioku common [--drawer <id>]`.
 pub(crate) fn read(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&["drawer"], "common")?;
-    parsed.exactly(0, "common")?;
+    parsed.exactly::<0>("common")?;
     Ok(Command::Common(CommonCommand::Read {
         drawer: parsed.one("drawer")?,
     }))

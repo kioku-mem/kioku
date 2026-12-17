@@ -17,7 +17,6 @@ pub(crate) struct Own {
 
 /// What the own work of a moment is given, once the input is read and the call is set.
 pub(crate) struct Work<'a> {
-    /// The moment.
     pub(crate) moment: &'a Moment,
     /// What the input told.
     pub(crate) fields: &'a Fields,

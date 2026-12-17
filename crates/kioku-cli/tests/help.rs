@@ -119,3 +119,28 @@ fn the_help_of_a_command_that_does_not_exist_is_refused() -> TestResult {
     }
     Ok(())
 }
+
+// the words of a group of commands give every form of the commands under them, and the help of admin names every form of
+// each of its commands, the second form of a command too.
+#[test]
+fn a_group_of_commands_answers_every_form_under_it() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let agent = sandbox.kioku(&["help", "admin", "agent"]).no_home().run()?;
+    assert_eq!(agent.code, 0, "{agent:?}");
+    assert!(
+        agent.stdout.starts_with("usage: kioku admin agent add "),
+        "{agent:?}"
+    );
+    assert!(
+        agent.stdout.contains("   or: kioku admin agent list\n"),
+        "{agent:?}"
+    );
+    let admin = sandbox.kioku(&["help", "admin"]).no_home().run()?;
+    assert!(
+        admin
+            .stdout
+            .contains("  kioku admin drawer folder list [<drawer>]\n"),
+        "{admin:?}"
+    );
+    Ok(())
+}

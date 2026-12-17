@@ -197,7 +197,7 @@ fn a_title_with_a_line_break_stays_in_its_line() -> TestResult {
     Ok(())
 }
 
-// `--by words` is what it does today; `--by vector` is a place kept for later and says so; anything else is wrong.
+// `--by words` is the only way of comparing: any other value, `vector` too, is refused and names words.
 #[test]
 fn by_vector_is_a_hole_that_says_words_is_what_there_is() -> TestResult {
     let (sandbox, _) = ready()?;

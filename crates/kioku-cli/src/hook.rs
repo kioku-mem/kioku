@@ -81,7 +81,6 @@ pub(crate) struct Platform {
     pub(crate) name: &'static str,
     /// The names of the fields of its input.
     pub(crate) fields: FieldNames,
-    /// Its moments.
     pub(crate) moments: &'static [Moment],
 }
 
@@ -94,15 +93,6 @@ pub(crate) static PLATFORMS: [&Platform; 3] = [
 
 /// The stage that runs the command inside.
 pub(crate) type Stage = fn(&[&str]) -> Inner;
-
-fn unknown_platform(word: &str) -> Failure {
-    let names: Vec<&str> = PLATFORMS.iter().map(|platform| platform.name).collect();
-    Failure::refused(format!(
-        "unknown platform '{}'\nhint: the platforms are {}",
-        escape_line(word),
-        names.join(", ")
-    ))
-}
 
 fn unknown_event(platform: &Platform, word: &str) -> Failure {
     let names: Vec<&str> = platform.moments.iter().map(|moment| moment.name).collect();
@@ -120,7 +110,7 @@ fn find(platform: &str, event: &str) -> Result<(&'static Platform, &'static Mome
     let table = PLATFORMS
         .iter()
         .find(|table| table.name == platform)
-        .ok_or_else(|| unknown_platform(platform))?;
+        .ok_or_else(|| crate::admin_hookup::unknown_platform(platform))?;
     let moment = table
         .moments
         .iter()
@@ -291,7 +281,7 @@ fn write_json(out: &mut dyn Write, value: &Value) -> Result<(), Failure> {
     line.push('\n');
     out.write_all(line.as_bytes())
         .and_then(|()| out.flush())
-        .map_err(|error| Failure::refused(format!("cannot write the output: {error}")))
+        .map_err(|error| Failure::unwritten(&error))
 }
 
 #[cfg(test)]

@@ -35,7 +35,7 @@ kioku show <task> [--all]
 
 ### `thing`
 
-Shows a thing of the map with its kind, aliases, cables and the memories that talk about it. It only reads.
+Shows a thing of the map with its kind, aliases, cables and the memories that talk about it. It writes nothing.
 
 ```text
 kioku thing <name>[:<kind>] [--drawer <id> | --all] [--all-cables]
@@ -221,7 +221,7 @@ kioku move <task> --to <parent task> --reason <why> [--ok <phrase>]
 
 ### `ladder`
 
-Shows where the session goes: the work of the task, the steps next to it and the decisions of that line. It only reads.
+Shows where the session goes: the work of the task, the steps next to it and the decisions of that line. It writes nothing.
 
 ```text
 kioku ladder [<task>]
@@ -232,7 +232,7 @@ kioku ladder [<task>]
 Lists tasks (one filter group at a time), the drawers, the areas or the saved memories.
 
 ```text
-kioku list [--open | --active | --parked | --closed] [--ready] [--ideas] [--today] [--for-owner] [--no-live-children] [--stale-decision] [--old-decision] [--by <agent>] [--drawer <id> | --all] [--limit <n>] [--parents]
+kioku list [--open | --active | --parked | --closed | --ready] [--ideas] [--today] [--for-owner] [--no-live-children] [--stale-decision] [--old-decision] [--by <agent>] [--drawer <id> | --all] [--limit <n>] [--parents]
 kioku list --areas [--closed] [--drawer <id> | --all]
 kioku list --drawers
 kioku list --saved [--since <YYYY-MM-DD>] [--drawer <id> | --all] [--limit <n>]
@@ -248,7 +248,7 @@ kioku idle [--days <n>] [--no-mark] [--drawer <id> | --all] [--limit <n>]
 
 ### `duplicates`
 
-Lists the pairs of current memories that say the same, or with --tasks the pairs of live tasks whose titles are alike. It only reads.
+Lists the pairs of current memories that say the same, or with --tasks the pairs of live tasks whose titles are alike. It writes nothing.
 
 ```text
 kioku duplicates [--tasks] [--by words] [--drawer <id> | --all] [--limit <n>]
@@ -256,7 +256,7 @@ kioku duplicates [--tasks] [--by words] [--drawer <id> | --all] [--limit <n>]
 
 ### `review`
 
-Lists what does not fit in the memory of a drawer: alike memories, typos, cited numbers that do not exist. It only reads.
+Lists what does not fit in the memory of a drawer: alike memories, typos, cited numbers that do not exist. It writes nothing.
 
 ```text
 kioku review [--drawer <id> | --all] [--limit <n>]
@@ -404,7 +404,7 @@ kioku admin language [<language>]
 Marks an area as common to the drawers under a folder or to one drawer; with no words it lists the marked areas.
 
 ```text
-kioku admin common [<area> (--folder <path> | --drawer <drawer>) [--remove]]
+kioku admin common [<area> (--folder <path> | --drawer <id>) [--remove]]
 ```
 
 ### `admin detect`

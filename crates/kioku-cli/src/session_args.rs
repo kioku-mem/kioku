@@ -34,25 +34,19 @@ pub(crate) fn session(parsed: &Parsed) -> Result<Command, Failure> {
     match which {
         None | Some("show") => {
             parsed.allow(&[], "session show")?;
-            parsed.exactly(0, "session show")?;
+            parsed.exactly::<0>("session show")?;
             Ok(session_command(SessionCommand::Show))
         }
         Some("agree") => {
             parsed.allow(&[], "session agree")?;
-            let [key, text] = parsed.exactly(2, "session agree <key> <text>")? else {
-                return Err(Failure::usage("usage: kioku session agree <key> <text>"));
-            };
+            let [key, text] = parsed.exactly::<2>("session agree")?;
             let key = nucleus::key(key)?;
             let text = session_fit::text(text, &format!("session agree {key}"), "")?;
             Ok(session_command(SessionCommand::Agree { key, text }))
         }
         Some("pending") => {
             parsed.allow(&["from"], "session pending")?;
-            let [key, text] = parsed.exactly(2, "session pending <key> <text>")? else {
-                return Err(Failure::usage(
-                    "usage: kioku session pending <key> <text> [--from <who>]",
-                ));
-            };
+            let [key, text] = parsed.exactly::<2>("session pending")?;
             let key = nucleus::key(key)?;
             let from = parsed
                 .one("from")?
@@ -66,16 +60,14 @@ pub(crate) fn session(parsed: &Parsed) -> Result<Command, Failure> {
         }
         Some("drop") => {
             parsed.allow(&[], "session drop")?;
-            let [key] = parsed.exactly(1, "session drop <key>")? else {
-                return Err(Failure::usage("usage: kioku session drop <key>"));
-            };
+            let [key] = parsed.exactly::<1>("session drop")?;
             Ok(session_command(SessionCommand::Drop {
                 key: nucleus::key(key)?,
             }))
         }
         Some("close") => {
             parsed.allow(&[], "session close")?;
-            parsed.exactly(0, "session close")?;
+            parsed.exactly::<0>("session close")?;
             Ok(session_command(SessionCommand::Close))
         }
         Some(other) => Err(Failure::usage(format!(

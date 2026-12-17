@@ -30,7 +30,7 @@ fn without_house(house: &Seeing, agent: Option<&str>, args: &[&str]) -> Res<Out>
 fn badly_written() -> Vec<(Vec<&'static str>, &'static str)> {
     let merge_usage = "usage: kioku admin thing merge <name> --into <name>";
     let move_usage = "usage: kioku admin thing move <name> --from <drawer> --to <drawer>";
-    let both = "usage: kioku admin thing merge <name> --into <name> | move <name> --from <drawer> --to <drawer>";
+    let both = "usage: kioku admin thing merge <name> --into <name>\n   or: kioku admin thing move <name> --from <drawer> --to <drawer>";
     vec![
         (vec![], both),
         (vec!["zzz"], both),

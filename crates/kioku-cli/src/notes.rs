@@ -13,7 +13,7 @@ use std::io::{Read, Write};
 pub(crate) fn say(out: &mut dyn Write, text: &str) -> Result<(), Failure> {
     out.write_all(text.as_bytes())
         .and_then(|()| out.flush())
-        .map_err(|error| Failure::refused(format!("cannot write the output: {error}")))
+        .map_err(|error| Failure::unwritten(&error))
 }
 
 pub(crate) fn kind_from(text: Option<&str>) -> Result<Kind, Failure> {

@@ -131,20 +131,21 @@ pub(crate) fn status_of(platform: &Platform, around: &Surroundings) -> Status {
     }
 }
 
-fn shown(path: &Path) -> String {
+/// The path in a line, escaped as any text of a line is: a letter outside ASCII stays as it is.
+fn escaped(path: &Path) -> String {
     escape_line(&path.display().to_string())
 }
 
 fn line(name: &str, status: &Status) -> String {
     match status {
         Status::Found { program, config } => {
-            let mut text = format!("{name} | found | program {}", shown(program));
+            let mut text = format!("{name} | found | program {}", escaped(program));
             if let Some(config) = config {
-                write!(text, " | config {}", shown(config)).ok();
+                write!(text, " | config {}", escaped(config)).ok();
             }
             text
         }
-        Status::ConfigOnly(config) => format!("{name} | config-only | config {}", shown(config)),
+        Status::ConfigOnly(config) => format!("{name} | config-only | config {}", escaped(config)),
         Status::Absent => format!("{name} | absent"),
     }
 }

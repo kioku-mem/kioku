@@ -57,7 +57,7 @@ fn cases() -> Vec<(Spoil, &'static str)> {
         ),
         (
             |dir, _| first(dir, ("files", "agents"), json!(["cursor"])),
-            "the agent cursor is not one of claude-code, antigravity, opencode",
+            "unknown platform 'cursor'; the platforms are claude-code, antigravity, opencode",
         ),
         (
             |dir, _| first(dir, ("settings", "file"), json!("config.toml")),
