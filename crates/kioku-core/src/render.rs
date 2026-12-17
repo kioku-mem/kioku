@@ -27,12 +27,18 @@ pub(crate) fn needs_escape(c: char) -> bool {
 /// control, line-separator or direction-changing character is written as an escape.
 #[must_use]
 pub fn escape_line(text: &str) -> String {
+    escape(text, false)
+}
+
+/// The escape of `escape_line`, which writes a tab as it is when `keep_tab` holds.
+fn escape(text: &str, keep_tab: bool) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {
             '\\' => out.push_str("\\\\"),
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
+            '\t' if keep_tab => out.push('\t'),
             '\t' => out.push_str("\\t"),
             c if needs_escape(c) => {
                 write!(out, "\\u{{{:x}}}", u32::from(c)).ok();
@@ -60,7 +66,7 @@ pub fn quote_body(text: &str) -> String {
     let text = text.strip_suffix('\n').unwrap_or(text);
     for line in text.split('\n') {
         let line = line.strip_suffix('\r').unwrap_or(line);
-        let escaped = escape_line(line).replace("\\t", "\t");
+        let escaped = escape(line, true);
         out.push_str("> ");
         out.push_str(&escaped);
         out.push('\n');
