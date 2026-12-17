@@ -28,13 +28,15 @@ executable.
 - **Names.** Platform and moment are written in lowercase with hyphens and are exact: no other capital letter, no
   other separator and no name that the platform uses inside (`Claude-Code`, `claude_code` and `SessionStart` are not
   names). The moment is not the event: the hookup ties the moment to the event of the platform that delivers its
-  answer to the model, and the answer carries the name of that event. A word too few or a word too many exits with 2
+  answer to the model, and the answer carries the name of that event. A word too few or a word too many exits with 1
   and `kioku: usage: kioku hook <platform> <event> [--agent <name>] [--home <folder>]`; another option, or one of the two
-  given twice or empty, exits with 2 too. A platform or a moment that does not exist exits with
+  given twice or empty, exits with 1 too. A platform or a moment that does not exist exits with
   1, before the input is read and before the house is looked at, writes nothing and says
   `kioku: unknown platform '<word>'` or `kioku: unknown event '<word>' for platform '<platform>'` and, in lines that
-  start with `hint: `, the names that exist. It is 1 and not 2 on purpose: a platform that takes the status 2 of a hook
-  for an order to stop an action must not be stopped by a hookup that was written wrong.
+  start with `hint: `, the names that exist. It is 1 and not 2 on purpose, unlike the other commands: a platform that
+  takes the status 2 of a hook for an order to stop an action must not be stopped by a hookup that was written wrong, or
+  by settings that a newer program wrote. A program older than this rule still exits with 2 for an option it does not
+  know: after going back to an older program, the hooks are written again by that program.
 - **The input.** One JSON object arrives on the standard input. It is read with tolerance: an input that is empty,
   cannot be read, is not UTF-8, is not one whole object (a text, a list, a number, an object with something behind, two
   objects), is longer than the limit of its moment or has more than 100 levels of nesting (the object on the outside is

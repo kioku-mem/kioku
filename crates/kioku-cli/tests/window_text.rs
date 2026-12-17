@@ -176,9 +176,10 @@ fn the_answer_is_an_empty_object_or_only_the_context() -> Res<()> {
 }
 
 // the names of the moments are exact: another capital, an underscore, the name of the event and the moments that do not
-// exist are refused with code 1 and the names that do exist; a command that is badly written ends with 2.
+// exist are refused with code 1 and the names that do exist; a command that is badly written ends with 1 too, because
+// on these two moments a 2 would stop the message or the batch.
 #[test]
-fn the_names_are_exact_and_a_bad_command_ends_with_two() -> Res<()> {
+fn the_names_are_exact_and_a_bad_command_ends_with_one() -> Res<()> {
     let win = Window::new()?;
     for bad in [
         "UserPromptSubmit",
@@ -230,7 +231,7 @@ fn the_names_are_exact_and_a_bad_command_ends_with_two() -> Res<()> {
         ),
     ] {
         let out = win.sandbox.kioku(&args).agent("bo").run()?;
-        assert_eq!(out.code, 2, "{args:?}");
+        assert_eq!(out.code, 1, "{args:?}");
         assert!(out.stdout.is_empty(), "{args:?}");
         assert_eq!(out.stderr.lines().next(), Some(first), "{args:?}");
     }

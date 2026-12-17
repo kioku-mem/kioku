@@ -326,10 +326,10 @@ Little room is left before the context compacts. What is not written in the note
   not be rearmed, in the message of `session-start-compact`. The deadline of 5 seconds covers opening the record, reading the
   input and reading the class of the agent; a record that does not open, an input that does not end or a database held by
   another writer are cut at the deadline with `{}` and without a mark, and the next call warns.
-- **A hookup written by hand with a word too many blocks the message or the batch until it is corrected.**
-  `kioku hook claude-code post-tool-batch extra`, or with an option that does not exist, exits with 2 and a line
-  `kioku: usage: ...` or `kioku: unknown option ...` on the errors, and for these two moments the 2 blocks. The hookup of
-  the program never writes one.
+- **A hookup written by hand with a word too many does nothing until it is corrected.**
+  `kioku hook claude-code post-tool-batch extra`, or with an option that does not exist, exits with 1 and a line
+  `kioku: usage: ...` or `kioku: unknown option ...` on the errors. It is 1 and not 2 so that it does not block the
+  message or the batch (see [Hooks](hooks.md)). The hookup of the program never writes one.
 - **Measured with Claude Code 2.1.332.** After a compact, `SessionStart` with the matcher `compact` runs and the text
   `From Kioku, after the compact` comes back once, with the notes of the session behind it; with a task taken, the ladder
   of that task comes back once too, with its rung. `KIOKU_SESSION` in the terminal of the agent is the `session_id`, also

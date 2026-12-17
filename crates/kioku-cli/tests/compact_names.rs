@@ -88,7 +88,7 @@ fn the_new_moments_exist_and_keep_the_form_of_the_command() -> TestResult {
         let mut extra = words.to_vec();
         extra.push("extra");
         let out = sandbox.kioku(&extra).run()?;
-        assert_eq!(out.code, 2, "{out:?}");
+        assert_eq!(out.code, 1, "{out:?}");
         assert_eq!(
             out.stderr.lines().next(),
             Some("kioku: usage: kioku hook <platform> <event> [--agent <name>] [--home <folder>]")
@@ -96,7 +96,7 @@ fn the_new_moments_exist_and_keep_the_form_of_the_command() -> TestResult {
         let mut bogus = words.to_vec();
         bogus.push("--bogus");
         let out = sandbox.kioku(&bogus).run()?;
-        assert_eq!(out.code, 2, "{out:?}");
+        assert_eq!(out.code, 1, "{out:?}");
         assert_eq!(
             out.stderr.lines().next(),
             Some("kioku: unknown option --bogus")

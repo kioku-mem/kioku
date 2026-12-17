@@ -55,7 +55,12 @@ pub fn tree(root: &Path) -> Result<BTreeMap<String, Vec<u8>>, Box<dyn Error>> {
 /// A refusal of the reader: status 2, nothing on the standard output, `first` as the first line of the errors, and
 /// after it only lines that start with `hint: `, in plain ASCII with no control byte. Returns the lines of the way.
 pub fn refusal<'a>(out: &'a Out, first: &str) -> Vec<&'a str> {
-    assert_eq!(out.code, 2, "{out:?}");
+    refusal_with(out, 2, first)
+}
+
+/// The same refusal, with the status `code`.
+pub fn refusal_with<'a>(out: &'a Out, code: i32, first: &str) -> Vec<&'a str> {
+    assert_eq!(out.code, code, "{out:?}");
     assert!(out.stdout.is_empty(), "{out:?}");
     let mut lines = out.stderr.lines();
     assert_eq!(lines.next(), Some(first), "{out:?}");

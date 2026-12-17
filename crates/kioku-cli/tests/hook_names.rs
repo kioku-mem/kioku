@@ -63,16 +63,17 @@ fn plain(out: &Out) {
     );
 }
 
-// a word too few, a word too many, and an option are badly written commands: status 2.
+// a word too few, a word too many, and an option are badly written commands: status 1, because a platform may take a 2
+// for an order to stop.
 #[test]
 fn the_form_of_the_command_is_two_words() -> TestResult {
     let (sandbox, _) = ready()?;
-    assert_eq!(first_line(&refused(&sandbox, 2, &[])?), USAGE);
-    assert_eq!(first_line(&refused(&sandbox, 2, &["claude-code"])?), USAGE);
+    assert_eq!(first_line(&refused(&sandbox, 1, &[])?), USAGE);
+    assert_eq!(first_line(&refused(&sandbox, 1, &["claude-code"])?), USAGE);
     assert_eq!(
         first_line(&refused(
             &sandbox,
-            2,
+            1,
             &["claude-code", "session-start", "extra"]
         )?),
         USAGE
@@ -80,16 +81,16 @@ fn the_form_of_the_command_is_two_words() -> TestResult {
     assert_eq!(
         first_line(&refused(
             &sandbox,
-            2,
+            1,
             &["claude-code", "session-start", "--bogus"]
         )?),
         "kioku: unknown option --bogus"
     );
     assert_eq!(
-        first_line(&refused(&sandbox, 2, &["--bogus"])?),
+        first_line(&refused(&sandbox, 1, &["--bogus"])?),
         "kioku: unknown option --bogus"
     );
-    let known = refused(&sandbox, 2, &["claude-code", "session-start", "--all"])?;
+    let known = refused(&sandbox, 1, &["claude-code", "session-start", "--all"])?;
     assert!(first_line(&known).contains("--all"), "{known:?}");
     Ok(())
 }

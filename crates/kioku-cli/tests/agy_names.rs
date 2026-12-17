@@ -67,15 +67,16 @@ fn plain(out: &Out) {
     );
 }
 
-// a word too few, a word too many, and an option are badly written commands: status 2.
+// a word too few, a word too many, and an option are badly written commands: status 1, as for any command line of a hook
+// that is not understood, because a platform may take a 2 for an order to stop.
 #[test]
 fn the_form_of_the_command_is_two_words() -> TestResult {
     let (sandbox, _) = ready()?;
-    assert_eq!(first_line(&refused(&sandbox, 2, &["antigravity"])?), USAGE);
+    assert_eq!(first_line(&refused(&sandbox, 1, &["antigravity"])?), USAGE);
     assert_eq!(
         first_line(&refused(
             &sandbox,
-            2,
+            1,
             &["antigravity", "pre-tool-use", "extra"]
         )?),
         USAGE
@@ -83,7 +84,7 @@ fn the_form_of_the_command_is_two_words() -> TestResult {
     assert_eq!(
         first_line(&refused(
             &sandbox,
-            2,
+            1,
             &["antigravity", "pre-tool-use", "--bogus"]
         )?),
         "kioku: unknown option --bogus"

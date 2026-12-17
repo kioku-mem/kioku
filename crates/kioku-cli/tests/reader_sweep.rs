@@ -11,7 +11,7 @@ mod tasks;
 
 use harness::{Out, Sandbox, TestResult};
 use reader::{
-    Caller, check_extra_way, check_missing_way, check_unknown_way, commands, options, refusal,
+    Caller, check_extra_way, check_missing_way, check_unknown_way, commands, options, refusal_with,
 };
 use tasks::ready;
 
@@ -23,21 +23,29 @@ enum Case {
 }
 
 fn judge(case: &Case, out: &Out, args: &[String]) {
+    // `kioku hook` says the same with 1, because an AI tool runs it and may take a 2 for an order to stop (see `hook_given`).
+    let code = if args.first().is_some_and(|word| word == "hook") {
+        1
+    } else {
+        2
+    };
     match case {
         Case::Unknown(name) => {
-            let hints = refusal(out, &format!("kioku: unknown option {name}"));
+            let hints = refusal_with(out, code, &format!("kioku: unknown option {name}"));
             check_unknown_way(&hints, name.strip_prefix("--"), out);
         }
         Case::Missing(option) => {
-            let hints = refusal(
+            let hints = refusal_with(
                 out,
+                code,
                 &format!("kioku: missing argument for option '--{option}'"),
             );
             check_missing_way(&hints, option, out);
         }
         Case::Extra(option) => {
-            let hints = refusal(
+            let hints = refusal_with(
                 out,
+                code,
                 &format!("kioku: unexpected argument for option '--{option}': \"1\""),
             );
             check_extra_way(&hints, option, out);

@@ -1,6 +1,6 @@
 //! Reading the command line into a command.
 
-use crate::failure::Failure;
+use crate::failure::{Failure, REFUSED, USAGE};
 use crate::hash_hint::exactly_numbered;
 use crate::parsed::{Parsed, scan};
 use crate::session_args;
@@ -76,8 +76,24 @@ fn describe_command(parsed: &Parsed) -> Result<Command, Failure> {
 /// Reads the command line (without the program name) into a command.
 ///
 /// # Errors
-/// Returns a usage failure when the command line is not understood.
+/// Returns a usage failure when the command line is not understood, with status 1 for `kioku hook`.
 pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
+    let read = read(args);
+    // An AI tool runs `kioku hook`, and Claude Code takes the status 2 of a hook for an order to stop: settings written by
+    // a newer program, with an option that this one does not know, must not stop every message of the person.
+    if args.first().is_some_and(|word| word == "hook") {
+        return read.map_err(|failure| match failure.code {
+            USAGE => Failure {
+                code: REFUSED,
+                ..failure
+            },
+            _ => failure,
+        });
+    }
+    read
+}
+
+fn read(args: &[OsString]) -> Result<Command, Failure> {
     if let Some(words) = crate::help::asked(args) {
         return crate::help::command(words);
     }

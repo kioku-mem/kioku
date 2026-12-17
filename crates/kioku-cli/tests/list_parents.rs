@@ -306,8 +306,8 @@ fn the_forms_that_do_not_list_tasks_refuse_the_option_with_two() -> TestResult {
     Ok(())
 }
 
-// P2: no other command takes the option: it exits with 2, writes nothing and changes nothing, as an option that a
-// command does not have always did.
+// P2: no other command takes the option: it exits with 2 (1 for `kioku hook`, which a platform may stop on a 2), writes
+// nothing and changes nothing, as an option that a command does not have always did.
 #[test]
 fn no_other_command_takes_the_option() -> TestResult {
     let w = world()?;
@@ -330,7 +330,8 @@ fn no_other_command_takes_the_option() -> TestResult {
     ] {
         let mut words = command.to_vec();
         words.push("--parents");
-        let out = looks::read(&w.sandbox, "ana", 2, &words)?;
+        let code = if words.first() == Some(&"hook") { 1 } else { 2 };
+        let out = looks::read(&w.sandbox, "ana", code, &words)?;
         assert!(out.stdout.is_empty(), "{words:?}: {out:?}");
         assert!(out.stderr.starts_with("kioku: "), "{words:?}: {out:?}");
     }

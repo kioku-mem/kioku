@@ -139,7 +139,7 @@ fn only_the_hook_takes_them_and_not_empty() -> TestResult {
             "{out:?}"
         );
         let empty = opening(&sandbox, &app, &app, &[option, ""])?;
-        assert_eq!(empty.code, 2, "{empty:?}");
+        assert_eq!(empty.code, 1, "{empty:?}");
         assert!(empty.stdout.is_empty(), "{empty:?}");
         let name = option.trim_start_matches('-');
         assert!(
@@ -148,6 +148,19 @@ fn only_the_hook_takes_them_and_not_empty() -> TestResult {
                 .starts_with(&format!("kioku: the option --{name} is empty")),
             "{empty:?}"
         );
+    }
+    Ok(())
+}
+
+// an option with no value, or given twice, exits with 1 and not with 2, which Claude Code takes for an order to stop: settings
+// written by a newer program must not stop every message of the person. The words are in `agy_names`.
+#[test]
+fn an_option_that_is_not_understood_does_not_stop_the_tool() -> TestResult {
+    let (sandbox, app) = ready()?;
+    for more in [&["--agent"][..], &["--home=1", "--home=2"]] {
+        let out = opening(&sandbox, &app, &app, more)?;
+        assert_eq!((out.code, out.stdout.as_str()), (1, ""), "{more:?} {out:?}");
+        assert!(out.stderr.starts_with("kioku: "), "{more:?} {out:?}");
     }
     Ok(())
 }

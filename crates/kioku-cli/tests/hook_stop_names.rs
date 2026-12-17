@@ -70,16 +70,17 @@ fn the_moment_is_stop_and_nothing_else_is() -> TestResult {
     Ok(())
 }
 
-// an extra word or an option is a badly written command (status 2) and a name that is judged is judged before the house.
+// an extra word or an option is a badly written command (status 1, because a platform may take a 2 for an order to stop)
+// and a name that is judged is judged before the house.
 #[test]
 fn the_form_is_two_words_and_the_name_is_judged_before_the_house() -> TestResult {
     let world = World::new()?;
-    let extra = refused(&world, 2, &["claude-code", "stop", "extra"])?;
+    let extra = refused(&world, 1, &["claude-code", "stop", "extra"])?;
     assert_eq!(
         first_line(&extra),
         "kioku: usage: kioku hook <platform> <event> [--agent <name>] [--home <folder>]"
     );
-    let option = refused(&world, 2, &["claude-code", "stop", "--bogus"])?;
+    let option = refused(&world, 1, &["claude-code", "stop", "--bogus"])?;
     assert_eq!(first_line(&option), "kioku: unknown option --bogus");
     let with_house = refused(&world, 1, &["claude-code", "Stop"])?;
     let without = world
