@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="305" height="20" role="img" aria-label="connects: Claude Code, Antigravity, OpenCode">
+<title>connects: Claude Code, Antigravity, OpenCode</title>
+<clipPath id="r"><rect width="305" height="20" rx="4"/></clipPath>
+<g clip-path="url(#r)">
+<rect width="67" height="20" fill="#262932"/>
+<rect x="67" width="238" height="20" fill="#F5A623"/>
+</g>
+<g font-family="Verdana,DejaVu Sans,Geneva,sans-serif" font-size="11">
+<text x="7" y="14" fill="#EFE8DC" textLength="53" lengthAdjust="spacingAndGlyphs">connects</text>
+<text x="74" y="14" fill="#1A1B21" textLength="224" lengthAdjust="spacingAndGlyphs">Claude Code, Antigravity, OpenCode</text>
+</g>
+</svg>

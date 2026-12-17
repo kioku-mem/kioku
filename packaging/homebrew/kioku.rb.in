@@ -4,6 +4,7 @@ class Kioku < Formula
   desc "Memory store for AI assistants, written in Rust on top of SQLite"
   homepage "https://github.com/{{REPOSITORY}}"
   version "{{VERSION}}"
+  license "Apache-2.0"
 
   on_macos do
     url "https://github.com/{{REPOSITORY}}/releases/download/v{{VERSION}}/kioku-macos-universal.tar.gz"

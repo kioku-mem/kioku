@@ -11,17 +11,25 @@ name: build
 on:
   push:
     branches: [main]
+  # Every pull request to main runs both jobs, macos and linux-musl, which the rules of main can require to pass.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
   workflow_call:
 
-permissions:
-  contents: read
+# No job gets a permission it does not ask for below. Each action is taken by its commit, not by a tag that can move,
+# and the checkout keeps no token in the working folder, because no later step needs one.
+permissions: {}
 
 jobs:
   macos:
     runs-on: macos-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Toolchain and targets
         run: |
           rustup show active-toolchain || rustup toolchain install stable
@@ -45,7 +53,7 @@ jobs:
           home=$(mktemp -d)
           KIOKU_HOME="$home" ./kioku-macos-universal admin init --owner probe
           KIOKU_HOME="$home" KIOKU_AGENT=probe ./kioku-macos-universal brief
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: kioku-macos-universal
           path: |
@@ -64,10 +72,14 @@ jobs:
           - runner: ubuntu-24.04-arm
             arch: aarch64
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
     env:
       ARCH: ${{ matrix.arch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Toolchain and target
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
@@ -81,7 +93,7 @@ jobs:
           file "$release/kioku" "$release/kioku-mcp"
           cp "$release/kioku" "kioku-linux-$ARCH-musl"
           cp "$release/kioku-mcp" "kioku-mcp-linux-$ARCH-musl"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: kioku-linux-${{ matrix.arch }}-musl
           path: |
