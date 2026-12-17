@@ -54,6 +54,8 @@ pub(crate) struct Platform {
     pub(crate) config_mark: Option<&'static str>,
     /// Whether the configuration folder alone says the tool is there: an application may put no program in `PATH`.
     pub(crate) found_by_config: bool,
+    /// Whether a program alone says the tool is there; a program whose name other programs have too needs the folder.
+    pub(crate) found_by_program: bool,
     /// What the installer writes, for a tool that it writes in.
     pub(crate) form: Option<Form>,
 }
@@ -67,6 +69,7 @@ const CLAUDE_CODE: Platform = Platform {
     config_dirs: &[".claude"],
     config_mark: None,
     found_by_config: false,
+    found_by_program: true,
     form: Some(Form::Hookup(claude)),
 };
 
@@ -79,6 +82,7 @@ const ANTIGRAVITY: Platform = Platform {
     config_dirs: &[".gemini/config", ".gemini/antigravity-cli"],
     config_mark: None,
     found_by_config: false,
+    found_by_program: true,
     form: Some(Form::Hookup(antigravity)),
 };
 
@@ -91,6 +95,7 @@ const OPENCODE: Platform = Platform {
     config_dirs: &[".config/opencode"],
     config_mark: None,
     found_by_config: false,
+    found_by_program: true,
     form: Some(Form::Hookup(opencode)),
 };
 
@@ -110,6 +115,7 @@ const fn tool(
         config_dirs,
         config_mark: None,
         found_by_config: true,
+        found_by_program: true,
         form,
     }
 }
@@ -147,13 +153,16 @@ const GEMINI_CLI: Platform = Platform {
     )
 };
 
-/// The folder is the one of the application; `grok` is the program of its terminal.
-const CURSOR: Platform = tool(
-    "cursor",
-    &["grok"],
-    (None, &[".cursor"]),
-    Some(servers("mcp.json", Some(install_paper::CURSOR))),
-);
+/// The folder is the one of the application; `grok` is the program of its terminal, and a name that other programs have.
+const CURSOR: Platform = Platform {
+    found_by_program: false,
+    ..tool(
+        "cursor",
+        &["grok"],
+        (None, &[".cursor"]),
+        Some(servers("mcp.json", Some(install_paper::CURSOR))),
+    )
+};
 
 /// The folder is the one that Copilot in VS Code shares with the other tools of Copilot.
 const VSCODE: Platform = tool(
@@ -177,12 +186,16 @@ const KIRO: Platform = tool(
     Some(servers("settings/mcp.json", Some(install_paper::KIRO))),
 );
 
-const PI: Platform = tool(
-    "pi",
-    &["pi"],
-    (Some("PI_CODING_AGENT_DIR"), &[".pi/agent"]),
-    Some(servers("mcp.json", Some(install_paper::PI))),
-);
+/// `pi` is a name that other programs have.
+const PI: Platform = Platform {
+    found_by_program: false,
+    ..tool(
+        "pi",
+        &["pi"],
+        (Some("PI_CODING_AGENT_DIR"), &[".pi/agent"]),
+        Some(servers("mcp.json", Some(install_paper::PI))),
+    )
+};
 
 /// The tools on Linux and macOS.
 static UNIX: [Platform; 11] = [

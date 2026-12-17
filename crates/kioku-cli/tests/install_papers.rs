@@ -34,6 +34,10 @@ fn each_paper_has_the_header_of_its_tool() -> TestResult {
         (".kiro/steering/kioku.md", "---\ninclusion: always\n---\n"),
         (".pi/agent/APPEND_SYSTEM.md", ""),
     ];
+    // `grok` and `pi` alone are not the tools: their folders are.
+    for folder in [".cursor", ".pi/agent"] {
+        std::fs::create_dir_all(user.join(folder))?;
+    }
     let out = machine.install(&["--agent", "bo", "--yes"])?;
     assert_eq!(out.code, 0, "{out:?}");
     for (path, header) in papers {

@@ -62,6 +62,10 @@ fn the_server_goes_into_each_file_and_uninstall_gives_each_file_back() -> TestRe
     for (path, bytes) in had {
         put(path, bytes)?;
     }
+    // `grok` and `pi` alone are not the tools: their folders are.
+    for folder in [".cursor", ".pi/agent"] {
+        std::fs::create_dir_all(user.join(folder))?;
+    }
     let out = machine.install(&["--agent", "bo", "--yes"])?;
     assert_eq!(out.code, 0, "{out:?}");
     for file in &files {

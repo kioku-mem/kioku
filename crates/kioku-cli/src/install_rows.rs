@@ -74,6 +74,12 @@ pub(crate) fn status_line(name: &str, status: &Status) -> String {
         Status::ConfigOnly(config) => {
             format!("platform {name} | config-only | config {}", shown(config))
         }
+        Status::ProgramOnly(program) => {
+            format!(
+                "platform {name} | program-only | program {}",
+                shown(program)
+            )
+        }
         Status::Absent => format!("platform {name} | absent"),
     }
 }

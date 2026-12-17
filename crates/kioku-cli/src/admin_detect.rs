@@ -60,6 +60,8 @@ pub(crate) enum Status {
     /// The configuration folder of a tool that its folder alone shows to be there.
     Configured(PathBuf),
     ConfigOnly(PathBuf),
+    /// The program of a tool that its program alone does not show to be there, without the configuration folder.
+    ProgramOnly(PathBuf),
     Absent,
 }
 
@@ -149,6 +151,7 @@ fn config_of(platform: &Platform, around: &Surroundings) -> Option<PathBuf> {
 
 pub(crate) fn status_of(platform: &Platform, around: &Surroundings) -> Status {
     match (program_of(platform, around), config_of(platform, around)) {
+        (Some(program), None) if !platform.found_by_program => Status::ProgramOnly(program),
         (Some(program), config) => Status::Found { program, config },
         (None, Some(config)) if platform.found_by_config => Status::Configured(config),
         (None, Some(config)) => Status::ConfigOnly(config),
@@ -172,6 +175,9 @@ fn line(name: &str, status: &Status) -> String {
         }
         Status::Configured(config) => format!("{name} | found | config {}", escaped(config)),
         Status::ConfigOnly(config) => format!("{name} | config-only | config {}", escaped(config)),
+        Status::ProgramOnly(program) => {
+            format!("{name} | program-only | program {}", escaped(program))
+        }
         Status::Absent => format!("{name} | absent"),
     }
 }

@@ -47,6 +47,8 @@ fn each_memory_is_turned_off_and_given_back() -> TestResult {
     for (path, bytes) in had {
         put(path, bytes)?;
     }
+    // `grok` alone is not Cursor: its folder is.
+    std::fs::create_dir_all(user.join(".cursor"))?;
     let out = machine.install(&["--agent", "bo", "--yes"])?;
     assert_eq!(out.code, 0, "{out:?}");
     assert_eq!(read(&claude)?["autoMemoryEnabled"], json!(false));

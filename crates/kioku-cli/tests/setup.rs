@@ -143,6 +143,18 @@ fn with_no_tool_the_memory_is_ready() -> TestResult {
     Ok(())
 }
 
+// a program named `grok` or `pi` without the folder of Cursor or of Pi connects nothing and makes no folder for them.
+#[test]
+fn a_program_of_a_common_name_alone_connects_nothing() -> TestResult {
+    let computer = Computer::new(&["grok", "pi"])?;
+    let out = computer.run(&["setup"])?;
+    assert_eq!((out.code, out.stdout.as_str()), (0, NONE), "{out:?}");
+    assert!(!computer.user().join(".cursor").exists(), "{out:?}");
+    assert!(!computer.user().join(".pi").exists(), "{out:?}");
+    assert!(!computer.started());
+    Ok(())
+}
+
 // another memory that a tool already has is named by its entry and left where it is.
 #[test]
 fn another_memory_is_named_and_left() -> TestResult {

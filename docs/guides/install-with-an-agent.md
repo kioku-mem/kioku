@@ -77,6 +77,8 @@ note: another memory is set up in /srv/user/.gemini/config/hooks.json: engram
 
 - `found`: the program of the tool is there; the install takes it.
 - `config-only`: only the settings folder is there; the install leaves it out unless `--only` names it.
+- `program-only`: only a program with a name that other programs have too (`grok` for Cursor, `pi` for Pi) is there;
+  the install leaves it out unless `--only` names it.
 - `absent`: neither.
 - `note: another memory is set up in <file>: <name>`: another memory is already plugged into that tool. Ask the person
   now the question of "Another memory" below. Installing Kioku does not touch the other memory, so the answer does not

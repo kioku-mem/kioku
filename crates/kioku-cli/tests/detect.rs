@@ -376,3 +376,39 @@ fn the_eight_tools_are_found_by_a_program_or_by_their_folder() -> TestResult {
     assert_eq!(line_of(&out, "gemini-cli"), "gemini-cli | absent");
     Ok(())
 }
+
+// `grok` and `pi` are names that other programs have too: without the folder of Cursor or of Pi such a program is only
+// seen, as program-only, and does not count; with the folder the tool is found.
+#[test]
+fn a_program_of_a_common_name_needs_the_folder_of_its_tool() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let user = sandbox.user_home();
+    let bin = sandbox.root().join("bin");
+    stub(&bin.join("grok"))?;
+    stub(&bin.join("pi"))?;
+    let out = detect(&sandbox, &text(&bin)).run()?;
+    let all = lines(&out);
+    assert_eq!(
+        all.first().map(String::as_str),
+        Some("detect | 11 platforms | 0 found")
+    );
+    let tools = [("cursor", "grok", ".cursor"), ("pi", "pi", ".pi/agent")];
+    for (name, program, dir) in tools {
+        let seen = format!(
+            "{name} | program-only | program {}",
+            text(&bin.join(program))
+        );
+        assert_eq!(line_of(&out, name), seen);
+        folder(&user.join(dir))?;
+    }
+    let out = detect(&sandbox, &text(&bin)).run()?;
+    for (name, program, dir) in tools {
+        let found = format!(
+            "{name} | found | program {} | config {}",
+            text(&bin.join(program)),
+            text(&user.join(dir))
+        );
+        assert_eq!(line_of(&out, name), found);
+    }
+    Ok(())
+}

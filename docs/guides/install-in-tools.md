@@ -22,6 +22,9 @@ The first line says how many platforms there are and how many are `found`. Then 
 - `found`: the program is there. The line has `program <path>` and, when the configuration folder exists, `config <path>`.
 - `config-only`: there is no program, only a configuration folder. It is weaker evidence: installing a tool does not create
   its folder, and a folder can be left over from a tool that was removed. It does not count in the first line.
+- `program-only`: there is a program, but its name is one that other programs have too, and the configuration folder
+  is not there. Cursor (`grok`, folder `~/.cursor`) and Pi (`pi`, folder `~/.pi/agent`) are found only with their
+  folder. The line has `program <path>`, and it does not count in the first line.
 - `absent`: neither.
 
 The program is a file called `claude`, `agy` or `opencode`, with a permission to run (links are followed), in a folder of
