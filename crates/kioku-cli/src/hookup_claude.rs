@@ -1,6 +1,6 @@
 //! The settings of Claude Code: one group of hooks for each moment of its table, with the event that the table gives, the
-//! matcher that limits the moments that share an event and the `timeout` of its row, plus the group that leaves the
-//! session in the terminal of the agent and the block for the program for assistants.
+//! matcher that limits the moments that share an event and the `timeout` of its row, and the block for the program for
+//! assistants.
 
 use crate::admin_hookup::{
     FIRST_VERSION_NOTE, Setup, Shown, add_note, json_block, servers_block, timeout,
@@ -17,16 +17,9 @@ const NAME: &str = "claude-code";
 const START_EVENT: &str = "SessionStart";
 /// What a person sees when the program is not found and the fallback speaks for the opening.
 pub(crate) const FALLBACK_MESSAGE: &str = "Kioku does not answer, so this session goes without memory: the kioku program was not found or did not start";
-/// The timeout of the group that leaves the session in the terminal: it only runs `sed` and `printf`.
-const SESSION_TIMEOUT: u64 = 5;
-/// The command that leaves `KIOKU_SESSION` in the terminal of the agent: Claude Code runs the lines that a hook of
-/// `SessionStart` adds to the file of `CLAUDE_ENV_FILE` before each command of the terminal. Only an id that is a
-/// session name (1 to 128 letters, digits, `-` and `_`) is written, so nothing that comes in the input is run.
-pub(crate) const SESSION_COMMAND: &str = r#"{ [ -n "$CLAUDE_ENV_FILE" ] && id="$(sed -n -E 's/.*"session_id" *: *"([A-Za-z0-9_-]{1,128})".*/\1/p' | head -n 1)" && [ -n "$id" ] && printf 'export KIOKU_SESSION=%s\n' "$id" >> "$CLAUDE_ENV_FILE"; } 2>/dev/null; exit 0"#;
-
 /// The matcher of a moment: only the opening has one. `session-start-compact` has none, so that it runs on every way
 /// of starting and leaves the pointer from the process of the session to the session; it gives back the ladder only
-/// after a compact.
+/// after a compact. `session-env` has none either, so that the terminal has the session after a `resume` and a `fork`.
 fn matcher(moment: &str) -> Option<&'static str> {
     match moment {
         "session-start" => Some("startup|clear"),
@@ -81,10 +74,6 @@ fn settings(setup: &Setup<'_>) -> Result<Value, Failure> {
             seconds,
         ));
     }
-    events
-        .entry(START_EVENT)
-        .or_default()
-        .push(group(None, SESSION_COMMAND, SESSION_TIMEOUT));
     Ok(json!({ "hooks": events }))
 }
 
@@ -166,7 +155,7 @@ mod tests {
         }
     }
 
-    // the group that leaves the session in the terminal is the last of `SessionStart`, has no matcher and its own timeout.
+    // the group that leaves the session in the terminal is the last of `SessionStart` and has no matcher.
     #[test]
     fn the_group_of_the_session_is_last_and_has_no_matcher() {
         let value = settings(&setup("/x/kioku")).expect("settings");
@@ -174,7 +163,10 @@ mod tests {
         assert_eq!(start.len(), 3);
         let last = start.last().expect("a group");
         assert!(last.get("matcher").is_none());
-        assert_eq!(last["hooks"][0]["command"], SESSION_COMMAND);
-        assert_eq!(last["hooks"][0]["timeout"], SESSION_TIMEOUT);
+        let command = last["hooks"][0]["command"].as_str().expect("a command");
+        assert!(
+            command.ends_with(" hook claude-code session-env"),
+            "{command}"
+        );
     }
 }

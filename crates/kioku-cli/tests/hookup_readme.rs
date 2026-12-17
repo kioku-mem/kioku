@@ -1,5 +1,5 @@
 //! The page of the hookup says what `kioku admin hookup` writes, with the same text: the constant of the opening that
-//! failed, the notice for the person, the fallbacks, the command of the session and every note of the output.
+//! failed, the notice for the person, the fallbacks, the timeout of every moment and every note of the output.
 #![cfg(unix)]
 
 #[path = "support/harness.rs"]
@@ -63,9 +63,9 @@ fn the_constant_and_the_notice_are_the_same_in_the_page_and_in_the_output() -> T
     Ok(())
 }
 
-// the fallbacks of Antigravity and the command of the session are written in the page as the output has them.
+// the fallbacks of Antigravity are written in the page as the output has them.
 #[test]
-fn the_fallbacks_and_the_command_of_the_session_are_in_the_page() -> TestResult {
+fn the_fallbacks_of_antigravity_are_in_the_page() -> TestResult {
     let page = page()?;
     let rig = Rig::new(false)?;
     let text = page.join("\n");
@@ -77,13 +77,6 @@ fn the_fallbacks_and_the_command_of_the_session_are_in_the_page() -> TestResult 
         seen += 1;
     }
     assert_eq!(seen, 3);
-    let settings = rig.show("claude-code", "bo")?.block("settings")?.json()?;
-    let session = commands(&settings)
-        .into_iter()
-        .find(|(command, _)| command.contains("CLAUDE_ENV_FILE"))
-        .map(|(command, _)| command)
-        .ok_or("no command of the session")?;
-    assert!(has_line(&page, &session));
     Ok(())
 }
 

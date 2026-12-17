@@ -1,11 +1,8 @@
-//! The session in the terminal of the agent of Claude Code: the third group of `SessionStart` runs a command that adds
-//! one line `export KIOKU_SESSION=<id>` to the file of `CLAUDE_ENV_FILE`, only when the id is a session name, and the
-//! session of the terminal is the one of the hooks. Nothing that comes in the input is ever run.
+//! The session in the terminal of the agent of Claude Code: `kioku hook claude-code session-env` adds one line
+//! `export KIOKU_SESSION=<id>` to the file of `CLAUDE_ENV_FILE`, only when the id is a session name, and the session of the
+//! terminal is the one of the hooks. Nothing that comes in the input is ever run, it needs no house and no agent, and it
+//! answers `{}` with status 0 whatever happens.
 #![cfg(unix)]
-#![allow(
-    clippy::indexing_slicing,
-    reason = "a missing key of a JSON value is a failure of the test, and it says where"
-)]
 
 #[path = "support/harness.rs"]
 mod harness;
@@ -13,41 +10,30 @@ mod harness;
 mod hookup;
 
 use harness::TestResult;
-use hookup::{Rig, sh};
+use hookup::Rig;
+use std::path::Path;
 
-/// The command of the third group of `SessionStart`.
-fn command(rig: &Rig) -> Result<String, Box<dyn std::error::Error>> {
-    let shown = rig.show("claude-code", "bo")?;
-    let value = shown.block("settings")?.json()?;
-    let order = value["hooks"]["SessionStart"][2]["hooks"][0]["command"]
-        .as_str()
-        .ok_or("no third group")?
-        .to_owned();
-    assert!(
-        order.contains("CLAUDE_ENV_FILE") && order.contains(">>"),
-        "{order}"
-    );
-    assert!(!order.contains(" > "), "{order}");
-    Ok(order)
-}
+/// The words of the moment.
+const MOMENT: [&str; 3] = ["hook", "claude-code", "session-env"];
 
-/// Runs the command with `input` on its standard input and the file of the environment at `file` (or none), and gives
-/// what was left in the file.
+/// Runs the moment in `dir`, with no house and no agent, with `input` on its standard input and the file of the
+/// environment at `file` (or none), and gives what was left in the file.
 fn leaves(
-    order: &str,
-    dir: &std::path::Path,
+    rig: &Rig,
+    dir: &Path,
     file: Option<&str>,
     input: &[u8],
 ) -> Result<Option<String>, Box<dyn std::error::Error>> {
     let canary = dir.join("ran");
-    let mut env = Vec::new();
+    let mut call = rig.call(&MOMENT).no_home().dir(dir).stdin(input);
     if let Some(path) = file {
-        env.push(("CLAUDE_ENV_FILE", path));
+        call = call.var("CLAUDE_ENV_FILE", path);
         std::fs::remove_file(path).ok();
     }
-    let out = sh(order, dir, &env, input)?;
+    let out = call.run()?;
     assert_eq!(out.code, 0, "{out:?}");
-    assert!(out.stdout.is_empty() && out.stderr.is_empty(), "{out:?}");
+    assert_eq!(out.stdout, "{}\n", "{out:?}");
+    assert!(out.stderr.is_empty(), "{out:?}");
     assert!(!canary.exists(), "the input ran code");
     Ok(file.and_then(|path| std::fs::read_to_string(path).ok()))
 }
@@ -57,7 +43,6 @@ fn leaves(
 #[test]
 fn only_an_id_that_is_a_session_name_is_written() -> TestResult {
     let rig = Rig::new(false)?;
-    let order = command(&rig)?;
     let dir = rig.sandbox.outside();
     let file = dir.join("envfile").display().to_string();
     let full = "a".repeat(128);
@@ -69,7 +54,7 @@ fn only_an_id_that_is_a_session_name_is_written() -> TestResult {
     ];
     for (name, id) in good {
         let input = format!("{{\"session_id\":\"{id}\",\"cwd\":\"/x\",\"source\":\"startup\"}}");
-        let left = leaves(&order, &dir, Some(&file), input.as_bytes())?;
+        let left = leaves(&rig, &dir, Some(&file), input.as_bytes())?;
         assert_eq!(left, Some(format!("export KIOKU_SESSION={id}\n")), "{name}");
     }
     let canary = dir.join("ran").display().to_string();
@@ -93,14 +78,14 @@ fn only_an_id_that_is_a_session_name_is_written() -> TestResult {
         ("empty", String::new()),
     ];
     for (name, input) in bad {
-        let left = leaves(&order, &dir, Some(&file), input.as_bytes())?;
+        let left = leaves(&rig, &dir, Some(&file), input.as_bytes())?;
         assert!(left.is_none_or(|text| text.is_empty()), "{name}");
     }
     assert_eq!(
-        leaves(&order, &dir, None, b"{\"session_id\":\"abc123\"}")?,
+        leaves(&rig, &dir, None, b"{\"session_id\":\"abc123\"}")?,
         None
     );
-    let empty = leaves(&order, &dir, Some(""), b"{\"session_id\":\"abc123\"}")?;
+    let empty = leaves(&rig, &dir, Some(""), b"{\"session_id\":\"abc123\"}")?;
     assert!(empty.is_none(), "{empty:?}");
     Ok(())
 }
@@ -109,13 +94,18 @@ fn only_an_id_that_is_a_session_name_is_written() -> TestResult {
 #[test]
 fn the_line_is_added_and_not_replaced() -> TestResult {
     let rig = Rig::new(false)?;
-    let order = command(&rig)?;
     let dir = rig.sandbox.outside();
     let file = dir.join("envfile");
     std::fs::write(&file, "export OTHER=1\n")?;
-    let env = [("CLAUDE_ENV_FILE", file.to_str().ok_or("a path")?)];
     for _ in 0..2 {
-        sh(&order, &dir, &env, b"{\"session_id\":\"abc123\"}")?;
+        let out = rig
+            .call(&MOMENT)
+            .no_home()
+            .dir(&dir)
+            .var("CLAUDE_ENV_FILE", file.to_str().ok_or("a path")?)
+            .stdin(b"{\"session_id\":\"abc123\"}")
+            .run()?;
+        assert_eq!(out.code, 0, "{out:?}");
     }
     assert_eq!(
         std::fs::read_to_string(&file)?,
@@ -129,13 +119,12 @@ fn the_line_is_added_and_not_replaced() -> TestResult {
 #[test]
 fn the_terminal_and_the_hooks_share_the_session() -> TestResult {
     let rig = Rig::new(false)?;
-    let order = command(&rig)?;
     let dir = rig.sandbox.outside();
     let file = dir.join("envfile");
-    sh(
-        &order,
+    leaves(
+        &rig,
         &dir,
-        &[("CLAUDE_ENV_FILE", file.to_str().ok_or("a path")?)],
+        Some(file.to_str().ok_or("a path")?),
         b"{\"session_id\":\"sess-77\",\"cwd\":\"/x\"}",
     )?;
     let text = std::fs::read_to_string(&file)?;

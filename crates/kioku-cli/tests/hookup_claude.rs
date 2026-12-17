@@ -277,7 +277,7 @@ fn another_agent_is_in_every_command() -> TestResult {
         .map(|(command, _)| command)
         .filter(|c| c.starts_with("KIOKU_AGENT="))
         .collect();
-    assert_eq!(hooks.len(), 6);
+    assert_eq!(hooks.len(), 7);
     assert!(
         hooks
             .iter()

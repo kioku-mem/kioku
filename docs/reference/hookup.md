@@ -116,7 +116,7 @@ stop an action.
 |---|---|---|---|
 | `SessionStart` | `startup\|clear` | `session-start` | 30 |
 | `SessionStart` | none, the key is absent | `session-start-compact` | 30 |
-| `SessionStart` | none, the key is absent | the command of the session of the terminal (below) | 5 |
+| `SessionStart` | none, the key is absent | `session-env` | 5 |
 | `SessionEnd` | none | `session-end` | 5 |
 | `Stop` | none | `stop` | 10 |
 | `UserPromptSubmit` | none | `user-prompt-submit` | 10 |
@@ -145,16 +145,13 @@ Kioku does not answer, so this session goes without memory: the kioku program wa
 
 **The session in the terminal.** Claude Code gives its hooks the session in `session_id` and puts no variable with it in
 the terminal of the agent. The one documented way is that a hook of `SessionStart` writes lines `export` in the file that
-`CLAUDE_ENV_FILE` names, which the platform runs before each command of the terminal. The third group of `SessionStart` does
-that, with no matcher so that it runs on `startup`, `resume`, `clear`, `compact` and `fork`. Its command reads the input of
-the hook, and appends (`>>`, never `>`) one line `export KIOKU_SESSION=<id>` that ends in a line break, only when the id is a
-session name (1 to 128 letters, digits, `-` and `_`), so nothing else that comes in the input reaches a file that the
-platform runs. Without `CLAUDE_ENV_FILE`, without `session_id` or with an id that is not valid, it writes nothing, says
-nothing and exits with 0. It is the same rule that `kioku hook` applies to `session_id`:
-
-```sh
-{ [ -n "$CLAUDE_ENV_FILE" ] && id="$(sed -n -E 's/.*"session_id" *: *"([A-Za-z0-9_-]{1,128})".*/\1/p' | head -n 1)" && [ -n "$id" ] && printf 'export KIOKU_SESSION=%s\n' "$id" >> "$CLAUDE_ENV_FILE"; } 2>/dev/null; exit 0
-```
+`CLAUDE_ENV_FILE` names, which the platform runs before each command of the terminal. The third group of `SessionStart`,
+`kioku hook claude-code session-env`, does that, with no matcher so that it runs on `startup`, `resume`, `clear`, `compact`
+and `fork`. It reads `session_id` from the input of the hook and adds (never replaces) one line
+`export KIOKU_SESSION=<id>` that ends in a line break to that file, only when the id is a session name (1 to 128 letters,
+digits, `-` and `_`), so nothing else that comes in the input reaches a file that the platform runs. Without
+`CLAUDE_ENV_FILE`, without `session_id` or with an id that is not valid, it writes nothing. It needs no house and no agent,
+and it answers `{}` with status 0 whatever happens.
 
 **`SessionEnd` is in the settings and not in a plugin.** Claude Code gives 1.5 s to all the hooks of `SessionEnd` and raises
 that budget only with the `timeout` of a settings file; the one of a plugin does not raise it. The output says so:

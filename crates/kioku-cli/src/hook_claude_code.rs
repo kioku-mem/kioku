@@ -1,6 +1,7 @@
 //! The platform Claude Code: the names of the fields of its input and its table of moments. `session-start` puts the
 //! opening of the memory in the head of the model when a session begins; `session-start-compact` gives back its ladder
-//! and the notes of its session after a compact; `session-end` files the notes of the session away; `stop` looks at the
+//! and the notes of its session after a compact; `session-env` leaves the session in the terminal of the agent;
+//! `session-end` files the notes of the session away; `stop` looks at the
 //! turn that just closed and bounces once when work was written and nothing moved the ladder; `user-prompt-submit` and
 //! `post-tool-batch` warn once for each session that the context is about to compact, and keep watch over what the owner
 //! of the house says that is not saved in Kioku.
@@ -8,6 +9,7 @@
 mod estimate;
 mod figures;
 mod mark;
+mod session_env;
 mod settings;
 mod tail;
 mod threshold;
@@ -46,6 +48,7 @@ pub(crate) static PLATFORM: Platform = Platform {
     moments: &[
         SESSION_START,
         SESSION_START_COMPACT,
+        SESSION_ENV,
         SESSION_END,
         STOP,
         USER_PROMPT_SUBMIT,
@@ -81,6 +84,23 @@ const SESSION_START_COMPACT: Moment = Moment {
     own: Some(Own {
         fields: &["source"],
         work: compact_work,
+    }),
+};
+
+/// When a session starts in any way, and after a compact: the session goes to the terminal of the agent through the file
+/// of `CLAUDE_ENV_FILE`, and nothing is said. The event is `SessionStart` with no matcher, last of its groups; the input
+/// may be 1 MiB; the hook takes 3 seconds and Claude Code waits for it 5. It needs no house and runs no command inside.
+const SESSION_ENV: Moment = Moment {
+    name: "session-env",
+    event: "SessionStart",
+    inner: &[],
+    input_cap: 1_048_576,
+    default_deadline: 3,
+    hook_timeout: 5,
+    answer: end_answer,
+    own: Some(Own {
+        fields: &[],
+        work: session_env::work,
     }),
 };
 

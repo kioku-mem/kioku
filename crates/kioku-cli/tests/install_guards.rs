@@ -35,9 +35,11 @@ const ANSWER: &str = r#" || printf '%s\n' '{"systemMessage":"Kioku does not answ
 const EXPORT: &str = r#"{ [ -n "$CLAUDE_ENV_FILE" ] && id="$(sed -n -E 's/.*"session_id" *: *"([A-Za-z0-9_-]{1,128})".*/\1/p' | head -n 1)" && [ -n "$id" ] && printf 'export KIOKU_SESSION=%s\n' "$id" >> "$CLAUDE_ENV_FILE"; } 2>/dev/null; exit 0"#;
 const CHECK: &str = r#"python3 "$HOUSE_ROOT/guards/check.py""#;
 const ATTACH: &str = r#"bash "$HOUSE_ROOT/old/hooks/attach.sh" core"#;
-const MOMENTS: [&str; 6] = [
+/// The moments that the installer writes a hook for.
+const MOMENTS: [&str; 7] = [
     "session-start",
     "session-start-compact",
+    "session-env",
     "session-end",
     "stop",
     "user-prompt-submit",

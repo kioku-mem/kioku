@@ -3,8 +3,9 @@
 What `kioku hook <platform> <event>` reads and answers, with the table of every moment.
 
 `kioku hook <platform> <event>` is what a platform runs by itself at a moment of a session. It takes two words and two
-options, `--agent <name>` and `--home <folder>` (see Where and who), and inside it runs the commands that an agent would type (`kioku brief`, `kioku list`, `kioku ladder` and `kioku
-session show`) or does its own work (`session-end`, `stop`, `user-prompt-submit` and `post-tool-batch` of `claude-code`;
+options, `--agent <name>` and `--home <folder>` (see Where and who), and inside it runs the commands that an agent would
+type (`kioku brief`, `kioku list`, `kioku ladder` and `kioku session show`) or does its own work (`session-env`,
+`session-end`, `stop`, `user-prompt-submit` and `post-tool-batch` of `claude-code`;
 `pre-invocation` and `pre-tool-use` of `antigravity`; `opencode` has one moment, which runs `kioku brief`). A platform
 has its table of moments, and a moment has its row. Nothing else of the program changes with a hook. It reads the
 standard input of the process itself and not an input that a caller of the library hands over, so it only works from the
@@ -14,6 +15,7 @@ executable.
 |---|---|---|---|---|---|---|
 | `claude-code` | `session-start` | `SessionStart` | 1 MiB | 20 s | 30 s | one JSON object in one line |
 | `claude-code` | `session-start-compact` | `SessionStart`, with no matcher (it gives back only after a compact) | 1 MiB | 20 s | 30 s | one JSON object in one line |
+| `claude-code` | `session-env` | `SessionStart`, with no matcher (it leaves the session in the terminal, see the hookup) | 1 MiB | 3 s | 5 s | `{}` always |
 | `claude-code` | `session-end` | `SessionEnd` | 1 MiB | 3 s | 5 s | `{}` always |
 | `claude-code` | `stop` | `Stop` | 8 MiB | 5 s | 10 s | `{}` or the bounce, one JSON object in one line |
 | `claude-code` | `user-prompt-submit` | `UserPromptSubmit` | 32 MiB | 5 s | 10 s | `{}` or the warning of a full window and the line of the watch, one JSON object in one line |

@@ -48,7 +48,7 @@ fn says_the_house(shown: &Shown, house: &str, form: &str) -> TestResult {
                 .collect();
             assert_eq!(
                 hooks.len(),
-                if platform == "claude-code" { 6 } else { 3 },
+                if platform == "claude-code" { 7 } else { 3 },
                 "{form}"
             );
             for (command, _) in hooks {

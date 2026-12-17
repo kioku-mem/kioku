@@ -286,7 +286,7 @@ pub(crate) fn end_work(work: &Work<'_>) -> Outcome {
     Outcome::Made(Value::Object(Map::new()))
 }
 
-/// The answer of `session-end`: always the empty object, whatever happened.
+/// The answer of `session-end` and `session-env`: always the empty object, whatever happened.
 pub(crate) fn end_answer(_: &Moment, _: &Outcome) -> Value {
     Value::Object(Map::new())
 }
