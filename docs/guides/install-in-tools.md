@@ -55,8 +55,9 @@ those files and the names in that folder: it never opens a file of the other mem
 The places are the ones of Linux, and macOS looks in the same ones. On Windows only Claude Code is looked for: the program is
 `claude` with one of the endings of `PATHEXT` (`claude.exe`, `claude.cmd`...) in a folder of `PATH`, or
 `.local\bin\claude.exe` under the folder of the user; the folder of the user is `USERPROFILE`, and `HOME` is not read.
-Where Antigravity and OpenCode keep their settings on Windows has not been measured, so they are not looked for there. The
-command exits 0 whatever it finds.
+Where Antigravity and OpenCode keep their settings on Windows has not been measured, so they are not looked for there,
+and on Windows the notes of another memory come only from the two files of Claude Code. The command exits 0 whatever it
+finds.
 Only the owner runs it, as every `admin` command: a registered agent that is not the owner, inside a house, is refused with
 status 1 and `kioku: only the owner can do this; ask the owner`; with no `KIOKU_AGENT`, or with no house to say who the owner
 is, it goes on and does not open any house.

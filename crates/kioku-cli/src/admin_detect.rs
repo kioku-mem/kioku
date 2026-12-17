@@ -215,7 +215,8 @@ fn looks(around: &Surroundings) -> Vec<(PathBuf, Watch)> {
             Watch::Servers(places(&["mcpServers"])),
         ));
     }
-    let Some(home) = &around.home else {
+    // where Antigravity and OpenCode keep their settings on Windows has not been measured
+    let Some(home) = around.home.as_ref().filter(|_| !cfg!(windows)) else {
         return looks;
     };
     let gemini = home.join(".gemini").join("config");
@@ -244,7 +245,7 @@ fn others(around: &Surroundings) -> Vec<String> {
             ));
         }
     }
-    if let Some(home) = &around.home {
+    if let Some(home) = around.home.as_ref().filter(|_| !cfg!(windows)) {
         let plugins = home.join(".config").join("opencode").join("plugins");
         for name in others_named(&plugins) {
             notes.push(format!(

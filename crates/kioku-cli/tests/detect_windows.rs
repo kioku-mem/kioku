@@ -93,3 +93,34 @@ fn claude_code_is_found_by_the_endings_of_pathext() -> TestResult {
     );
     Ok(())
 }
+
+// where Antigravity and OpenCode keep their settings on Windows has not been measured: another memory is noted only from
+// the settings of Claude Code.
+#[test]
+fn another_memory_is_noted_only_from_claude_code() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let user = sandbox.user_home();
+    let other = r#"{"mcpServers": {"recall": {"command": "mem0"}}}"#;
+    let claude = user.join(".claude.json");
+    for file in [
+        claude.clone(),
+        user.join(".gemini/config/mcp_config.json"),
+        user.join(".config/opencode/opencode.json"),
+    ] {
+        put(&file)?;
+        std::fs::write(&file, other)?;
+    }
+    let out = detect(&sandbox, "").run()?;
+    let notes: Vec<&str> = answer(&out)
+        .lines()
+        .filter(|line| line.starts_with("note: "))
+        .collect();
+    assert_eq!(
+        notes,
+        [format!(
+            "note: another memory is set up in {}: recall",
+            printed(&claude)
+        )]
+    );
+    Ok(())
+}
