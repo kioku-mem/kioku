@@ -2,6 +2,7 @@
 //! nothing written. The test starts the executable from outside, with a throwaway `HOME`, copies of the made-up package of
 //! `tests/fixtures/package` that it spoils one way each, and programs that the test makes, which leave a mark if they are ever
 //! started.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

@@ -2,6 +2,7 @@
 //! the user added stays, a file or a folder that the installer made goes only when nothing of the user is in it, and
 //! `--only` limits the run to some platforms. Each test starts the executable from outside, with a throwaway `HOME` and
 //! programs that the test makes, which leave a mark if they are ever started.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

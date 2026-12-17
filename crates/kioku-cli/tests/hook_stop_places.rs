@@ -17,6 +17,7 @@ fn two(world: &World, first: &Path, second: &Path) -> Rec {
     rec
 }
 
+#[cfg(unix)]
 fn link(from: &Path, to: &Path) -> TestResult {
     std::os::unix::fs::symlink(from, to)?;
     Ok(())
@@ -24,6 +25,7 @@ fn link(from: &Path, to: &Path) -> TestResult {
 
 // a link to the house, a link to a folder of the drawer and a folder that does not exist yet are all the same drawer,
 // and the notice never says the link.
+#[cfg(unix)]
 #[test]
 fn paths_are_compared_clean_and_resolved_and_named_as_written() -> TestResult {
     let world = World::new()?;
@@ -223,7 +225,6 @@ fn copy_dir(from: &Path, to: &Path) -> TestResult {
 // neither bounces nor fails; the same record with the house standing bounces.
 #[test]
 fn a_house_that_does_not_answer_is_not_a_bounce_and_not_a_failure() -> TestResult {
-    use std::os::unix::fs::PermissionsExt;
     let world = World::new()?;
     for name in ["good", "unreadable", "broken", "empty"] {
         let copy = world.sb.root().join(name);
@@ -232,7 +233,7 @@ fn a_house_that_does_not_answer_is_not_a_bounce_and_not_a_failure() -> TestResul
         let rec = two(&world, &forge.join("gate.rs"), &forge.join("hinge.rs"));
         let db = copy.join(".kioku/kioku.db");
         match name {
-            "unreadable" => std::fs::set_permissions(&db, std::fs::Permissions::from_mode(0o000))?,
+            "unreadable" => kioku_core::platform::set_mode(&db, 0o000)?,
             "broken" => std::fs::write(
                 &db,
                 "this is not a database, just text that is long enough to be taken for one",

@@ -1,6 +1,7 @@
 //! The settings of Antigravity that `kioku admin hookup antigravity` shows: one group `kioku`, the three events with their
 //! timeouts, the matcher of `PreToolUse`, and in each command the answer that stands in for the program, because the
 //! platform takes silence for a no.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

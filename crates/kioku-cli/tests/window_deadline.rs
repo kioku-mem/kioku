@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use window::{BATCH, PROMPT, Record, Res, Window, said};
 
 /// A record that is a pipe with nobody on the other side: opening it waits.
+#[cfg(unix)]
 fn pipe(win: &Window) -> Res<std::path::PathBuf> {
     let path = win.sandbox.root().join("pipe.jsonl");
     let made = Command::new("mkfifo").arg(&path).status()?;
@@ -19,6 +20,7 @@ fn pipe(win: &Window) -> Res<std::path::PathBuf> {
     Ok(path)
 }
 
+#[cfg(unix)]
 fn took(win: &Window, moment: &str, path: &std::path::Path, env: &[(&str, &str)]) -> Res<Duration> {
     let mut call = win.call(moment, path);
     call.env = env
@@ -36,6 +38,7 @@ fn took(win: &Window, moment: &str, path: &std::path::Path, env: &[(&str, &str)]
 
 // a record that cannot be opened is cut at 5 seconds in each of the two moments, before the 10 that the platform waits;
 // with a deadline of 2 it is cut at about 2; a value that is not digits from 1 to 600 is the one of the moment.
+#[cfg(unix)]
 #[test]
 fn the_deadline_of_the_moment_is_five_seconds() -> Res<()> {
     let win = Window::new()?;

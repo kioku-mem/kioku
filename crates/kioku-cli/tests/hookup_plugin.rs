@@ -1,6 +1,6 @@
 //! The plugin of `OpenCode` that `kioku admin hookup opencode` shows: what its text fixes, and what it does when it is run
 //! with `node` and a fake `ctx` that keeps the hook `context`. The runs need `node`: without it they say so and are skipped.
-
+#![cfg(unix)]
 #![allow(
     clippy::indexing_slicing,
     reason = "a missing key of a JSON value is a failure of the test, and it says where"

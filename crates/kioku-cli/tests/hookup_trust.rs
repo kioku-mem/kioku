@@ -2,6 +2,7 @@
 //! up to `/` have to belong to the user or to root and be written by nobody else (a folder of root with the sticky bit is
 //! fine, one of the user is not); a link is judged by where it leads; and the paths have to hold only `A-Za-z0-9_./+-`.
 //! A refusal is 1, says nothing on the standard output and writes nothing.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

@@ -2,6 +2,7 @@
 //! own; an owner's name is refused; going from one mode to the other writes the entries again, in their place, without a
 //! touch on the memory; and `sync` and `uninstall` work with a manifest of either mode. Each test starts the executable from
 //! outside, with a throwaway `HOME` and programs that the test makes, which leave a mark if they are ever started.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

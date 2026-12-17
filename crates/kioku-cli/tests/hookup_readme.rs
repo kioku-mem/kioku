@@ -1,5 +1,6 @@
 //! The page of the hookup says what `kioku admin hookup` writes, with the same text: the constant of the opening that
 //! failed, the notice for the person, the fallbacks, the command of the session and every note of the output.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

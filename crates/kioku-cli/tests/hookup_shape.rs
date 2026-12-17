@@ -1,5 +1,6 @@
 //! The form of what `kioku admin hookup` shows (the first line, the executable, the blocks and the notes), that the
 //! executable is the one that runs and not one found in a search path, and that showing writes nothing.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

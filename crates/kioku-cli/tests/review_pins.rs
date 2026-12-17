@@ -1,5 +1,6 @@
 //! `kioku review` and the pinned memories: the paper where each rule lives is read from the folder of the house,
 //! exactly as it is written, and a memory whose paper does not cite it, is not there or is out of reach is listed.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

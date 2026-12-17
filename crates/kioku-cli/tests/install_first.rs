@@ -2,6 +2,7 @@
 //! beside them: it says how many there are and in which file, never what they say, changes nothing of the other memory, and
 //! `--adopt` does not get past it. Each test starts the executable from outside, with a throwaway `HOME` and programs that
 //! the test makes, which leave a mark if they are ever started.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

@@ -1,6 +1,7 @@
 //! `kioku hook antigravity pre-tool-use` and the terminal of the agent: a line of the terminal that holds an order of Kioku
 //! is approved with who calls and where the house is put in front of it, taken from the environment of the hook, and what
 //! the line or the shell already says is respected. The lines are run by `sh`, as the platform runs them.
+#![cfg(unix)]
 
 #[path = "support/agy.rs"]
 mod agy;

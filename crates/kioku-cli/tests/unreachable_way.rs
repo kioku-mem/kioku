@@ -185,7 +185,6 @@ fn every_cause_gets_the_way_from_every_command_and_leaves_nothing() -> TestResul
 // a database that nobody can read.
 #[test]
 fn a_database_that_cannot_be_read_gets_the_same_way() -> TestResult {
-    use std::os::unix::fs::PermissionsExt;
     let (sandbox, _) = ready()?;
     let plain = run(&sandbox, &causes(&sandbox)?[0].1, &["health"])?;
     let expected = way_of(&plain, "no house found").to_owned();
@@ -193,7 +192,7 @@ fn a_database_that_cannot_be_read_gets_the_same_way() -> TestResult {
     std::fs::create_dir_all(copy.join(".kioku"))?;
     let database = copy.join(".kioku").join("kioku.db");
     std::fs::copy(sandbox.database(), &database)?;
-    std::fs::set_permissions(&database, std::fs::Permissions::from_mode(0o000))?;
+    kioku_core::platform::set_mode(&database, 0o000)?;
     if std::fs::File::open(&database).is_ok() {
         // somebody who can read everything cannot be locked out; the cause is not there to measure
         return Ok(());
@@ -230,8 +229,10 @@ fn a_database_that_fails_its_review_keeps_its_cause_and_gets_the_way() -> TestRe
         }
         raw.execute_batch("PRAGMA ignore_check_constraints = ON; UPDATE memory SET kind = 'zzz'")?;
     }
-    // the check of the whole file runs when there is no record of one that passed: the saving left one
-    std::fs::remove_file(sandbox.house().join(".kioku").join("last-check"))?;
+    // the check of the whole file runs when there is no record of one that passed: on Unix the saving left one
+    if cfg!(unix) {
+        std::fs::remove_file(sandbox.house().join(".kioku").join("last-check"))?;
+    }
     let broken = Broken {
         home: Some(sandbox.house().display().to_string()),
         dir: sandbox.house(),

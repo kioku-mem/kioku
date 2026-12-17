@@ -1,6 +1,7 @@
 //! `kioku admin sync` with a package installed brings the entries of Kioku up to date and leaves the files and the settings of
 //! the package as they are, without failing. The test starts the executable from outside, with a throwaway `HOME`, the made-up
 //! package of `tests/fixtures/package` and programs that the test makes, which leave a mark if they are ever started.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

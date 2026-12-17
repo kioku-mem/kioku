@@ -1,6 +1,7 @@
 //! `kioku admin install` can be run again from outside the house: `--home` names a house that is there as well as a place
 //! where one would open, `--owner` has to be the owner of the house, and the command of the first time, said again as it
 //! was, ends well after a good run and after a run that stopped half way. Each test starts the executable from outside.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

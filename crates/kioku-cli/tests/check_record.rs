@@ -1,6 +1,7 @@
 //! The check of the whole database file does not run on every command: a record of a check that passed, kept in the
 //! folder of the database, makes the next commands skip it for ten minutes. Without a good record, with an old one, and
 //! in the commands that always check, the check runs and fails as it always did.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

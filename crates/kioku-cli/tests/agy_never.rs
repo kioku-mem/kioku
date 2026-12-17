@@ -10,9 +10,8 @@ mod harness;
 mod tasks;
 
 use agy::{injected, is_allow, is_empty, line};
-use harness::{Out, Sandbox, TestResult};
+use harness::{Out, Sandbox, TestResult, not_unicode};
 use std::ffi::OsString;
-use std::os::unix::ffi::OsStringExt;
 use tasks::ready;
 
 /// Inputs that a good platform would not send.
@@ -84,7 +83,7 @@ fn no_input_and_no_environment_leave_a_moment_without_an_answer() -> TestResult 
         },
         Env {
             home: true,
-            agent: Some(OsString::from_vec(vec![0xff])),
+            agent: Some(not_unicode()),
         },
         Env {
             home: false,

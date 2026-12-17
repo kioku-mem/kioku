@@ -1,6 +1,7 @@
 //! `kioku hook antigravity pre-tool-use` and the order of the session: a line of terminal commands that holds an order
 //! of the session and nothing else is approved rewritten, with the session of the chat put in front; the same order
 //! next to something else is refused and asked to go in its own call; anything else is approved as it is.
+#![cfg(unix)]
 
 #[path = "support/agy.rs"]
 mod agy;

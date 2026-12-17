@@ -12,9 +12,8 @@ mod tasks;
 use agy::{
     CHAT, NO_ANSWER, NO_OPENING, chat_input, expected_start, hook_with_open_input, injected,
 };
-use harness::{Out, Sandbox, TestResult};
+use harness::{Out, Sandbox, TestResult, not_unicode};
 use std::ffi::OsString;
-use std::os::unix::ffi::OsStringExt;
 use std::path::Path;
 use tasks::{open, ready};
 
@@ -137,7 +136,7 @@ fn any_other_failure_gives_the_code_to_the_model_and_the_cause_to_the_person() -
     let cases: Vec<(Option<OsString>, &str)> = vec![
         (None, "KIOKU_AGENT"),
         (Some("zq9".into()), "zq9"),
-        (Some(OsString::from_vec(vec![0xff])), "UTF-8"),
+        (Some(not_unicode()), "UTF-8"),
         (Some(OsString::new()), "empty"),
     ];
     for (agent, cause) in cases {

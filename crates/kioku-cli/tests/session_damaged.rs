@@ -10,8 +10,8 @@ mod sessions;
 mod tasks;
 
 use harness::{Sandbox, TestResult};
+use kioku_core::platform::set_mode;
 use sessions::{folder, ignores_permissions, names, said_in};
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use tasks::ready;
 
@@ -43,10 +43,10 @@ struct Restore(PathBuf);
 
 impl Drop for Restore {
     fn drop(&mut self) {
-        std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o700)).ok();
+        set_mode(&self.0, 0o700).ok();
         for name in names(&self.0) {
             let file = self.0.join(name);
-            std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o600)).ok();
+            set_mode(&file, 0o600).ok();
         }
     }
 }
@@ -135,7 +135,7 @@ fn healthy_notes_that_cannot_be_read_are_left_alone() -> TestResult {
     }
     let _restore = Restore(folder(&sandbox));
     let file = folder(&sandbox).join("s3.json");
-    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o0))?;
+    set_mode(&file, 0o0)?;
     for args in [
         &["session", "show"][..],
         &["session", "close"],
@@ -147,7 +147,7 @@ fn healthy_notes_that_cannot_be_read_are_left_alone() -> TestResult {
     }
     assert!(aside(&sandbox, "s3").is_empty());
     assert!(!folder(&sandbox).join("archive").join("s3.json").exists());
-    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600))?;
+    set_mode(&file, 0o600)?;
     let shown = said_in(&sandbox, "ana", "s3", 0, &["session", "show"])?;
     assert!(shown.stdout.contains("readable"), "{shown:?}");
     Ok(())
@@ -170,7 +170,7 @@ fn damaged_notes_that_cannot_be_moved_stay_where_they_are() -> TestResult {
     }
     let _restore = Restore(folder(&sandbox));
     std::fs::write(folder(&sandbox).join("s4.json"), "{broken")?;
-    std::fs::set_permissions(folder(&sandbox), std::fs::Permissions::from_mode(0o500))?;
+    set_mode(&folder(&sandbox), 0o500)?;
     for args in [&["session", "show"][..], &["session", "close"]] {
         let out = said_in(&sandbox, "ana", "s4", 1, args)?;
         assert!(out.stderr.contains("damaged"), "{out:?}");

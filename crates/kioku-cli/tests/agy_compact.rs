@@ -14,7 +14,6 @@ mod tasks;
 use agy::{CHAT, HEAD, NO_ANSWER, chat_input, expected_start, hook, injected, is_empty};
 use harness::{Out, Sandbox, TestResult};
 use serde_json::{Value, json};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use tasks::{open, ready};
@@ -316,8 +315,10 @@ fn no_session_or_no_notes_leave_the_notes_out() -> TestResult {
 }
 
 // notes that do not arrive: the line that says so stands behind the opening and the person reads which command was missing.
+#[cfg(unix)]
 #[test]
 fn notes_that_do_not_arrive_are_said() -> TestResult {
+    use std::os::unix::fs::PermissionsExt;
     let (sandbox, app) = noted()?;
     let plain = expected_start(&sandbox, "bo", &app)?;
     let folder = sessions::folder(&sandbox);

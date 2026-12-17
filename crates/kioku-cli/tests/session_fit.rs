@@ -44,25 +44,28 @@ fn a_note_that_does_not_fit_comes_back_cut_as_a_command() -> TestResult {
     assert!(command.ends_with(" --from rev"), "{command}");
     assert!(!folder(&sandbox).join("s1.json").exists());
 
-    let exe = Path::new(env!("CARGO_BIN_EXE_kioku"));
-    let dir = exe.parent().ok_or("the folder of the program")?;
-    let ran = Command::new("/bin/sh")
-        .arg("-c")
-        .arg(format!("kioku {command}"))
-        .env_clear()
-        .env("PATH", dir)
-        .env("KIOKU_HOME", sandbox.house())
-        .env("KIOKU_AGENT", "ana")
-        .env("KIOKU_SESSION", "s1")
-        .output()?;
-    assert!(ran.status.success(), "{ran:?}");
-    let shown = go(&sandbox, Some("ana"), Some("s1"), &["session", "show"])?;
-    assert!(
-        shown
-            .stdout
-            .contains(&format!("\n- shed (pending, from rev): {words}\n")),
-        "{shown:?}"
-    );
+    // the shell that runs it is the one of Unix
+    if cfg!(unix) {
+        let exe = Path::new(env!("CARGO_BIN_EXE_kioku"));
+        let dir = exe.parent().ok_or("the folder of the program")?;
+        let ran = Command::new("/bin/sh")
+            .arg("-c")
+            .arg(format!("kioku {command}"))
+            .env_clear()
+            .env("PATH", dir)
+            .env("KIOKU_HOME", sandbox.house())
+            .env("KIOKU_AGENT", "ana")
+            .env("KIOKU_SESSION", "s1")
+            .output()?;
+        assert!(ran.status.success(), "{ran:?}");
+        let shown = go(&sandbox, Some("ana"), Some("s1"), &["session", "show"])?;
+        assert!(
+            shown
+                .stdout
+                .contains(&format!("\n- shed (pending, from rev): {words}\n")),
+            "{shown:?}"
+        );
+    }
 
     let solid = "x".repeat(230);
     let out = go(

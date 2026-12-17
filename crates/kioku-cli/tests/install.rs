@@ -2,6 +2,7 @@
 //! is built by the code of `kioku admin hookup`, every file of it has one verdict, a file in a form the installer does not
 //! understand stops the run, the preview starts no tool and opens no house, and no value of the user is ever printed. Each
 //! test starts the executable from outside, with a throwaway `HOME` and a `PATH` that holds only programs the test makes.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

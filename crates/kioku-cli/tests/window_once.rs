@@ -7,8 +7,8 @@ mod harness;
 #[path = "support/window.rs"]
 mod window;
 
+use kioku_core::platform::mode_of;
 use serde_json::json;
-use std::os::unix::fs::PermissionsExt;
 use window::{BATCH, COMPACT, PROMPT, Record, Res, Window, said};
 
 /// Used tokens that reach ninety percent of the threshold of 400000.
@@ -49,15 +49,11 @@ fn the_warning_leaves_an_empty_private_mark() -> Res<()> {
     let mark = win.mark(&session);
     assert!(mark.is_file());
     assert_eq!(std::fs::metadata(&mark)?.len(), 0);
-    assert_eq!(
-        std::fs::metadata(&mark)?.permissions().mode() & 0o777,
-        0o600
-    );
     let folder = win.sandbox.house().join(".kioku").join("session");
-    assert_eq!(
-        std::fs::metadata(folder)?.permissions().mode() & 0o777,
-        0o700
-    );
+    if cfg!(unix) {
+        assert_eq!(mode_of(&std::fs::metadata(&mark)?) & 0o777, 0o600);
+        assert_eq!(mode_of(&std::fs::metadata(folder)?) & 0o777, 0o700);
+    }
     assert_eq!(marks(&win)?, 1);
     Ok(())
 }

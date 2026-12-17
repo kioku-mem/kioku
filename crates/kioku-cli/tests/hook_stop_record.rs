@@ -184,6 +184,7 @@ fn an_input_that_does_not_end_is_cut_at_the_deadline() -> TestResult {
 }
 
 // a record that does not end (a pipe with no writer) is cut at the deadline too.
+#[cfg(unix)]
 #[test]
 fn a_record_that_does_not_end_is_cut_at_the_deadline() -> TestResult {
     let world = World::new()?;

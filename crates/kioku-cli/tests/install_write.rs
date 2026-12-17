@@ -2,6 +2,7 @@
 //! places of the plan, the manifest holds fingerprints and never values, a run that stops puts everything back, and a file
 //! that changes after the plan is not written. Each test starts the executable from outside, with a throwaway `HOME` and
 //! programs that the test makes, which leave a mark if they are ever started.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

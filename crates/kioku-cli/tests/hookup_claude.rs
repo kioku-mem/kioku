@@ -1,6 +1,7 @@
 //! The settings of Claude Code that `kioku admin hookup claude-code` shows: the events, the groups and their matchers, the
 //! timeout of each moment, the command of each moment with its two variables, the fallback of `session-start` and only
 //! it, and none of the fields that would make a failed hook stop an action.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

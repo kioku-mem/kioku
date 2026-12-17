@@ -1,6 +1,7 @@
 //! Shared helpers for the tests that run the `kioku` executable from outside.
 #![allow(dead_code, reason = "each test file uses its own part of the harness")]
 
+use kioku_core::platform::USER_HOME_VAR;
 use std::error::Error;
 use std::ffi::OsString;
 use std::io::Write;
@@ -9,6 +10,36 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 pub type TestResult = Result<(), Box<dyn Error>>;
+
+/// What a program needs from the environment to start on Windows, kept when the environment of a run is emptied.
+const KEPT: &[&str] = if cfg!(windows) {
+    &["SystemRoot", "TEMP", "TMP"]
+} else {
+    &[]
+};
+
+/// Empties the environment of `command` but for what the system needs to start a program.
+pub fn emptied(command: &mut Command) -> &mut Command {
+    command.env_clear();
+    for name in KEPT {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
+    }
+    command
+}
+
+/// A text that is not Unicode: a byte that is not UTF-8.
+#[cfg(unix)]
+pub fn not_unicode() -> OsString {
+    std::os::unix::ffi::OsStringExt::from_vec(vec![0xff])
+}
+
+/// A text that is not Unicode: half of a pair of UTF-16.
+#[cfg(windows)]
+pub fn not_unicode() -> OsString {
+    std::os::windows::ffi::OsStringExt::from_wide(&[0xd800])
+}
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
@@ -232,10 +263,9 @@ impl Run<'_> {
 
     pub fn run(self) -> Result<Out, Box<dyn Error>> {
         let mut command = Command::new(env!("CARGO_BIN_EXE_kioku"));
-        command
+        emptied(&mut command)
             .args(&self.args)
-            .env_clear()
-            .env("HOME", self.sandbox.user_home())
+            .env(USER_HOME_VAR, self.sandbox.user_home())
             .env("PATH", self.path.clone().unwrap_or_default())
             .current_dir(&self.dir)
             .stdin(Stdio::piped())

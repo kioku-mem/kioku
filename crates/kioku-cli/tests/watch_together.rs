@@ -11,8 +11,6 @@ mod watch;
 mod window;
 
 use serde_json::{Value, json};
-use std::ffi::OsString;
-use std::os::unix::ffi::OsStringExt;
 use std::time::{Duration, Instant};
 use watch::{START, owner, pairs, phrases, say};
 use window::{BATCH, PROMPT, Res, Window, said};
@@ -195,7 +193,7 @@ fn only_a_registered_caller_that_is_not_a_worker_is_watched() -> Res<()> {
         assert_eq!(context(&win, BATCH, &lines)?, None, "{agent:?}");
     }
     win.agent = None;
-    win.agent_raw = Some(OsString::from_vec(vec![0xff]));
+    win.agent_raw = Some(harness::not_unicode());
     assert!(context(&win, PROMPT, &lines)?.is_none());
     Ok(())
 }
@@ -472,6 +470,7 @@ fn a_database_that_is_held_is_silence_at_the_deadline() -> Res<()> {
 
 // the deadline of the moment is 5 seconds when none is given, and a record that does not open (a pipe with nobody on the
 // other side) is cut at it with silence.
+#[cfg(unix)]
 #[test]
 fn a_record_that_does_not_open_is_cut_at_the_deadline() -> Res<()> {
     let win = house()?;

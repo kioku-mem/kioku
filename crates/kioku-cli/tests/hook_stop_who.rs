@@ -6,10 +6,8 @@ mod harness;
 #[path = "support/stop.rs"]
 mod stops;
 
-use harness::TestResult;
+use harness::{TestResult, not_unicode};
 use serde_json::json;
-use std::ffi::OsString;
-use std::os::unix::ffi::OsStringExt;
 use stops::{Rec, World, notice, said_nothing};
 
 // an agent, the owner and an agent with its own drawers are bounced; a worker, nobody, an agent that does not exist, an
@@ -28,9 +26,9 @@ fn the_agent_that_writes_is_bounced_and_the_others_are_not() -> TestResult {
         "an agent that does not exist",
     )?;
     said_nothing(world.close(Some(""), &rec)?, "an empty agent")?;
-    let odd = world
-        .runner()
-        .agent_os(OsString::from_vec(vec![0xff, b'a']));
+    let mut odd_name = not_unicode();
+    odd_name.push("a");
+    let odd = world.runner().agent_os(odd_name);
     said_nothing(world.close_run(odd, &rec)?, "an agent that is not UTF-8")?;
     Ok(())
 }

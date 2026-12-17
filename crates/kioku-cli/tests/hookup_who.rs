@@ -1,6 +1,7 @@
 //! Who runs `kioku admin hookup` and for whom: the owner of the house runs it, for an agent that is registered and is not
 //! the owner (a worker is fine, it has fewer permissions and not more); anybody else is refused as for any command of the
 //! owner; a house that does not answer is a 3. A refusal writes nothing.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

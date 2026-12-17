@@ -2,6 +2,7 @@
 //! the list declares for the tools of the run, says one line for each, reads back the files of settings that it wrote, and ends
 //! with a status that is not 0 when a check failed. Each test starts the executable from outside, with a throwaway `HOME` and a
 //! copy of the made-up package of `tests/fixtures/answers`.
+#![cfg(unix)]
 
 #[path = "support/answers.rs"]
 mod answers;

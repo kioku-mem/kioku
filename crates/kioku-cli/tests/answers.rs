@@ -2,6 +2,7 @@
 //! fills with it the files of the package that ask to be filled, and puts it where the settings and the requirements of the
 //! package name it. The program asks nothing: the answers come on the command line. Each test starts the executable from
 //! outside, with a throwaway `HOME` and a copy of the made-up package of `tests/fixtures/answers`.
+#![cfg(unix)]
 
 #[path = "support/answers.rs"]
 mod answers;

@@ -12,7 +12,9 @@ mod harness;
 mod tasks;
 
 use agy::HEAD;
-use agy_watch::{Call, Res, input, is_line, long, order, owner, phrases, record, said, say, watch};
+#[cfg(unix)]
+use agy_watch::long;
+use agy_watch::{Call, Res, input, is_line, order, owner, phrases, record, said, say, watch};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -162,7 +164,17 @@ fn a_file_that_is_not_a_file_gives_no_phrases() -> Res<()> {
     std::fs::remove_dir(folder.join("decisions"))?;
     let out = watch(&sandbox, &app, Some("bo"), &[owner("we charge it")])?;
     assert_eq!(said(&out)?, None);
-    // a pipe with nobody on the other side is not opened (it would wait for ever): the rule of two messages still speaks
+    Ok(())
+}
+
+// a file of decisions that is a pipe with nobody on the other side is not opened (it would wait for ever): the rule of
+// two messages still speaks.
+#[cfg(unix)]
+#[test]
+fn a_pipe_of_decisions_is_not_opened() -> Res<()> {
+    let (sandbox, app) = ready()?;
+    let folder = sandbox.house().join(".kioku").join("watch");
+    std::fs::create_dir_all(&folder)?;
     assert!(
         std::process::Command::new("mkfifo")
             .arg(folder.join("decisions"))
@@ -364,6 +376,7 @@ fn a_database_that_is_held_is_silence_at_the_deadline() -> Res<()> {
 }
 
 // a record that does not open (a pipe with nobody on the other side) is cut at the deadline with silence.
+#[cfg(unix)]
 #[test]
 fn a_record_that_does_not_open_is_cut_at_the_deadline() -> Res<()> {
     let (sandbox, app) = house()?;

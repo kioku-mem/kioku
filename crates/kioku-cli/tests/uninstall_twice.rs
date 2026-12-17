@@ -1,6 +1,7 @@
 //! `kioku admin uninstall` after the installer ran twice: what the first run put is still the installer's, and what the user
 //! changed between the two runs stays. Each test starts the executable from outside, with a throwaway `HOME` and programs
 //! that the test makes, which leave a mark if they are ever started.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

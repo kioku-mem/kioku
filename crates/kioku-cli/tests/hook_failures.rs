@@ -9,10 +9,9 @@ mod hooks;
 #[path = "support/tasks.rs"]
 mod tasks;
 
-use harness::{Out, Sandbox, TestResult};
+use harness::{Out, Sandbox, TestResult, not_unicode};
 use hooks::{NO_ANSWER, START, reply, start_input};
 use std::ffi::OsString;
-use std::os::unix::ffi::OsStringExt;
 use std::path::Path;
 use tasks::ready;
 
@@ -158,7 +157,7 @@ fn any_other_failure_gives_the_code_to_the_model_and_the_cause_to_the_person() -
     let cases: Vec<(Option<OsString>, &str)> = vec![
         (None, "KIOKU_AGENT"),
         (Some("zq9".into()), "zq9"),
-        (Some(OsString::from_vec(vec![0xff])), "UTF-8"),
+        (Some(not_unicode()), "UTF-8"),
         (Some(OsString::new()), "empty"),
     ];
     for (agent, cause) in cases {

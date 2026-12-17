@@ -3,6 +3,7 @@
 //! owner says `--adopt`, with a copy of the file first; what is adopted is ours, so `uninstall` leaves nothing of Kioku and
 //! everything of the user. Each test starts the executable from outside, with a throwaway `HOME` and programs that the test
 //! makes, which leave a mark if they are ever started.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

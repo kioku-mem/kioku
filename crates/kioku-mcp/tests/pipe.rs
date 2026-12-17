@@ -9,6 +9,7 @@ mod speak;
 use house::Sandbox;
 use serde_json::json;
 use speak::{Server, TestResult};
+#[cfg(unix)]
 use speak::{Watch, open_files};
 use std::time::Duration;
 
@@ -49,6 +50,8 @@ fn the_output_holds_only_messages_and_the_error_output_nothing() -> TestResult {
 }
 
 // no socket is open at rest or during the calls (looked at over and over), and the database is closed between calls.
+// The open files are read in /proc or with lsof, which Windows does not have.
+#[cfg(unix)]
 #[test]
 fn no_socket_is_ever_open_and_the_database_is_closed_between_calls() -> TestResult {
     let sandbox = Sandbox::new()?;

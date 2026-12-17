@@ -1,6 +1,7 @@
 //! `kioku admin detect` says which of Claude Code, Antigravity and `OpenCode` are on the machine, with the path that is the
 //! evidence. It only reads: it starts no tool, writes nothing, needs no house and is run by the owner. Each test starts the
 //! executable with a throwaway `HOME` and a `PATH` that holds only programs the test makes; none of them is ever started.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

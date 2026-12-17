@@ -18,7 +18,7 @@ use compacts::{
     END, agree, end_input, hook, outside_the_database, reply, said, session_files, work_on,
 };
 use harness::{Sandbox, TestResult};
-use std::path::Path;
+use std::path::{MAIN_SEPARATOR, Path};
 use tasks::ready;
 
 fn archived(sandbox: &Sandbox, session: &str) -> bool {
@@ -59,7 +59,7 @@ fn the_end_files_the_notes_away_and_frees_the_tasks() -> TestResult {
     assert_eq!(trace(&sandbox)?, before.0);
     let rest = |list: &[String]| {
         list.iter()
-            .filter(|line| !line.contains("/session"))
+            .filter(|line| !line.contains(&format!("{MAIN_SEPARATOR}session")))
             .cloned()
             .collect::<Vec<_>>()
     };

@@ -173,8 +173,10 @@ fn the_notes_are_a_private_file_outside_the_database() -> TestResult {
         0,
         &["session", "agree", "brief", "a private sentence"],
     )?;
-    assert_eq!(mode(&folder(&sandbox))?, 0o700);
-    assert_eq!(mode(&folder(&sandbox).join("s1.json"))?, 0o600);
+    if cfg!(unix) {
+        assert_eq!(mode(&folder(&sandbox))?, 0o700);
+        assert_eq!(mode(&folder(&sandbox).join("s1.json"))?, 0o600);
+    }
     assert_eq!(count(&sandbox, "SELECT count(*) FROM memory")?, 0);
     assert_eq!(count(&sandbox, "SELECT count(*) FROM jot")?, 0);
     for name in names(&sandbox.house().join(".kioku")) {
@@ -212,8 +214,10 @@ fn closing_archives_and_picking_the_session_up_brings_it_back() -> TestResult {
     );
     let archive = folder(&sandbox).join("archive");
     assert!(!folder(&sandbox).join("s1.json").exists());
-    assert_eq!(mode(&archive)?, 0o700);
-    assert_eq!(mode(&archive.join("s1.json"))?, 0o600);
+    if cfg!(unix) {
+        assert_eq!(mode(&archive)?, 0o700);
+        assert_eq!(mode(&archive.join("s1.json"))?, 0o600);
+    }
     let again = said_in(&sandbox, "ana", "s1", 0, &["session", "close"])?;
     assert!(
         first_line(&again).starts_with("session already archived"),

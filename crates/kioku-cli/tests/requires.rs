@@ -3,6 +3,7 @@
 //! know what a requirement is: it runs the commands that the list says. Each test starts the executable from outside, with a
 //! throwaway `HOME`, a copy of the made-up package of `tests/fixtures/package` and its made-up requirements, scripts of `sh` that
 //! leave marks in the home of the user.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

@@ -200,7 +200,7 @@ impl Drop for Sandbox {
 
 /// The executable of the terminal program: it sits next to the server in the same build folder.
 pub fn terminal_program() -> Result<PathBuf, Box<dyn Error>> {
-    let path = Launch::program().with_file_name("kioku");
+    let path = Launch::program().with_file_name(format!("kioku{}", std::env::consts::EXE_SUFFIX));
     if path.exists() {
         Ok(path)
     } else {

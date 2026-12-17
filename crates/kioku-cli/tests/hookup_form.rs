@@ -1,6 +1,7 @@
 //! The words of `kioku admin hookup <platform> --agent <name>`: a badly written command exits with 2 and the usage line;
 //! a platform that does not exist exits with 1 with the names that do; an agent that is not registered exits with 1; and
 //! `--agent` is an option of this command only. A refusal writes nothing and says nothing on the standard output.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

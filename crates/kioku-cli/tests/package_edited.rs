@@ -1,6 +1,7 @@
 //! `kioku admin uninstall` and an item of the settings of a package that the owner edited: the item stays, is said in a `left`
 //! line, the run ends with the status of something left, and the files of the package that the item names by their path stay
 //! too. The test starts the executable from outside, with a throwaway `HOME` and the made-up package of `tests/fixtures/package`.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

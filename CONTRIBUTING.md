@@ -109,6 +109,8 @@ no copy at all the check fails.
 - Tests of the whole program run the executable from outside, under `tests/`. Unit tests sit in a `tests` module at
   the end of the file they test.
 - Tests do not use the network or the private list. A tool that runs outside programs is tested with a double.
+- A test file that needs `sh`, the modes of Unix or links starts with `#![cfg(unix)]`. The tests of the hookup and of
+  the installer are among them: the hooks they write and the programs they start are commands of `sh`.
 - Write the test first and see it fail before writing the code.
 - Patterns that a check searches for, and the bad text in tests, are built at run time from pieces, so no file in
   the repository contains text that its own check refuses.

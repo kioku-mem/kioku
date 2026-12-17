@@ -2,6 +2,7 @@
 //! how the program is called, and has Claude Code add the server for assistants by its own command; a second run adds nothing,
 //! `uninstall` takes away what was put and `sync` writes it again for a moved program. Each test starts the executable from
 //! outside, with a throwaway `HOME` and a `claude` that the test makes, which writes down every call it gets.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

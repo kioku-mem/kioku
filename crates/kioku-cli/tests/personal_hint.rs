@@ -1,5 +1,6 @@
 //! When a search finds nothing and the personal drawer has something, it says how to look there, without
 //! showing anything of what is inside.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

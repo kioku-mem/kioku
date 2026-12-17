@@ -3,6 +3,7 @@
 //! never a value of the user. The entries of Kioku itself give no note. Each test starts the executable from outside, with
 //! a throwaway `HOME`, a `PATH` that holds only programs the test makes, and the program in a folder whose name holds a word
 //! of the list (so that a note for something of Kioku would show).
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

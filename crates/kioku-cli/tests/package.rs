@@ -2,6 +2,7 @@
 //! package says, in one run that is all or nothing, and `kioku admin uninstall` takes them away by the same rules. Each test
 //! starts the executable from outside, with a throwaway `HOME`, the made-up package of `tests/fixtures/package` and programs
 //! that the test makes, which leave a mark if they are ever started.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

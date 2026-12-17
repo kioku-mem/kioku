@@ -2,6 +2,7 @@
 //! tool may have the same name in two folders: each one gets a copy of its own, and `kioku admin uninstall` puts each one back.
 //! The test starts the executable from outside, with a throwaway `HOME`, the made-up package of `tests/fixtures/package` and
 //! programs that the test makes, which leave a mark if they are ever started.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

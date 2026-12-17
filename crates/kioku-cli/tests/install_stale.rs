@@ -2,6 +2,7 @@
 //! it would write now is different (another program, another house): the file is refused with `kioku admin sync` as the way to
 //! bring it up to date, and `--adopt` is not the way out. What install always did with its own install does not change. Each
 //! test starts the executable from outside, with a throwaway `HOME` and programs that the test makes.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

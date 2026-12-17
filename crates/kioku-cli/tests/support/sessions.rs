@@ -2,9 +2,9 @@
 #![allow(dead_code, reason = "each test file uses its own part of the helper")]
 
 use crate::harness::{Out, Sandbox};
+use kioku_core::platform::{mode_of, set_mode};
 use std::error::Error;
 use std::fs::OpenOptions;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -45,7 +45,7 @@ pub fn said_in(
 
 /// The permission bits of a file or a folder.
 pub fn mode(path: &Path) -> Result<u32, Box<dyn Error>> {
-    Ok(std::fs::metadata(path)?.permissions().mode() & 0o777)
+    Ok(mode_of(&std::fs::metadata(path)?) & 0o777)
 }
 
 /// Makes a file look as if it was written `hours` hours ago.
@@ -85,11 +85,12 @@ pub fn rung(sandbox: &Sandbox, session: &str) -> Result<String, Box<dyn Error>> 
         .map_or_default(|(_, rung)| rung.to_owned()))
 }
 
-/// Whether the program can read a file that has no permission at all (it runs as a user that ignores permissions).
+/// Whether the program can read a file that has no permission at all: it runs as a user that ignores permissions, or on
+/// a system without them (Windows).
 pub fn ignores_permissions(dir: &Path) -> Result<bool, Box<dyn Error>> {
     let probe = dir.join("probe");
     std::fs::write(&probe, b"x")?;
-    std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o0))?;
+    set_mode(&probe, 0o0)?;
     let readable = std::fs::read(&probe).is_ok();
     std::fs::remove_file(&probe)?;
     Ok(readable)

@@ -3,6 +3,7 @@
 //! platform may take for an order to stop (in `user-prompt-submit` the message of the person is refused, in
 //! `post-tool-batch` the batch is cut, and in `stop` the agent is not let stop). That is why the hookup is shown and not
 //! written by hand.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

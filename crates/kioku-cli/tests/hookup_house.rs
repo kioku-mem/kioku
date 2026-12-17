@@ -1,7 +1,7 @@
 //! The house that the settings write: the absolute and resolved path that every other command finds, and never the folder
 //! where the hookup ran or the text of `KIOKU_HOME` as it was written. It is the same in the commands of the hooks, in the
 //! plugin and in the environment of the program for assistants, on the three platforms.
-
+#![cfg(unix)]
 #![allow(
     clippy::indexing_slicing,
     reason = "a missing key of a JSON value is a failure of the test, and it says where"

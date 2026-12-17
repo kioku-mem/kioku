@@ -18,12 +18,15 @@ use compacts::{
     COMPACT, FIRST, HEADER_AGENT, HEADER_WORKER, NO_LADDER, agree, compact_input, expected, hook,
     outside_the_database, reply, said, work_on,
 };
-use harness::TestResult;
-use std::os::unix::ffi::OsStringExt;
+use harness::{TestResult, not_unicode};
 use tasks::ready;
 
 /// An agent by name or by bytes, and a word of the cause that the person has to read.
-type Case = (Option<&'static str>, Option<Vec<u8>>, &'static str);
+type Case = (
+    Option<&'static str>,
+    Option<std::ffi::OsString>,
+    &'static str,
+);
 
 // an agent, one with the personal drawer and a worker: each gets what its own commands say.
 #[test]
@@ -133,7 +136,7 @@ fn a_ladder_that_cannot_be_asked_for_is_said_and_the_notes_come() -> TestResult 
     let cases: [Case; 3] = [
         (None, None, "KIOKU_AGENT"),
         (Some("zq9"), None, "not registered"),
-        (None, Some(vec![0xff]), "UTF-8"),
+        (None, Some(not_unicode()), "UTF-8"),
     ];
     for (agent, raw, cause) in cases {
         let mut run = sandbox
@@ -144,8 +147,8 @@ fn a_ladder_that_cannot_be_asked_for_is_said_and_the_notes_come() -> TestResult 
         if let Some(name) = agent {
             run = run.agent(name);
         }
-        if let Some(bytes) = raw {
-            run = run.agent_os(std::ffi::OsString::from_vec(bytes));
+        if let Some(name) = raw {
+            run = run.agent_os(name);
         }
         let out = run.run()?;
         let answer = reply(&out)?;

@@ -7,8 +7,6 @@ mod harness;
 #[path = "support/window.rs"]
 mod window;
 
-use std::ffi::OsString;
-use std::os::unix::ffi::OsStringExt;
 use window::{BATCH, COMPACT, PROMPT, Record, Res, Window, said};
 
 const OPENING: &str = "Little room is left before the context compacts.";
@@ -94,7 +92,7 @@ fn each_one_hears_what_is_theirs() -> Res<()> {
     owner(&warning(&win, PROMPT)?);
     win.agent = Some(String::new());
     owner(&warning(&win, PROMPT)?);
-    win.agent_raw = Some(OsString::from_vec(vec![0xff]));
+    win.agent_raw = Some(harness::not_unicode());
     owner(&warning(&win, PROMPT)?);
     win.agent_raw = None;
     win.agent = Some("wil".to_owned());

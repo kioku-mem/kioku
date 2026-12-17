@@ -2,7 +2,7 @@
 //! environment and nothing else, and a server started with only what the block says answers `initialize` and runs a
 //! command with the agent of the settings. The program for assistants is not built by `cargo test -p kioku-cli`: these
 //! tests fail with `build the workspace first` when it is not next to the executable.
-
+#![cfg(unix)]
 #![allow(
     clippy::indexing_slicing,
     reason = "a missing key of a JSON value is a failure of the test, and it says where"

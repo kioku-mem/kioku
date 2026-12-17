@@ -9,7 +9,6 @@ mod watch;
 #[path = "support/window.rs"]
 mod window;
 
-use std::os::unix::fs::PermissionsExt;
 use watch::{START, both_say, owner, pairs, phrases, phrases_bytes, say};
 use window::{Res, Window};
 
@@ -227,18 +226,19 @@ fn a_file_that_cannot_be_used_is_a_house_with_no_phrases() -> Res<()> {
     assert_eq!(both_say(&win, &lines)?, None);
     std::fs::remove_dir(&file)?;
     std::fs::write(&file, "do not rush ahead\n")?;
-    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000))?;
+    kioku_core::platform::set_mode(&file, 0o000)?;
     let readable = std::fs::read(&file).is_ok();
     if !readable {
         assert_eq!(both_say(&win, &lines)?, None);
     }
-    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644))?;
+    kioku_core::platform::set_mode(&file, 0o644)?;
     assert!(both_say(&win, &lines)?.is_some());
     Ok(())
 }
 
 // a pipe with nobody on the other side in the place of the file is not opened (opening it would wait for ever): the watch
 // goes on with no phrases and speaks by the rule of fifteen messages, well before the deadline.
+#[cfg(unix)]
 #[test]
 fn a_pipe_in_place_of_the_file_is_not_opened() -> Res<()> {
     let win = Window::new()?;

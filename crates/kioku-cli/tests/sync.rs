@@ -3,6 +3,7 @@
 //! installed is not added, a run that stops puts everything back, and `uninstall` after it still leaves the machine clean.
 //! Each test starts the executable from outside, with a throwaway `HOME` and programs that the test makes, which leave a
 //! mark if they are ever started.
+#![cfg(unix)]
 
 #[path = "support/harness.rs"]
 mod harness;

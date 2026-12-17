@@ -1,7 +1,7 @@
 //! The session in the terminal of the agent of Claude Code: the third group of `SessionStart` runs a command that adds
 //! one line `export KIOKU_SESSION=<id>` to the file of `CLAUDE_ENV_FILE`, only when the id is a session name, and the
 //! session of the terminal is the one of the hooks. Nothing that comes in the input is ever run.
-
+#![cfg(unix)]
 #![allow(
     clippy::indexing_slicing,
     reason = "a missing key of a JSON value is a failure of the test, and it says where"
