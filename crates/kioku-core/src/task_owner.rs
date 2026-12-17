@@ -198,7 +198,7 @@ pub(crate) fn closer(conn: &Connection, row: &TaskRow) -> Result<Option<String>>
 
 #[cfg(test)]
 mod tests {
-    use super::title_of;
+    use super::{MAX_TITLE_BYTES, title_of};
 
     #[test]
     fn the_title_is_the_first_line_that_is_not_empty() {
@@ -208,9 +208,9 @@ mod tests {
 
     #[test]
     fn the_title_is_cut_on_a_letter() {
-        let long = "e\u{301}".repeat(800);
+        let long = format!("a{}", "\u{e9}".repeat(800));
         let title = title_of(&long);
-        assert!(title.len() <= 1_000);
+        assert_eq!(title.len(), MAX_TITLE_BYTES.saturating_sub(1));
         assert!(long.starts_with(&title));
     }
 }

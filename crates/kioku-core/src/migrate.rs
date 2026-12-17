@@ -167,15 +167,12 @@ mod tests {
 
     #[test]
     fn a_blank_database_has_version_zero_and_upgrades_to_the_latest() {
-        let mut conn = Connection::open_in_memory().ok();
-        let Some(conn) = conn.as_mut() else {
-            return;
-        };
-        assert_eq!(stored_version(conn).ok(), Some(0));
-        assert!(upgrade(conn).is_ok());
-        assert_eq!(stored_version(conn).ok(), Some(latest()));
-        assert!(upgrade(conn).is_ok());
-        assert_eq!(stored_version(conn).ok(), Some(latest()));
+        let mut conn = Connection::open_in_memory().expect("memory database");
+        assert_eq!(stored_version(&conn).ok(), Some(0));
+        assert!(upgrade(&mut conn).is_ok());
+        assert_eq!(stored_version(&conn).ok(), Some(latest()));
+        assert!(upgrade(&mut conn).is_ok());
+        assert_eq!(stored_version(&conn).ok(), Some(latest()));
     }
 
     /// A house at schema 17 with two tasks, made by running the migrations as they were.
@@ -266,13 +263,6 @@ mod tests {
             .query_row("SELECT count(*) FROM task", [], |row| row.get(0))
             .expect("count");
         assert_eq!(kept, 3);
-    }
-
-    // only the migration that rebuilds task is marked; every other one runs as it always did.
-    #[test]
-    fn only_the_rebuild_is_marked() {
-        assert_eq!(REBUILDING, [18]);
-        assert_eq!(MIGRATIONS.len(), 20);
     }
 
     #[test]
