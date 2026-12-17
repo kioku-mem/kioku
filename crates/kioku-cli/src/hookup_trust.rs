@@ -75,7 +75,8 @@ pub(crate) fn running_executable() -> Result<PathBuf, Failure> {
 
 /// The program for assistants that is in the same folder as the executable, resolved; `None` when there is none.
 pub(crate) fn mcp_beside(exe: &Path) -> Result<Option<PathBuf>, Failure> {
-    let beside = exe.with_file_name(MCP_NAME);
+    // On Windows the file of a program ends in `.exe`.
+    let beside = exe.with_file_name(format!("{MCP_NAME}{}", std::env::consts::EXE_SUFFIX));
     match std::fs::canonicalize(&beside) {
         Ok(found) if found.is_file() => Ok(Some(found)),
         Ok(_) => Ok(None),

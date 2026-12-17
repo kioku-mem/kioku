@@ -61,7 +61,9 @@ fn house_of(user: &Path, caller: Option<&str>) -> Result<House, Failure> {
     let home = std::fs::canonicalize(user).map_err(|_| no_home())?;
     let var = std::env::var_os(HOME_VAR);
     let near = kioku_core::home::locate_near(var.as_deref(), &current_dir()?)?;
-    if near.is_some_and(|found| found != home) {
+    // The folder found is compared resolved, as the home folder is: on Windows the resolved path of a folder is not written
+    // as the path that named it.
+    if near.is_some_and(|found| !std::fs::canonicalize(&found).is_ok_and(|real| real == home)) {
         return Err(Failure::refused(
             "kioku setup keeps the memory in your home folder, and from here Kioku finds another house\nhint: that house is set up with kioku admin install",
         ));
