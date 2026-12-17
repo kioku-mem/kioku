@@ -5,12 +5,12 @@
 use crate::hookup_trust::plain;
 use crate::install_apply::apply;
 use crate::install_disk::writable;
-use crate::install_foreign::{said, stops, strip};
+use crate::install_foreign::{stops, strip};
 use crate::install_json::{FIRST_VERSION, first_version_at, layout};
 use crate::install_other::Watch;
 use crate::install_sha::of_bytes;
 use crate::install_stale::{cause, stale};
-use crate::install_toml;
+use crate::install_toml::{self, Switch};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
@@ -29,6 +29,13 @@ pub(crate) enum Want {
         place: Vec<String>,
         items: Vec<Value>,
     },
+    /// The key `name` of the object at `place` turned off: false when it is true, or when it is not there and `absent_on`
+    /// says that the tool takes it as on.
+    Off {
+        place: Vec<String>,
+        name: String,
+        absent_on: bool,
+    },
 }
 
 /// What the installer wants a file to hold.
@@ -37,8 +44,12 @@ pub(crate) enum Body {
     Json(Vec<Want>),
     /// A whole file, byte for byte, with the mode it asks for (none keeps the mode of a file that is there, or 0644).
     File { bytes: Vec<u8>, mode: Option<u32> },
-    /// A block of TOML at the end of the file, between the two lines that mark it.
-    Toml(String),
+    /// A file of TOML: the block of the server at the end of the file, between the two lines that mark it, and the line of
+    /// a switch that is turned off when it is on.
+    Toml {
+        block: Option<String>,
+        off: Option<Switch>,
+    },
 }
 
 impl Body {
@@ -227,8 +238,9 @@ pub(crate) fn judge(target: &Target) -> Judged {
     let sha = bytes.as_deref().map(of_bytes);
     let judged = match (&target.body, bytes) {
         (Body::Json(wants), found) => judge_json(target, wants, found.as_deref()),
-        (Body::Toml(block), found) => {
-            let (verdict, added) = install_toml::judge(block, found.as_deref(), &target.known);
+        (Body::Toml { block, off }, found) => {
+            let wanted = (block.as_deref(), *off);
+            let (verdict, added) = install_toml::judge(wanted, found.as_deref(), &target.known);
             Judged {
                 verdict,
                 added,
@@ -253,4 +265,10 @@ pub(crate) fn judge(target: &Target) -> Judged {
         (Body::File { .. }, Some(_)) => Judged::only(Verdict::Refused(NOT_OURS.to_owned())),
     };
     Judged { sha, ..judged }
+}
+
+/// What a plan or a run says of the hooks that it replaces.
+fn said(count: usize) -> String {
+    let word = if count == 1 { "hook" } else { "hooks" };
+    format!("adopt {count} {word}")
 }

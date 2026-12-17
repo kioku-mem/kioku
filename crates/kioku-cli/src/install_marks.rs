@@ -1,5 +1,6 @@
 //! What the manifest says of the entries that the installer puts in a file of JSON: the place, the kind and the SHA-256 of
-//! the value, and whether the user already had it. Never the value itself.
+//! the value, and whether the user already had it. Never the value itself; of a switch that the installer turned off, only
+//! whether it held true or was not there.
 
 use crate::install_file::Want;
 use crate::install_sha::of_value;
@@ -32,6 +33,30 @@ pub(crate) fn entries(wants: &[Want], before: &Map<String, Value>) -> Vec<Value>
                         "kind": "key",
                         "sha256": of_value(value),
                         "pre_existing": object.and_then(|inside| inside.get(name)) == Some(value),
+                    }));
+                }
+            }
+            // A switch is an entry only when the install turns it off; `was` says whether it held true or was not there.
+            Want::Off {
+                place,
+                name,
+                absent_on,
+            } => {
+                let held = at(before, place).and_then(|object| object.get(name));
+                let turned = match held {
+                    Some(Value::Bool(on)) => *on,
+                    None => *absent_on,
+                    Some(_) => false,
+                };
+                if turned {
+                    let mut full = place.clone();
+                    full.push(name.clone());
+                    found.push(json!({
+                        "place": full.join("."),
+                        "kind": "off",
+                        "sha256": of_value(&Value::Bool(false)),
+                        "pre_existing": false,
+                        "was": held.is_some(),
                     }));
                 }
             }

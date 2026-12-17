@@ -106,7 +106,11 @@ fn item<'a>(target: &Target, record: &'a Record, program: &str) -> Result<Item<'
             let entry = record.entries.iter().find(|entry| entry.kind == Kind::File);
             text(wanted, found.as_deref(), entry)
         }
-        Body::Toml(block) => {
+        // A switch that the install turned off is left as it is: sync writes the block again and nothing else.
+        Body::Toml { block: None, .. } => Edit::default(),
+        Body::Toml {
+            block: Some(block), ..
+        } => {
             if !writable(&target.path) {
                 return Err("cannot be written".to_owned());
             }

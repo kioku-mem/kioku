@@ -75,6 +75,7 @@ fn claude_after(machine: &Machine, user_had: &Value) -> Result<Value, Box<dyn Er
     let env = object(&mut want, "env")?;
     env.insert("KIOKU_AGENT".to_owned(), json!("bo"));
     env.insert("KIOKU_HOME".to_owned(), json!(machine.house()));
+    (want.as_object_mut().ok_or("no object")?).insert("autoMemoryEnabled".to_owned(), json!(false));
     Ok(want)
 }
 
@@ -268,7 +269,9 @@ fn check_entry(entry: &Value, path: &Path, bytes: &[u8]) -> TestResult {
     assert_eq!(entry.get("pre_existing"), Some(&json!(false)));
     let found = match (entry.get("kind").and_then(Value::as_str), &whole) {
         (Some("file"), _) => sha(bytes),
-        (Some("key"), Some(root)) => sha(at(root, place).ok_or("no key")?.to_string().as_bytes()),
+        (Some("key" | "off"), Some(root)) => {
+            sha(at(root, place).ok_or("no key")?.to_string().as_bytes())
+        }
         (Some("item"), Some(root)) => {
             let list = at(root, place).and_then(Value::as_array).ok_or("no list")?;
             let mut shas = list.iter().map(|item| sha(item.to_string().as_bytes()));

@@ -66,28 +66,56 @@ fn read_object(old: &[u8]) -> Option<Map<String, Value>> {
     }
 }
 
-/// What to do with a file of TOML that is not exactly what the installer left: take out the block of Kioku when it is still
-/// as it was written, and leave it when the user edited it. The rest of the file is not touched.
-fn edit_block<'a>(
+/// `text` without one entry of the install, when it is still as it was written: the block of Kioku goes, and a switch that
+/// is still off is on again. `Err` when the entry is not there any more, and `Ok(None)` when the user edited it.
+fn undo_toml(text: &str, entry: &Entry) -> Result<Option<String>, ()> {
+    match entry.kind {
+        Kind::Block => match install_toml::find(text) {
+            Ok(None) => Err(()),
+            Ok(Some(range)) => Ok((text.get(range.clone()))
+                .filter(|held| of_bytes(held.as_bytes()) == entry.sha)
+                .map(|_| install_toml::without(text, range))),
+            Err(_) => Ok(None),
+        },
+        Kind::Off => {
+            let switch = entry.place.split_once('.').ok_or(())?;
+            match install_toml::turn(text, switch, false) {
+                Some(turned) => Ok(Some(turned)),
+                None if install_toml::turn(text, switch, true).is_some() => Ok(None),
+                None => Err(()),
+            }
+        }
+        _ => Ok(None),
+    }
+}
+
+/// What to do with a file of TOML that is not exactly what the installer left: take out the block of Kioku and turn on again
+/// the switch when they are still as they were written, and leave what the user edited. The rest of the file is not touched.
+fn edit_toml<'a>(
     record: &'a Record,
     old: &[u8],
-    block: &'a Entry,
+    ours: &[&'a Entry],
 ) -> (Act, usize, Vec<&'a Entry>) {
-    let text = std::str::from_utf8(old).unwrap_or_default();
-    let range = match install_toml::find(text) {
-        Ok(Some(range)) => range,
-        Ok(None) => return (Act::Keep, 0, Vec::new()),
-        Err(_) => return (Act::Keep, 0, vec![block]),
+    let Ok(mut text) = String::from_utf8(old.to_vec()) else {
+        return (Act::Keep, 0, ours.to_vec());
     };
-    let held = text.get(range.clone()).unwrap_or_default();
-    if of_bytes(held.as_bytes()) != block.sha {
-        return (Act::Keep, 0, vec![block]);
+    let (mut removed, mut left) = (0_usize, Vec::new());
+    for entry in ours {
+        match undo_toml(&text, entry) {
+            Ok(Some(new)) => {
+                text = new;
+                removed = removed.saturating_add(1);
+            }
+            Ok(None) => left.push(*entry),
+            Err(()) => {}
+        }
     }
-    let rest = install_toml::without(text, range);
-    if record.created && rest.trim().is_empty() {
-        (Act::Delete, 1, Vec::new())
+    if removed == 0 {
+        (Act::Keep, 0, left)
+    } else if record.created && text.trim().is_empty() {
+        (Act::Delete, removed, left)
     } else {
-        (Act::Rewrite(rest.into_bytes()), 1, Vec::new())
+        (Act::Rewrite(text.into_bytes()), removed, left)
     }
 }
 
@@ -100,8 +128,10 @@ fn edit<'a>(record: &'a Record, old: &[u8], names: &[String]) -> (Act, usize, Ve
         .filter(|entry| !entry.pre_existing)
         .collect();
     let whole = (Act::Keep, 0, ours.clone());
-    if let Some(block) = ours.iter().find(|entry| entry.kind == Kind::Block) {
-        return edit_block(record, old, block);
+    if (ours.iter()).any(|entry| matches!(entry.kind, Kind::Block | Kind::Off))
+        && record.path.extension().is_some_and(|ext| ext == "toml")
+    {
+        return edit_toml(record, old, &ours);
     }
     let wrote_whole = ours.iter().any(|entry| entry.kind == Kind::File);
     let Some(mut root) = read_object(old).filter(|_| !wrote_whole) else {

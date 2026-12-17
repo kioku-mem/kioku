@@ -270,7 +270,8 @@ JSON has no comments, so the marks are different for each kind of thing:
 Rules that follow from this:
 
 1. A key that the user already had with another value is not ours. The installer refuses that file with the cause
-   `<key> exists and is not from this installer`. It never overwrites.
+   `<key> exists and is not from this installer`. It never overwrites. The one exception is the switch of a memory built
+   into the tool, which it turns from true to false and uninstall gives back (section 9).
 2. A key that the user already had with the same value is recorded in the manifest as `pre-existing`. Uninstall
    leaves it.
 3. If the manifest is missing, entries are recognized by the third column and the run says
@@ -1003,12 +1004,13 @@ file of another memory. The plan of `install` gives the same note for the files 
 | A `kioku` entry that is not ours | `hooks.json`, `mcp_config.json`, `mcpServers`, `mcp.servers` | Refuses (section 4, rule 1). |
 | Another memory server | Any other entry of `mcpServers` or `mcp.servers` whose name or command contains a word of a short list kept in the program: `engram`, `memory`, `mem0`, `claude-mem` `[criterion]` | `note: another memory is set up in <file>: <name>`. Installs. |
 | Another memory's hooks | Any hook command containing a word of the same list | Same note. |
-| A memory built into the tool | Claude Code has its own "auto memory" and a key `autoMemoryEnabled` `[doc: https://code.claude.com/docs/en/memory.md]` `[ran: key names of a real settings file]` | Not reported as a conflict. It is the platform's own feature and is left alone. |
+| A memory built into the tool | Claude Code: `autoMemoryEnabled` in `settings.json`, on when the key is not there `[doc: https://code.claude.com/docs/en/memory.md]` `[ran: key names of a real settings file]`. Gemini CLI: `experimental.autoMemory` in `settings.json`. Codex: `memories` of `[features]` in `config.toml`. The terminal of Cursor: `enabled` of `[memory]` in `~/.grok/config.toml`. The last three are off unless the user turned them on `[doc]` | Not reported as a conflict. The installer turns it off (Claude Code always, the others only when the key is true; the file of the terminal of Cursor only when it is there), so that the agent keeps what it learns in Kioku. The manifest records the entry with the kind `off` and whether the key held true or was not there, and no other value. `uninstall` gives back true, or takes the key away, when the key is still off; a key that the user turned on again stays, and the run says so. Claude Desktop, VS Code and Devin turn their memory off only in their own window or in the account, and Kiro chooses it in its own view: the installer leaves them as they are. |
 
 What the installer does and does not do:
 
 1. It never edits, disables or removes another memory's entries or files. That is rule 1 of section 1, and uninstall never
-   touches them.
+   touches them. The memory built into a tool is the tool's own switch, not another memory: the table says what is done
+   with it.
 2. It does not stop. Two memories can run side by side. The note says what that costs: two openings in the model's
    context and two sets of instructions that may disagree.
 3. It does not import. The program does not read another memory's store.

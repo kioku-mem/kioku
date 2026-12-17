@@ -171,6 +171,8 @@ pub(crate) fn json(
                     });
                 }
             }
+            // A switch that the install turned off is left as it is: sync does not turn it off again.
+            Want::Off { .. } => {}
             Want::Items {
                 place,
                 items: wanted,

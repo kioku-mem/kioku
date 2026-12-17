@@ -1,10 +1,11 @@
 //! The block of Kioku in a file of TOML: the server for assistants of Codex in `[mcp_servers.kioku]`, between two lines that
 //! mark it, at the end of the file. Kioku has no reader of TOML: it never reads the rest of the file nor writes it again. It
 //! finds the block by its two lines, and a file where it cannot be sure of them (a string of many lines left open, a block
-//! that is broken, a server `kioku` outside the block) stops the run.
+//! that is broken, a server `kioku` outside the block) stops the run. A switch of the memory of a tool is one line of a
+//! table, `key = true`, whose word the installer turns to `false` and uninstall turns back.
 
 use crate::install_file::Verdict;
-use crate::install_sha::of_bytes;
+use crate::install_sha::{of_bytes, of_value};
 use crate::install_stale::cause;
 use crate::sync_edit::Edit;
 use crate::uninstall_manifest::Entry;
@@ -124,27 +125,91 @@ pub(crate) fn mark(block: &str) -> Value {
 
 /// The verdict of a file that holds `found` (none when it is not there or is empty) and what it adds. `known` are the
 /// fingerprints of the entries that the manifest has of the file.
-pub(crate) fn judge(block: &str, found: Option<&[u8]>, known: &[String]) -> (Verdict, Vec<String>) {
-    let added = vec![format!("block {PLACE}")];
+pub(crate) fn judge(
+    (block, off): (Option<&str>, Option<Switch>),
+    found: Option<&[u8]>,
+    known: &[String],
+) -> (Verdict, Vec<String>) {
+    let mut added = Vec::new();
     let Some(bytes) = found else {
+        let Some(_) = block else {
+            return (Verdict::Unchanged, added);
+        };
+        added.push(format!("block {PLACE}"));
         return (Verdict::Create, added);
     };
     let Ok(text) = std::str::from_utf8(bytes) else {
-        return (Verdict::Refused("is not text".to_owned()), Vec::new());
+        return (Verdict::Refused("is not text".to_owned()), added);
     };
-    let held = match find(text) {
-        Err(why) => return (Verdict::Manual(why), Vec::new()),
-        Ok(None) => return (Verdict::Update, added),
-        Ok(Some(range)) => text.get(range).unwrap_or_default(),
+    let at = match find(text) {
+        Err(why) => return (Verdict::Manual(why), added),
+        Ok(at) => at,
     };
-    let verdict = if held == block {
+    if let Some(block) = block {
+        match at.and_then(|range| text.get(range)) {
+            None => added.push(format!("block {PLACE}")),
+            Some(held) if held == block => {}
+            Some(held) if known.contains(&of_bytes(held.as_bytes())) => {
+                return (Verdict::Refused(cause(1)), Vec::new());
+            }
+            Some(_) => return (Verdict::Manual(EDITED.to_owned()), Vec::new()),
+        }
+    }
+    if let Some(switch) = off.filter(|switch| value_at(text, *switch, true).is_some()) {
+        added.push(format!("off {}.{}", switch.0, switch.1));
+    }
+    let verdict = if added.is_empty() {
         Verdict::Unchanged
-    } else if known.contains(&of_bytes(held.as_bytes())) {
-        Verdict::Refused(cause(1))
     } else {
-        Verdict::Manual(EDITED.to_owned())
+        Verdict::Update
     };
-    (verdict, Vec::new())
+    (verdict, added)
+}
+
+/// A key of a table of TOML that is true when a memory is on: the name of the table and the name of the key.
+pub(crate) type Switch = (&'static str, &'static str);
+
+/// Where the word `true` (or `false`, when `on` is false) of the line of `key` in the table `[table]` of `text` is. Only a
+/// line with the bare key, the sign and the word, and nothing after it but a comment, counts.
+fn value_at(text: &str, (table, key): (&str, &str), on: bool) -> Option<Range<usize>> {
+    let (header, word) = (format!("[{table}]"), if on { "true" } else { "false" });
+    let (mut inside, mut at) = (false, 0_usize);
+    for line in text.split_inclusive('\n') {
+        let bare = line.trim();
+        if bare.starts_with('[') {
+            inside = bare == header;
+        } else if inside {
+            let value = bare
+                .strip_prefix(key)
+                .and_then(|rest| rest.trim_start().strip_prefix('='))
+                .map(str::trim_start);
+            let after = value.and_then(|value| value.strip_prefix(word));
+            if let (Some(value), Some(after)) = (value, after.map(str::trim_start))
+                && (after.is_empty() || after.starts_with('#'))
+            {
+                let lead = line.len().saturating_sub(line.trim_start().len());
+                let start = at
+                    .saturating_add(lead)
+                    .saturating_add(bare.len().saturating_sub(value.len()));
+                return Some(start..start.saturating_add(word.len()));
+            }
+        }
+        at = at.saturating_add(line.len());
+    }
+    None
+}
+
+/// `text` with the switch turned from `on` to the other word; none when its line does not hold `on`.
+pub(crate) fn turn(text: &str, switch: (&str, &str), on: bool) -> Option<String> {
+    let range = value_at(text, switch, on)?;
+    let mut turned = text.to_owned();
+    turned.replace_range(range, if on { "false" } else { "true" });
+    Some(turned)
+}
+
+/// The entry of the manifest for a switch that the install turned off: it was true.
+pub(crate) fn off_mark((table, key): Switch) -> Value {
+    json!({"place": format!("{table}.{key}"), "kind": "off", "sha256": of_value(&json!(false)), "pre_existing": false, "was": true})
 }
 
 /// What `kioku admin sync` does with the block: it writes it again when it is the one of the manifest or is not there, and

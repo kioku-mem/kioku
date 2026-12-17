@@ -180,6 +180,7 @@ fn read_back(package: &Package, planned: &[Planned], marks: &Marks<'_>) -> Optio
             let count = match want {
                 Want::Keys { pairs, .. } => pairs.len(),
                 Want::Items { items, .. } => items.len(),
+                Want::Off { .. } => 0,
             };
             entries = entries.saturating_add(count);
         }

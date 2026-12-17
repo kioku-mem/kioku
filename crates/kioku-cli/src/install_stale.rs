@@ -80,6 +80,8 @@ pub(crate) fn stale(wants: &[Want], root: &Map<String, Value>, known: &[String])
         match want {
             Want::Keys { place, pairs } => look_keys(root, (place, pairs), known, &mut seen),
             Want::Items { place, items } => look_items(root, (place, items), known, &mut seen),
+            // A switch holds false, the same for every install: it is never an entry of an earlier one that differs.
+            Want::Off { .. } => {}
         }
     }
     (seen.ours > 0 && seen.differs).then(|| cause(seen.ours))

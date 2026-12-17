@@ -6,6 +6,7 @@ use crate::failure::Failure;
 use crate::install_agents::Platform;
 use crate::install_file::{Body, Target, shown as shown_path};
 use crate::install_folders::Folders;
+use crate::install_memory;
 use crate::install_other::Watch;
 use crate::install_paper::{self, Paper};
 use crate::install_plan::{Built, odd, server_line, server_of, servers_file, target};
@@ -47,7 +48,14 @@ pub(crate) fn servers(
 ) -> Result<Built, Failure> {
     let dir = folder(row, folders)?;
     let mut files: Vec<Target> = servers_file(shown, dir.join(file))?.into_iter().collect();
+    if let (Some(off), Some(Body::Json(wants))) = (
+        install_memory::json_off(row.name),
+        files.first_mut().map(|file| &mut file.body),
+    ) {
+        wants.push(off);
+    }
     files.extend(paper.map(|paper| paper_of(&paper, &dir, setup, folders)));
+    files.extend(install_memory::terminal(row.name, &folders.user));
     Ok(Built {
         files,
         server: None,
@@ -55,7 +63,7 @@ pub(crate) fn servers(
 }
 
 /// The server in a block of TOML at the end of the file `file` in the folder of the settings of the tool, when `hookup`
-/// shows a server.
+/// shows a server, and the switch of the memory of the tool in the same file.
 pub(crate) fn toml(
     row: &Platform,
     shown: &Shown,
@@ -63,18 +71,17 @@ pub(crate) fn toml(
     file: &str,
 ) -> Result<Built, Failure> {
     let dir = folder(row, folders)?;
-    let Some(server) = server_of(shown, &["mcpServers", "kioku"])? else {
-        return Ok(Built {
-            files: Vec::new(),
-            server: None,
-        });
+    let server = server_of(shown, &["mcpServers", "kioku"])?;
+    let block = (server.as_ref())
+        .map(|server| install_toml::block(server).ok_or_else(|| odd("mcp")))
+        .transpose()?;
+    let lines = server.iter().map(server_line).collect();
+    let body = Body::Toml {
+        block,
+        off: install_memory::toml_off(row.name),
     };
-    let block = install_toml::block(&server).ok_or_else(|| odd("mcp"))?;
-    let line = server_line(&server);
-    let path = dir.join(file);
-    let body = Body::Toml(block);
     Ok(Built {
-        files: vec![target(path, body, false, vec![line], Watch::Nothing)],
+        files: vec![target(dir.join(file), body, false, lines, Watch::Nothing)],
         server: None,
     })
 }

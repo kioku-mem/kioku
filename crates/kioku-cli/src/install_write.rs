@@ -73,12 +73,23 @@ fn content(target: &Target, old: &[u8]) -> Option<Content> {
                 mode: *mode,
             })
         }
-        Body::Toml(block) => {
-            let text = std::str::from_utf8(old).ok()?;
-            let at = install_toml::find(text).ok()?;
+        Body::Toml { block, off } => {
+            let mut text = std::str::from_utf8(old).ok()?.to_owned();
+            let mut marks = Vec::new();
+            if let Some(block) = block {
+                let at = install_toml::find(&text).ok()?;
+                text = install_toml::with(&text, at, block);
+                marks.push(install_toml::mark(block));
+            }
+            if let Some(switch) = *off
+                && let Some(turned) = install_toml::turn(&text, switch, true)
+            {
+                text = turned;
+                marks.push(install_toml::off_mark(switch));
+            }
             Some(Content {
-                bytes: install_toml::with(text, at, block).into_bytes(),
-                marks: vec![install_toml::mark(block)],
+                bytes: text.into_bytes(),
+                marks,
                 adopted: 0,
                 mode: None,
             })

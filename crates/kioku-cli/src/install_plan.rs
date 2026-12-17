@@ -8,6 +8,7 @@ use crate::hookup_trust::plain;
 use crate::install_agents::{Form, installable};
 use crate::install_file::{Body, Target, Want};
 pub(crate) use crate::install_folders::Folders;
+use crate::install_memory;
 use crate::install_other::Watch;
 use crate::install_paper;
 use crate::install_server::of_block;
@@ -127,6 +128,7 @@ pub(crate) fn claude(
             pairs: env.into_iter().collect(),
         });
     }
+    wants.extend(install_memory::json_off("claude-code"));
     let look = Watch::Hooks(strings(&["hooks"]));
     let file = target(
         dir.join("settings.json"),

@@ -34,6 +34,8 @@ fn object_at<'a>(
     Some(object)
 }
 
+/// Takes out a key that is still as it was written. A switch that the install turned off and that is still off gets back
+/// true when it held true, and goes when it was not there.
 fn take_key(root: &mut Map<String, Value>, entry: &Entry) -> Found {
     let place: Vec<&str> = entry.place.split('.').collect();
     let Some((leaf, parents)) = place.split_last() else {
@@ -45,7 +47,11 @@ fn take_key(root: &mut Map<String, Value>, entry: &Entry) -> Found {
     match object.get(*leaf) {
         None => Found::Absent,
         Some(value) if of_value(value) == entry.sha => {
-            object.shift_remove(*leaf);
+            if entry.kind == Kind::Off && entry.raw.get("was") == Some(&Value::Bool(true)) {
+                object.insert((*leaf).to_owned(), Value::Bool(true));
+            } else {
+                object.shift_remove(*leaf);
+            }
             Found::Removed
         }
         Some(_) => Found::Differs,
@@ -111,7 +117,7 @@ pub(crate) fn remove<'a>(
     let (mut removed, mut left, mut doubtful) = (Vec::new(), Vec::new(), Vec::new());
     for entry in entries.iter().filter(|entry| !entry.pre_existing) {
         let found = match entry.kind {
-            Kind::Key => take_key(root, entry),
+            Kind::Key | Kind::Off => take_key(root, entry),
             Kind::Item => take_item(root, entry),
             Kind::File | Kind::Block => Found::Differs,
         };

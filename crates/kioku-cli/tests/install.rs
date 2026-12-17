@@ -128,7 +128,7 @@ fn the_plan_holds_the_hooks_and_servers_that_hookup_shows() -> TestResult {
     Ok(())
 }
 
-/// What `hookup` and the installer put in the settings of Claude Code, as the file would hold it.
+/// What `hookup` and the installer put in the settings of Claude Code, as the file would hold it: with its own memory off.
 fn wanted_settings(machine: &Machine) -> Result<Vec<u8>, Box<dyn Error>> {
     let shown = machine.rig.show("claude-code", "bo")?;
     let hooks = shown
@@ -139,7 +139,7 @@ fn wanted_settings(machine: &Machine) -> Result<Vec<u8>, Box<dyn Error>> {
         .ok_or("no hooks")?;
     let env = json!({"KIOKU_AGENT": "bo", "KIOKU_HOME": machine.house()});
     Ok(serde_json::to_vec_pretty(
-        &json!({"env": env, "hooks": hooks}),
+        &json!({"autoMemoryEnabled": false, "env": env, "hooks": hooks}),
     )?)
 }
 

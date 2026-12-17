@@ -68,6 +68,7 @@ mod install_journal;
 mod install_json;
 mod install_manifest;
 mod install_marks;
+mod install_memory;
 mod install_modes;
 mod install_other;
 mod install_package;

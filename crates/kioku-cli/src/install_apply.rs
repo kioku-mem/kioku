@@ -2,6 +2,7 @@
 //! what is new goes at the end of the object or of the list where it belongs.
 
 use crate::install_file::{Verdict, Want};
+use crate::install_marks::at;
 use serde_json::{Map, Value};
 
 fn dotted(place: &[String]) -> String {
@@ -81,6 +82,32 @@ fn add_items(
     Ok(added)
 }
 
+/// Turns off the key `name` of the object at `place`: it becomes false when it is true, or when it is not there and
+/// `absent_on`. Says whether it changed; the objects on the way are made only when it does.
+fn turn_off(
+    root: &mut Map<String, Value>,
+    (place, name): (&[String], &str),
+    absent_on: bool,
+) -> Result<bool, Verdict> {
+    let found = at(root, place).and_then(|object| object.get(name));
+    let on = match found {
+        Some(Value::Bool(on)) => *on,
+        None => absent_on,
+        Some(_) => {
+            let mut full = place.to_vec();
+            full.push(name.to_owned());
+            return Err(Verdict::Manual(format!(
+                "`{}` is not true or false",
+                dotted(&full)
+            )));
+        }
+    };
+    if on {
+        descend(root, place)?.insert(name.to_owned(), Value::Bool(false));
+    }
+    Ok(on)
+}
+
 /// Applies the wants to the content of a file and says what was added, in words that name no value of the file.
 pub(crate) fn apply(wants: &[Want], root: &mut Map<String, Value>) -> Result<Vec<String>, Verdict> {
     let mut said = Vec::new();
@@ -97,6 +124,17 @@ pub(crate) fn apply(wants: &[Want], root: &mut Map<String, Value>) -> Result<Vec
                         said.push(format!("key {}", dotted(&full)));
                     }
                     _ => said.push(format!("{} +{count} keys", dotted(place))),
+                }
+            }
+            Want::Off {
+                place,
+                name,
+                absent_on,
+            } => {
+                if turn_off(root, (place, name), *absent_on)? {
+                    let mut full = place.clone();
+                    full.push(name.clone());
+                    said.push(format!("off {}", dotted(&full)));
                 }
             }
             Want::Items { place, items } => {

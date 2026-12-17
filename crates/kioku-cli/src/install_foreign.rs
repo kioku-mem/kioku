@@ -243,6 +243,7 @@ pub(crate) fn strip(root: &mut Map<String, Value>, target: &Target) -> Found {
                 wanted.extend(pairs.iter().map(|(_, value)| value));
             }
             Want::Items { items, .. } => wanted.extend(items.iter()),
+            Want::Off { .. } => {}
         }
     }
     let ctx = Ctx {
@@ -291,10 +292,4 @@ pub(crate) fn stops(found: &Found, adopt: bool) -> Option<String> {
             found.foreign
         )
     })
-}
-
-/// What a plan or a run says of the hooks that it replaces.
-pub(crate) fn said(count: usize) -> String {
-    let word = if count == 1 { "hook" } else { "hooks" };
-    format!("adopt {count} {word}")
 }
