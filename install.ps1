@@ -1,15 +1,20 @@
 # Installs kioku and kioku-mcp on Windows from the newest release: it downloads kioku-windows-x86_64.zip and
 # checksums.txt, checks the sum of the package, and puts kioku.exe and kioku-mcp.exe in %USERPROFILE%\.local\bin, or
-# in the folder that KIOKU_INSTALL_DIR names. It asks for no administrator rights and does not change PATH. Then it runs
-# `kioku setup`, which puts Kioku in every AI tool it finds and says what it did: one line is the whole install. It ends
-# with the status of `kioku setup`.
+# in the folder that KIOKU_INSTALL_DIR names. It asks for no administrator rights. Then it runs `kioku setup`, which puts
+# Kioku in every AI tool it finds and says what it did: one line is the whole install. It ends with the status of
+# `kioku setup`.
 #
 #   powershell -NoProfile -Command "irm <address of this file> | iex"
+#
+# When the folder of the programs is not in PATH, it adds the folder at the end of the Path of the user, the value Path
+# of HKEY_CURRENT_USER\Environment (the Path of the machine is left as it is), so that the terminals that open next find
+# kioku. A Path that already holds the folder is not written again. To take it away, open "Edit environment variables
+# for your account", select Path, and delete the folder from it.
 #
 # KIOKU_DOWNLOAD_URL replaces the address the files are downloaded from (a folder that holds the package and
 # checksums.txt); KIOKU_INSTALL_DIR replaces the folder the programs go to. That folder has to be under the user's
 # folder (USERPROFILE), where other users cannot write. With KIOKU_NO_SETUP set to anything, it only puts the programs
-# and says the command that sets Kioku up.
+# and says the command that sets Kioku up. With KIOKU_NO_PATH set to anything, it leaves the Path of the user as it is.
 #
 # Everything runs inside one script block, so its variables and preferences stay out of the session that runs it.
 & {
@@ -37,6 +42,64 @@
             Copy-Item -LiteralPath $uri.LocalPath -Destination $Destination -ErrorAction Stop
         } else {
             Invoke-WebRequest -Uri $Address -OutFile $Destination -UseBasicParsing -ErrorAction Stop
+        }
+    }
+
+    # Puts $Folder at the end of the Path of the user, in HKEY_CURRENT_USER\Environment, and answers 'now', or 'already'
+    # when an entry of that Path is the folder; it answers nothing, and writes nothing, when that Path cannot be read or
+    # written, or when the folder has a ; that would cut it in two. The value is read and written as the registry keeps
+    # it, with names like %USERPROFILE% unexpanded and with its type, both of which the .NET call for variables of the
+    # user would lose.
+    function Add-UserPath([string] $Folder) {
+        if ($Folder.Contains(';')) { return }
+        try {
+            $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+        } catch {
+            return
+        }
+        if (-not $key) { return }
+        try {
+            $kind = [Microsoft.Win32.RegistryValueKind]::ExpandString
+            $old = ''
+            if ($key.GetValueNames() -contains 'Path') {
+                $kind = $key.GetValueKind('Path')
+                if ($kind -ne 'String' -and $kind -ne 'ExpandString') { return }
+                $old = [string] $key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+            }
+            $entries = @($old -split ';' | Where-Object { $_ })
+            foreach ($entry in $entries) {
+                if ([Environment]::ExpandEnvironmentVariables($entry).TrimEnd($separators) -eq $Folder.TrimEnd($separators)) {
+                    return 'already'
+                }
+            }
+            $key.SetValue('Path', (($entries + $Folder) -join ';'), $kind)
+        } catch {
+            return
+        } finally {
+            $key.Dispose()
+        }
+        # A variable of the user set and taken away through .NET tells the programs that are open, Explorer among them,
+        # that the environment changed, so that a terminal started from one of them sees the new Path.
+        $signal = 'KIOKU_' + [Guid]::NewGuid().ToString('N')
+        try {
+            [Environment]::SetEnvironmentVariable($signal, '1', 'User')
+            [Environment]::SetEnvironmentVariable($signal, $null, 'User')
+        } catch {
+            # The Path is written all the same: only the windows that are open already miss it.
+        }
+        'now'
+    }
+
+    # Says how to reach kioku when its folder is not in PATH: in a new terminal when the Path of the user holds it, and in
+    # this one the way that $Way says. KIOKU_NO_PATH, set to anything, leaves the Path of the user as it is.
+    function Write-OutOfPath([string] $Way) {
+        $added = $null
+        if (-not $env:KIOKU_NO_PATH) { $added = Add-UserPath $target }
+        if ($added) {
+            Write-Say "the Path of the user $added holds $target"
+            Write-Say "open a new terminal and kioku works there; in this one, $Way"
+        } else {
+            Write-Say "$target is not in PATH; add it there, or $Way"
         }
     }
 
@@ -141,9 +204,7 @@
         if (-not $inPath) { $called = "& '$($kioku.Replace("'", "''"))'" }
 
         if ($env:KIOKU_NO_SETUP) {
-            if (-not $inPath) {
-                Write-Say "$target is not in PATH; add it there, or call the programs by their full path"
-            }
+            if (-not $inPath) { Write-OutOfPath 'call the programs by their full path' }
             Write-Say "next, to put Kioku in your AI tools: $called setup"
         } else {
             # `kioku setup` asks nothing, and runs from the folder of the user, where the memory goes, so that the
@@ -158,7 +219,7 @@
             }
             if (-not $inPath) {
                 Write-Output ''
-                Write-Say "$target is not in PATH; add it there, or write $called where the text says kioku"
+                Write-OutOfPath "write $called where the text says kioku"
             }
         }
     } finally {

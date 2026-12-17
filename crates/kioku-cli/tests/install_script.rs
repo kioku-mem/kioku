@@ -316,3 +316,20 @@ fn the_installer_of_windows_runs_setup_too() -> TestResult {
     }
     Ok(())
 }
+
+// nor can this run here: it only holds that the installer of Windows puts its folder in the Path of the user, as the
+// registry keeps it, unless KIOKU_NO_PATH is set, tells the open programs, and says to open a new terminal.
+#[test]
+fn the_installer_of_windows_puts_its_folder_in_the_path_of_the_user() -> TestResult {
+    let text = std::fs::read_to_string(script("install.ps1"))?;
+    for piece in [
+        "$env:KIOKU_NO_PATH",
+        "CurrentUser.OpenSubKey('Environment', $true)",
+        "'DoNotExpandEnvironmentNames'",
+        "SetEnvironmentVariable($signal, $null, 'User')",
+        "open a new terminal and kioku works there; in this one, $Way",
+    ] {
+        assert!(text.contains(piece), "install.ps1 has no {piece}");
+    }
+    Ok(())
+}
