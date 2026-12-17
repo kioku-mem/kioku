@@ -227,7 +227,7 @@ fn looks(around: &Surroundings) -> Vec<(PathBuf, Watch)> {
 }
 
 /// The notes of the other memories that the settings of the tools have, one for each file and name.
-fn others(around: &Surroundings) -> Vec<String> {
+pub(crate) fn others(around: &Surroundings) -> Vec<String> {
     let mut notes = Vec::new();
     for (path, watch) in looks(around) {
         for name in others_in(&path, &watch) {

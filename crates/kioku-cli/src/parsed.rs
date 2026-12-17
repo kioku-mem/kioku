@@ -228,6 +228,9 @@ pub(crate) fn scan(args: &[OsString]) -> Result<Parsed, Failure> {
     };
     while let Some(arg) = parser.next().map_err(|e| lexopt_failure(&e))? {
         match arg {
+            Arg::Long(name) if crate::setup_args::is_way(name, &parsed.words) => {
+                parsed.options.push((name.to_owned(), None));
+            }
             Arg::Long(name)
                 if WITH_VALUE.contains(&name)
                     || (name == "area"

@@ -219,8 +219,8 @@ pub fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure> {
     if let Command::Install(request) = command {
         return admin_install::run(request, out);
     }
-    if matches!(command, Command::Setup) {
-        return crate::setup::run(out);
+    if let Command::Setup(way) = command {
+        return crate::setup_args::run(way, out);
     }
     let caller = declared_agent()?;
     let (home, mut store) = if matches!(command, Command::Doctor) {

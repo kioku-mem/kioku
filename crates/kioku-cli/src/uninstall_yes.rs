@@ -12,7 +12,7 @@ use crate::install_manifest::{delete, path_in, write};
 use crate::install_server::{REMOVE, remove};
 use crate::install_state::{State, folder_of};
 use crate::install_write::failed;
-use crate::uninstall_manifest::{Entry, Record, open};
+use crate::uninstall_manifest::{Entry, Kind, Record, open};
 use crate::uninstall_named::plans_of;
 use crate::uninstall_plan::{Act, Plan, folders_of};
 use crate::uninstall_report::{BY_HAND, Lines, text};
@@ -25,12 +25,46 @@ const MODE_BITS: u32 = 0o7777;
 /// What a run says when the manifest is not there.
 pub(crate) const NOTHING: &str = "nothing is installed\n";
 
-/// What a run that went through says.
-struct Done {
-    text: String,
-    left: usize,
+/// What a run that went through did.
+pub(crate) struct Done {
+    /// The lines of `admin uninstall`.
+    pub(crate) text: String,
+    pub(crate) left: usize,
     /// What Claude Code answered when it did not take the server out.
-    failed: Option<String>,
+    pub(crate) failed: Option<String>,
+    /// Each platform that the run took out, in the order of the manifest.
+    pub(crate) platforms: Vec<Taken>,
+}
+
+/// What the run did in one platform.
+pub(crate) struct Taken {
+    pub(crate) name: String,
+    /// How many entries stay because the user edited them.
+    pub(crate) left: usize,
+    /// A switch of the own memory of the platform that the install had turned off is on again.
+    pub(crate) on_again: bool,
+}
+
+/// Each platform of the plans, with what the run did in it.
+fn taken(plans: &[Plan<'_>]) -> Vec<Taken> {
+    let mut all: Vec<Taken> = Vec::new();
+    for plan in plans {
+        let stays = |entry: &Entry| plan.left.iter().any(|left| std::ptr::eq(*left, entry));
+        let on = !matches!(plan.act, Act::Gone | Act::Keep)
+            && (plan.record.entries.iter()).any(|entry| entry.kind == Kind::Off && !stays(entry));
+        let name = &plan.record.platform;
+        if let Some(one) = all.iter_mut().find(|one| &one.name == name) {
+            one.left = one.left.saturating_add(plan.left.len());
+            one.on_again |= on;
+        } else {
+            all.push(Taken {
+                name: name.clone(),
+                left: plan.left.len(),
+                on_again: on,
+            });
+        }
+    }
+    all
 }
 
 fn changed(path: &Path) -> Failure {
@@ -140,6 +174,7 @@ fn steps(user: &Path, only: &[String], journal: &mut Journal) -> Result<Option<D
         text: text(&lines),
         left: plans.iter().map(|one| one.left.len()).sum(),
         failed,
+        platforms: taken(&plans),
     }))
 }
 
@@ -187,25 +222,32 @@ pub(crate) fn left_failure(left: usize) -> Failure {
 /// Returns the refusal of the lock, of the manifest or of a file, or the cause of the first step that failed after everything
 /// that the run changed has been put back; and a refusal that ends the run when an entry was left.
 pub(crate) fn run(user: &Path, only: &[String], out: &mut dyn Write) -> Result<(), Failure> {
-    let mut journal = Journal::default();
-    match steps(user, only, &mut journal) {
-        Ok(None) => say(out, NOTHING),
-        Ok(Some(done)) => {
-            say(out, &done.text)?;
-            if let Some(cause) = done.failed {
-                return Err(Failure::refused(format!(
-                    "{REMOVE} failed: {cause}\nhint: everything else was taken away; `claude mcp list` says whether Claude Code still has the server, and `{REMOVE}` takes it out by hand"
-                )));
-            }
-            if done.left > 0 {
-                return Err(left_failure(done.left));
-            }
-            Ok(())
-        }
-        Err(failure) => {
-            let touched = journal.touched();
-            let stuck = journal.undo();
-            Err(explain(failure, touched, &stuck, user))
-        }
+    let Some(done) = take_out(user, only)? else {
+        return say(out, NOTHING);
+    };
+    say(out, &done.text)?;
+    if let Some(cause) = done.failed {
+        return Err(Failure::refused(format!(
+            "{REMOVE} failed: {cause}\nhint: everything else was taken away; `claude mcp list` says whether Claude Code still has the server, and `{REMOVE}` takes it out by hand"
+        )));
     }
+    if done.left > 0 {
+        return Err(left_failure(done.left));
+    }
+    Ok(())
+}
+
+/// Takes away what the install put, in the platforms of `only` or in all of them, and says what it did; none when nothing is
+/// installed.
+///
+/// # Errors
+/// Returns the refusal of the lock, of the manifest or of a file, or the cause of the first step that failed after everything
+/// that the run changed has been put back.
+pub(crate) fn take_out(user: &Path, only: &[String]) -> Result<Option<Done>, Failure> {
+    let mut journal = Journal::default();
+    steps(user, only, &mut journal).map_err(|failure| {
+        let touched = journal.touched();
+        let stuck = journal.undo();
+        explain(failure, touched, &stuck, user)
+    })
 }

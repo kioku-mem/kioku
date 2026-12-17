@@ -4,28 +4,18 @@
 //! and the write that is put back when it fails are the ones of `admin install`.
 
 use crate::admin::say;
-use crate::admin_detect::{Surroundings, status_of};
-use crate::admin_hookup::{Setup, written_home};
-use crate::admin_install::{Planned, folders_of, plan};
+use crate::admin_install::Planned;
 use crate::failure::Failure;
-use crate::hookup_trust::{check_trusted, mcp_beside, path_text, running_executable};
-use crate::install_agents::{hookup_of, platforms};
-use crate::install_check::who_runs;
 use crate::install_file::Verdict;
-use crate::install_fill::owner_of;
-use crate::install_house::{
-    DEFAULT_AGENT, House, Settled, existing, has_house, named, settle, system_owner,
-};
+use crate::install_house::{DEFAULT_AGENT, House, Settled, named, settle};
 use crate::install_modes::{Mode, Wanted};
 use crate::install_other::others;
-use crate::install_requires_run::Marks;
-use crate::install_rows::Row;
-use crate::install_state::folder_of;
 use crate::install_yes::{Ask, install};
-use crate::session::{HOME_VAR, current_dir, declared_agent};
+use crate::session::declared_agent;
+use crate::setup_ready::{Plans, Ready, plans, ready};
 use crate::setup_report::{Done, Tool, none, set_up};
 use crate::setup_skip::left_of;
-use crate::uninstall_manifest::{Loaded, open};
+use crate::uninstall_manifest::Loaded;
 use kioku_core::{DrawerChoice, Store};
 use std::io::Write;
 use std::path::Path;
@@ -40,41 +30,13 @@ const TRIED: [(&str, &str); 3] = [
 ];
 
 /// Whether `kioku setup` writes the hooks of a tool on a system.
-fn on_its_own(tool: &str, system: &str) -> bool {
+pub(crate) fn on_its_own(tool: &str, system: &str) -> bool {
     TRIED.contains(&(tool, system))
 }
 
-fn no_home() -> Failure {
-    Failure::refused(
-        "HOME is not set to the home folder of the user, so Kioku cannot find where the memory goes",
-    )
-}
-
-/// The house of `setup`: the one in the home folder of the user, there or to be opened with the user of the system as its
-/// owner. A house that `KIOKU_HOME` or a folder above the command names elsewhere is left to `kioku admin install`, so that
-/// `setup` never writes the path of another house in a setting.
-fn house_of(user: &Path, caller: Option<&str>) -> Result<House, Failure> {
-    let home = std::fs::canonicalize(user).map_err(|_| no_home())?;
-    let var = std::env::var_os(HOME_VAR);
-    let near = kioku_core::home::locate_near(var.as_deref(), &current_dir()?)?;
-    if near.is_some_and(|found| found != home) {
-        return Err(Failure::refused(
-            "kioku setup keeps the memory in your home folder, and from here Kioku finds another house\nhint: that house is set up with kioku admin install",
-        ));
-    }
-    if has_house(&home) {
-        return existing(home, None, caller);
-    }
-    let owner = system_owner(&|name| std::env::var(name).ok());
-    if caller.is_some_and(|name| name != owner) {
-        return Err(kioku_core::Error::NotOwner.into());
-    }
-    Ok(House::Opens { home, owner })
-}
-
 /// A manifest of `kioku admin install` that `setup` would not write the same way: another house, another mode or another
-/// agent. `setup` leaves it as it is.
-fn other_install(loaded: &Loaded, house: &Path) -> Result<(), Failure> {
+/// agent. `setup` leaves it as it is, and so does `setup --undo`.
+pub(crate) fn other_install(loaded: &Loaded, house: &Path) -> Result<(), Failure> {
     let names = loaded.platforms();
     let wanted = Wanted::new(Mode::Simple, (Some(DEFAULT_AGENT), &[]), &names)?;
     let same_house = std::fs::canonicalize(&loaded.house).is_ok_and(|held| held == house);
@@ -84,22 +46,6 @@ fn other_install(loaded: &Loaded, house: &Path) -> Result<(), Failure> {
     Err(Failure::refused(
         "Kioku is set up in your tools by kioku admin install, for another house or with other agents, so kioku setup leaves it as it is\nhint: kioku admin uninstall takes that out first",
     ))
-}
-
-/// The tools of the table, each with what the computer has of it: the run takes the ones that are found.
-fn rows(around: &Surroundings) -> Vec<Row> {
-    platforms()
-        .iter()
-        .filter(|platform| platform.form.is_some())
-        .map(|platform| {
-            let status = status_of(platform, around);
-            Row {
-                name: platform.name,
-                chosen: status.found(),
-                status,
-            }
-        })
-        .collect()
 }
 
 /// Writes in the drawer `home` of a house that this run opened what it is, so that the house is not new to the first
@@ -166,63 +112,35 @@ fn tools_of(planned: &[Planned], before: Option<&Loaded>) -> Vec<Tool> {
 /// back, and the whole text with status 1 when a tool was left.
 pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
     let caller = declared_agent()?;
-    let around = Surroundings::read()?;
-    let user = around.home.clone().ok_or_else(no_home)?;
-    who_runs()?;
-    let house = house_of(&user, caller.as_deref())?;
-    let home = house.path().to_path_buf();
-    let opened = match &house {
+    let ready = ready(caller.as_deref())?;
+    if let Some(loaded) = &ready.before {
+        other_install(loaded, &ready.home)?;
+    }
+    let opened = match &ready.house {
         House::Opens { owner, .. } => Some(owner.clone()),
         House::Exists { .. } => None,
     };
-    let before = open(&folder_of(&user))?;
-    if let Some(loaded) = &before {
-        other_install(loaded, &home)?;
-    }
-    let mut rows = rows(&around);
-    rows.retain(|row| row.chosen);
-    let agents = [named(DEFAULT_AGENT, &house, "--agent")?];
-    if rows.is_empty() {
-        settle(house, &agents, &mut Settled::default())?;
+    let agents = [named(DEFAULT_AGENT, &ready.house, "--agent")?];
+    if ready.rows.is_empty() {
+        settle(ready.house, &agents, &mut Settled::default())?;
         if let Some(owner) = &opened {
-            describe(&home, owner)?;
+            describe(&ready.home, owner)?;
         }
         return say(out, &none());
     }
-    let exe = running_executable()?;
-    let mcp = mcp_beside(&exe)?.ok_or_else(|| {
-        Failure::refused(
-            "kioku-mcp is not next to kioku, so the tools would have no way to reach the memory\nhint: install Kioku again with its install line, which puts the two programs together",
-        )
-    })?;
-    check_trusted(&exe, Some(&mcp))?;
-    let exe_text = path_text("the executable path", &exe)?;
-    let mcp_text = path_text("the kioku-mcp path", &mcp)?;
-    let home_text = path_text("the house path", &home)?;
-    let folders = folders_of(None, &around, &user);
-    let (user_text, owner) = (user.display().to_string(), owner_of(&house)?);
-    let marks = Marks {
-        house: &home_text,
-        user: &user_text,
-        owner: &owner,
-        folders: &folders,
-    };
-    let mut planned = Vec::new();
-    for row in &rows {
-        let setup = Setup {
-            agent: DEFAULT_AGENT,
-            home: written_home(&home_text, Some(&user)),
-            exe: &exe_text,
-            mcp: Some(&mcp_text),
-            hooks: on_its_own(row.name, std::env::consts::OS),
-        };
-        let hookup = hookup_of(row.name, &setup)?;
-        planned.push(plan(
-            row,
-            (&hookup, &setup, &marks),
-            (false, before.as_ref(), None),
-        )?);
-    }
+    let Plans {
+        mut planned,
+        home: home_text,
+        exe: exe_text,
+    } = plans(&ready)?;
+    let Ready {
+        user,
+        house,
+        home,
+        before,
+        mut rows,
+        ..
+    } = ready;
     let tools = tools_of(&planned, before.as_ref());
     let left: Vec<&str> = (tools.iter())
         .filter(|tool| tool.left.is_some())

@@ -1,0 +1,180 @@
+//! `kioku setup --list`: the only text of `setup` with paths. It says where the memory is, which program and agent the tools
+//! use, how each tool reaches the memory and each setting that changed, with its copy; before anything is set up it is the
+//! plan of what `setup` would change. It writes nothing.
+
+use crate::admin::say;
+use crate::admin_detect::others;
+use crate::admin_install::MCP_COMMAND;
+use crate::failure::Failure;
+use crate::hookup_trust::{mcp_beside, plain};
+use crate::install_file::shown;
+use crate::install_fill::owner_of;
+use crate::install_house::DEFAULT_AGENT;
+use crate::install_preview::render;
+use crate::install_state::folder_of;
+use crate::setup_ready::{Ready, plans, ready};
+use crate::setup_report::order;
+use crate::uninstall_manifest::{Entry, Kind, Loaded, Record};
+use crate::uninstall_named::plans_of;
+use serde_json::Value;
+use std::fmt::Write as _;
+use std::io::Write;
+use std::path::Path;
+
+/// What the list says of an entry that the person changed after it was written.
+const BY_HAND: &str = " (changed by hand)";
+
+/// The first lines: the memory, the programs, the folder of the state and the copies.
+fn head(ready: &Ready, (house, exe): (&Path, &Path), agent: &str) -> Result<String, Failure> {
+    let state = folder_of(&ready.user);
+    let manifest = if ready.before.is_some() {
+        "manifest install.json"
+    } else {
+        "no manifest"
+    };
+    let server =
+        mcp_beside(exe)?.map_or_else(|| "not found next to it".to_owned(), |mcp| shown(&mcp));
+    let mut text = format!(
+        "memory | {}/.kioku | owner {} | agent {agent}\nprogram {} | server {server}\nstate {} | {manifest}\n",
+        shown(house),
+        plain(&owner_of(&ready.house)?),
+        shown(exe),
+        shown(&state),
+    );
+    let copies = state.join("backups");
+    if copies.is_dir() {
+        writeln!(text, "copies {}", shown(&copies)).ok();
+    }
+    Ok(text)
+}
+
+/// Whether the settings of a tool have its hooks: the file of the hooks of Antigravity, the plugin of `OpenCode`, or items
+/// under `hooks` in the settings of Claude Code.
+fn has_hooks(records: &[&Record]) -> bool {
+    records.iter().any(|record| {
+        record.path.ends_with("hooks.json")
+            || record.path.ends_with("index.js")
+            || (record.entries.iter())
+                .any(|entry| entry.kind == Kind::Item && entry.place.starts_with("hooks."))
+    })
+}
+
+/// What a file has of Kioku, one part for each change; the items of a list are counted by their place.
+fn parts(record: &Record, left: &[&Entry]) -> Vec<String> {
+    let edited = |entry: &Entry| left.iter().any(|stays| std::ptr::eq(*stays, entry));
+    let mut parts: Vec<String> = Vec::new();
+    let mut lists: Vec<(String, usize, usize, usize)> = Vec::new();
+    for entry in &record.entries {
+        let mark = if edited(entry) { BY_HAND } else { "" };
+        let place = plain(&entry.place);
+        match entry.kind {
+            Kind::Item => {
+                let head = place.split('.').next().unwrap_or_default().to_owned();
+                let changed = usize::from(edited(entry));
+                if let Some(list) = lists.iter_mut().find(|list| list.0 == head) {
+                    list.2 = list.2.saturating_add(1);
+                    list.3 = list.3.saturating_add(changed);
+                } else {
+                    lists.push((head, parts.len(), 1, changed));
+                    parts.push(String::new());
+                }
+            }
+            Kind::Key => parts.push(format!("key {place}{mark}")),
+            Kind::Block => parts.push(format!("block {place}{mark}")),
+            Kind::Off => {
+                let was = if entry.raw.get("was") == Some(&Value::Bool(true)) {
+                    "was true"
+                } else {
+                    "was not set"
+                };
+                parts.push(format!("{place} false, {was}{mark}"));
+            }
+            Kind::File if edited(entry) => parts.push(format!("whole file{BY_HAND}")),
+            Kind::File => {}
+        }
+    }
+    for (head, slot, count, changed) in lists {
+        let what = if head == "hooks" { "groups" } else { "items" };
+        let mark = match changed {
+            0 => String::new(),
+            many => format!(" ({many} changed by hand)"),
+        };
+        if let Some(part) = parts.get_mut(slot) {
+            *part = format!("{head} +{count} {what}{mark}");
+        }
+    }
+    if record.created {
+        parts.push("created".to_owned());
+    } else if let Some(copy) = &record.backup {
+        parts.push(format!("copy {}", shown(copy)));
+    }
+    parts
+}
+
+/// The list of what the runs of `setup` changed, from the manifest.
+fn installed(ready: &Ready, loaded: &Loaded) -> Result<String, Failure> {
+    let mut names = loaded.platforms();
+    let agent = (names.first())
+        .and_then(|name| loaded.agent_of(name))
+        .unwrap_or(DEFAULT_AGENT);
+    let (house, exe) = (Path::new(&loaded.house), Path::new(&loaded.executable));
+    let mut text = head(ready, (house, exe), agent)?;
+    let chosen = loaded.chosen(&[]);
+    let plans = plans_of(loaded, &chosen)?;
+    names.sort_by_key(|name| order(name));
+    for name in names {
+        let records: Vec<&Record> = (chosen.iter().copied())
+            .filter(|record| record.platform == name)
+            .collect();
+        let level = if has_hooks(&records) {
+            "level 2, works on its own"
+        } else {
+            "level 1, works when asked"
+        };
+        writeln!(text, "{} | {level}", plain(name)).ok();
+        for plan in plans.iter().filter(|plan| plan.record.platform == name) {
+            let file = shown(&plan.record.path);
+            let parts = parts(plan.record, &plan.left).join(" | ");
+            writeln!(text, "  file {file} | {parts}").ok();
+        }
+        if name == "claude-code" {
+            match (&loaded.server, loaded.by_hand) {
+                (Some(_), _) => writeln!(text, "  {MCP_COMMAND} | ran").ok(),
+                (None, true) => writeln!(text, "  {MCP_COMMAND} | to run by hand").ok(),
+                (None, false) => None,
+            };
+        }
+    }
+    for note in others(&ready.around) {
+        writeln!(text, "{note}").ok();
+    }
+    Ok(text)
+}
+
+/// What `setup` would change, before anything is set up.
+fn would(ready: &Ready) -> Result<String, Failure> {
+    let lead = head(ready, (&ready.home, &ready.exe), DEFAULT_AGENT)?;
+    let planned = if ready.rows.is_empty() {
+        Vec::new()
+    } else {
+        plans(ready)?.planned
+    };
+    let notes = planned.iter().flat_map(|one| one.notes.clone()).collect();
+    let mut text = render(&planned, &ready.rows, (lead, notes));
+    text.push_str("nothing was changed: kioku setup makes these changes\n");
+    Ok(text)
+}
+
+/// Says what `setup` changed, or would change.
+///
+/// # Errors
+/// Returns a refusal when the home folder is not known, when the house of the folder is another one, or when the manifest or
+/// a file of it cannot be read.
+pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
+    let ready = ready(None)?;
+    let text = match &ready.before {
+        Some(loaded) => installed(&ready, loaded)?,
+        None => would(&ready)?,
+    };
+    say(out, &text)
+}

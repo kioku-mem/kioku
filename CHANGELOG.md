@@ -31,4 +31,6 @@ are its section.
   written only on Linux and only in Claude Code, Antigravity and OpenCode, where they were tried with the tool; the
   other tools, and every tool on macOS and Windows, reach the memory when the agent asks for it. A tool whose settings
   have a problem that is seen before anything is written is left as it was and the others are connected; its line says
-  why, and the command ends with status 1.
+  why, and the command ends with status 1. `kioku setup --list` says where the memory is and each setting that changed,
+  with its copy, or before setup the plan of what it would change; `kioku setup --undo` takes Kioku out of every tool,
+  turns their own memory on again and keeps the memory and the copies.

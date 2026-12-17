@@ -59,14 +59,16 @@ pub(crate) struct Tool {
     pub(crate) left: Option<Left>,
 }
 
-fn title(name: &str) -> &str {
+/// The name that people know a tool by.
+pub(crate) fn title(name: &str) -> &str {
     TITLES
         .iter()
         .find(|(known, _)| *known == name)
         .map_or(name, |(_, title)| title)
 }
 
-fn order(name: &str) -> usize {
+/// Where a tool goes in the texts.
+pub(crate) fn order(name: &str) -> usize {
     TITLES
         .iter()
         .position(|(known, _)| *known == name)
