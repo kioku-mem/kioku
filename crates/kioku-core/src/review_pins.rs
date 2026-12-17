@@ -7,7 +7,7 @@ use crate::render::escape_line;
 use crate::review::{Asked, ordered};
 use rusqlite::Connection;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Component, Path};
 
 /// How many bytes of a paper are read to look for a number.
 const PAPER_BYTES: u64 = 1_000_000;
@@ -52,7 +52,10 @@ fn is_path(paper: &str) -> bool {
 /// The path of a paper inside the house, with its `.` and `..` worked out as written, or `None` when it is absolute
 /// or a `..` takes it out of the house.
 fn inside(paper: &str) -> Option<String> {
-    if paper.starts_with('/') {
+    if matches!(
+        Path::new(paper).components().next(),
+        Some(Component::Prefix(_) | Component::RootDir)
+    ) {
         return None;
     }
     let mut parts: Vec<&str> = Vec::new();

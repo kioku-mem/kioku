@@ -6,6 +6,7 @@
 use crate::session::{AGENT_VAR, HOME_VAR, declared_agent};
 use crate::terminal_reader::{call_of, every, parse};
 use serde_json::{Value, json};
+use std::path::Path;
 
 /// The most letters of the name of an agent.
 const MOST_LETTERS: usize = 64;
@@ -30,7 +31,8 @@ impl Caller {
 
     fn of(agent: Option<String>, home: Option<String>) -> Option<Self> {
         let agent = agent.filter(|name| is_agent(name))?;
-        let home = home.filter(|path| path.starts_with('/') && !path.chars().any(char::is_control));
+        let home = home
+            .filter(|path| Path::new(path).is_absolute() && !path.chars().any(char::is_control));
         Some(Self { agent, home })
     }
 

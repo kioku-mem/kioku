@@ -97,6 +97,11 @@ characters. It is checked after the trust and before anything is written. The na
 only names of 1 to 64 lowercase letters, digits, `-` and `_` can be registered, so another byte is an agent that is not
 registered. `the kioku-mcp path` can only come out when `kioku-mcp` is a link to a file whose path has another byte.
 
+On Windows a path fits only when it is on a disk with a letter: the long form `\\?\` is taken away and every `\` is written
+`/` (`C:\kioku\bin\kioku.exe` is written `C:/kioku/bin/kioku.exe`, which Windows reads as the same path). A
+path of a server (`\\server\share`) does not fit, and the reason in the refusal is `it is not on a disk with a letter, or it
+has characters outside A-Za-z0-9_.+-\`.
+
 ## `claude-code`
 
 Block `settings`, which goes in `~/.claude/settings.json` for every project, `.claude/settings.json` for one project or

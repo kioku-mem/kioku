@@ -92,14 +92,40 @@ fn is_plain_path(text: &str) -> bool {
         .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'/' | b'+' | b'-'))
 }
 
+/// Why a path does not fit in a line of settings, and what to do.
+#[cfg(unix)]
+const NOT_PLAIN: &str = "it has characters outside A-Za-z0-9_./+-\nhint: move the program or the house to a path that only has letters, digits and the signs _ . / + -";
+#[cfg(not(unix))]
+const NOT_PLAIN: &str = "it is not on a disk with a letter, or it has characters outside A-Za-z0-9_.+-\\\nhint: move the program or the house to a path on a disk with a letter, with only letters, digits and the signs _ . + -";
+
+/// The path as it is written in a line of settings, when every byte fits.
+#[cfg(unix)]
+fn settings_text(text: &str) -> Option<String> {
+    is_plain_path(text).then(|| text.to_owned())
+}
+
+/// The path as it is written in a line of settings, when every byte fits. Only a path on a disk with a letter fits; the
+/// long form `\\?\` that a resolved path has is taken away, and `\` is written `/`, which Windows reads as the same
+/// path: so the text needs no escape in JSON, in a command or in JavaScript.
+#[cfg(not(unix))]
+fn settings_text(text: &str) -> Option<String> {
+    let text = text
+        .strip_prefix(r"\\?\")
+        .unwrap_or(text)
+        .replace('\\', "/");
+    let rest = text
+        .strip_prefix(|letter: char| letter.is_ascii_alphabetic())?
+        .strip_prefix(":/")?;
+    is_plain_path(rest).then_some(text)
+}
+
 /// The path as text for a line of settings; a refusal that says `what` when a byte does not fit.
 pub(crate) fn line_text(what: &str, path: &Path) -> Result<String, Failure> {
-    match path.to_str() {
-        Some(text) if is_plain_path(text) => Ok(text.to_owned()),
-        _ => Err(Failure::refused(format!(
-            "{what} cannot be written in a settings line: it has characters outside A-Za-z0-9_./+-\nhint: move the program or the house to a path that only has letters, digits and the signs _ . / + -"
-        ))),
-    }
+    path.to_str().and_then(settings_text).ok_or_else(|| {
+        Failure::refused(format!(
+            "{what} cannot be written in a settings line: {NOT_PLAIN}"
+        ))
+    })
 }
 
 #[cfg(test)]
@@ -140,5 +166,24 @@ mod tests {
         let text = plain("a\nb\u{1b}[0m caf\u{e9} \\");
         assert!(text.bytes().all(|b| (0x20..0x7f).contains(&b)), "{text}");
         assert_eq!(text, "a\\nb\\u{1b}[0m caf\\u{e9} \\\\");
+    }
+
+    // on Windows a path on a disk with a letter is written with `/`, also when it comes in its long form; a path of a
+    // server, one in the long form of a server and one with a space do not fit, and the text is the same path.
+    #[cfg(not(unix))]
+    #[test]
+    fn a_path_of_windows_is_written_with_slashes() {
+        assert_eq!(settings_text(r"C:\a\b").as_deref(), Some("C:/a/b"));
+        assert_eq!(settings_text(r"\\?\C:\a").as_deref(), Some("C:/a"));
+        for bad in [
+            r"\\server\x",
+            r"\\?\UNC\server\x",
+            r"C:\with space\kioku.exe",
+            r"a\b",
+            "C:",
+        ] {
+            assert_eq!(settings_text(bad), None, "{bad}");
+        }
+        assert_eq!(Path::new("C:/a/b"), Path::new(r"C:\a\b"));
     }
 }
