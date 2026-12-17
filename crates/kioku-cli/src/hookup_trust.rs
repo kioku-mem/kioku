@@ -1,6 +1,7 @@
 //! What the hookup checks about the program it shows: which executable it is, that it and its folders can be trusted
-//! and that its path can be written in a setting: whole where the setting holds it as a value, and only with a few signs
-//! where it goes in a line of shell. The executable is the one that is running and not the first
+//! and that its path can be written in a setting: whole where the setting holds it as a value, and between double quotes,
+//! without a sign that a shell reads there, where it goes in a line of shell. The executable is the one that is running
+//! and not the first
 //! one that a search path would find, so what is shown is what will be started.
 
 use crate::failure::Failure;
@@ -86,18 +87,11 @@ pub(crate) fn mcp_beside(exe: &Path) -> Result<Option<PathBuf>, Failure> {
     }
 }
 
-/// Whether every byte of a path can be written inside a text of JSON, a command with single quotes and a file of
-/// JavaScript without any change.
-fn is_plain_path(text: &str) -> bool {
-    text.bytes()
-        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'/' | b'+' | b'-'))
-}
+/// What a shell reads inside double quotes: `sh` reads `"`, `$`, a backtick and `\`, and `cmd.exe` reads `"` and `%`.
+const READ_IN_QUOTES: [char; 5] = ['"', '$', '`', '\\', '%'];
 
-/// Why a path does not fit in a line of settings, and what to do.
-#[cfg(unix)]
-const NOT_PLAIN: &str = "it has characters outside A-Za-z0-9_./+-\nhint: move the program or the house to a path that only has letters, digits and the signs _ . / + -";
-#[cfg(not(unix))]
-const NOT_PLAIN: &str = "it is not on a disk with a letter, or it has characters outside A-Za-z0-9_.+-\\\nhint: move the program or the house to a path on a disk with a letter, with only letters, digits and the signs _ . + -";
+/// Why a path does not fit between double quotes in a line of settings, and what to do.
+const NOT_QUOTED: &str = "it has a character that a shell reads inside double quotes: \" $ ` \\ % or a control character\nhint: move the program or the house to a path without those characters";
 
 /// Why a path cannot be written in a setting at all, and what to do.
 #[cfg(unix)]
@@ -126,15 +120,12 @@ fn whole_text(path: &Path) -> Option<String> {
     Some(text)
 }
 
-/// Whether the text of a path, as `whole_text` writes it, can go in a line of shell as it is.
-#[cfg(unix)]
-fn is_plain_text(text: &str) -> bool {
-    is_plain_path(text)
-}
-
-#[cfg(not(unix))]
-fn is_plain_text(text: &str) -> bool {
-    text.get(3..).is_some_and(is_plain_path)
+/// Whether the text of a path, as `whole_text` writes it, goes between double quotes in a line of `sh` and of `cmd.exe`
+/// as it is.
+fn fits_in_quotes(text: &str) -> bool {
+    !text
+        .chars()
+        .any(|c| c.is_control() || READ_IN_QUOTES.contains(&c))
 }
 
 /// The path as text for a setting that holds it whole: the hooks of Claude Code, the plugin of `OpenCode` and every
@@ -145,13 +136,14 @@ pub(crate) fn path_text(what: &str, path: &Path) -> Result<String, Failure> {
     })
 }
 
-/// Refuses, saying `what`, a path for a line of shell that has a byte that the line would read as something else.
-pub(crate) fn fits_a_line(what: &str, text: &str) -> Result<(), Failure> {
-    if is_plain_text(text) {
-        Ok(())
+/// The path between double quotes, for a line of shell; a refusal that says `what` when it has a character that the
+/// shell would read there as something else.
+pub(crate) fn quoted(what: &str, text: &str) -> Result<String, Failure> {
+    if fits_in_quotes(text) {
+        Ok(format!("\"{text}\""))
     } else {
         Err(Failure::refused(format!(
-            "{what} cannot be written in a settings line: {NOT_PLAIN}"
+            "{what} cannot be written in a settings line: {NOT_QUOTED}"
         )))
     }
 }
@@ -160,32 +152,40 @@ pub(crate) fn fits_a_line(what: &str, text: &str) -> Result<(), Failure> {
 mod tests {
     use super::*;
 
-    // only letters, digits and _ . / + - fit in a line of settings.
+    // between double quotes a path fits with a space, a quote or a letter outside ASCII, and not with what `sh` or
+    // `cmd.exe` reads there.
     #[test]
-    fn only_a_few_signs_fit_in_a_line_of_settings() {
-        for good in ["/usr/bin/kioku", "/a_b/c.d/e+f-g/h9"] {
-            assert!(is_plain_path(good), "{good}");
-        }
-        for bad in [
+    fn what_a_shell_reads_inside_double_quotes_does_not_fit() {
+        for good in [
+            "/usr/bin/kioku",
+            "/a_b/c.d/e+f-g/h9",
             "/with space/kioku",
             "/it's/kioku",
-            "/a$b/kioku",
-            "/a\"b",
             "/caf\u{e9}/kioku",
             "/a;b",
-            "/a\nb",
-            "/a\\b",
-            "/a`b",
             "/a(b)",
             "/a*b",
             "/a~b",
             "/a=b",
-            "/a:b",
-            "/a,b",
-            "/a%b",
+            "C:/with space/kioku.exe",
         ] {
-            assert!(!is_plain_path(bad), "{bad}");
+            assert!(fits_in_quotes(good), "{good}");
         }
+        for bad in [
+            "/a$b/kioku",
+            "/a\"b",
+            "/a\nb",
+            "/a\\b",
+            "/a`b",
+            "/a%b",
+            "/a\u{1b}b",
+        ] {
+            assert!(!fits_in_quotes(bad), "{bad}");
+        }
+        assert_eq!(
+            quoted("x", "/with space/kioku").ok().as_deref(),
+            Some("\"/with space/kioku\"")
+        );
     }
 
     // a text that goes in a refusal has no byte outside ASCII and no control byte.
@@ -197,8 +197,8 @@ mod tests {
     }
 
     // on Windows a path on a disk with a letter is written with `/`, also when it comes in its long form; a path of a
-    // server and one in the long form of a server are not written, one with a space is written whole but does not fit
-    // in a line, and the text is the same path.
+    // server and one in the long form of a server are not written, one with a space is written whole and fits between
+    // double quotes, and the text is the same path.
     #[cfg(not(unix))]
     #[test]
     fn a_path_of_windows_is_written_with_slashes() {
@@ -210,8 +210,7 @@ mod tests {
         }
         let spaced = text(r"C:\with space\kioku.exe").expect("written whole");
         assert_eq!(spaced, "C:/with space/kioku.exe");
-        assert!(!is_plain_text(&spaced));
-        assert!(is_plain_text("C:/a/b"));
+        assert!(fits_in_quotes(&spaced));
         assert_eq!(Path::new("C:/a/b"), Path::new(r"C:\a\b"));
     }
 }

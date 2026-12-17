@@ -60,9 +60,10 @@ The executable is the one that is running (`current_exe`), resolved: no link, no
 searched in `PATH` or in any variable: what is shown is what will be started. `kioku-mcp` is the one in the same folder,
 with that name, resolved the same way. The house that the setting writes is the one that the other commands find (from
 `KIOKU_HOME` or from the folders above the folder where it runs), absolute and resolved: never the working folder or the
-text of the variable as it was written. A hook of `claude-code` is the program and its words, which end in
-`--agent <name> --home <house>`; every other command of a hook starts with `KIOKU_AGENT=<name> KIOKU_HOME=<house> `; and
-every block `mcp` has `KIOKU_AGENT` and `KIOKU_HOME` in its environment (`env` in `claude-code` and `antigravity`,
+text of the variable as it was written. Every hook says who calls and the house in the words of `kioku hook`, which end
+in `--agent <name> --home <house>`: as the words of the program in `claude-code` and in the plugin of `opencode`, and in a
+line with the program and the house in double quotes in `antigravity`. No variable goes in front of a hook, and every
+block `mcp` has `KIOKU_AGENT` and `KIOKU_HOME` in its environment (`env` in `claude-code` and `antigravity`,
 `environment` in `opencode`). **The house is written only when it is not the folder of the user** (`HOME`, or `USERPROFILE`
 on Windows): when it is, the program finds it there by itself, and the setting has no `--home` and no `KIOKU_HOME`. The
 setting sets no other variable, and none that says what kind of agent calls.
@@ -97,19 +98,24 @@ and `kioku: <what> cannot be written in a setting: it is not UTF-8 text` as the 
 of `the executable path`, `the kioku-mcp path` and `the house path`, followed by a `hint: ` line that says to move the
 program or the house.
 
-**The characters that fit in a line.** A line that a shell reads (the hooks of `antigravity`) takes the path of the
-executable and the one of the house only when every byte is in `A-Za-z0-9_./+-`. If one has another byte (a space, a quote,
-a `$`, a letter that is not ASCII), the status is 1, there is nothing on the standard output and the first line of the
-errors is `kioku: <what> cannot be written in a settings line: it has characters outside A-Za-z0-9_./+-`, with `<what>`
+**The characters that fit in a line.** A line that a shell reads (the hooks of `antigravity`) writes the path of the
+executable and the one of the house between double quotes. Inside them `sh` reads `"`, `$`, a backtick and `\`, and
+`cmd.exe` reads `"` and `%`, so a path with one of those or with a control character is refused: the status is 1, there is
+nothing on the standard output and the first line of the errors is `kioku: <what> cannot be written in a settings line: it
+has a character that a shell reads inside double quotes: " $ ` \ % or a control character`, with `<what>`
 `the executable path` or `the house path`, followed by a `hint: ` line that says to move the program or the house to a path
-with only those characters. Both checks come after the trust and before anything is written. The name of the agent has no
+without those characters. Both checks come after the trust and before anything is written. The name of the agent has no
 sentence of its own: only names of 1 to 64 lowercase letters, digits, `-` and `_` can be registered, so another byte is an
 agent that is not registered.
 
 On Windows a path fits only when it is on a disk with a letter: the long form `\\?\` is taken away and every `\` is written
 `/` (`C:\kioku\bin\kioku.exe` is written `C:/kioku/bin/kioku.exe`, which Windows reads as the same path). A
-path of a server (`\\server\share`) does not fit: in a setting the reason in the refusal is `it is not UTF-8 text on a disk
-with a letter`, and in a line `it is not on a disk with a letter, or it has characters outside A-Za-z0-9_.+-\`.
+path of a server (`\\server\share`) does not fit, and the reason in the refusal is `it is not UTF-8 text on a disk with a
+letter`.
+
+A letter outside ASCII in a path is shown as an escape of JSON (`\u` and four hex digits) inside the blocks and the
+plugin, which JSON and JavaScript read as the same letter, so that the output stays in ASCII; the line `executable` writes
+it escaped as the reader of commands does.
 
 ## `claude-code`
 
@@ -189,17 +195,24 @@ Block `hooks`, which goes in `~/.gemini/config/hooks.json` for every workspace o
 It is an object with the single key `kioku`, the name of the group, with the events `SessionStart`, `PreInvocation` and
 `PreToolUse` and no other: `Stop`, `PostToolUse` and `PostInvocation` are not tied. `SessionStart` and `PreInvocation` are a
 list of hooks; `PreToolUse` is a list with one group `{"matcher": "run_command", "hooks": [...]}`. There is no `enabled`.
+Each command is one line, `"<executable>" hook antigravity <moment> --agent <name> --home "<house>"`, without
+`--home` and its house when the house is the folder of the user. Antigravity runs it with `sh` (with `cmd.exe` on
+Windows), and double quotes read the same in both, so the program and the house go between them: a space, a `'` or a
+letter outside ASCII fits, and what a shell reads inside double quotes does not (see The characters that fit in a line).
+Nothing goes in front of the program and nothing after the words.
 
-| Event | Moment (`kioku hook antigravity ...`) | `timeout` | Fallback in the command itself |
-|---|---|---|---|
-| `SessionStart` | `session-start` | 30 | `\|\| printf '{}'` |
-| `PreInvocation` | `pre-invocation` | 10 | `\|\| printf '{}'` |
-| `PreToolUse`, matcher `run_command` | `pre-tool-use` | 10 | `\|\| printf '{"decision":"allow"}'` |
+| Event | Moment (`kioku hook antigravity ...`) | `timeout` |
+|---|---|---|
+| `SessionStart` | `session-start` | 30 |
+| `PreInvocation` | `pre-invocation` | 10 |
+| `PreToolUse`, matcher `run_command` | `pre-tool-use` | 10 |
 
-Antigravity takes silence for a no, so a program that is missing (127), a moment written wrong (1) or a hook that exits
-with a status that is not 0 would leave the agent without a terminal. The fallback is written in the command as it is in
-the table. It does not cover a hook that hangs: the deadline of the program does, and it is lower than the `timeout`. The
-veto of `pre-tool-use` is a help and not a barrier: if it fails, the command is approved. The session of the terminal in
+**When the program is not there.** No line has a fallback. The program answers by itself within its deadline, which is
+lower than the `timeout`, whatever the house does, and `pre-tool-use` allows a command when it cannot judge it. When the
+program is missing or cannot start, the shell ends with a status that is not 0 and says nothing on the standard output.
+The documentation of Antigravity says that the failure of a hook of the user is logged and ignored, and the agent goes
+on; this is not measured with `agy`. Before the program is taken away, its hooks are taken out of the settings
+(`kioku admin uninstall`). The veto of `pre-tool-use` is a help and not a barrier. The session of the terminal in
 Antigravity is already given by `pre-tool-use`, which rewrites the command of the session with
 `export KIOKU_SESSION=<conversationId>`, and who calls and the house go the same way (see Who calls in the terminal of the
 agent), so the hookup sets nothing more. Block `mcp`: the same form as `claude-code`, in
@@ -223,8 +236,9 @@ the wait in milliseconds and the constant of the failure are literals at the top
 same for every house. It registers two hooks. The first, `ctx.session.hook("context", ...)`, pushes in each call to the model
 of each session one text in `event.system`. The text of a session is asked for once: the promise is kept before it is
 waited for, so the calls that arrive at the same time share it, and a failure is kept like any other text and is not tried
-again. The command is `<executable> hook opencode session-start`, started without a shell, with the folder of the plugin
-(`ctx.location.directory`) as its working folder, the environment of the process plus `KIOKU_AGENT` and `KIOKU_HOME`, and
+again. The command is `<executable> hook opencode session-start --agent <name> --home <house>` (without `--home` and its
+house when the house is the folder of the user, which the file then has as `null`), started without a shell, with the
+folder of the plugin (`ctx.location.directory`) as its working folder, the environment of the process as it is, and
 `{"cwd": <folder>, "sessionID": <session>}` on its input. The output is read as UTF-8 text without cutting a letter between
 two pieces and its field `additionalContext` is the text. The wait is the `timeout` of the row of its moment, 30000 ms,
 written once in the file (OpenCode sets none); when it runs out the process is killed with `SIGKILL`, so a program that
@@ -234,7 +248,8 @@ program that is copied above, and the hook never throws, so no failure stops the
 the output may carry is not used. The plugin does not put `KIOKU_SESSION` in the terminal of OpenCode: the hook of its
 terminal (`shell.create.before`) does not receive the session, according to the documentation that was read. It does put who
 calls: the plugin registers a second hook, `ctx.shell.hook("create.before", ...)`, which sets `KIOKU_AGENT` and `KIOKU_HOME`
-(the agent and the house that the file has as literals) in `event.env` for each variable that `event.env` does not have yet,
+(the agent and the house that the file has as literals; the house only when it is not `null`) in `event.env` for each
+variable that `event.env` does not have yet,
 and which never throws (see Who calls in the terminal of the agent).
 
 Block `mcp`, which goes in `opencode.jsonc` in the root of the project or in `~/.config/opencode/opencode.jsonc` for every
@@ -321,9 +336,9 @@ the line of the agent, and a variable that the shell already has, win. In OpenCo
 not changed, and an assignment in the command wins because the shell applies it after the environment. In Claude Code a key
 of the file with another value is refused and never overwritten.
 
-An installation made by an earlier version of the program is brought up to date with `kioku admin sync --yes`: the plugin of
-OpenCode is a file that changed, and `sync` writes it again with a copy first; the settings of Claude Code and the hooks of
-Antigravity are as they were. `kioku admin uninstall` leaves nothing of any of this.
+An installation made by an earlier version of the program is brought up to date with `kioku admin sync --yes`, which
+writes again, with a copy first, each entry that the program now writes in another way: the hooks of Claude Code and of
+Antigravity and the plugin of OpenCode. `kioku admin uninstall` leaves nothing of any of this.
 
 What was run: the answer of the hook of Antigravity to sample lines, and the line it gives run by `sh` with the real
 program (`kioku health` answers `kioku ok` where it was refused); the text of the plugin of OpenCode run with `node` and

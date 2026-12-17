@@ -1,41 +1,42 @@
-//! The settings of Antigravity: one group of hooks named `kioku`, with the event of each moment of its table, the
-//! `timeout` of its row and, in each command, an answer for the case that the program cannot answer: the platform takes
-//! silence for a no, and a program that is missing or a moment written wrong would leave the agent without a terminal.
+//! The settings of Antigravity: one group of hooks named `kioku`, with the event of each moment of its table and the
+//! `timeout` of its row. Each command is a line that `sh` runs, and `cmd.exe` on Windows: the program and the house in
+//! double quotes, which both read the same way, and the words of `kioku hook`, with nothing in front and nothing after.
 
 use crate::admin_hookup::{
     FIRST_VERSION_NOTE, Setup, Shown, add_note, json_block, servers_block, timeout,
 };
 use crate::failure::Failure;
 use crate::hook::Moment;
-use crate::hook_antigravity::{PLATFORM, allow};
-use crate::hookup_trust::fits_a_line;
+use crate::hook_antigravity::PLATFORM;
+use crate::hookup_trust::quoted;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 /// The platform in the words of the command line.
 const NAME: &str = "antigravity";
-/// The moment that looks at a terminal command, which is the one that has a matcher and a different answer.
+/// The moment that looks at a terminal command, which is the one that has a matcher.
 const TOOL_MOMENT: &str = "pre-tool-use";
 /// The only tool that the moment looks at.
 const TOOL_MATCHER: &str = "run_command";
-/// What is said when the program is missing, in the moments that do not decide anything.
-const EMPTY_ANSWER: &str = "{}";
 
-/// The answer that stands in for the program: the one that lets a terminal command run, or an empty one.
-fn fallback(moment: &Moment) -> String {
-    if moment.name == TOOL_MOMENT {
-        allow().to_string()
-    } else {
-        EMPTY_ANSWER.to_owned()
+/// The line of a moment: the program in double quotes, the words of `kioku hook`, who calls and, when it is written, the
+/// house in double quotes.
+fn line(setup: &Setup<'_>, moment: &Moment) -> Result<String, Failure> {
+    let mut line = format!(
+        "{} hook {NAME} {} --agent {}",
+        quoted("the executable path", setup.exe)?,
+        moment.name,
+        setup.agent
+    );
+    if let Some(home) = setup.home {
+        line.push_str(" --home ");
+        line.push_str(&quoted("the house path", home)?);
     }
+    Ok(line)
 }
 
 fn hook_of(setup: &Setup<'_>, moment: &Moment) -> Result<Value, Failure> {
-    let command = format!(
-        "{} || printf '{}'",
-        setup.command(NAME, moment.name),
-        fallback(moment)
-    );
+    let command = line(setup, moment)?;
     Ok(json!({ "type": "command", "command": command, "timeout": timeout(NAME, moment.name)? }))
 }
 
@@ -54,12 +55,8 @@ fn hooks(setup: &Setup<'_>) -> Result<Value, Failure> {
 }
 
 /// What Antigravity needs: the block `hooks`, the block `mcp` when the program for assistants is there, and the notes.
-/// Its hooks are lines of shell, so the program and the house have to fit in one.
+/// Its hooks are lines of shell, so the program and the house have to fit between double quotes in one.
 pub(crate) fn show(setup: &Setup<'_>) -> Result<Shown, Failure> {
-    fits_a_line("the executable path", setup.exe)?;
-    if let Some(home) = setup.home {
-        fits_a_line("the house path", home)?;
-    }
     let mut shown = Shown {
         blocks: vec![json_block(
             "hooks",

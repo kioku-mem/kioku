@@ -19,9 +19,8 @@ function opening(cwd, sessionID) {
       resolve(text)
     }
     try {
-      const child = spawn(EXE, ["hook", "opencode", "session-start"], {
+      const child = spawn(EXE, ["hook", "opencode", "session-start", "--agent", AGENT, ...(HOME_DIR === null ? [] : ["--home", HOME_DIR])], {
         cwd,
-        env: { ...process.env, KIOKU_AGENT: AGENT, ...(HOME_DIR === null ? {} : { KIOKU_HOME: HOME_DIR }) },
         stdio: ["pipe", "pipe", "ignore"],
       })
       timer = setTimeout(() => {

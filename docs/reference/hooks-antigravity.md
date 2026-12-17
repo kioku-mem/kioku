@@ -134,8 +134,8 @@ then the rewrite with the session, then who calls.
   (another tool, a pipe, a redirection of the output to a file) is refused with `deny` and a reason that says that `kioku
   session` goes in its own call. Without a good `conversationId` the line is not rewritten for the session.
 - **Who calls.** The terminal of the agent has no `KIOKU_AGENT`, and Kioku refuses every order without it. When the hook has
-  a good agent in its environment (1 to 64 lower-case letters, digits, `-` and `_`; its command starts with
-  `KIOKU_AGENT=<agent> KIOKU_HOME=<house>`) and the line holds an order of Kioku (also inside `$( )`, backticks and `bash -c`),
+  a good agent (1 to 64 lower-case letters, digits, `-` and `_`; its command says `--agent <agent>` and `--home <house>`,
+  which win over `KIOKU_AGENT` and `KIOKU_HOME` of its environment) and the line holds an order of Kioku (also inside `$( )`, backticks and `bash -c`),
   the answer is approved with `CommandLine` rewritten: in front of the line, and in front of the `export KIOKU_SESSION=` of the
   session when there is one, go these lines, with the house only when `KIOKU_HOME` of the hook is an absolute path with no
   control character, and each value between single quotes. The same answer as always is given when the hook has no agent,
@@ -161,16 +161,15 @@ then the rewrite with the session, then who calls.
 
 ## What the hookup sets, and what is measured
 
-The hookup (see Hookup) sets `kioku hook antigravity <moment>` with the exact name of the moment, a `timeout` of each
-moment above its deadline (30, 10 and 10 s), the matcher `run_command` for `pre-tool-use`, `KIOKU_AGENT` and `KIOKU_HOME` in
-the environment of the launcher, and a fallback in the command itself (`|| printf '{"decision":"allow"}'` for
-`pre-tool-use`, `|| printf '{}'` for the others) so that a missing program or a hook that hangs does not leave the agent
-without a terminal.
+The hookup (see Hookup) sets the line `"<executable>" hook antigravity <moment> --agent <agent> --home "<house>"` with the
+exact name of the moment, a `timeout` of each moment above its deadline (30, 10 and 10 s) and the matcher `run_command` for
+`pre-tool-use`. The line has no fallback: the program answers within its deadline whatever the house does, and a
+missing program is a failed hook, which the documentation of Antigravity says is logged and ignored (not measured).
 
 Measured with `agy` 1.5.20: an empty object `{}` in `pre-tool-use` denies the command (`tool call denied by pre-tool
-hook`), and in `pre-invocation` it changes nothing. With the program missing, or a moment written wrong, the command runs. A
-hook that `agy` kills at its `timeout` blocks the command, and the fallback of the command does not save it, because it dies
-with the hook; a hook that hangs in `pre-invocation` or in `session-start` and is killed at its `timeout` only delays (10 s
+hook`), and in `pre-invocation` it changes nothing. With the program missing, or a moment written wrong, the command ran
+when the line still had a fallback of `printf`; without it, that case is not measured. A hook that `agy` kills at its
+`timeout` blocks the command; a hook that hangs in `pre-invocation` or in `session-start` and is killed at its `timeout` only delays (10 s
 for each call to the model, 30 s at the start). The real program, held on an input that does not end, cuts itself at 5 s,
 before the `timeout` of 10 s, answers `allow` and the command runs. Measured with `agy`, with the policy of permissions set
 to `Request Review`: `allow` leaves the decision to the policy of permissions, and a policy that asks still asks. Measured

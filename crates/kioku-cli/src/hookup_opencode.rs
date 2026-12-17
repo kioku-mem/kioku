@@ -2,7 +2,9 @@
 //! one file that runs `kioku hook opencode session-start` once for each session and puts the opening in the context of
 //! every call to the model. The wait of the plugin is the `timeout` of the row of its moment.
 
-use crate::admin_hookup::{Block, NO_MCP_NOTE, Setup, Shown, add_note, json_block, timeout};
+use crate::admin_hookup::{
+    Block, NO_MCP_NOTE, Setup, Shown, add_note, ascii_escaped, json_block, timeout,
+};
 use crate::failure::Failure;
 use crate::hook_claude_code::NO_ANSWER;
 use crate::hook_opencode::PLATFORM;
@@ -13,9 +15,10 @@ const NAME: &str = "opencode";
 /// The text of the plugin, with a mark where each constant goes.
 const TEMPLATE: &str = include_str!("hookup_opencode_plugin.js");
 
-/// A text as a literal of JavaScript, which is also one of JSON; `null` for none.
+/// A text as a literal of JavaScript, which is also one of JSON, in ASCII; `null` for none.
 fn literal(text: Option<&str>) -> Result<String, Failure> {
     serde_json::to_string(&text)
+        .map(|written| ascii_escaped(&written))
         .map_err(|error| Failure::refused(format!("cannot write the plugin: {error}")))
 }
 

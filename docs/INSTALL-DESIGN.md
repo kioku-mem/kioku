@@ -101,8 +101,10 @@ note: add these groups to the hooks that settings.json already has; do not repla
 
 - Blocks per platform: `claude-code` has `settings` and `mcp`; `antigravity` has `hooks` and `mcp`; `opencode` has
   `plugin` (a JavaScript file) and `mcp` `[ran]`.
-- Every hook command starts with `KIOKU_AGENT=<name> KIOKU_HOME=<house> <executable> hook <platform> <moment>`, and
-  each `mcp` block has the same two variables in its `env` (`environment` in OpenCode) `[ran]`.
+- Every hook runs `<executable> hook <platform> <moment> --agent <name> --home <house>`, with no variable in front: in
+  Claude Code as `command` and `args`, in Antigravity as a line with the program and the house in double quotes, and in
+  OpenCode as the words of the plugin. Each `mcp` block has `KIOKU_AGENT` and `KIOKU_HOME` in its `env` (`environment`
+  in OpenCode). The house is not written when it is the home folder of the user `[ran]`.
 - The `timeout` of each hook comes from the table of the platform in `crates/kioku-cli/src/hook.rs`; a test goes
   through the table and checks every moment appears once with its timeout `[code: admin_hookup.rs, tests]`.
 - Exit statuses: 0 shown, 1 refused with its cause, 2 badly written, 3 the house does not answer `[readme]`. Run:
@@ -111,8 +113,9 @@ note: add these groups to the hooks that settings.json already has; do not repla
 - The agent cannot be the owner of the house: a setting must not hand the owner's orders to a model `[readme]`.
 - Before it prints, it checks that the executable, `kioku-mcp` and every folder up to `/` belong to the user or to
   root and are not writable by group or others (`0o022`); the check reads `/proc/self`, so a system without it is
-  refused `[readme: What can be trusted]`. It also refuses a path with a byte outside `A-Za-z0-9_./+-` (a space, a
-  quote, a non-ASCII letter) `[readme: The characters that fit in a line]`.
+  refused `[readme: What can be trusted]`. It also refuses a path that is not UTF-8 text, and in the line of Antigravity
+  a path with a character that a shell reads inside double quotes (`"`, `$`, a backtick, `\`, `%`, a control character)
+  `[readme: The characters that fit in a line]`.
 - Opening a house is the only thing it writes `[readme]`. After the three runs the house held only `.kioku/kioku.db`
   and `.kioku/last-check` `[ran]`.
 
@@ -262,7 +265,7 @@ JSON has no comments, so the marks are different for each kind of thing:
 |---|---|---|---|
 | A whole file | The short paper, the OpenCode plugin | The manifest has the file with its SHA-256, and the file starts with the marker `kioku-managed v1` in the comment syntax of its format | Replaced whole, or deleted whole, only when its SHA-256 still equals the manifest. If it differs, the user edited it: it is left and reported as `edited`. |
 | A key in a JSON object | `kioku` in `hooks.json`; `mcpServers.kioku`; `mcp.servers.kioku`; `env.KIOKU_AGENT`; `env.KIOKU_HOME` | The manifest has the pointer and the SHA-256 of the value written | The value is replaced or the key is removed, only when the value still equals the manifest. |
-| An item in a JSON array | The hook groups of Claude Code; the `instructions` entry of OpenCode | The item equals the manifest value; or, when the manifest was lost, its `command` matches `^KIOKU_AGENT=[a-z0-9_-]{1,64} KIOKU_HOME=\S+ \S+ hook (claude-code\|antigravity\|opencode) [a-z-]+( \|\| .*)?$`, or it is the fixed text of the session group `[code: hookup_claude.rs]` | Same as the key. Other items of the array are never moved. |
+| An item in a JSON array | The hook groups of Claude Code; the `instructions` entry of OpenCode | The item equals the manifest value; or, when the manifest was lost, its `command` (with its `args`, which are one simple command with it) starts a program called `kioku` with `hook`, a platform and a moment `[code: install_foreign.rs]` | Same as the key. Other items of the array are never moved. |
 
 Rules that follow from this:
 
@@ -315,15 +318,15 @@ Folder: `$CLAUDE_CONFIG_DIR`, else `~/.claude` (section 3).
   |---|---|---|---|
   | `SessionStart` | `startup\|clear` | `session-start` | 30 |
   | `SessionStart` | `compact` | `session-start-compact` | 30 |
-  | `SessionStart` | none | the fixed text that exports `KIOKU_SESSION` | 5 |
+  | `SessionStart` | none | `session-env` | 5 |
   | `SessionEnd` | none | `session-end` | 5 |
   | `Stop` | none | `stop` | 10 |
   | `UserPromptSubmit` | none | `user-prompt-submit` | 10 |
   | `PostToolBatch` | none | `post-tool-batch` | 10 |
 
-  Each handler is `{"type": "command", "command": "KIOKU_AGENT=<agent> KIOKU_HOME=<house> <executable> hook claude-code
-  <moment>", "timeout": <n>}`. The command of `session-start` ends with ` || printf '%s\n' '<json>'`, which answers
-  when the program is missing `[ran]`.
+  Each handler is `{"type": "command", "command": "<executable>", "args": ["hook", "claude-code", "<moment>",
+  "--agent", "<agent>", "--home", "<house>"], "timeout": <n>}`, which Claude Code starts with no shell; there is no
+  answer for a missing program `[ran]`.
 - `env`: `{"KIOKU_AGENT": "<agent>", "KIOKU_HOME": "<house>"}`, so that the terminal of the agent knows who is
   calling (section 5). Claude Code takes `env` from any settings file and passes it to the subprocesses it starts
   `[doc: https://code.claude.com/docs/en/settings-reference.md, the entry for env]`. Values are copied as written, so the
@@ -375,9 +378,9 @@ Folder: `~/.gemini/config/`.
 - **`hooks.json`**: one key, `kioku`, with the events `SessionStart`, `PreInvocation` and `PreToolUse` exactly as the
   `hooks` block of `kioku admin hookup antigravity` `[ran]`. The official file maps hook names to events, each
   event an array, handlers `{type, command, timeout}`, and `matcher` only for tool events
-  `[doc: https://antigravity.google/docs/hooks/]`. `enabled` is optional and is not written. Every command ends in an answer
-  for a missing program (`|| printf '{}'`, and `|| printf '{"decision":"allow"}'` for `PreToolUse`), because the
-  platform takes silence for a no `[readme]`. Marked by the key name plus the manifest.
+  `[doc: https://antigravity.google/docs/hooks/]`. `enabled` is optional and is not written. Every command is the line
+  `"<executable>" hook antigravity <moment> --agent <agent> --home "<house>"`, with no answer for a missing program
+  `[readme]`. Marked by the key name plus the manifest.
 - **`mcp_config.json`**: `mcpServers.kioku` = `{"command": "<kioku-mcp>", "args": [], "env": {...}}`
   `[doc: https://antigravity.google/docs/mcp]` `[ran]`.
 - **`rules/kioku.md`**: the short paper, with the header the platform requires. A file in `rules/` must begin with a
@@ -538,9 +541,10 @@ session, make the agent run `kioku health` in its terminal, and see it answer `k
 
 Hook commands that start with `NAME=value` are shell syntax. On Windows Claude Code runs a hook in Git Bash when it
 is installed and in PowerShell when it is not, and a hook can force one with `"shell"` `[doc: hooks.md]`. A command
-that starts with `KIOKU_AGENT=x ...` does not run in PowerShell. With way A the variables arrive through `env`, and the
-hook commands could then be written with no prefix at all, in any shell. This is one more reason to prefer A on
-Claude Code, and it is only a design note: Windows is not in the first release.
+that starts with `KIOKU_AGENT=x ...` does not run in PowerShell. So no hook has a prefix: Claude Code starts the
+program with its words and no shell (`args`, which wants a real `.exe` on Windows), the line of Antigravity has only
+the program and the house in double quotes, which `cmd.exe` reads as `sh` does, and who calls and the house go as
+`--agent` and `--home` `[code: hookup_claude.rs, hookup_antigravity.rs]`.
 
 ## 6. Commands
 

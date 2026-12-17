@@ -1,7 +1,7 @@
 //! The house that the settings write: the absolute and resolved path that every other command finds, and never the folder
 //! where the hookup ran or the text of `KIOKU_HOME` as it was written. It is the same in the commands of the hooks (the
-//! last word of a hook of Claude Code), in the plugin and in the environment of the program for assistants, on the three
-//! platforms.
+//! last word of a hook of Claude Code, in double quotes at the end of a line of Antigravity), in the plugin and in the
+//! environment of the program for assistants, on the three platforms.
 #![cfg(unix)]
 #![allow(
     clippy::indexing_slicing,
@@ -22,7 +22,6 @@ const PLATFORMS: [&str; 3] = ["claude-code", "antigravity", "opencode"];
 /// Checks that every place of a setting where the house is written has `house`.
 fn says_the_house(shown: &Shown, house: &str, form: &str) -> TestResult {
     let exe = &shown.exe;
-    let prefix = format!("KIOKU_AGENT=bo KIOKU_HOME={house} {exe} hook");
     match shown.platform.as_str() {
         "opencode" => {
             let plugin = &shown.block("plugin")?.body;
@@ -51,12 +50,14 @@ fn says_the_house(shown: &Shown, house: &str, form: &str) -> TestResult {
                 "{form}"
             );
             for (command, _) in hooks {
-                // the hooks of Claude Code are the program and its words, which end with the house
+                // the hooks of Claude Code are the program and its words, which end with the house; the lines of
+                // Antigravity have the program and the house in double quotes
                 let written = if platform == "claude-code" {
                     command.starts_with(&format!("{exe} hook "))
                         && command.ends_with(&format!(" --agent bo --home {house}"))
                 } else {
-                    command.starts_with(&prefix)
+                    command.starts_with(&format!("\"{exe}\" hook "))
+                        && command.ends_with(&format!(" --agent bo --home \"{house}\""))
                 };
                 assert!(written, "{form}: {command}");
             }

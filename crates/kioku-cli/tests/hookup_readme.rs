@@ -1,5 +1,5 @@
 //! The page of the hookup says what `kioku admin hookup` writes, with the same text: the constant of the opening that
-//! failed, the fallbacks of Antigravity, the timeout of every moment and every note of the output.
+//! failed, the form of a line of Antigravity, the timeout of every moment and every note of the output.
 #![cfg(unix)]
 
 #[path = "support/harness.rs"]
@@ -56,17 +56,27 @@ fn the_constant_is_the_same_in_the_page_and_in_the_output() -> TestResult {
     Ok(())
 }
 
-// the fallbacks of Antigravity are written in the page as the output has them.
+// the lines of Antigravity have the form that the page writes, and no fallback after it.
 #[test]
-fn the_fallbacks_of_antigravity_are_in_the_page() -> TestResult {
+fn the_lines_of_antigravity_have_the_form_of_the_page() -> TestResult {
     let page = page()?;
     let rig = Rig::new(false)?;
     let text = page.join("\n");
-    let hooks = rig.show("antigravity", "bo")?.block("hooks")?.json()?;
+    assert!(
+        text.contains(
+            "`\"<executable>\" hook antigravity <moment> --agent <name> --home \"<house>\"`"
+        ),
+        "the form of the line is not in the page"
+    );
+    let shown = rig.show("antigravity", "bo")?;
+    let hooks = shown.block("hooks")?.json()?;
     let mut seen = 0;
     for (command, _) in commands(&hooks) {
-        let (_, fallback) = command.split_once(" || ").ok_or("a fallback")?;
-        assert!(text.contains(fallback), "{fallback}");
+        assert!(
+            command.starts_with(&format!("\"{}\" hook antigravity ", shown.exe)),
+            "{command}"
+        );
+        assert!(!command.contains(" || "), "{command}");
         seen += 1;
     }
     assert_eq!(seen, 3);

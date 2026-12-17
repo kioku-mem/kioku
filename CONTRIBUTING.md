@@ -132,7 +132,7 @@ KIOKU_WRITE_REFERENCE=1 cargo test -p kioku-cli help_page
 ## Adding a platform or a moment of a hook
 
 The table of the platform in `crates/kioku-cli/src/hook.rs` gets the row of the moment and the module of its answer,
-`admin_hookup.rs` the builder of its setting, and the platform its matcher or its fallback when it has one. The `timeout`
+`admin_hookup.rs` the builder of its setting, and the platform its matcher when it has one. The `timeout`
 of each hook and its event come from that row: no second list is written by hand.
 
 ## The library

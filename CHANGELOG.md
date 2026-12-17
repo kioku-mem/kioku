@@ -22,3 +22,7 @@ are its section.
   other memory.
 - After a whole `kioku admin uninstall`, the line of the copies gives the command that removes the whole folder of the
   installer, copies and lock, so that nothing of the installer is left once the copies are removed.
+- The hooks have no syntax of a shell in front of the program: `kioku hook` takes who calls in `--agent` and the house
+  in `--home`, Claude Code starts the program with its words, Antigravity gets the program and the house in double
+  quotes, and the house is not written when it is the home folder. A path with a space now fits, and a hook no longer
+  answers by itself when the program is missing: run `kioku admin uninstall` before taking the program away.

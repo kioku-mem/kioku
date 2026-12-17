@@ -214,11 +214,14 @@ fn the_text_of_the_plugin_has_what_the_contract_fixes() -> TestResult {
         "spawn(EXE",
         "\"SIGKILL\"",
         "setEncoding(\"utf8\")",
-        "KIOKU_AGENT: AGENT",
-        "KIOKU_HOME: HOME_DIR",
+        "\"--agent\", AGENT",
+        "[\"--home\", HOME_DIR]",
         "cwd",
     ] {
         assert!(text.contains(word), "{word}");
+    }
+    for gone in ["KIOKU_AGENT: AGENT", "KIOKU_HOME: HOME_DIR", "env: {"] {
+        assert!(!text.contains(gone), "{gone}");
     }
     assert!(!text.contains("\"SIGTERM\""));
     assert!(
@@ -228,7 +231,8 @@ fn the_text_of_the_plugin_has_what_the_contract_fixes() -> TestResult {
     Ok(())
 }
 
-// every call of the hook pushes the opening, the program is run once for each session with the two variables, the folder
+// every call of the hook pushes the opening, the program is run once for each session with who calls and the house in its
+// words, the folder
 // of the plugin and the folder and the session on its input, and the text is what `kioku hook opencode session-start` says.
 #[test]
 fn every_call_pushes_the_opening_and_each_session_runs_the_program_once() -> TestResult {
@@ -244,7 +248,7 @@ fn every_call_pushes_the_opening_and_each_session_runs_the_program_once() -> Tes
         &count,
         "kioku",
         &format!(
-            "echo x >>{c}/n\necho \"$KIOKU_AGENT $KIOKU_HOME\" >>{c}/env\npwd >>{c}/pwd\ncat >{c}/in.$$\nexec {real} \"$@\" <{c}/in.$$"
+            "echo x >>{c}/n\necho \"$*\" >>{c}/env\npwd >>{c}/pwd\ncat >{c}/in.$$\nexec {real} \"$@\" <{c}/in.$$"
         ),
     )?;
     let run = Run::new(&rig, &spy, "30000")?;
@@ -274,7 +278,9 @@ fn every_call_pushes_the_opening_and_each_session_runs_the_program_once() -> Tes
         .to_string();
     let env = std::fs::read_to_string(count.join("env"))?;
     assert!(
-        env.lines().all(|line| line == format!("bo {house}")) && env.lines().count() == 2,
+        env.lines()
+            .all(|line| line == format!("hook opencode session-start --agent bo --home {house}"))
+            && env.lines().count() == 2,
         "{env}"
     );
     let place = std::fs::canonicalize(&run.place)?.display().to_string();
@@ -509,8 +515,8 @@ fn a_failure_inside_the_plugin_never_throws() -> TestResult {
     Ok(())
 }
 
-// the program gets the environment of the process (the plugin does not start it with only the two variables of Kioku)
-// besides `KIOKU_AGENT` and `KIOKU_HOME`.
+// the program gets the environment of the process as it is: the plugin does not start it with an environment of its own
+// and puts no variable of Kioku in it.
 #[test]
 fn the_program_gets_the_environment_of_the_process() -> TestResult {
     if !node_is_here("the_program_gets_the_environment") {
@@ -524,14 +530,17 @@ fn the_program_gets_the_environment_of_the_process() -> TestResult {
         &seen,
         "kioku",
         &format!(
-            "echo \"$KIOKU_TEST_MARK $KIOKU_AGENT\" >{}/env\nexec {real} \"$@\"",
+            "echo \"$KIOKU_TEST_MARK ${{KIOKU_AGENT:-none}} ${{KIOKU_HOME:-none}}\" >{}/env\nexec {real} \"$@\"",
             seen.display()
         ),
     )?;
     let run = Run::new(&rig, &spy, "30000")?;
     let result = run.calls(&["s1"], false)?;
     assert_calm(&result, 1);
-    assert_eq!(std::fs::read_to_string(seen.join("env"))?, "present bo\n");
+    assert_eq!(
+        std::fs::read_to_string(seen.join("env"))?,
+        "present none none\n"
+    );
     Ok(())
 }
 

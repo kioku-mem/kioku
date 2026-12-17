@@ -46,17 +46,6 @@ pub(crate) struct Shown {
 pub(crate) const NO_MCP_NOTE: &str = "kioku-mcp is not in the same folder as kioku, so there is no mcp block; put the program for assistants next to kioku and run this again";
 
 impl Setup<'_> {
-    /// The command of a moment as a line of shell: the variables, the executable and the words of `kioku hook`.
-    pub(crate) fn command(&self, platform: &str, moment: &str) -> String {
-        let home = self
-            .home
-            .map_or_else(String::new, |home| format!("KIOKU_HOME={home} "));
-        format!(
-            "KIOKU_AGENT={} {home}{} hook {platform} {moment}",
-            self.agent, self.exe
-        )
-    }
-
     /// The words after the executable that start a moment with no shell: `kioku hook`, who calls and, when it is
     /// written, the house.
     pub(crate) fn words(&self, platform: &str, moment: &str) -> Vec<String> {
@@ -114,10 +103,28 @@ pub(crate) fn json_block(
     place: &'static str,
     value: &Value,
 ) -> Result<Block, Failure> {
-    let mut body = serde_json::to_string_pretty(value)
+    let text = serde_json::to_string_pretty(value)
         .map_err(|error| Failure::refused(format!("cannot write the block {name}: {error}")))?;
+    let mut body = ascii_escaped(&text);
     body.push('\n');
     Ok(Block { name, place, body })
+}
+
+/// The text with every letter outside ASCII written as an escape of four hex digits (a backslash, `u` and the code),
+/// which JSON and JavaScript read as the same letter inside a string, so what is shown stays ASCII. Only for a text where
+/// such a letter can only be inside a string.
+pub(crate) fn ascii_escaped(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for letter in text.chars() {
+        if letter.is_ascii() {
+            escaped.push(letter);
+        } else {
+            for unit in letter.encode_utf16(&mut [0; 2]) {
+                write!(escaped, "\\u{unit:04x}").ok();
+            }
+        }
+    }
+    escaped
 }
 
 /// The block `mcp` of the platforms that name their servers `mcpServers`, or the note that says it is missing.
@@ -190,8 +197,9 @@ fn check_agent(store: &Store, agent: &str) -> Result<(), Failure> {
 
 fn render(platform: &str, agent: &str, exe: &str, shown: &Shown) -> String {
     let mut text = format!(
-        "hookup {platform} | agent {agent} | {} blocks\nexecutable {exe}\n",
-        shown.blocks.len()
+        "hookup {platform} | agent {agent} | {} blocks\nexecutable {}\n",
+        shown.blocks.len(),
+        plain(exe)
     );
     for block in &shown.blocks {
         writeln!(text, "block {} | {}", block.name, block.place).ok();
@@ -205,8 +213,8 @@ fn render(platform: &str, agent: &str, exe: &str, shown: &Shown) -> String {
 }
 
 /// Shows the settings of a platform for an agent. The order of the checks is the one of the contract: the platform, the
-/// agent, whether the program can be trusted and whether its paths can be written (in a line of shell, only with a few
-/// signs); the first refusal is the answer and nothing is written.
+/// agent, whether the program can be trusted and whether its paths can be written (in a line of shell, between double
+/// quotes); the first refusal is the answer and nothing is written.
 ///
 /// # Errors
 /// Returns a refusal for each check that fails.
@@ -252,6 +260,19 @@ pub(crate) fn run(
 mod tests {
     use super::*;
 
+    // a letter outside ASCII is written as its escape, and one beyond the first plane as its two halves, and JSON reads
+    // back the same text.
+    #[test]
+    fn a_letter_outside_ascii_is_written_as_an_escape() {
+        let text = serde_json::to_string("/Mar\u{ed}a/\u{1f600}/a b").unwrap_or_default();
+        let escaped = ascii_escaped(&text);
+        assert_eq!(escaped, "\"/Mar\\u00eda/\\ud83d\\ude00/a b\"");
+        assert_eq!(
+            serde_json::from_str::<String>(&escaped).ok().as_deref(),
+            Some("/Mar\u{ed}a/\u{1f600}/a b")
+        );
+    }
+
     fn setup() -> Setup<'static> {
         Setup {
             agent: "bo",
@@ -288,9 +309,12 @@ mod tests {
         }
     }
 
-    /// The platform and the moment that a command of a setting starts, when it starts `kioku hook`.
+    /// The platform and the moment that a command of a setting starts, when it starts `kioku hook`, with the program in
+    /// double quotes (a line of shell) or without them (a program and its words).
     fn moment_of(command: &str) -> Option<(String, String)> {
-        let (_, after) = command.split_once("/x/kioku hook ")?;
+        let after = command
+            .strip_prefix("\"/x/kioku\" hook ")
+            .or_else(|| command.strip_prefix("/x/kioku hook "))?;
         let mut words = after.split_whitespace();
         Some((words.next()?.to_owned(), words.next()?.to_owned()))
     }

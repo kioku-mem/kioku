@@ -59,7 +59,12 @@ fn names_after(content: &str, marker: &str, found: &mut Vec<String>) {
 fn agents_in(user: &Path, file: &str) -> Result<Vec<String>, Box<dyn Error>> {
     let content = std::fs::read_to_string(user.join(file))?;
     let mut found = Vec::new();
-    for marker in ["KIOKU_AGENT=", "\"KIOKU_AGENT\": \"", "const AGENT = \""] {
+    for marker in [
+        "KIOKU_AGENT=",
+        " --agent ",
+        "\"KIOKU_AGENT\": \"",
+        "const AGENT = \"",
+    ] {
         names_after(&content, marker, &mut found);
     }
     found.sort();

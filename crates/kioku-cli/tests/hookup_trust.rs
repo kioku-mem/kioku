@@ -1,7 +1,8 @@
 //! What the hookup trusts and what fits in a line of settings: the executable, the program for assistants and every folder
 //! up to `/` have to belong to the user or to root and be written by nobody else (a folder of root with the sticky bit is
 //! fine, one of the user is not); a link is judged by where it leads; and the paths that go in a line of a shell (the
-//! hooks of Antigravity) have to hold only `A-Za-z0-9_./+-`, while a hook that is a program and its words takes a space.
+//! hooks of Antigravity) go between double quotes without a sign that a shell reads there, while a hook that is a
+//! program and its words takes any path.
 //! A refusal is 1, says nothing on the standard output and writes nothing.
 #![cfg(unix)]
 
@@ -12,6 +13,9 @@ mod hookup;
 
 use harness::{Out, TestResult};
 use hookup::{BUILD_FIRST, Rig};
+
+/// Why a path does not fit between the double quotes of a line of settings.
+const NOT_QUOTED: &str = "it has a character that a shell reads inside double quotes: \" $ ` \\ % or a control character";
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 
@@ -200,9 +204,7 @@ fn does_not_fit(rig: &Rig, exe: &Path, what: &str) -> TestResult {
     assert!(out.stdout.is_empty(), "{out:?}");
     assert_eq!(
         out.stderr.lines().next().unwrap_or_default(),
-        format!(
-            "kioku: {what} cannot be written in a settings line: it has characters outside A-Za-z0-9_./+-"
-        )
+        format!("kioku: {what} cannot be written in a settings line: {NOT_QUOTED}")
     );
     let hints: Vec<&str> = out.stderr.lines().skip(1).collect();
     assert!(
@@ -219,19 +221,18 @@ fn does_not_fit(rig: &Rig, exe: &Path, what: &str) -> TestResult {
     Ok(())
 }
 
-// a space, a quote, a `$`, a double quote, a `;` or a letter outside ASCII in the path of the executable is refused in a
-// line of a shell, with the name of what does not fit.
+// a `$`, a double quote, a backtick, a `\`, a `%` or a control character in the path of the executable is refused in a
+// line of a shell, with the name of what does not fit: `sh` or `cmd.exe` would read it inside the double quotes.
 #[test]
 fn a_path_that_does_not_fit_in_a_line_is_refused() -> TestResult {
     let rig = Rig::new(true)?;
     for name in [
-        "with space",
-        "with'quote",
         "with$dollar",
         "with\"double",
-        "with\u{f1}",
-        "with;semicolon",
         "with`tick",
+        "with\\back",
+        "with%percent",
+        "with\ttab",
     ] {
         let dir = put(&rig, name)?;
         does_not_fit(&rig, &dir.join("kioku"), "the executable path")?;
@@ -263,9 +264,9 @@ fn the_path_of_the_program_for_assistants_may_have_a_space() -> TestResult {
     Ok(())
 }
 
-/// A house with the owner `pat` and the agent `bo` in a folder whose name has spaces, which does not fit in a line.
-fn spaced_house(rig: &Rig) -> Result<String, Box<dyn std::error::Error>> {
-    let spaced = rig.sandbox.root().join("a house with spaces");
+/// A house with the owner `pat` and the agent `bo` in a folder whose name has a `$`, which does not fit in a line.
+fn unquoted_house(rig: &Rig) -> Result<String, Box<dyn std::error::Error>> {
+    let spaced = rig.sandbox.root().join("a house of $USER");
     std::fs::create_dir_all(&spaced)?;
     let text = spaced.display().to_string();
     let made = rig
@@ -281,11 +282,11 @@ fn spaced_house(rig: &Rig) -> Result<String, Box<dyn std::error::Error>> {
     Ok(text)
 }
 
-// the path of the house counts too in a line of a shell; a hook that is a program and its words takes it with its spaces.
+// the path of the house counts too in a line of a shell; a hook that is a program and its words takes it as it is.
 #[test]
 fn the_path_of_the_house_has_to_fit_too() -> TestResult {
     let rig = Rig::new(true)?;
-    let text = spaced_house(&rig)?;
+    let text = unquoted_house(&rig)?;
     let out = rig
         .call(&["admin", "hookup", "antigravity", "--agent", "bo"])
         .home_var(&text)
@@ -294,7 +295,7 @@ fn the_path_of_the_house_has_to_fit_too() -> TestResult {
     assert!(out.stdout.is_empty(), "{out:?}");
     assert_eq!(
         out.stderr.lines().next().unwrap_or_default(),
-        "kioku: the house path cannot be written in a settings line: it has characters outside A-Za-z0-9_./+-"
+        format!("kioku: the house path cannot be written in a settings line: {NOT_QUOTED}")
     );
     let words = rig
         .call(&["admin", "hookup", "claude-code", "--agent", "bo"])
@@ -305,12 +306,12 @@ fn the_path_of_the_house_has_to_fit_too() -> TestResult {
     Ok(())
 }
 
-// what is not trusted is judged before the path of the house too: a program that others write and a house with spaces is
+// what is not trusted is judged before the path of the house too: a program that others write and a house with a `$` is
 // refused for the program.
 #[test]
 fn trust_is_judged_before_the_characters_of_the_house() -> TestResult {
     let rig = Rig::new(true)?;
-    let text = spaced_house(&rig)?;
+    let text = unquoted_house(&rig)?;
     let dir = put(&rig, "writable")?;
     chmod(&dir.join("kioku"), 0o757)?;
     let out = hookup::Call::new(
@@ -359,12 +360,12 @@ fn a_program_for_assistants_that_cannot_be_looked_at_is_refused() -> TestResult 
     Ok(())
 }
 
-// what is not trusted is judged before what does not fit: a folder with a space that others write is refused for the
+// what is not trusted is judged before what does not fit: a folder with a `$` that others write is refused for the
 // second.
 #[test]
 fn trust_is_judged_before_the_characters() -> TestResult {
     let rig = Rig::new(true)?;
-    let dir = put(&rig, "bad space")?;
+    let dir = put(&rig, "bad$dollar")?;
     chmod(&dir, 0o757)?;
     let out = run_on(&rig, &dir.join("kioku"), "antigravity")?;
     assert_eq!(out.code, 1, "{out:?}");

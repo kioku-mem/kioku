@@ -5,7 +5,7 @@
 
 use crate::hookup_trust::plain;
 use crate::install_file::Target;
-use crate::install_shell::simple_commands;
+use crate::install_shell::{name, parts, simple_commands};
 use serde_json::Value;
 use std::path::Path;
 
@@ -58,13 +58,14 @@ fn servers(top: &Value, place: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Whether a hook command is the one that Kioku writes: a program called `kioku` that is told `hook`.
-fn is_own(command: &str) -> bool {
-    let words: Vec<&str> = command.split_whitespace().collect();
-    words
-        .iter()
-        .zip(words.iter().skip(1))
-        .any(|(program, next)| *next == "hook" && program.rsplit('/').next() == Some("kioku"))
+/// Whether a hook command is the one that Kioku writes: one of its simple commands starts a program called `kioku`, in
+/// quotes or not, that is told `hook`.
+fn is_own(command: &Command<'_>) -> bool {
+    command.simple().into_iter().flatten().any(|words| {
+        parts(&words).is_some_and(|(_, program, after)| {
+            name(program) == "kioku" && after.first().is_some_and(|word| word == "hook")
+        })
+    })
 }
 
 /// A hook command as a tool starts it: a line for a shell, or a program and its words (`command` and `args`), which the
@@ -131,8 +132,8 @@ fn hooks(top: &Value, place: &[String]) -> Vec<String> {
     let mut all = Vec::new();
     commands(from, &mut all);
     all.iter()
-        .map(Command::text)
         .filter(|command| !is_own(command))
+        .map(Command::text)
         .filter_map(|command| word_in(&command))
         .map(str::to_owned)
         .collect()

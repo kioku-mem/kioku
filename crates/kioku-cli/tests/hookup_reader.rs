@@ -13,12 +13,16 @@ mod hookup;
 use harness::TestResult;
 use hookup::{Rig, commands};
 
-/// The words of `kioku` that a command of a hook runs: after the executable and before the fallback.
+/// The words of `kioku` that a command of a hook runs: after the executable, without the double quotes of a line.
 fn words(command: &str) -> Option<Vec<String>> {
     let head = command.split(" || ").next()?;
     let (_, after) = head.split_once(" hook ")?;
     let mut all = vec!["hook".to_owned()];
-    all.extend(after.split(' ').map(str::to_owned));
+    all.extend(
+        after
+            .split(' ')
+            .map(|word| word.trim_matches('"').to_owned()),
+    );
     Some(all)
 }
 
@@ -52,19 +56,18 @@ fn every_command_of_a_hook_is_read_and_ends_with_zero() -> TestResult {
     Ok(())
 }
 
-// the plugin runs one command, and it is also read by the program.
+// the plugin runs one command, with who calls in its words, and it is also read by the program.
 #[test]
 fn the_command_of_the_plugin_is_read_and_ends_with_zero() -> TestResult {
     let rig = Rig::new(false)?;
     let shown = rig.show("opencode", "bo")?;
     let plugin = &shown.block("plugin")?.body;
     assert!(
-        plugin.contains("[\"hook\", \"opencode\", \"session-start\"]"),
+        plugin.contains("[\"hook\", \"opencode\", \"session-start\", \"--agent\", AGENT"),
         "{plugin}"
     );
     let out = rig
-        .call(&["hook", "opencode", "session-start"])
-        .agent("bo")
+        .call(&["hook", "opencode", "session-start", "--agent", "bo"])
         .run()?;
     assert_eq!(out.code, 0, "{out:?}");
     Ok(())
