@@ -1,6 +1,7 @@
 # Builds the two programs, kioku and kioku-mcp, for macOS (Apple silicon and Intel) and for Linux as static musl
 # binaries, keeps them as a downloadable artifact for each system, and then runs the test suite on macOS. The binaries
-# are kept before the tests run, so a failing test does not hide them.
+# are kept before the tests run, so a failing test does not hide them. On Windows it checks that every package and
+# test compiles.
 #
 # The release workflow calls this one to build a version and packs what it keeps. The pack step of release.yml reads
 # an artifact named kioku-<built> that holds the files kioku-<built> and kioku-mcp-<built>: a name changed in an upload
@@ -77,3 +78,14 @@ jobs:
             kioku-linux-x86_64-musl
             kioku-mcp-linux-x86_64-musl
           if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          rustup show active-toolchain
+          rustc --version
+      - name: Check every package and test
+        run: cargo check --locked --workspace --all-targets

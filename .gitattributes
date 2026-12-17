@@ -1,0 +1,2 @@
+# Text files keep LF on every system, so the files that the programs carry inside them are the same everywhere.
+* text=auto eol=lf
