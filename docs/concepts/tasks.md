@@ -22,12 +22,12 @@ records what its parent left owing.
   program has, so a word that the program does not know, put there by hand, makes the doors refuse and name
   `kioku admin language`.
 - The door of `open`: two titles are the same when they have the same words, in any order (by the language of the
-  house); they are alike when they share more than half of the words of the shorter one. A live task of the same drawer that is the same, in the same place of the tree (the same parent, or one of the
-  two has none), is never opened twice, not even with `--new`. Alike ones stop the opening with up to five lines
-  and the ways forward (`kioku take`, `--parent`, `--new`). Reopening a task and editing a title use the same door.
-  The database compares the title without capitals and extra spaces; it has no stems, so the program does the whole
-  comparison in the same write. Two that open the same task at once leave
-  one.
+  house); they are alike when they share more than half of the words of the shorter one. A live task of the same drawer
+  that is the same, in the same place of the tree (the same parent, or one of the two has none), is never opened twice,
+  not even with `--new`. Alike ones stop the opening with up to five lines and the ways forward (`kioku take`,
+  `--parent`, `--new`). Reopening a task and editing a title use the same door. The database compares the title without
+  capitals and extra spaces; it has no stems, so the program does the whole comparison in the same write. Two that open
+  the same task at once leave one.
 - An agent holds one active task in each drawer: taking another parks the previous one with the note `took <id>`.
   The program writes that note, so it does not say where the task was left. Where a note is shown as the place a parked
   task was left (the `left:` of the parked rows of `kioku brief`, the `note:` of the lines of every form of `kioku list`
@@ -112,30 +112,30 @@ records what its parent left owing.
 - A task that says when it is done and is closed as done with a commit as its proof needs that commit to exist in the
   repository of its drawer: the nearest one above the folder of the drawer, without leaving the house, wherever the
   command runs. A drawer with no repository, or git that fails or takes more than five seconds, refuses the closing.
-  Closing as abandoned, a task with no done-when and a proof that is not a commit are read as before.
+  Closing as abandoned, a task with no done-when and a proof that is not a commit need no repository.
 - A closed step is not found by `kioku search`. `kioku show` of a live work lists its closed steps (ten, then `N
   more closed steps`); a closed work folds them into `N closed steps` and `--all` lists them.
 - `kioku close --done` stops once, with exit 4 and nothing written, when a live step of the same work that is older than
   the task asks for an answer. A step asks when what the task keeps (its reason, a current memory of the task or a
   current memory of a step that names the task) names it by id (a whole word), or when it talks about the same as the
   task: they share 0.35 or more of the words of the shorter text, counted as the door of `save --task` counts, with the
-  language of the house (`kioku admin language`). The text of the task is its title, why, description, the reason of
-  the closing and the titles of its current memories; the text of the step is its title, short name, why and
-  description. The done-when, the bodies of the memories, their notes and the history do not count, and a text with no
-  word is like nothing. A step born after the task, a step of another work, the mother and the children of the task are
-  only shown or left out. The work of a task is what hangs from its highest ancestor that is not an area: an area is
-  never a step, and two works under the same area do not look at each other. An older task that waits for the owner and
-  talks about the same never asks and never stops the closing: it comes out as `see <task> | <state> | <title> | for
-  owner`, among the `see` lines of the stop or, when the closing is not stopped, after `closed <task> (done)`. One that
-  what the task keeps names still asks, and neither is closed together with the task: `--also` with a task of the owner
-  is exit 2 and says `owner` and the task; `--keep` answers it. The answer lists `ask` lines (`named in <where>`, `alike (<shared> of <shortest> words)`, or
-  both in one line; `held by <agent>` when another agent holds the step), `see` lines (three lines at most, the `ask`
-  lines first: the named ones, then the most alike ones, and with the same likeness the oldest) and `<n> more in the
-  work`, and how to answer: `--also <step>` closes that step too, in the same write, with the same proof; `--keep
-  <step>` and `--keep-all` leave steps alive. What did not fit stops again once the ones shown are answered. An answer
-  for a task that is not a live task of the work is exit 2; a step that another agent holds is not closed together
-  (exit 1). When there is an older live step to compare and the language of the house is a word the program does not
-  know, the closing is refused (exit 1) and says to set it with `kioku admin language`.
+  language of the house (`kioku admin language`). The text of the task is its title, why, description, the reason of the
+  closing and the titles of its current memories; the text of the step is its title, short name, why and description.
+  The done-when, the bodies of the memories, their notes and the history do not count, and a text with no word is like
+  nothing. A step born after the task, a step of another work, the mother and the children of the task are only shown or
+  left out. The work of a task is what hangs from its highest ancestor that is not an area: an area is never a step, and
+  two works under the same area do not look at each other. An older task that waits for the owner and talks about the
+  same never asks and never stops the closing: it comes out as `see <task> | <state> | <title> | for owner`, among the
+  `see` lines of the stop or, when the closing is not stopped, after `closed <task> (done)`. One that what the task
+  keeps names still asks, and neither is closed together with the task: `--also` with a task of the owner is exit 2 and
+  says `owner` and the task; `--keep` answers it. The answer lists `ask` lines (`named in <where>`, `alike (<shared> of
+  <shortest> words)`, or both in one line; `held by <agent>` when another agent holds the step), `see` lines (three
+  lines at most, the `ask` lines first: the named ones, then the most alike ones, and with the same likeness the oldest)
+  and `<n> more in the work`, and how to answer: `--also <step>` closes that step too, in the same write, with the same
+  proof; `--keep <step>` and `--keep-all` leave steps alive. What did not fit stops again once the ones shown are
+  answered. An answer for a task that is not a live task of the work is exit 2; a step that another agent holds is not
+  closed together (exit 1). When there is an older live step to compare and the language of the house is a word the
+  program does not know, the closing is refused (exit 1) and says to set it with `kioku admin language`.
 - A memory or a jot belongs to a task when it is saved with `--task`. It takes the drawer of its task, wherever the
   command runs; naming another drawer is refused with the id of the task and its drawer. The answer says
   `task <id>` where a loose one says `loose`. The database refuses a task that does not exist or lives in another

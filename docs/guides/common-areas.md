@@ -6,7 +6,7 @@ How an area is shared by the drawers under a folder, or by one drawer.
   lives in, and neither the drawer nor the area is in the personal or the internal drawer. It is worked out when it
   is read: nothing is copied, and closing or reopening an area, or adding a drawer, writes nothing.
 - A mark is by folder (`--folder <path>`, relative to the house or absolute inside it, kept relative and clean) or by
-  drawer (`--drawer <drawer>`, by id or alias, kept by id). A folder reaches every drawer whose root is below it,
+  drawer (`--drawer <id>`, by id or alias, kept by id). A folder reaches every drawer whose root is below it,
   also one added later, and no other: `clients` reaches `clients/motos` and not `clients-old/yard`. Only the root of
   a drawer counts, not its extra folders.
 - Only the owner marks, takes away and lists the marks (anybody else gets status 1 and the word `owner`). The
@@ -40,13 +40,13 @@ How an area is shared by the drawers under a folder, or by one drawer.
     (`--all`), the drawer of the area, a drawer it is not common to and an agent tied away from the area do not get it.
   - `kioku search` that starts in a drawer (by folder, with or without `--all`, or with `--drawer`; not outside every
     drawer and not with `--task`) adds, after the memories, their `<n> more` line and the block `connected by the map:`
-    and before the jots and the tasks, a block: `from the common area <name>
-    (<area>, drawer <drawer of the area>):`, the memories as `#<n> | <type> | <owner> | <day> | drawer <drawer of the
-    area> | common | <title>` with their body quoted and without the task they hang from, at most three in all, and
-    `<N> more in the common area | kioku show <area>` when all that match come from one area, and `<N> more
-    in the common areas | kioku common --drawer <drawer>` when they come from several. The loose memories of the drawer of the area, the jots and the
-    personal drawer are not in it, a memory already printed above as a hit is not in it, the limit of the search is
-    not spent on it, and a drawer that finds nothing of its own but something common does not say `nothing found`.
+    and before the jots and the tasks, a block: `from the common area <name> (<area>, drawer <drawer of the area>):`,
+    the memories as `#<n> | <type> | <owner> | <day> | drawer <drawer of the area> | common | <title>` with their body
+    quoted and without the task they hang from, at most three in all, and `<N> more in the common area | kioku show
+    <area>` when all that match come from one area, and `<N> more in the common areas | kioku common --drawer <drawer>`
+    when they come from several. The loose memories of the drawer of the area, the jots and the personal drawer are not
+    in it, a memory already printed above as a hit is not in it, the limit of the search is not spent on it, and a
+    drawer that finds nothing of its own but something common does not say `nothing found`.
   - `kioku save`, loose or with `--task`, is stopped, with status 4 and nothing written, by a current memory of a common
     area that is as alike as one of the drawer is (the same floor): its line ends with `| common area <area> | drawer
     <drawer of the area>`, and `--new <ticket>` saves. Taking the mark away takes the stop away.

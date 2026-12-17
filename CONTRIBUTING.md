@@ -1,5 +1,8 @@
 # Contributing
 
+How the repository is laid out, how to build it, the checks that every commit passes and the rules for code,
+tests, documentation and releases.
+
 ## Layout
 
 | Path | What it is |
@@ -24,7 +27,7 @@ The stable Rust toolchain is required (see `rust-toolchain.toml`). SQLite is com
 
 Run these once in a fresh clone, before the first commit:
 
-```
+```sh
 git config core.hooksPath .githooks
 git config kioku.privateTerms /path/to/private-terms.txt
 ```
@@ -102,7 +105,7 @@ no copy at all the check fails.
 
 - Everything is English and ASCII: names, comments, messages, documents and commit messages. Test data in other
   languages goes under a folder named `fixtures`.
-- A comment says what the code does and nothing else.
+- A comment says why, when the code does not say it.
 - No `unsafe`. No `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!` or `dbg!` outside tests.
 - No direct indexing and no plain arithmetic that can overflow; use `get`, `checked_*` or `saturating_*`.
 - Release builds keep overflow checks on.
@@ -119,9 +122,15 @@ no copy at all the check fails.
 compares the two: a command that changes without its page fails the `tests` check. Do not edit the page. After
 changing a command, write it again:
 
-```
+```sh
 KIOKU_WRITE_REFERENCE=1 cargo test -p kioku-cli help_page
 ```
+
+## Adding a platform or a moment of a hook
+
+The table of the platform in `crates/kioku-cli/src/hook.rs` gets the row of the moment and the module of its answer,
+`admin_hookup.rs` the builder of its setting, and the platform its matcher or its fallback when it has one. The `timeout`
+of each hook and its event come from that row: no second list is written by hand.
 
 ## The library
 
@@ -214,7 +223,8 @@ target entry would switch the mapping off without a word.
 To build for that target the machine needs the standard library of Rust for it (`rustup target add
 x86_64-unknown-linux-musl`, or the package `rust-musl` of a distribution) and the C compiler `musl-gcc` (the package
 `musl`). The C compiler of the system is not enough: it builds SQLite against the wrong C library and the link fails
-`[ran]`. When something is missing, the command says what in one line and stops before it builds anything.
+with undefined symbols such as `fcntl64` and `pread64`. When something is missing, the command says what in one line and
+stops before it builds anything.
 
 The command ends well only when it has checked what it built. For each program: (1) it is static, read from the file
 itself (no loader and no library named in it); (2) none of these folders is written inside it: the repository, the build
@@ -224,12 +234,10 @@ programs, a new house in a scratch folder runs `kioku admin init`, `admin agent 
 removed also when a check fails. A failed check ends the command with status 1 and says which check and which program.
 `cargo xtask check` does not build for musl.
 
-What was measured, once, on the test machine with this build:
+What a build gives:
 
 - `file` says `ELF 64-bit LSB pie executable, x86-64, ... static-pie linked, ... stripped` for both programs, and `ldd`
-  says `statically linked` `[ran]`.
-- `kioku` weighs 6726120 bytes and `kioku-mcp` 9354376 bytes `[ran]`.
-- The C code of SQLite left no path of the build machine in them, so `dist` needed no extra option for it `[ran]`.
-- The C compiler that was needed is the one of the package `musl` (`musl-gcc`); with the one of the system the link fails with
-  undefined symbols such as `fcntl64` and `pread64` `[ran]`.
-- Not tried: a Linux with a C library older than 2.39, because none is at hand `[not verified]`.
+  says `statically linked`.
+- `kioku` weighs about 6.7 MB and `kioku-mcp` about 9.4 MB.
+- The C code of SQLite leaves no path of the build machine in them, so `dist` needs no extra option for it.
+- The programs have not been run on a Linux whose C library is older than 2.39.

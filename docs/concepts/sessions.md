@@ -54,8 +54,8 @@ kioku session pending <key> '<the text, cut>' --from <who>
   While one of these is there it archives nothing, its last line is `then run kioku session close again` and it exits
   with 4, the status of a command that stopped to ask. Under the heading `told, it does not stop the close:` it also
   tells each agreement that is not kept as a memory of a task and dies with the session, with the command that keeps it
-  (`kioku session agree <key> '<text>'` with a task taken), and when the base does not answer it says so in one line and
-  only the pending lines stop the close. With nothing open it archives as it always did. The first line of a stop:
+  (`kioku session agree <key> '<text>'` with a task taken), and when the database does not answer it says so in one line and
+  only the pending lines stop the close. With nothing open it archives. The first line of a stop:
 
 ```text
 session <session> | not archived: <n> things are open
@@ -83,7 +83,8 @@ session <session> | not archived: <n> things are open
   and prints a `note:` line.
 - Taking is tied to the session. A task taken in session A is refused to session B of the same agent with the way
   forward (`kioku take <task> --relay`), unless A is dead (closed, or not written for 24 hours), and a take from the
-  session that holds it says `you already hold` and writes nothing. A take parks the other active tasks of the agent
-  in the drawer, except the ones held by another live session and the ideas (taking an idea parks nothing). A task taken with `--relay` leaves one event, shown in
-  the history as `taken | relayed from another session`. The database keeps one active task for each agent, drawer and
-  session, and a take with no session counts as one more session; an idea does not count for that rule.
+  session that holds it says `you already hold` and writes nothing. A take parks the other active tasks of the agent in
+  the drawer, except the ones held by another live session and the ideas (taking an idea parks nothing). A task taken
+  with `--relay` leaves one event, shown in the history as `taken | relayed from another session`. The database keeps
+  one active task for each agent, drawer and session, and a take with no session counts as one more session; an idea
+  does not count for that rule.

@@ -122,7 +122,7 @@ platform itself), and how to put it when it is missing. With that, one command o
 The program does not know what a requirement is: it runs the commands that the list gives. It holds no address of any installer
 and asks nothing.
 
-The list has one more key, `requires`, which may be missing (a list without it works as before, and `format` stays 1):
+The list has one more key, `requires`, which may be missing (a list without it has no requirements, and `format` stays 1):
 
 ```json
 "requires": [
@@ -187,7 +187,7 @@ What the run does with them, before it plans any file:
 - A platform that `--only` names and that is not on the machine is taken when a requirement `provides` it: the preview says what
   would put it and plans its files, and with `--yes` the machine is looked at again after the requirements, so the platform is
   found where the command left its program (in `PATH` or in its default place, see Detect). Without such a requirement it is
-  refused as before.
+  refused.
 - The manifest keeps the name of each requirement that a run put, `"requirements_put": ["<name>", ...]`. A second run finds
   them there and runs no command that puts. `kioku admin uninstall` takes no program away: it says
   `requirements | left on the machine | <names> | uninstall takes no program away`.

@@ -69,11 +69,12 @@ The options, all optional:
 - `--agent-for <platform>=<name>`: the agent of one platform in the multi mode; it can be given once for each platform. A
   platform without it starts an agent that has the name of the platform. It cannot be the owner. Without `--mode multi` it
   is badly written (status 2), and a platform that the run does not take is refused.
-- `--only <platform>[,<platform>...]`: the platforms to take, from `claude-code`, `antigravity` and `opencode`. Without it the
-  run takes the ones that `kioku admin detect` says are `found`. A platform that is named and is `absent` is refused, unless a
-  requirement of the package puts its program (see [What a package needs on the machine](packages.md#what-a-package-needs-on-the-machine)); a `config-only` one is
-  taken, but for `claude-code` it stops the run, see below. If no platform is taken the run is
-  refused. A platform that is not taken is shown as `skipped`.
+- `--only <platform>[,<platform>...]`: the platforms to take, from `claude-code`, `antigravity` and `opencode`. Without
+  it the run takes the ones that `kioku admin detect` says are `found`. A platform that is named and is `absent` is
+  refused, unless a requirement of the package puts its program (see [What a package needs on the
+  machine](packages.md#what-a-package-needs-on-the-machine)); a `config-only` one is taken, but for `claude-code` it
+  stops the run, see below. If no platform is taken the run is refused. A platform that is not taken is shown as
+  `skipped`.
 - `--home <folder>` and `--owner <name>`: they say which house the run is for, so that the command can be said again from
   anywhere, with the same words each time. If the folder has a house, it is that house, found as if the command ran inside
   it, and the caller has to be its owner as in every command; `--owner`, if it is given, has to be the name of that owner

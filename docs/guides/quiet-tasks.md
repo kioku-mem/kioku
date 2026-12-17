@@ -8,12 +8,12 @@ How `kioku idle` finds the tasks that did not move and asks about them.
   (a whole number from 1 to 3650, 14 by default; a day is 86400 seconds). A task moves with anything that happens to
   it (it is opened, taken, parked, noted, reopened, edited, handed over or moved) and with a memory saved in it. A
   question about it and a jot do not move it.
-- A task is shown when it has no live question: there is none after its last move, or the last one is more than
-  `--days` days old. The first line is `idle tasks: <count> in drawer <id>, quiet for more than <n> days` (`in every
-  drawer` with `--all`), then a line `<id> | <state> | <title> | quiet <d> days` for each task, the quietest first,
-  with ` | name <name>` after the title when the task has a short name, ` | drawer <id>` for `--all`, ` | held by <agent>` and ` | asked <m> days ago, no answer` when it comes back
-  because nobody answered. After the tasks, once, comes the question: `Did this die? Close it: kioku close <id>
-  --abandoned --reason <why>; or leave a note: kioku note <id> <text>`.
+- A task is shown when it has no live question: there is none after its last move, or the last one is more than `--days`
+  days old. The first line is `idle tasks: <count> in drawer <id>, quiet for more than <n> days` (`in every drawer` with
+  `--all`), then a line `<id> | <state> | <title> | quiet <d> days` for each task, the quietest first, with ` | name
+  <name>` after the title when the task has a short name, ` | drawer <id>` for `--all`, ` | held by <agent>` and ` |
+  asked <m> days ago, no answer` when it comes back because nobody answered. After the tasks, once, comes the question:
+  `Did this die? Close it: kioku close <id> --abandoned --reason <why>; or leave a note: kioku note <id> <text>`.
 - Each task that is shown gets an event `asked` in its history, in the name of who ran the command, with a fixed
   text; `--no-mark` looks and writes nothing. `--limit <n>` (10 by default) shows that many; the tasks that did not
   fit are counted in the first line and the last line says `and <m> more: kioku idle ... --limit <n>` with the same

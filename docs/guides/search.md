@@ -25,12 +25,12 @@ How `kioku search` finds memories by words and what its answer holds.
   shows each group as it was typed, in lower case and with its signs (`search for "3-dec"`), not its words one by one
   and not their first letters; a character that could act on a terminal inside the signs of a group is shown as a
   hyphen.
-- Without options a search looks in the whole house, every drawer but `personal` and `system`, and the first line
-  says so and names the drawer of the folder where it runs, the one that weighs more (see the order below): `search
-  for "<group>" in the whole house, drawer <id> weighted`. Outside every drawer nothing weighs more and the first
-  line ends `in every drawer except personal and system`. `--all` is accepted and means the same as no option. `--drawer <id>` looks only in that
-  drawer. `personal` comes out only with `--drawer personal`; `system` never. An agent tied to some drawers searches
-  only those, and from the folder of a drawer it is not tied to it searches all of them.
+- Without options a search looks in the whole house, every drawer but `personal` and `system`, and the first line says
+  so and names the drawer of the folder where it runs, the one that weighs more (see the order below): `search for
+  "<group>" in the whole house, drawer <id> weighted`. Outside every drawer nothing weighs more and the first line ends
+  `in every drawer except personal and system`. `--all` is accepted and means the same as no option. `--drawer <id>`
+  looks only in that drawer. `personal` comes out only with `--drawer personal`; `system` never. An agent tied to some
+  drawers searches only those, and from the folder of a drawer it is not tied to it searches all of them.
 - When a word or a run of words of the search is the name or an alias of a thing of the map that the caller sees
   (whole words, compared in the plain form of the map), the answer starts with a block for each such thing, three at
   most. Its first line is the one of `kioku thing`: `thing <name> | <kind or no kind> | drawer <id>`, with ` | fixed`
@@ -67,11 +67,12 @@ How `kioku search` finds memories by words and what its answer holds.
   the caller does not see is neither shown nor counted, the personal drawer included. No block comes when nothing is
   connected.
 - The block of the common areas (see Common areas) comes after them; a memory already printed above as a hit is not in it.
-- The unverified jots that match come after the memories, in a block headed `unverified jots, not memories`. Each is
-  a line `jot #<number> | <author> | <day> | drawer <id>`, with ` | job <name>` when it has one, and under it its
-  whole text, every line quoted with `> ` and control characters escaped. The jot of whoever searches says `yours`.
-  Accepted and discarded jots never show. They are bounded like the memories (the whole house without the personal
-  drawer, `--drawer` or `--task`), count five by default apart from the memories, and say how many more there are. A search that finds only jots does not say `nothing found`.
+- The unverified jots that match come after the memories, in a block headed `unverified jots, not memories`. Each is a
+  line `jot #<number> | <author> | <day> | drawer <id>`, with ` | job <name>` when it has one, and under it its whole
+  text, every line quoted with `> ` and control characters escaped. The jot of whoever searches says `yours`. Accepted
+  and discarded jots never show. They are bounded like the memories (the whole house without the personal drawer,
+  `--drawer` or `--task`), count five by default apart from the memories, and say how many more there are. A search that
+  finds only jots does not say `nothing found`.
 - The current memories come first; then the best match, with the title weighing three times the body and, when the
   search starts in the drawer of a folder, the match of a memory of that drawer counting a quarter better (its score
   times 1.25), so it goes first only when it matches about as well; then the newest. A superseded memory comes

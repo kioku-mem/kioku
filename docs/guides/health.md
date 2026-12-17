@@ -38,7 +38,7 @@ on `cell_size_check`. Those run on every command. What does not run on every com
   database is believed for the rest of the 10 minutes.
 - A damage that comes inside the 10 minutes is found when the record is older than that, or when `kioku admin doctor` runs.
 - A record that cannot be written is not a failure: the command answers and the next one checks again.
-- A check that fails says what it always said (`the database file failed its health check; restore it from a copy`, with
-  the same status 3), leaves no record and takes the old record away, so every later command checks and fails the same.
+- A check that fails says `the database file failed its health check; restore it from a copy`, with
+  status 3, leaves no record and takes the old record away, so every later command checks and fails the same.
 - `kioku admin doctor` always runs the check, whatever the record says, and so does every command that has a migration
   to run when it opens the database. A check that passes there leaves a record like any other.

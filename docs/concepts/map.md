@@ -121,15 +121,16 @@ for `KIOKU_AGENT`, and a worker does not write it (it leaves a `kioku jot`).
   `  mention retired <thing>` for each; a mention said by hand is never retired.
 - `kioku wire` without a number shows the use, how to write a cable, what to be careful with and the lists of cable
   kinds, states and thing kinds, each with its meaning and an example; the lists are the ones that the database checks.
-- The answer of `wire` is `wired #<number> | things <t> | cables <c> | retired <r> | aliases <a>`, a line `  thing <name> |
-  new|used|adopted | <kind or no kind>` for each thing, once, in the place of its first appearance (a thing
-  that is named twice says what the order did to it: `new` if the order made it, `adopted` if it gave it its kind, `used` if
-  not; the kind is the one it has when the order ends; its drawer is said when it is not the one of the memory, and the alias by
-  which its first appearance found it only when the order neither made it nor adopted it) and a line `  alias <other name> | <thing>` for each alias, with `| already there` when the thing
-  had it. For each retired cable it has a line `  retired <from> | <cable kind> | <to> | <state> | <day> | declared by
-  <agent>` and for each cable `  cable <from> | <cable kind> | <to> | <state> | <day>`, with `| already there` when it
-  was. All of an order is written or none: what is refused (status 1) or badly written (status 2) leaves nothing
-  written. A memory that is not seen, that does not exist or that is in the internal drawer gets the same answer.
+- The answer of `wire` is `wired #<number> | things <t> | cables <c> | retired <r> | aliases <a>`, a line `  thing
+  <name> | new|used|adopted | <kind or no kind>` for each thing, once, in the place of its first appearance (a thing
+  that is named twice says what the order did to it: `new` if the order made it, `adopted` if it gave it its kind,
+  `used` if not; the kind is the one it has when the order ends; its drawer is said when it is not the one of the
+  memory, and the alias by which its first appearance found it only when the order neither made it nor adopted it) and a
+  line `  alias <other name> | <thing>` for each alias, with `| already there` when the thing had it. For each retired
+  cable it has a line `  retired <from> | <cable kind> | <to> | <state> | <day> | declared by <agent>` and for each
+  cable `  cable <from> | <cable kind> | <to> | <state> | <day>`, with `| already there` when it was. All of an order is
+  written or none: what is refused (status 1) or badly written (status 2) leaves nothing written. A memory that is not
+  seen, that does not exist or that is in the internal drawer gets the same answer.
 - `save --thing` saves the memory as always and then notes its things with the same rules; its answer is the same line.
   A thing that is badly written stops before the memory is saved (status 2). What fails when the thing is looked for
   leaves the memory saved, status 0, and a line that starts with `note:` says that the memory is saved, why the things

@@ -246,9 +246,7 @@ of its moment in the table of its platform, and so does the event. A test of the
 platform and checks that every moment appears exactly once in the setting of its platform with its `timeout` and with a
 deadline lower than it (with `opencode`, in the plugin: its wait is the `timeout` of its row), and that no moment appears
 that is not in the table. Another passes every command of a hook that the hookup shows through the reader of commands, with
-the input closed or empty and a house to use and throw, and it has to exit with 0. To add a platform or a moment, the file
-that changes is the table of the platform in `crates/kioku-cli/src/hook.rs` (the row of the moment and the module of its
-answer), the builder of its setting in `admin_hookup.rs`, and the matcher or the fallback of the platform when it has one.
+the input closed or empty and a house to use and throw, and it has to exit with 0.
 
 **What a hand-written exit 2 does.** This is why the setting is shown and not asked to be written by hand: a hook of Claude
 Code that exits with 2 does not mean the same in each moment (according to its documentation, read on 29 November). In
@@ -308,13 +306,14 @@ An installation made by an earlier version of the program is brought up to date 
 OpenCode is a file that changed, and `sync` writes it again with a copy first; the settings of Claude Code and the hooks of
 Antigravity are as they were. `kioku admin uninstall` leaves nothing of any of this.
 
-What was run: the answer of the hook of Antigravity to sample lines, and the line it gives run by `sh` with the real program
-(`kioku health` answers `kioku ok` where it was refused); the text of the plugin of OpenCode run with `node` and a stand-in
-`ctx`; the keys of `env` of Claude Code, written and refused; `sync` over a plugin of before. **What is not measured: any of
-the three with the real tool.** That a session of Claude Code, of Antigravity and of OpenCode runs `kioku health` in its
-terminal and sees `kioku ok` and not `KIOKU_AGENT is not set` is not done, because it spends the quota of the owner of the
-house and the owner decides when. Open questions of that measurement: whether `env` of Claude Code reaches a subagent (one earlier
-run of Claude Code 2.1.335, written in `docs/INSTALL-DESIGN.md`, saw it in the terminal of the main agent); whether the terminal of an OpenCode session started
-through its shared service sees what the hook of the shell sets; whether Antigravity runs the two lines in a `sh`, and which
-shell it uses on Windows. If a tool does not give the variables, its terminal is refused with `KIOKU_AGENT is not set` and
-does not act as someone else.
+What was run: the answer of the hook of Antigravity to sample lines, and the line it gives run by `sh` with the real
+program (`kioku health` answers `kioku ok` where it was refused); the text of the plugin of OpenCode run with `node` and
+a stand-in `ctx`; the keys of `env` of Claude Code, written and refused; `sync` over a plugin of before. **What is not
+measured: any of the three with the real tool.** That a session of Claude Code, of Antigravity and of OpenCode runs
+`kioku health` in its terminal and sees `kioku ok` and not `KIOKU_AGENT is not set` is not done, because it spends the
+quota of the owner of the house and the owner decides when. Open questions of that measurement: whether `env` of Claude
+Code reaches a subagent (one earlier run of Claude Code 2.1.335, written in `docs/INSTALL-DESIGN.md`, saw it in the
+terminal of the main agent); whether the terminal of an OpenCode session started through its shared service sees what
+the hook of the shell sets; whether Antigravity runs the two lines in a `sh`, and which shell it uses on Windows. If a
+tool does not give the variables, its terminal is refused with `KIOKU_AGENT is not set` and does not act as someone
+else.

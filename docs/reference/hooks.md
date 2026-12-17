@@ -3,9 +3,12 @@
 What `kioku hook <platform> <event>` reads and answers, with the table of every moment.
 
 `kioku hook <platform> <event>` is what a platform runs by itself at a moment of a session. It takes two words and no
-option, and inside it runs the commands that an agent would type (`kioku brief`, `kioku list`, `kioku ladder` and `kioku session show`) or does its own work (`session-end`, `stop`, `user-prompt-submit` and `post-tool-batch` of `claude-code`; `pre-invocation` and `pre-tool-use` of `antigravity`; `opencode` has one moment, which runs `kioku brief`). A platform has its table of
-moments, and a moment has its row. Nothing else of the program changes with a hook. It reads the standard input of the
-process itself and not an input that a caller of the library hands over, so it only works from the executable.
+option, and inside it runs the commands that an agent would type (`kioku brief`, `kioku list`, `kioku ladder` and `kioku
+session show`) or does its own work (`session-end`, `stop`, `user-prompt-submit` and `post-tool-batch` of `claude-code`;
+`pre-invocation` and `pre-tool-use` of `antigravity`; `opencode` has one moment, which runs `kioku brief`). A platform
+has its table of moments, and a moment has its row. Nothing else of the program changes with a hook. It reads the
+standard input of the process itself and not an input that a caller of the library hands over, so it only works from the
+executable.
 
 | Platform | Moment | Event of the platform | Limit of the input | Deadline when none is given | Timeout of the hookup | Answer |
 |---|---|---|---|---|---|---|
@@ -30,15 +33,15 @@ process itself and not an input that a caller of the library hands over, so it o
   start with `hint: `, the names that exist. It is 1 and not 2 on purpose: a platform that takes the status 2 of a hook
   for an order to stop an action must not be stopped by a hookup that was written wrong.
 - **The input.** One JSON object arrives on the standard input. It is read with tolerance: an input that is empty,
-  cannot be read, is not UTF-8, is not one whole object (a text, a list, a number, an object with something behind,
-  two objects), is longer than the limit of its moment or has more than 100 levels of nesting (the object on the
-  outside is the first) is an input with no fields, and it is not an error. Only the fields that the table of the
-  platform names are used: for `claude-code` the folder is `cwd`, which counts when it is a text, an absolute path and
-  a folder that exists, and the session is `session_id`, which counts when it is a session name (see Sessions). Every
-  other field is ignored, `hook_event_name` included: the line of commands says the moment, and which `source` starts
-  `session-start` is the choice of the hookup. `session-start-compact` also reads `source`, `session-end` reads no
-  field besides the two (`reason` is not looked at), and `stop` keeps the three fields that its own section names. An input that does not finish arriving is not a broken one: it
-  spends the deadline.
+  cannot be read, is not UTF-8, is not one whole object (a text, a list, a number, an object with something behind, two
+  objects), is longer than the limit of its moment or has more than 100 levels of nesting (the object on the outside is
+  the first) is an input with no fields, and it is not an error. Only the fields that the table of the platform names
+  are used: for `claude-code` the folder is `cwd`, which counts when it is a text, an absolute path and a folder that
+  exists, and the session is `session_id`, which counts when it is a session name (see Sessions). Every other field is
+  ignored, `hook_event_name` included: the line of commands says the moment, and which `source` starts `session-start`
+  is the choice of the hookup. `session-start-compact` also reads `source`, `session-end` reads no field besides the two
+  (`reason` is not looked at), and `stop` keeps the three fields that its own section names. An input that does not
+  finish arriving is not a broken one: it spends the deadline.
 - **Where and who.** The folder is the one of the input and, when it does not count, the one where the program runs;
   the house comes from `KIOKU_HOME` or from the folders above that folder, and the drawer from that folder. The session
   is the one of the input and, when it does not count, `KIOKU_SESSION`. Who calls (`KIOKU_AGENT`) and the house

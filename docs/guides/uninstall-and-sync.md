@@ -90,14 +90,15 @@ hand, with no command, because what is pasted would not take away that folder.
 
 ## Sync
 
-`kioku admin sync [--only <platform>[,<platform>...]] [--yes]` brings up to date what `kioku admin install --yes` wrote, when
-the program or the house is not where the settings say it is (the program was moved or has a new version, the house was
-moved). It reads the manifest of the installer, works out what `install` would write now for the agent of the manifest and
-the program that runs, and puts it against the manifest and against the files. It does not open the house and does not use the
-network; the only tool it starts is `claude`, with `--yes`, to put the server again (see below). Without `--yes` it shows what it would do, in the lines of `install`, writes nothing and ends with
-`nothing was changed: add --yes to do it` (status 0). Without a manifest it is refused with status 1 and a hint that names
-`kioku admin install`; a platform that `--only` names and that is not installed is refused the same way. As every `admin`
-command, only the owner runs it.
+`kioku admin sync [--only <platform>[,<platform>...]] [--yes]` brings up to date what `kioku admin install --yes` wrote,
+when the program or the house is not where the settings say it is (the program was moved or has a new version, the house
+was moved). It reads the manifest of the installer, works out what `install` would write now for the agent of the
+manifest and the program that runs, and puts it against the manifest and against the files. It does not open the house
+and does not use the network; the only tool it starts is `claude`, with `--yes`, to put the server again (see below).
+Without `--yes` it shows what it would do, in the lines of `install`, writes nothing and ends with `nothing was changed:
+add --yes to do it` (status 0). Without a manifest it is refused with status 1 and a hint that names `kioku admin
+install`; a platform that `--only` names and that is not installed is refused the same way. As every `admin` command,
+only the owner runs it.
 
 ```text
 sync | 2 platforms | 5 files | manifest /srv/user/.config/kioku/install.json
