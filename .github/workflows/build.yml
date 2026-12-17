@@ -2,11 +2,11 @@
 # as static musl binaries, keeps them as a downloadable artifact for each system, and then runs the test suite on macOS.
 # The binaries are kept before the tests run, so a failing test does not hide them. Each Linux binary is built on a
 # runner of its own processor, so that cargo xtask dist runs what it built. On Windows it checks that every package and
-# test compiles.
+# test compiles, builds both programs and keeps them as the artifact kioku-windows-x86_64; the tests do not run there.
 #
 # The release workflow calls this one to build a version and packs what it keeps. The pack step of release.yml reads
-# an artifact named kioku-<built> that holds the files kioku-<built> and kioku-mcp-<built>: a name changed in an upload
-# step here is changed there too, and a rehearsal of the release workflow proves it.
+# an artifact named kioku-<built> that holds the files kioku-<built> and kioku-mcp-<built> (with .exe on Windows): a name
+# changed in an upload step here is changed there too, and a rehearsal of the release workflow proves it.
 name: build
 
 on:
@@ -116,3 +116,18 @@ jobs:
           rustc --version
       - name: Check every package and test
         run: cargo check --locked --workspace --all-targets
+      - name: Build
+        run: cargo build --locked --release -p kioku-cli -p kioku-mcp
+      - name: Check the binaries
+        run: |
+          Copy-Item target/release/kioku.exe kioku-windows-x86_64.exe
+          Copy-Item target/release/kioku-mcp.exe kioku-mcp-windows-x86_64.exe
+          ./kioku-windows-x86_64.exe --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: kioku-windows-x86_64
+          path: |
+            kioku-windows-x86_64.exe
+            kioku-mcp-windows-x86_64.exe
+          if-no-files-found: error
