@@ -5,10 +5,11 @@
 
 use crate::admin::say;
 use crate::admin_detect::{Status, Surroundings};
-use crate::admin_hookup::{NO_MCP_NOTE, Setup, Shown, builder, unknown_platform, written_home};
+use crate::admin_hookup::{NO_MCP_NOTE, Setup, Shown, written_home};
 use crate::admin_modes::switch;
 use crate::failure::Failure;
 use crate::hookup_trust::{check_trusted, mcp_beside, path_text, running_executable, trust_notes};
+use crate::install_agents::hookup_of;
 use crate::install_check::who_runs;
 use crate::install_checks_run::{checked, would};
 use crate::install_file::{Judged, Target, judge};
@@ -119,6 +120,9 @@ fn folders_of(request: &Request, around: &Surroundings, home: &Path) -> Folders 
         claude_given: given,
         gemini: home.join(".gemini").join("config"),
         opencode: home.join(".config").join("opencode"),
+        user: home.to_path_buf(),
+        app_data: around.app_data.clone(),
+        cwd: around.cwd.clone(),
     }
 }
 
@@ -205,8 +209,7 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
             exe: &exe_text,
             mcp: mcp_text.as_deref(),
         };
-        let make = builder(row.name).ok_or_else(|| unknown_platform(row.name))?;
-        let hookup = make(&setup)?;
+        let hookup = hookup_of(row.name, &setup)?;
         if hookup.notes.iter().any(|note| note == NO_MCP_NOTE)
             && !notes.iter().any(|note| note == NO_MCP_NOTE)
         {

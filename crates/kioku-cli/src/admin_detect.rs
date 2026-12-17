@@ -25,10 +25,7 @@ pub(crate) struct Surroundings {
 impl Surroundings {
     pub(crate) fn read() -> Result<Self, Failure> {
         let home = user_home();
-        let app_data = std::env::var_os("APPDATA")
-            .filter(|_| cfg!(windows))
-            .map(PathBuf::from)
-            .filter(|dir| dir.is_absolute());
+        let app_data = app_data();
         let path = std::env::var_os("PATH").map_or_else(Vec::new, |value| {
             std::env::split_paths(&value)
                 .filter(|dir| dir.is_absolute())
@@ -123,13 +120,25 @@ fn holds_config(platform: &Platform, dir: &Path) -> bool {
             .is_none_or(|mark| dir.join(mark).is_file())
 }
 
-fn config_of(platform: &Platform, around: &Surroundings) -> Option<PathBuf> {
-    let given = platform
+/// The folder that the variable of a tool gives, when it is set and not empty, from the folder of the command.
+pub(crate) fn given_folder(platform: &Platform, cwd: &Path) -> Option<PathBuf> {
+    platform
         .config_var
         .and_then(std::env::var_os)
-        .filter(|value| !value.is_empty());
-    if let Some(value) = given {
-        let dir = around.cwd.join(value);
+        .filter(|value| !value.is_empty())
+        .map(|value| cwd.join(value))
+}
+
+/// The folder of the data of the applications of the user, which only Windows has.
+pub(crate) fn app_data() -> Option<PathBuf> {
+    std::env::var_os("APPDATA")
+        .filter(|_| cfg!(windows))
+        .map(PathBuf::from)
+        .filter(|dir| dir.is_absolute())
+}
+
+fn config_of(platform: &Platform, around: &Surroundings) -> Option<PathBuf> {
+    if let Some(dir) = given_folder(platform, &around.cwd) {
         return holds_config(platform, &dir).then_some(dir);
     }
     around

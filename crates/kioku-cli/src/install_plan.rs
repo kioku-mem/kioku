@@ -5,22 +5,14 @@
 use crate::admin_hookup::{Setup, Shown, unknown_platform};
 use crate::failure::Failure;
 use crate::hookup_trust::plain;
-use crate::install_agents::installable;
+use crate::install_agents::{Form, installable};
 use crate::install_file::{Body, Target, Want};
+pub(crate) use crate::install_folders::Folders;
 use crate::install_other::Watch;
 use crate::install_paper;
 use crate::install_server::of_block;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
-
-/// The folders where the three platforms keep their settings.
-pub(crate) struct Folders {
-    pub(crate) claude: PathBuf,
-    /// The folder of Claude Code when the owner or `CLAUDE_CONFIG_DIR` gave it, which its command needs to be told.
-    pub(crate) claude_given: Option<PathBuf>,
-    pub(crate) gemini: PathBuf,
-    pub(crate) opencode: PathBuf,
-}
 
 /// What one platform needs: files, and the server for assistants, which Claude Code takes by a command.
 pub(crate) struct Built {
@@ -181,20 +173,7 @@ pub(crate) fn antigravity(
         lines,
         Watch::Hooks(Vec::new()),
     )];
-    let server = server_of(shown, &["mcpServers", "kioku"])?;
-    if let Some(server) = &server {
-        let wants = vec![Want::Keys {
-            place: strings(&["mcpServers"]),
-            pairs: vec![("kioku".to_owned(), server.clone())],
-        }];
-        files.push(target(
-            dir.join("mcp_config.json"),
-            Body::Json(wants),
-            false,
-            vec![server_line(server)],
-            Watch::Servers(strings(&["mcpServers"])),
-        ));
-    }
+    files.extend(servers_file(shown, dir.join("mcp_config.json"))?);
     let rule = install_paper::always_on(setup.agent, setup.exe, setup.mcp.is_some());
     files.push(paper(&dir.join("rules"), rule));
     Ok(Built {
@@ -258,14 +237,46 @@ pub(crate) fn opencode(
     })
 }
 
-/// The entries of one platform, made from what `hookup` shows for it by the plan of its row.
+/// The server of the block `mcp` in `mcpServers` of the file of JSON at `path`, when the block is there.
+fn servers_file(shown: &Shown, path: PathBuf) -> Result<Option<Target>, Failure> {
+    let Some(server) = server_of(shown, &["mcpServers", "kioku"])? else {
+        return Ok(None);
+    };
+    let line = server_line(&server);
+    let wants = vec![Want::Keys {
+        place: strings(&["mcpServers"]),
+        pairs: vec![("kioku".to_owned(), server)],
+    }];
+    let look = Watch::Servers(strings(&["mcpServers"]));
+    Ok(Some(target(
+        path,
+        Body::Json(wants),
+        false,
+        vec![line],
+        look,
+    )))
+}
+
+/// The entries of one platform, made from what `hookup` shows for it in the form of its row.
 pub(crate) fn build(
     name: &str,
     (shown, setup): (&Shown, &Setup<'_>),
     folders: &Folders,
 ) -> Result<Built, Failure> {
-    let plan = installable(name)
-        .and_then(|row| row.plan)
-        .ok_or_else(|| unknown_platform(name))?;
-    plan(shown, setup, folders)
+    let row = installable(name).ok_or_else(|| unknown_platform(name))?;
+    match row.form {
+        Some(Form::Hookup(plan)) => plan(shown, setup, folders),
+        Some(Form::Servers(file)) => {
+            let dir = folders.of(row).ok_or_else(|| {
+                Failure::refused(format!(
+                    "the folder of the settings of {name} is not known: APPDATA is not set"
+                ))
+            })?;
+            Ok(Built {
+                files: servers_file(shown, dir.join(file))?.into_iter().collect(),
+                server: None,
+            })
+        }
+        None => Err(unknown_platform(name)),
+    }
 }

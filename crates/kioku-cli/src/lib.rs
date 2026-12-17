@@ -61,6 +61,7 @@ mod install_command;
 mod install_disk;
 mod install_file;
 mod install_fill;
+mod install_folders;
 mod install_foreign;
 mod install_house;
 mod install_journal;

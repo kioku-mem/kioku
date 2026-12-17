@@ -70,7 +70,7 @@ fn not_installed(loaded: &Loaded, only: &[String], around: &Surroundings) -> Vec
     let mut notes = Vec::new();
     for platform in platforms()
         .iter()
-        .filter(|platform| platform.plan.is_some())
+        .filter(|platform| platform.form.is_some())
     {
         let asked = only.is_empty() || only.iter().any(|name| name == platform.name);
         let there = loaded

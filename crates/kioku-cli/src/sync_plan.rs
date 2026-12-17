@@ -2,8 +2,10 @@
 //! write now (the same code as `install`, for the agent and the house of the manifest and the program that runs) are put
 //! against what the manifest says it wrote and against what the files hold.
 
-use crate::admin_hookup::{NO_MCP_NOTE, Setup, builder, unknown_platform, written_home};
+use crate::admin_detect::app_data;
+use crate::admin_hookup::{NO_MCP_NOTE, Setup, written_home};
 use crate::failure::Failure;
+use crate::install_agents::hookup_of;
 use crate::install_disk::writable;
 use crate::install_file::{Body, Target, Verdict, judge, shown};
 use crate::install_manifest::{not_understood, path_in};
@@ -12,6 +14,7 @@ use crate::install_other::Watch;
 use crate::install_plan::{Folders, build};
 use crate::install_sha::of_bytes;
 use crate::install_state::folder_of;
+use crate::session::current_dir;
 use crate::sync_edit::{Edit, json, text};
 use crate::uninstall_manifest::{Kind, Loaded, Record};
 use serde_json::{Map, Value};
@@ -48,8 +51,9 @@ pub(crate) struct Plan<'a> {
     pub(crate) runs: bool,
 }
 
-/// The folder of a platform, as the manifest says where its files are; the usual one when the run does not take it.
-fn folders_of(records: &[&Record], user: &Path) -> Folders {
+/// The folder of a platform, as the manifest says where its files are; the usual one when the run does not take it. The
+/// folders of the other tools are where their variables and their table say, as for an install.
+fn folders_of(records: &[&Record], user: &Path) -> Result<Folders, Failure> {
     let of = |platform: &str| {
         records
             .iter()
@@ -74,12 +78,15 @@ fn folders_of(records: &[&Record], user: &Path) -> Folders {
             },
         )
         .map_or_else(|| user.join(".config").join("opencode"), Path::to_path_buf);
-    Folders {
+    Ok(Folders {
         claude: folder("claude-code", user.join(".claude")),
         claude_given: None,
         gemini: folder("antigravity", user.join(".gemini").join("config")),
         opencode,
-    }
+        user: user.to_path_buf(),
+        app_data: app_data(),
+        cwd: current_dir()?,
+    })
 }
 
 /// What comes of one file, or the cause that stops the run.
@@ -147,7 +154,7 @@ pub(crate) fn make<'a>(
     chosen: &[&'a Record],
     program: &Program<'_>,
 ) -> Result<Plan<'a>, Failure> {
-    let folders = folders_of(chosen, program.user);
+    let folders = folders_of(chosen, program.user)?;
     let mut names: Vec<&str> = Vec::new();
     for record in chosen {
         if !names.contains(&record.platform.as_str()) {
@@ -169,8 +176,7 @@ pub(crate) fn make<'a>(
             exe: program.exe,
             mcp: program.mcp,
         };
-        let make = builder(name).ok_or_else(|| unknown_platform(name))?;
-        let shown_by_hookup = make(&setup)?;
+        let shown_by_hookup = hookup_of(name, &setup)?;
         if shown_by_hookup.notes.iter().any(|note| note == NO_MCP_NOTE)
             && !notes.contains(&NO_MCP_NOTE.to_owned())
         {

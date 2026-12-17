@@ -2,12 +2,20 @@
 //! the installer makes the plan of what it writes in them. `detect`, `install`, `sync` and `uninstall` read the tools from
 //! here; no other list of them is written.
 
-use crate::admin_hookup::{Setup, Shown};
+use crate::admin_hookup::{Setup, Shown, builder, servers_block, unknown_platform};
 use crate::failure::Failure;
 use crate::install_plan::{Built, Folders, antigravity, claude, opencode};
 
-/// How the plan of a tool is made: from what `hookup` shows for its agent and the folders of the settings.
+/// How the plan of a tool is made from what `hookup` shows for its agent and the folders of the settings.
 pub(crate) type Plan = fn(&Shown, &Setup<'_>, &Folders) -> Result<Built, Failure>;
+
+/// What the installer writes in a tool.
+pub(crate) enum Form {
+    /// What `hookup` shows for the tool, made into a plan: its hooks, its server and its paper.
+    Hookup(Plan),
+    /// The server for assistants in `mcpServers` of this file of JSON, in the folder of the settings.
+    Servers(&'static str),
+}
 
 /// The folder that the configuration folders of a tool are under.
 #[derive(Clone, Copy)]
@@ -28,14 +36,14 @@ pub(crate) struct Platform {
     /// The environment variable that moves the configuration folder, when the tool has one.
     pub(crate) config_var: Option<&'static str>,
     pub(crate) config_under: Under,
-    /// The configuration folders, in the order they are looked for.
+    /// The configuration folders, in the order they are looked for. The installer writes in the first one.
     pub(crate) config_dirs: &'static [&'static str],
     /// The file that a configuration folder holds when it is this tool's and not another tool's that shares the folder.
     pub(crate) config_mark: Option<&'static str>,
     /// Whether the configuration folder alone says the tool is there: an application may put no program in `PATH`.
     pub(crate) found_by_config: bool,
-    /// How the plan is made, for a tool that the installer writes in.
-    pub(crate) plan: Option<Plan>,
+    /// What the installer writes, for a tool that it writes in.
+    pub(crate) form: Option<Form>,
 }
 
 const CLAUDE_CODE: Platform = Platform {
@@ -47,7 +55,7 @@ const CLAUDE_CODE: Platform = Platform {
     config_dirs: &[".claude"],
     config_mark: None,
     found_by_config: false,
-    plan: Some(claude),
+    form: Some(Form::Hookup(claude)),
 };
 
 const ANTIGRAVITY: Platform = Platform {
@@ -59,7 +67,7 @@ const ANTIGRAVITY: Platform = Platform {
     config_dirs: &[".gemini/config", ".gemini/antigravity-cli"],
     config_mark: None,
     found_by_config: false,
-    plan: Some(antigravity),
+    form: Some(Form::Hookup(antigravity)),
 };
 
 const OPENCODE: Platform = Platform {
@@ -71,7 +79,7 @@ const OPENCODE: Platform = Platform {
     config_dirs: &[".config/opencode"],
     config_mark: None,
     found_by_config: false,
-    plan: Some(opencode),
+    form: Some(Form::Hookup(opencode)),
 };
 
 /// A tool that is found by one of its programs in `PATH` or by its folder alone, under the home folder of the user.
@@ -79,6 +87,7 @@ const fn tool(
     name: &'static str,
     programs: &'static [&'static str],
     (config_var, config_dirs): (Option<&'static str>, &'static [&'static str]),
+    form: Option<Form>,
 ) -> Platform {
     Platform {
         name,
@@ -89,7 +98,7 @@ const fn tool(
         config_dirs,
         config_mark: None,
         found_by_config: true,
-        plan: None,
+        form,
     }
 }
 
@@ -105,35 +114,58 @@ const CLAUDE_DESKTOP: Platform = tool(
             &[".config/Claude"]
         },
     ),
+    Some(Form::Servers("claude_desktop_config.json")),
 );
 
-const CODEX: Platform = tool("codex", &["codex"], (Some("CODEX_HOME"), &[".codex"]));
+const CODEX: Platform = tool("codex", &["codex"], (Some("CODEX_HOME"), &[".codex"]), None);
 
 /// The folder `.gemini` is Antigravity's too: it is Gemini CLI's only when it holds the settings of Gemini CLI.
 const GEMINI_CLI: Platform = Platform {
     config_mark: Some("settings.json"),
-    ..tool("gemini-cli", &["gemini"], (None, &[".gemini"]))
+    ..tool(
+        "gemini-cli",
+        &["gemini"],
+        (None, &[".gemini"]),
+        Some(Form::Servers("settings.json")),
+    )
 };
 
 /// The folder is the one of the application; `grok` is the program of its terminal.
-const CURSOR: Platform = tool("cursor", &["grok"], (None, &[".cursor"]));
+const CURSOR: Platform = tool(
+    "cursor",
+    &["grok"],
+    (None, &[".cursor"]),
+    Some(Form::Servers("mcp.json")),
+);
 
 /// The folder is the one that Copilot in VS Code shares with the other tools of Copilot.
-const VSCODE: Platform = tool("vscode", &["code"], (Some("COPILOT_HOME"), &[".copilot"]));
+const VSCODE: Platform = tool(
+    "vscode",
+    &["code"],
+    (Some("COPILOT_HOME"), &[".copilot"]),
+    Some(Form::Servers("mcp-config.json")),
+);
 
 const DEVIN: Platform = tool(
     "devin",
     &["devin", "devin-desktop"],
     (None, &[".config/devin"]),
+    Some(Form::Servers("mcp_config.json")),
 );
 
 const KIRO: Platform = tool(
     "kiro",
     &["kiro", "kiro-cli"],
     (Some("KIRO_HOME"), &[".kiro"]),
+    Some(Form::Servers("settings/mcp.json")),
 );
 
-const PI: Platform = tool("pi", &["pi"], (Some("PI_CODING_AGENT_DIR"), &[".pi/agent"]));
+const PI: Platform = tool(
+    "pi",
+    &["pi"],
+    (Some("PI_CODING_AGENT_DIR"), &[".pi/agent"]),
+    Some(Form::Servers("mcp.json")),
+);
 
 /// The tools on Linux and macOS.
 static UNIX: [Platform; 11] = [
@@ -177,19 +209,32 @@ pub(crate) fn platforms() -> &'static [Platform] {
     if cfg!(windows) { &WINDOWS } else { &UNIX }
 }
 
-/// The row of a tool, by its name.
-pub(crate) fn platform(name: &str) -> Option<&'static Platform> {
-    platforms().iter().find(|row| row.name == name)
-}
-
 /// The row of a tool that the installer writes in, by its name.
 pub(crate) fn installable(name: &str) -> Option<&'static Platform> {
-    platform(name).filter(|row| row.plan.is_some())
+    platforms()
+        .iter()
+        .find(|row| row.name == name && row.form.is_some())
+}
+
+/// What `hookup` shows for the agent of a tool: the blocks of its own code for the tools that it knows, and for the others
+/// the block of the server, made by the same code as theirs.
+pub(crate) fn hookup_of(name: &str, setup: &Setup<'_>) -> Result<Shown, Failure> {
+    let row = installable(name).ok_or_else(|| unknown_platform(name))?;
+    if let Some(Form::Servers(file)) = row.form {
+        let mut shown = Shown {
+            blocks: Vec::new(),
+            notes: Vec::new(),
+        };
+        servers_block(setup, file, &mut shown)?;
+        return Ok(shown);
+    }
+    let make = builder(name).ok_or_else(|| unknown_platform(name))?;
+    make(setup)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Platform, UNIX, WINDOWS};
+    use super::{Form, Platform, UNIX, WINDOWS};
     use crate::admin_hookup::builder;
 
     fn names(table: &[Platform]) -> Vec<&'static str> {
@@ -213,8 +258,10 @@ mod tests {
         for name in names(&WINDOWS) {
             assert!(unix.contains(&name), "{name} is only on Windows");
         }
-        for row in UNIX.iter().filter(|row| row.plan.is_some()) {
-            assert!(builder(row.name).is_some(), "{} has no plan", row.name);
+        for row in &UNIX {
+            if let Some(Form::Hookup(_)) = row.form {
+                assert!(builder(row.name).is_some(), "{} has no plan", row.name);
+            }
         }
     }
 }

@@ -30,7 +30,7 @@ pub(crate) fn choose(
     }
     let rows: Vec<Row> = platforms()
         .iter()
-        .filter(|platform| platform.plan.is_some())
+        .filter(|platform| platform.form.is_some())
         .map(|platform| {
             let status = status_of(platform, around);
             let chosen = match &wanted {
