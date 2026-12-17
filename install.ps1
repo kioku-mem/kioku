@@ -13,7 +13,7 @@
     Set-StrictMode -Version 3.0
     $ProgressPreference = 'SilentlyContinue'
 
-    $repository = 'OWNER/kioku'
+    $repository = 'kioku-mem/kioku'
     $package = 'kioku-windows-x86_64.zip'
     $programs = @('kioku.exe', 'kioku-mcp.exe')
 

@@ -83,7 +83,7 @@ valid today: #2
 ## Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/OWNER/kioku/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | sh
 ```
 
 It downloads the package of the system from the newest release, checks its SHA-256 sum against `checksums.txt`, and
@@ -165,3 +165,5 @@ The home folder is shown as `/srv/user`. [A first session](docs/start/first-sess
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version.
 - [SECURITY.md](SECURITY.md): how to report a security flaw in private.
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): how people treat each other here.
+
+Kioku is not related to other projects or products called Kioku.

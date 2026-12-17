@@ -8,7 +8,7 @@
 # checksums.txt); KIOKU_INSTALL_DIR replaces the folder the programs go to.
 set -eu
 
-repository="OWNER/kioku"
+repository="kioku-mem/kioku"
 base=${KIOKU_DOWNLOAD_URL:-https://github.com/$repository/releases/latest/download}
 target=${KIOKU_INSTALL_DIR:-${HOME:?HOME is not set}/.local/bin}
 

@@ -3,7 +3,7 @@
 Put the two programs, `kioku` and `kioku-mcp`, on a Mac or on a 64-bit Linux of Intel, AMD or ARM.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/OWNER/kioku/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | sh
 ```
 
 ## What the installer does
@@ -37,7 +37,7 @@ kioku install: next, from the folder that will hold the memory: /srv/user/.local
 On a 64-bit Windows of Intel or AMD, run this line in PowerShell:
 
 ```powershell
-powershell -NoProfile -Command "irm https://raw.githubusercontent.com/OWNER/kioku/main/install.ps1 | iex"
+powershell -NoProfile -Command "irm https://raw.githubusercontent.com/kioku-mem/kioku/main/install.ps1 | iex"
 ```
 
 `install.ps1` does what `install.sh` does: it downloads `kioku-windows-x86_64.zip` and `checksums.txt` from the newest

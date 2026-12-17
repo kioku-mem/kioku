@@ -29,7 +29,7 @@ These hold in every step, and they come before anything else on this page.
 Ask first: this downloads the two programs, `kioku` and `kioku-mcp`, and puts them in `~/.local/bin`.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/OWNER/kioku/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | sh
 ```
 
 Its last lines say where the programs are and the next command:
