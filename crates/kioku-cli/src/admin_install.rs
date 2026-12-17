@@ -8,7 +8,7 @@ use crate::admin_detect::{Status, Surroundings};
 use crate::admin_hookup::{NO_MCP_NOTE, Setup, Shown, builder, unknown_platform};
 use crate::admin_modes::switch;
 use crate::failure::Failure;
-use crate::hookup_trust::{check_trusted, line_text, mcp_beside, running_executable};
+use crate::hookup_trust::{check_trusted, line_text, mcp_beside, running_executable, trust_notes};
 use crate::install_check::who_runs;
 use crate::install_checks_run::{checked, would};
 use crate::install_file::{Judged, Target, judge};
@@ -197,7 +197,7 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
     let wanted = Wanted::new(mode, given, &chosen)?;
     let agents = find_agents(&wanted, &house)?;
     let manifest = open(&folder_of(&user)).ok().flatten();
-    let (mut planned, mut notes) = (Vec::new(), Vec::new());
+    let (mut planned, mut notes) = (Vec::new(), trust_notes());
     for row in rows.iter().filter(|row| row.chosen) {
         let setup = Setup {
             agent: wanted.of(row.name).unwrap_or_default(),

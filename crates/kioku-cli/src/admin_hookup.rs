@@ -8,7 +8,9 @@ use crate::hook::PLATFORMS;
 use crate::hookup_agy as agy;
 use crate::hookup_claude as claude;
 use crate::hookup_opencode as opencode;
-use crate::hookup_trust::{check_trusted, line_text, mcp_beside, plain, running_executable};
+use crate::hookup_trust::{
+    check_trusted, line_text, mcp_beside, plain, running_executable, trust_notes,
+};
 use kioku_core::{AgentKind, Store};
 use serde_json::{Value, json};
 use std::fmt::Write;
@@ -204,7 +206,8 @@ pub(crate) fn run(
         exe: &exe_text,
         mcp: mcp_text.as_deref(),
     };
-    let shown = make(&setup)?;
+    let mut shown = make(&setup)?;
+    shown.notes.extend(trust_notes());
     say(out, &render(name, agent, &exe_text, &shown))
 }
 

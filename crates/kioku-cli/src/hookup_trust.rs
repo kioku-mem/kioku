@@ -4,41 +4,35 @@
 
 use crate::failure::Failure;
 use std::fmt::Write;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+
+#[cfg(unix)]
+mod owner;
+#[cfg(not(unix))]
+mod place;
+
+#[cfg(unix)]
+pub(crate) use owner::{check_trusted, process_owner};
+#[cfg(not(unix))]
+pub(crate) use place::check_trusted;
 
 /// The name of the program for assistants, which has to be in the same folder as `kioku`.
 const MCP_NAME: &str = "kioku-mcp";
-/// The permission bits of the group and of everybody else that write.
-const OTHERS_WRITE: u32 = 0o022;
-/// The sticky bit of a folder.
-const STICKY: u32 = 0o1000;
-/// The bits of a mode that are permissions.
-const MODE_BITS: u32 = 0o7777;
-/// The user that owns what is trusted besides the one that runs the program.
-const ROOT: u32 = 0;
 
-/// Why something cannot be trusted.
-#[derive(Debug, Eq, PartialEq)]
-pub(crate) enum Untrusted {
-    /// It belongs to a user that is neither the one that runs the program nor root.
-    NotOwned,
-    /// The group or everybody else can write it.
-    Writable,
-}
+/// What to do with a program that cannot be trusted.
+#[cfg(unix)]
+const TRUST_HINT: &str = "take the write permission of the group and of others away with chmod, or install the program in a folder that only you or root can write";
+#[cfg(not(unix))]
+const TRUST_HINT: &str =
+    "install the program under the folder of the user (USERPROFILE) or under Program Files";
 
-/// Whether a file or a folder can be trusted: it belongs to `me` or to root and nobody else can write it. The one
-/// exception is a folder of root with the sticky bit, which is how the folder for temporary files is made.
-pub(crate) fn judge(is_dir: bool, owner: u32, mode: u32, me: u32) -> Result<(), Untrusted> {
-    if owner != me && owner != ROOT {
-        return Err(Untrusted::NotOwned);
-    }
-    let sticky_of_root = is_dir && owner == ROOT && mode & STICKY != 0;
-    if mode & OTHERS_WRITE != 0 && !sticky_of_root {
-        return Err(Untrusted::Writable);
-    }
-    Ok(())
-}
+/// What the hookup and the installer say about the trust where they cannot check it all.
+#[cfg(unix)]
+const TRUST_NOTES: &[&str] = &[];
+#[cfg(not(unix))]
+const TRUST_NOTES: &[&str] = &[
+    "on Windows the owner and the permissions of the program and of its folders are not checked: it is trusted because it is under the folder of the user (USERPROFILE) or under Program Files",
+];
 
 /// Text for a refusal that cannot hold a control byte or a letter outside ASCII, whatever the text was.
 pub(crate) fn plain(text: &str) -> String {
@@ -55,72 +49,14 @@ pub(crate) fn plain(text: &str) -> String {
 
 fn cannot(path: &Path, why: &str) -> Failure {
     Failure::refused(format!(
-        "the executable cannot be hooked up: {} {why}\nhint: take the write permission of the group and of others away with chmod, or install the program in a folder that only you or root can write",
+        "the executable cannot be hooked up: {} {why}\nhint: {TRUST_HINT}",
         plain(&path.display().to_string())
     ))
 }
 
-/// The user that runs the program, which the folder `/proc/self` belongs to. Nothing else tells it safely: the
-/// environment can be changed by whoever starts the program. A system without `/proc` (macOS) tells it by the owner of a
-/// file that the program itself creates, new, in the folder for temporary files.
-pub(crate) fn process_owner() -> Result<u32, Failure> {
-    if let Ok(meta) = std::fs::metadata("/proc/self") {
-        return Ok(meta.uid());
-    }
-    owner_of_a_new_file().ok_or_else(|| {
-        Failure::refused(
-            "the executable cannot be hooked up: the user that runs the program cannot be known here, because neither /proc/self nor a new file in the folder for temporary files can be read\nhint: run the hookup on a system that has /proc or a folder for temporary files that you can write",
-        )
-    })
-}
-
-/// The owner of a file that is created here and now, and taken away after: the user the program runs as. The file is
-/// created only if nothing has that name, so a link or a file put there by another user is never what is looked at.
-fn owner_of_a_new_file() -> Option<u32> {
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| since.as_nanos());
-    let path = std::env::temp_dir().join(format!("kioku-owner-{}-{stamp}", std::process::id()));
-    let file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .ok()?;
-    let owner = file.metadata().ok().map(|meta| meta.uid());
-    drop(file);
-    std::fs::remove_file(&path).ok()?;
-    owner
-}
-
-/// Checks a path and every folder above it, up to `/`: the first that cannot be trusted refuses.
-fn check_chain(path: &Path, me: u32) -> Result<(), Failure> {
-    let mut current = Some(path);
-    while let Some(here) = current {
-        let meta = std::fs::metadata(here).map_err(|_| {
-            cannot(
-                here,
-                "cannot be looked at, so it is not known whether it is owned by you or root and not writable by other users",
-            )
-        })?;
-        match judge(meta.is_dir(), meta.uid(), meta.mode() & MODE_BITS, me) {
-            Ok(()) => {}
-            Err(Untrusted::NotOwned) => return Err(cannot(here, "is not owned by you or root")),
-            Err(Untrusted::Writable) => return Err(cannot(here, "is writable by other users")),
-        }
-        current = here.parent();
-    }
-    Ok(())
-}
-
-/// Checks that the executable, the program for assistants when there is one, and every folder above them can be
-/// trusted. A path that is a link has been resolved before: what is looked at is where it leads.
-pub(crate) fn check_trusted(exe: &Path, mcp: Option<&Path>) -> Result<(), Failure> {
-    let me = process_owner()?;
-    check_chain(exe, me)?;
-    match mcp {
-        Some(path) => check_chain(path, me),
-        None => Ok(()),
-    }
+/// The notes about what the check of trust could not see on this system.
+pub(crate) fn trust_notes() -> Vec<String> {
+    TRUST_NOTES.iter().map(|note| (*note).to_owned()).collect()
 }
 
 /// The executable that is running, resolved: no link, no `.` and no `..`.
@@ -170,64 +106,6 @@ pub(crate) fn line_text(what: &str, path: &Path) -> Result<String, Failure> {
 mod tests {
     use super::*;
 
-    const ME: u32 = 1000;
-    const OTHER: u32 = 1001;
-
-    // a file or a folder of the user or of root that nobody else writes is trusted.
-    #[test]
-    fn what_is_of_the_user_or_root_and_not_written_by_others_is_trusted() {
-        for owner in [ME, ROOT] {
-            for mode in [0o755, 0o700, 0o644, 0o600, 0o555] {
-                assert_eq!(judge(false, owner, mode, ME), Ok(()), "{owner} {mode:o}");
-                assert_eq!(judge(true, owner, mode, ME), Ok(()), "{owner} {mode:o}");
-            }
-        }
-    }
-
-    // what belongs to another user is not trusted, whatever its mode.
-    #[test]
-    fn what_belongs_to_another_user_is_not_trusted() {
-        for mode in [0o755, 0o700, 0o777, 0o1777] {
-            for is_dir in [false, true] {
-                assert_eq!(judge(is_dir, OTHER, mode, ME), Err(Untrusted::NotOwned));
-            }
-        }
-    }
-
-    // the write bit of the group and the one of everybody else are each enough to refuse, in a file and in a folder.
-    #[test]
-    fn the_write_bit_of_the_group_or_of_the_rest_is_refused() {
-        for owner in [ME, ROOT] {
-            for mode in [0o775, 0o757, 0o777, 0o664, 0o646, 0o666, 0o720, 0o702] {
-                for is_dir in [false, true] {
-                    let expected = if is_dir && owner == ROOT && mode & STICKY != 0 {
-                        Ok(())
-                    } else {
-                        Err(Untrusted::Writable)
-                    };
-                    assert_eq!(judge(is_dir, owner, mode, ME), expected, "{mode:o}");
-                }
-            }
-        }
-    }
-
-    // the sticky bit saves only a folder of root: the one of the user is refused, and so is a file of root.
-    #[test]
-    fn the_sticky_bit_saves_only_a_folder_of_root() {
-        assert_eq!(judge(true, ROOT, 0o1777, ME), Ok(()));
-        assert_eq!(judge(true, ME, 0o1777, ME), Err(Untrusted::Writable));
-        assert_eq!(judge(false, ROOT, 0o1777, ME), Err(Untrusted::Writable));
-        assert_eq!(judge(true, ROOT, 0o777, ME), Err(Untrusted::Writable));
-        assert_eq!(judge(true, OTHER, 0o1777, ME), Err(Untrusted::NotOwned));
-    }
-
-    // the user of root is root also when the program runs as root.
-    #[test]
-    fn root_that_runs_the_program_trusts_only_itself() {
-        assert_eq!(judge(false, ROOT, 0o755, ROOT), Ok(()));
-        assert_eq!(judge(false, ME, 0o755, ROOT), Err(Untrusted::NotOwned));
-    }
-
     // only letters, digits and _ . / + - fit in a line of settings.
     #[test]
     fn only_a_few_signs_fit_in_a_line_of_settings() {
@@ -262,27 +140,5 @@ mod tests {
         let text = plain("a\nb\u{1b}[0m caf\u{e9} \\");
         assert!(text.bytes().all(|b| (0x20..0x7f).contains(&b)), "{text}");
         assert_eq!(text, "a\\nb\\u{1b}[0m caf\\u{e9} \\\\");
-    }
-
-    // the one that runs the program is a real user, and what is in the folder for temporary files is looked at.
-    #[test]
-    fn a_path_is_looked_at_from_its_file_up_to_the_root() {
-        let me = process_owner().expect("an owner");
-        let dir = std::env::temp_dir().join(format!("kioku-trust-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a folder");
-        let file = dir.join("program");
-        std::fs::write(&file, "").expect("a file");
-        let mode = |bits: u32| {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).expect("mode");
-            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(bits)).expect("mode");
-        };
-        mode(0o755);
-        assert!(check_chain(&file, me).is_ok());
-        mode(0o775);
-        let refused = check_chain(&file, me).expect_err("the group writes it");
-        assert!(refused.message.contains("is writable by other users"));
-        assert!(refused.message.contains(&file.display().to_string()));
-        std::fs::remove_dir_all(&dir).expect("removed");
     }
 }

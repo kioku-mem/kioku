@@ -78,6 +78,15 @@ the setting is shown and not each time the platform starts the hook**: the setti
 script that checks again, so a file that is changed after the hookup is not looked at again; checking at each launch is a
 layer that the house can add.
 
+**What can be trusted on Windows.** Stable Rust does not read the owner or the permissions of a file on Windows, so they
+are not checked. The executable and `kioku-mcp` have to be under the folder of the user (`USERPROFILE`) or under the folder
+of the programs (`ProgramFiles`), which Windows keeps from other users. Otherwise the refusal is status 1 and
+`kioku: the executable cannot be hooked up: <path> is neither under the folder of the user (USERPROFILE) nor under Program
+Files`, with a `hint: ` line that says to install the program in one of them. When the program is shown, the last line is
+`note: on Windows the owner and the permissions of the program and of its folders are not checked: it is trusted because it
+is under the folder of the user (USERPROFILE) or under Program Files`. `kioku admin install` says the same note, and it does
+not check the owner of the folders it writes in.
+
 **The characters that fit in a line.** The path of the executable, the one of `kioku-mcp` and the one of the house are
 written as they are inside a text of JSON, a command with single quotes and a file of JavaScript. They are valid only when
 every byte is in `A-Za-z0-9_./+-`. If one has another byte (a space, a quote, a `$`, a letter that is not ASCII), the status

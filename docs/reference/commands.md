@@ -417,7 +417,7 @@ kioku admin detect
 
 ### `admin hookup`
 
-Shows what to put in the settings of a platform so that it starts the hooks and the program for assistants. It writes nothing.
+Shows what to put in the settings of a platform so that it starts the hooks and the program for assistants. It writes nothing. On Windows the owner and the permissions of the program and of its folders are not checked: the program has to be under the folder of the user (USERPROFILE) or under Program Files.
 
 ```text
 kioku admin hookup <platform> --agent <name>
@@ -425,7 +425,7 @@ kioku admin hookup <platform> --agent <name>
 
 ### `admin install`
 
-Shows what the installer would write in each platform on the machine; with --yes it writes it, after a copy of each file, all or nothing.
+Shows what the installer would write in each platform on the machine; with --yes it writes it, after a copy of each file, all or nothing. On Windows the program has to be under USERPROFILE or under Program Files, as for admin hookup, and the owner of the folders it writes in is not checked.
 
 ```text
 kioku admin install [--mode simple|multi] [--agent <name>] [--agent-for <platform>=<name>]... [--only <platforms>] [--owner <name>] [--home <folder>] [--claude-dir <folder>] [--package <folder> [--answer <id>=<value>]...] [--adopt] [--yes]
