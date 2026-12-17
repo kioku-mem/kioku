@@ -9,6 +9,7 @@
 | `crates/kioku-mcp` | The `kioku-mcp` program: a server of the Model Context Protocol with a tool for each common command of `kioku` and a generic one for the rest. |
 | `xtask` | The repository checks and the release build, written with the standard library only. |
 | `.githooks` | Git hooks that call the checks before a commit is accepted. |
+| `packaging` | What hands Kioku out through a package manager: the template of the Homebrew formula and the script that fills it in. |
 | `docs` | The library: how to start, guides, concepts and the reference. |
 
 ## Build and run
@@ -151,7 +152,9 @@ workspace version or has no section, calls the build workflow, which builds both
 x86_64 and on aarch64 and runs the tests, packs `kioku` and `kioku-mcp` into one package for each system, writes
 `checksums.txt` and publishes the release with the section as its notes. The packages are named without the version,
 `kioku-macos-universal.tar.gz`, `kioku-linux-x86_64.tar.gz` and `kioku-linux-aarch64.tar.gz`, so the address of the
-newest one does not change. No release is made by hand.
+newest one does not change. The release also carries `kioku.rb`, the Homebrew formula of the version:
+`packaging/homebrew/formula.sh` writes it from `packaging/homebrew/kioku.rb.in` with the version, the repository and the
+sum of each package, and a test of `xtask` runs that script. Copying the formula to a tap is done by hand. No release is made by hand.
 `install.sh` downloads a package by that name, and `checksums.txt`, from the newest release: renaming a package
 changes it too. No check of the repository runs it.
 
@@ -160,8 +163,8 @@ with the draft, uploads over what it holds and publishes at the end. It refuses 
 published.
 
 To rehearse, start the release workflow by hand on a branch. It does everything for the workspace version except
-publishing, and keeps the packages and `checksums.txt` as the artifact `packages` of the run. Rehearse after changing
-either workflow: the two share the names of the artifacts.
+publishing, and keeps the packages, `checksums.txt` and `kioku.rb` as the artifact `packages` of the run. Rehearse
+after changing either workflow: the two share the names of the artifacts.
 
 ## Review by hand
 

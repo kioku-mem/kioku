@@ -1,0 +1,31 @@
+# The Homebrew formula of Kioku for one version. packaging/homebrew/formula.sh writes it from kioku.rb.in, and the
+# release workflow hands it out with the packages of that version.
+class Kioku < Formula
+  desc "Memory store for AI assistants, written in Rust on top of SQLite"
+  homepage "https://github.com/{{REPOSITORY}}"
+  version "{{VERSION}}"
+
+  on_macos do
+    url "https://github.com/{{REPOSITORY}}/releases/download/v{{VERSION}}/kioku-macos-universal.tar.gz"
+    sha256 "{{SHA256_MACOS_UNIVERSAL}}"
+  end
+
+  on_linux do
+    on_intel do
+      url "https://github.com/{{REPOSITORY}}/releases/download/v{{VERSION}}/kioku-linux-x86_64.tar.gz"
+      sha256 "{{SHA256_LINUX_X86_64}}"
+    end
+    on_arm do
+      url "https://github.com/{{REPOSITORY}}/releases/download/v{{VERSION}}/kioku-linux-aarch64.tar.gz"
+      sha256 "{{SHA256_LINUX_AARCH64}}"
+    end
+  end
+
+  def install
+    bin.install "kioku", "kioku-mcp"
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/kioku --version")
+  end
+end

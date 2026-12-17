@@ -1,6 +1,7 @@
 # Hands out a version. A tag v<version> is refused unless it is the workspace version and CHANGELOG.md has its
 # section. Then the build workflow builds and tests the two programs, each system gets one package with both programs
-# and a line in checksums.txt, and the release is published with the section of CHANGELOG.md as its notes.
+# and a line in checksums.txt, kioku.rb is the Homebrew formula of the version with the address and the sum of each
+# package, and the release is published with the section of CHANGELOG.md as its notes.
 #
 # Started by hand, on a branch, it is a rehearsal: it does everything for the workspace version except publishing,
 # and keeps the packages as an artifact of the run. A rehearsal proves the names that the two workflows share.
@@ -17,6 +18,8 @@ permissions:
 jobs:
   notes:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
@@ -30,6 +33,13 @@ jobs:
             cargo xtask release-notes > notes.md
           fi
           cat notes.md
+      - name: The version
+        id: version
+        run: |
+          # The workspace version, which the step above has checked against the tag.
+          version=$(cargo metadata --locked --no-deps --format-version 1 |
+            jq -r '.packages[] | select(.name == "kioku-cli") | .version')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: notes
@@ -41,9 +51,13 @@ jobs:
     uses: ./.github/workflows/build.yml
 
   pack:
-    needs: build
+    needs: [notes, build]
     runs-on: ubuntu-latest
     steps:
+      # The template of the formula and the script that fills it in come from the repository.
+      - uses: actions/checkout@v4
+        with:
+          path: source
       # With no name, every artifact of the run comes down into a folder that has its name.
       - uses: actions/download-artifact@v4
       - name: Pack
@@ -68,12 +82,20 @@ jobs:
           pack linux-aarch64-musl linux-aarch64
           sha256sum kioku-*.tar.gz > checksums.txt
           cat checksums.txt
+      - name: Formula
+        env:
+          VERSION: ${{ needs.notes.outputs.version }}
+        run: |
+          # The Homebrew formula of this version. A package with no sum in checksums.txt stops the run here.
+          sh source/packaging/homebrew/formula.sh "$VERSION" "$GITHUB_REPOSITORY" checksums.txt > kioku.rb
+          cat kioku.rb
       - uses: actions/upload-artifact@v4
         with:
           name: packages
           path: |
             kioku-*.tar.gz
             checksums.txt
+            kioku.rb
           if-no-files-found: error
 
   publish:
@@ -114,5 +136,5 @@ jobs:
             false) echo "the version $TAG is already published" >&2; exit 1 ;;
             *) echo "the state of the release $TAG cannot be read: $state" >&2; exit 1 ;;
           esac
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber kioku-*.tar.gz checksums.txt
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber kioku-*.tar.gz checksums.txt kioku.rb
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

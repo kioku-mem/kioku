@@ -16,3 +16,4 @@ are its section.
   package.
 - Linux on 64-bit ARM has a static package of its own, `kioku-linux-aarch64.tar.gz`, which `install.sh` picks on that
   processor.
+- Each release carries `kioku.rb`, a Homebrew formula for that version with the address and the sum of each package.
