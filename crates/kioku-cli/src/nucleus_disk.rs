@@ -3,9 +3,9 @@
 
 use crate::failure::Failure;
 use crate::nucleus::Notes;
+use kioku_core::platform::CreateMode;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -70,7 +70,7 @@ fn failed(what: &str, at: &Path, why: &io::Error) -> Failure {
 }
 
 fn make_private_dir(path: &Path) -> io::Result<()> {
-    match fs::DirBuilder::new().mode(0o700).create(path) {
+    match fs::DirBuilder::new().create_mode(0o700).create(path) {
         Err(error) if error.kind() != io::ErrorKind::AlreadyExists => Err(error),
         _ => Ok(()),
     }
@@ -132,7 +132,7 @@ impl Folder {
                     .create(true)
                     .truncate(false)
                     .write(true)
-                    .mode(0o600)
+                    .create_mode(0o600)
                     .open(self.dir.join(LOCK))
             })
             .and_then(|file| file.lock().map(|()| file));
@@ -196,7 +196,7 @@ impl Folder {
             .create(true)
             .truncate(true)
             .write(true)
-            .mode(0o600)
+            .create_mode(0o600)
             .open(&temporary)?;
         file.write_all(notes.encode().as_bytes())?;
         file.sync_all()?;

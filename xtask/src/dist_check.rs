@@ -1,7 +1,6 @@
 //! What `dist` looks at before it builds (the machine) and in what it built (the executables and a run of them).
 
 use crate::runner::{Ran, Runner};
-use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -111,7 +110,7 @@ pub fn paths_inside(bytes: &[u8], paths: &[PathBuf]) -> Vec<String> {
         .iter()
         .filter(|path| path.as_os_str().len() > 1)
         .filter(|path| {
-            let needle = path.as_os_str().as_bytes();
+            let needle = path.as_os_str().as_encoded_bytes();
             bytes.windows(needle.len()).any(|window| window == needle)
         })
         .map(|path| path.display().to_string())

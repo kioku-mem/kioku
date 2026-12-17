@@ -10,8 +10,8 @@ use crate::install_sha::of_bytes;
 use crate::install_write::resolve;
 use crate::uninstall_entries::{forget_hooks, prune, remove};
 use crate::uninstall_manifest::{Entry, Kind, Record};
+use kioku_core::platform::mode_of;
 use serde_json::{Map, Value};
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 /// The mode that a file has when the system does not say.
@@ -116,8 +116,8 @@ pub(crate) fn plan<'a>(record: &'a Record, names: &[String]) -> Result<Plan<'a>,
     let real = resolve(&record.path)?;
     let (old, mode) = match std::fs::read(&real) {
         Ok(bytes) => {
-            let mode = std::fs::metadata(&real)
-                .map_or(FILE_MODE, |meta| meta.permissions().mode() & MODE_BITS);
+            let mode =
+                std::fs::metadata(&real).map_or(FILE_MODE, |meta| mode_of(&meta) & MODE_BITS);
             (bytes, mode)
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => (Vec::new(), FILE_MODE),

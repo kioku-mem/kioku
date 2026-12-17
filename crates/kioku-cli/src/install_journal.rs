@@ -2,7 +2,7 @@
 //! the files it changed, with the bytes they had, and the files and folders it took away.
 
 use crate::install_atomic::restore;
-use std::os::unix::fs::DirBuilderExt;
+use kioku_core::platform::CreateMode;
 use std::path::{Path, PathBuf};
 
 /// A file that was changed or taken away: where it is, what it held and its mode.
@@ -30,7 +30,7 @@ impl Journal {
             .take_while(|above| !above.exists())
             .collect();
         for above in missing.into_iter().rev() {
-            std::fs::DirBuilder::new().mode(mode).create(above)?;
+            std::fs::DirBuilder::new().create_mode(mode).create(above)?;
             self.folders.push(above.to_path_buf());
         }
         Ok(())
@@ -82,7 +82,7 @@ impl Journal {
         let mut failed = Vec::new();
         for (folder, mode) in self.gone_folders.drain(..).rev() {
             if std::fs::DirBuilder::new()
-                .mode(mode)
+                .create_mode(mode)
                 .create(&folder)
                 .is_err()
             {

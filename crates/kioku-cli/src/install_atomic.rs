@@ -2,8 +2,8 @@
 //! file in the same folder and a change of name puts it in place.
 
 use crate::install_sha::of_bytes;
+use kioku_core::platform::{CreateMode, set_mode};
 use std::io::{ErrorKind, Write};
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 /// Why a file was not written.
@@ -26,11 +26,11 @@ pub(crate) fn create(path: &Path, bytes: &[u8], mode: u32) -> std::io::Result<()
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
-        .mode(mode)
+        .create_mode(mode)
         .open(path)?;
     file.write_all(bytes)?;
     file.sync_all()?;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+    set_mode(path, mode)
 }
 
 /// The SHA-256 of what the file holds now: none when it is not there or is empty.

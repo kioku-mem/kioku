@@ -83,6 +83,7 @@ pub mod names;
 pub mod origin;
 mod origin_search;
 pub mod pin;
+pub mod platform;
 mod read_only;
 pub mod relations;
 mod relocate;

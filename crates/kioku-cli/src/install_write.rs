@@ -13,8 +13,8 @@ use crate::install_marks::entries;
 use crate::install_record::REWRITTEN;
 use crate::install_sha::of_bytes;
 use crate::install_state::State;
+use kioku_core::platform::mode_of;
 use serde_json::{Map, Value, json};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 /// The mode of the folders that the installer makes for a file of a tool.
@@ -169,7 +169,7 @@ pub(crate) fn put(
         Some(_) => Some(state.back_up((platform, &name), &old, journal)?),
         None => None,
     };
-    let had = meta.map_or(FILE_MODE, |meta| meta.permissions().mode() & MODE_BITS);
+    let had = meta.map_or(FILE_MODE, |meta| mode_of(&meta) & MODE_BITS);
     let mode = asked.unwrap_or(had);
     let folders_before = journal.folders_made();
     if let Some(parent) = real.parent() {

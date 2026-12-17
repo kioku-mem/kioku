@@ -5,9 +5,9 @@
 
 use crate::nucleus_disk::Folder;
 use kioku_core::Store;
+use kioku_core::platform::CreateMode;
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write as _};
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 use std::time::UNIX_EPOCH;
 
@@ -66,7 +66,7 @@ pub(super) fn count(folder: &Folder, session: &str, store: &Store) -> Option<Cou
             let mut file = OpenOptions::new()
                 .write(true)
                 .create_new(true)
-                .mode(0o600)
+                .create_mode(0o600)
                 .open(&mark)
                 .ok()?;
             file.write_all(format!("{began}\n").as_bytes()).ok()?;

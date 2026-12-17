@@ -16,8 +16,8 @@ use crate::uninstall_manifest::{Entry, Record, open};
 use crate::uninstall_named::plans_of;
 use crate::uninstall_plan::{Act, Plan, folders_of};
 use crate::uninstall_report::{BY_HAND, Lines, text};
+use kioku_core::platform::mode_of;
 use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 /// The bits of a mode that are permissions.
@@ -82,7 +82,7 @@ fn take_folders(plans: &[Plan<'_>], journal: &mut Journal) -> Vec<PathBuf> {
             continue;
         };
         if std::fs::remove_dir(&folder).is_ok() {
-            journal.removed_folder(folder.clone(), meta.permissions().mode() & MODE_BITS);
+            journal.removed_folder(folder.clone(), mode_of(&meta) & MODE_BITS);
             gone.push(folder);
         }
     }

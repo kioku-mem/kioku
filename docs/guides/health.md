@@ -42,3 +42,5 @@ on `cell_size_check`. Those run on every command. What does not run on every com
   the same status 3), leaves no record and takes the old record away, so every later command checks and fails the same.
 - `kioku admin doctor` always runs the check, whatever the record says, and so does every command that has a migration
   to run when it opens the database. A check that passes there leaves a record like any other.
+- On Windows there is no record, and every command runs the quick check. Windows gives no disk and no number of a file
+  to a program in stable Rust, and the birth time alone can pass to a file that is moved over the database.

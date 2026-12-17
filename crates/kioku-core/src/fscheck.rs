@@ -1,6 +1,7 @@
 //! Checks of the place a database file lives in: a local disk, a plain file, no links.
 
 use crate::error::{Error, Result};
+use crate::platform::links;
 use std::path::Path;
 
 /// File system types that cannot hold a database safely, because their locks do not work.
@@ -71,16 +72,6 @@ pub fn filesystem_type(path: &Path) -> Option<String> {
     type_in_table(&table, &real)
 }
 
-#[cfg(unix)]
-fn link_count(meta: &std::fs::Metadata) -> u64 {
-    std::os::unix::fs::MetadataExt::nlink(meta)
-}
-
-#[cfg(not(unix))]
-fn link_count(_: &std::fs::Metadata) -> u64 {
-    1
-}
-
 /// Refuses a database file that is a link, has several hard links, or lives on a network disk.
 ///
 /// # Errors
@@ -97,7 +88,7 @@ pub fn check_file(path: &Path) -> Result<()> {
             "the database path is not a plain file".to_owned(),
         ));
     }
-    if link_count(&meta) > 1 {
+    if links(&meta) > 1 {
         return Err(Error::Storage(
             "the database file has more than one hard link; keep a single path to it".to_owned(),
         ));

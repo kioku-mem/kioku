@@ -2,10 +2,10 @@
 //! it is fresh and speaks of this very database file, the commands that open the database do not run the check again.
 
 use crate::home::{MARK_DIR, database_path};
+use crate::platform::{CreateMode, file_number, links, mode_of};
 use rusqlite::Connection;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -37,9 +37,11 @@ fn seconds_now() -> Option<u64> {
 /// Which database file this is: its disk, its number on the disk, when the file was born (when the system says) and
 /// the id of the house written in it. A file that replaces the database, a copy moved over it or the database of
 /// another house written into the same file gives another text. A copy of the same house written over the very same
-/// file, in place, does not.
+/// file, in place, does not. Windows gives no disk and no number, and its birth time alone can pass to a file moved
+/// over the old one: there is no identity there, so no record is kept and every command checks.
 fn identity(home: &Path, conn: &Connection) -> Option<String> {
     let meta = fs::symlink_metadata(database_path(home)).ok()?;
+    let (disk, number) = file_number(&meta)?;
     let born = meta
         .created()
         .ok()
@@ -56,22 +58,22 @@ fn identity(home: &Path, conn: &Connection) -> Option<String> {
     if house.is_empty() || house.contains(char::is_whitespace) {
         return None;
     }
-    Some(format!("{} {} {born} {house}", meta.dev(), meta.ino()))
+    Some(format!("{disk} {number} {born} {house}"))
 }
 
 /// The text of the record, when the record is a plain file with one link, not more open than the database, and the
-/// one that was opened is the one that was looked at.
+/// one that was opened is the one that was looked at, where the system tells.
 fn read_record(home: &Path) -> Option<String> {
     let path = record_path(home);
     let found = fs::symlink_metadata(&path).ok()?;
     let base = fs::symlink_metadata(database_path(home)).ok()?;
-    let more_open = found.permissions().mode() & PERMISSION_BITS & !base.permissions().mode();
-    if !found.is_file() || found.nlink() > 1 || more_open != 0 {
+    let more_open = mode_of(&found) & PERMISSION_BITS & !mode_of(&base);
+    if !found.is_file() || links(&found) > 1 || more_open != 0 {
         return None;
     }
     let mut file = File::open(&path).ok()?;
     let opened = file.metadata().ok()?;
-    if (opened.dev(), opened.ino()) != (found.dev(), found.ino()) {
+    if file_number(&opened) != file_number(&found) {
         return None;
     }
     let mut text = String::new();
@@ -123,7 +125,7 @@ fn write_record(home: &Path, conn: &Connection) -> Option<()> {
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
-        .mode(base.permissions().mode() & OWNER_BITS)
+        .create_mode(mode_of(&base) & OWNER_BITS)
         .open(&temporary)
         .ok()?;
     let line = format!("{TAG} {FORM} {now} {identity}\n");

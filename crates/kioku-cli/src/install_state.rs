@@ -5,9 +5,9 @@ use crate::failure::Failure;
 use crate::install_atomic::create;
 use crate::install_file::shown;
 use crate::install_journal::Journal;
+use kioku_core::platform::CreateMode;
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::ErrorKind;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -102,7 +102,7 @@ impl State {
             .write(true)
             .create(true)
             .truncate(false)
-            .mode(FILE_MODE)
+            .create_mode(FILE_MODE)
             .open(&path)
             .map_err(|error| cannot("cannot open the lock", &path, &error))?;
         if made {

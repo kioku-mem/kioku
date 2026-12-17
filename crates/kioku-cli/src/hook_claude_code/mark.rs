@@ -5,10 +5,10 @@ use crate::hook::{Moment, Outcome};
 use crate::hook_compact::compact_answer;
 use crate::nucleus_disk::Folder;
 use crate::session::{declared_session, locate_home};
+use kioku_core::platform::CreateMode;
 use serde_json::Value;
 use std::fs::{self, OpenOptions};
 use std::io;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
 /// Leaves the mark of `session` in one atomic step: the file is made only if it is not there. `None` when it was there
@@ -20,7 +20,7 @@ pub(super) fn leave(folder: &Folder, session: &str) -> Option<PathBuf> {
     OpenOptions::new()
         .write(true)
         .create_new(true)
-        .mode(0o600)
+        .create_mode(0o600)
         .open(&mark)
         .ok()
         .map(|_| mark)
