@@ -2,12 +2,12 @@
 //! file for the process that launched it, with the session of its input; a command launched by the same process and
 //! with no session of its own reads it. The process is the first one above the command that is not a shell, and a
 //! pointer counts only while a process with that number and that start time is alive. Where the system has no
-//! `/proc` nothing is written and nothing is read.
+//! `/proc`, or gives no parent (Windows), nothing is written and nothing is read.
 
 use crate::nucleus_disk::Folder;
+use kioku_core::platform::CreateMode;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 
 /// The environment variable in which Claude Code gives its session to the processes it launches.
@@ -43,9 +43,25 @@ fn is_shell(pid: u32) -> bool {
         .is_ok_and(|name| SHELLS.contains(&name.trim_end_matches('\n')))
 }
 
+/// The number of the process that started this one.
+#[cfg(unix)]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "it answers as the one of Windows, which has no parent to give"
+)]
+fn parent() -> Option<u32> {
+    Some(std::os::unix::process::parent_id())
+}
+
+/// The number of the process that started this one: stable Rust does not give it on Windows.
+#[cfg(not(unix))]
+fn parent() -> Option<u32> {
+    None
+}
+
 /// The process that launched this one: the first one above it that is not a shell.
 fn launcher() -> Option<Process> {
-    let mut pid = std::os::unix::process::parent_id();
+    let mut pid = parent()?;
     for _ in 0..MOST_HOPS {
         let (parent, start) = stat(pid)?;
         if !is_shell(pid) {
@@ -118,7 +134,7 @@ pub(crate) fn leave(folder: &Folder, session: &str) -> io::Result<()> {
         .create(true)
         .truncate(true)
         .write(true)
-        .mode(0o600)
+        .create_mode(0o600)
         .open(&temporary)?;
     file.write_all(format!("{HEADER}\n{}\n{session}\n", process.start).as_bytes())?;
     fs::rename(&temporary, dir.join(process.pid.to_string()))

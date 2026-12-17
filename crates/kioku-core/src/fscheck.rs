@@ -2,7 +2,7 @@
 
 use crate::error::{Error, Result};
 use crate::platform::links;
-use std::path::Path;
+use std::path::{Component, Path, Prefix};
 
 /// File system types that cannot hold a database safely, because their locks do not work.
 pub const NETWORK_TYPES: [&str; 9] = [
@@ -72,6 +72,14 @@ pub fn filesystem_type(path: &Path) -> Option<String> {
     type_in_table(&table, &real)
 }
 
+/// Whether a resolved path is on a share of a server, `\\server\share`: Windows writes a network disk that way.
+fn is_share(real: &Path) -> bool {
+    matches!(
+        real.components().next(),
+        Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::UNC(..) | Prefix::VerbatimUNC(..))
+    )
+}
+
 /// Refuses a database file that is a link, has several hard links, or lives on a network disk.
 ///
 /// # Errors
@@ -99,6 +107,11 @@ pub fn check_file(path: &Path) -> Result<()> {
         return Err(Error::Storage(format!(
             "the database is on a network file system ({kind}); move the house to a local disk"
         )));
+    }
+    if std::fs::canonicalize(path).is_ok_and(|real| is_share(&real)) {
+        return Err(Error::Storage(
+            "the database is on a network share; move the house to a local disk".to_owned(),
+        ));
     }
     Ok(())
 }
@@ -134,5 +147,21 @@ mod tests {
             assert!(NETWORK_TYPES.contains(&kind));
         }
         assert!(!NETWORK_TYPES.contains(&"ext4"));
+    }
+
+    // a path of Windows on a share of a server, written plain or long, is a share; one on a disk with a letter is not,
+    // and on Unix nothing is.
+    #[test]
+    fn only_a_path_of_a_server_share_is_a_share() {
+        for share in [r"\\server\share\kioku.db", r"\\?\UNC\server\share\kioku.db"] {
+            assert_eq!(is_share(Path::new(share)), cfg!(windows), "{share}");
+        }
+        for local in [
+            r"C:\house\kioku.db",
+            r"\\?\C:\house\kioku.db",
+            "/house/kioku.db",
+        ] {
+            assert!(!is_share(Path::new(local)), "{local}");
+        }
     }
 }

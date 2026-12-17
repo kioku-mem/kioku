@@ -44,3 +44,5 @@ on `cell_size_check`. Those run on every command. What does not run on every com
   to run when it opens the database. A check that passes there leaves a record like any other.
 - On Windows there is no record, and every command runs the quick check. Windows gives no disk and no number of a file
   to a program in stable Rust, and the birth time alone can pass to a file that is moved over the database.
+- On Windows a database on a share of a server (a path that begins with `\\server\share`) is refused like one on a network
+  file system: `the database is on a network share; move the house to a local disk`.
