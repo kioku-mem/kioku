@@ -1221,7 +1221,8 @@ The build workflow builds it on GitHub's ARM runner `ubuntu-24.04-arm`, not by c
 above run on the file that is handed out. Nothing of it has run yet: no ARM machine was on hand and the workflow has not
 run on GitHub `[not verified]`.
 
-macOS and Windows executables are not part of this section: macOS is built by the build workflow, and Windows is not built.
+macOS and Windows executables are not part of this section: both are built by the build workflow, and Windows gets its
+own installer, `install.ps1`.
 
 ## 12. Pieces
 

@@ -54,6 +54,11 @@ typed in.
 be under the user's folder (`USERPROFILE`), where other users cannot write: any other folder is refused, and nothing is
 installed.
 
+The programs of Windows are built and checked by the build workflow, but they have not been tried on a real Windows
+yet. On Windows `kioku admin hookup` and `kioku admin install` do not check the owner and the permissions of the
+program and of its folders: they trust it because it is under the user's folder (`USERPROFILE`) or under Program Files,
+and they say so in a `note:` line (see [Hookup](../reference/hookup.md)). The hooks they write are commands of `sh`.
+
 ## The systems
 
 Each release has one package for each system it is built for, with both programs inside, and `checksums.txt`, which
@@ -64,9 +69,10 @@ holds the SHA-256 sum of each package:
 | macOS | `kioku-macos-universal.tar.gz` |
 | Linux, 64-bit Intel or AMD | `kioku-linux-x86_64.tar.gz` |
 | Linux, 64-bit ARM | `kioku-linux-aarch64.tar.gz` |
+| Windows, 64-bit Intel or AMD | `kioku-windows-x86_64.zip` |
 
-`install.sh` picks the Linux package by what `uname -m` says: `x86_64` or `amd64`, and `aarch64` or `arm64`. Windows is
-not built.
+`install.sh` picks the Linux package by what `uname -m` says: `x86_64` or `amd64`, and `aarch64` or `arm64`.
+`install.ps1` takes the package of Windows. The `.zip` holds `kioku.exe` and `kioku-mcp.exe`.
 
 ## By hand
 

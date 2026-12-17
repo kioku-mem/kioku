@@ -89,8 +89,9 @@ curl -fsSL https://raw.githubusercontent.com/OWNER/kioku/main/install.sh | sh
 It downloads the package of the system from the newest release, checks its SHA-256 sum against `checksums.txt`, and
 puts `kioku` and `kioku-mcp` in `~/.local/bin`. It asks for no `sudo` and changes no file of the shell.
 
-It runs on macOS and on 64-bit Linux of Intel, AMD or ARM. Windows is not built. The other ways to
-install are in [Install](docs/start/install.md).
+It runs on macOS and on 64-bit Linux of Intel, AMD or ARM. For 64-bit Windows of Intel or AMD there is a package and a
+line of PowerShell, `install.ps1`; that build has not been tried on a real Windows yet, and its hooks are commands of
+`sh`. The other ways to install are in [Install](docs/start/install.md).
 
 ## Connect your agent
 
