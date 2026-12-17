@@ -1,5 +1,6 @@
 //! What `kioku setup` says, in plain words: the names of the tools and sentences, never a path or the name of a file.
 
+use crate::setup_skip::Left;
 use std::fmt::Write;
 
 /// The tools that Kioku knows, in the order the texts name them, each with the name that people know it by.
@@ -54,6 +55,8 @@ pub(crate) struct Tool {
     pub(crate) off: bool,
     /// The names of the other memories that the settings of the tool have.
     pub(crate) others: Vec<String>,
+    /// The tool is left as it was, because its plan has a problem.
+    pub(crate) left: Option<Left>,
 }
 
 fn title(name: &str) -> &str {
@@ -79,8 +82,11 @@ fn listed(names: &[&str]) -> String {
     }
 }
 
-/// The line of a tool that is connected.
+/// The line of a tool: how it is connected, or why it was left.
 fn line(tool: &Tool) -> String {
+    if let Some(left) = tool.left {
+        return format!("{}: {}\n", title(tool.name), left.said);
+    }
     let now = if tool.done == Done::Added { " now" } else { "" };
     let how = if tool.alone {
         "works on its own"
@@ -114,6 +120,12 @@ pub(crate) fn set_up(tools: &[Tool]) -> String {
     let wrote: Vec<&&Tool> = (tools.iter())
         .filter(|tool| tool.done != Done::Nothing)
         .collect();
+    let connected = (tools.iter()).any(|tool| tool.left.is_none_or(|left| left.connected));
+    if !connected {
+        return format!(
+            "Kioku could not connect any tool, so nothing changed.\n\n{lines}\nkioku setup --list shows each setting Kioku would change.\n"
+        );
+    }
     if wrote.is_empty() {
         return format!(
             "Kioku is already set up. Nothing changed.\n\n{lines}\nTo see what is set up: kioku setup --list\nTo undo all of it: kioku setup --undo\n"

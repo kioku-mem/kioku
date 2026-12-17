@@ -29,4 +29,6 @@ are its section.
 - `kioku setup` puts Kioku in every tool that it finds, with nothing asked: the memory in the home folder, the user of
   the system as its owner and one agent, `assistant`, in every tool. It says what it did in plain words. The hooks are
   written only on Linux and only in Claude Code, Antigravity and OpenCode, where they were tried with the tool; the
-  other tools, and every tool on macOS and Windows, reach the memory when the agent asks for it.
+  other tools, and every tool on macOS and Windows, reach the memory when the agent asks for it. A tool whose settings
+  have a problem that is seen before anything is written is left as it was and the others are connected; its line says
+  why, and the command ends with status 1.

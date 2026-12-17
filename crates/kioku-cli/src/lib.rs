@@ -118,6 +118,7 @@ mod session_fit;
 mod session_process;
 mod setup;
 mod setup_report;
+mod setup_skip;
 mod sync_edit;
 mod sync_plan;
 mod sync_report;

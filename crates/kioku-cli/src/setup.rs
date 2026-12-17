@@ -16,15 +16,15 @@ use crate::install_fill::owner_of;
 use crate::install_house::{
     DEFAULT_AGENT, House, Settled, existing, has_house, named, settle, system_owner,
 };
-use crate::install_modes::{Mode, Wanted, find_agents};
+use crate::install_modes::{Mode, Wanted};
 use crate::install_other::others;
-use crate::install_refusal::refusal;
 use crate::install_requires_run::Marks;
 use crate::install_rows::Row;
 use crate::install_state::folder_of;
 use crate::install_yes::{Ask, install};
 use crate::session::{HOME_VAR, current_dir, declared_agent};
 use crate::setup_report::{Done, Tool, none, set_up};
+use crate::setup_skip::left_of;
 use crate::uninstall_manifest::{Loaded, open};
 use kioku_core::{DrawerChoice, Store};
 use std::io::Write;
@@ -117,6 +117,17 @@ fn tools_of(planned: &[Planned], before: Option<&Loaded>) -> Vec<Tool> {
     planned
         .iter()
         .map(|platform| {
+            let alone = on_its_own(platform.name, std::env::consts::OS);
+            if let Some(left) = left_of(platform, had.contains(&platform.name)) {
+                return Tool {
+                    name: platform.name,
+                    done: Done::Nothing,
+                    alone,
+                    off: false,
+                    others: Vec::new(),
+                    left: Some(left),
+                };
+            }
             let writes = (platform.files.iter())
                 .filter(|(_, judged)| matches!(judged.verdict, Verdict::Create | Verdict::Update));
             let off = writes
@@ -138,19 +149,21 @@ fn tools_of(planned: &[Planned], before: Option<&Loaded>) -> Vec<Tool> {
             Tool {
                 name: platform.name,
                 done,
-                alone: on_its_own(platform.name, std::env::consts::OS),
+                alone,
                 off,
                 others: found,
+                left: None,
             }
         })
         .collect()
 }
 
-/// Puts Kioku in the tools that are found and says what it did.
+/// Puts Kioku in the tools that are found and says what it did. A tool whose plan has a problem is left as it was, and the
+/// others are connected.
 ///
 /// # Errors
-/// Returns a refusal when an agent runs it, when the house of the folder is another one, and the refusals of `admin
-/// install`: a file that stops the run, or a write that failed and was put back.
+/// Returns a refusal when an agent runs it or when the house of the folder is another one, a write that failed and was put
+/// back, and the whole text with status 1 when a tool was left.
 pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
     let caller = declared_agent()?;
     let around = Surroundings::read()?;
@@ -166,14 +179,10 @@ pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
     if let Some(loaded) = &before {
         other_install(loaded, &home)?;
     }
-    let rows = rows(&around);
-    let chosen: Vec<&str> = (rows.iter())
-        .filter(|row| row.chosen)
-        .map(|row| row.name)
-        .collect();
-    let wanted = Wanted::new(Mode::Simple, (Some(DEFAULT_AGENT), &[]), &chosen)?;
-    if chosen.is_empty() {
-        let agents = [named(DEFAULT_AGENT, &house, "--agent")?];
+    let mut rows = rows(&around);
+    rows.retain(|row| row.chosen);
+    let agents = [named(DEFAULT_AGENT, &house, "--agent")?];
+    if rows.is_empty() {
         settle(house, &agents, &mut Settled::default())?;
         if let Some(owner) = &opened {
             describe(&home, owner)?;
@@ -198,9 +207,8 @@ pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
         owner: &owner,
         folders: &folders,
     };
-    let agents = find_agents(&wanted, &house)?;
     let mut planned = Vec::new();
-    for row in rows.iter().filter(|row| row.chosen) {
+    for row in &rows {
         let setup = Setup {
             agent: DEFAULT_AGENT,
             home: written_home(&home_text, Some(&user)),
@@ -215,10 +223,15 @@ pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
             (false, before.as_ref(), None),
         )?);
     }
-    if let Some(failure) = refusal(&planned, &wanted) {
-        return Err(failure);
-    }
     let tools = tools_of(&planned, before.as_ref());
+    let left: Vec<&str> = (tools.iter())
+        .filter(|tool| tool.left.is_some())
+        .map(|tool| tool.name)
+        .collect();
+    planned.retain(|platform| !left.contains(&platform.name));
+    rows.retain(|row| !left.contains(&row.name));
+    let kept: Vec<&str> = rows.iter().map(|row| row.name).collect();
+    let wanted = Wanted::new(Mode::Simple, (Some(DEFAULT_AGENT), &[]), &kept)?;
     let ask = Ask {
         house,
         wanted: &wanted,
@@ -236,7 +249,11 @@ pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
     if let Some(owner) = &opened {
         describe(&home, owner)?;
     }
-    say(out, &set_up(&tools))
+    let text = set_up(&tools);
+    if left.is_empty() {
+        return say(out, &text);
+    }
+    Err(Failure::answer(1, text.trim_end_matches('\n')))
 }
 
 #[cfg(test)]
