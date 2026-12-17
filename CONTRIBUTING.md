@@ -181,7 +181,7 @@ Add nothing that is not needed. For each direct dependency from outside:
 ## Commits
 
 One commit per change, with a message in plain English that says what changed and why. No co-author lines and no
-signatures. There is no license file yet; the owner picks the license on the day the code is published.
+signatures. Kioku is licensed under Apache-2.0 (`LICENSE`): a contribution is accepted under the same license.
 
 ## Contributions made with AI tools
 
