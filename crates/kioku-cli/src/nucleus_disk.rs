@@ -4,6 +4,7 @@
 use crate::failure::Failure;
 use crate::nucleus::Notes;
 use kioku_core::platform::CreateMode;
+use kioku_core::task_session::session_file;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -95,16 +96,16 @@ impl Folder {
     }
 
     pub(crate) fn live(&self, session: &str) -> PathBuf {
-        self.dir.join(format!("{session}.json"))
+        self.dir.join(session_file(session, ".json"))
     }
 
     pub(crate) fn archived(&self, session: &str) -> PathBuf {
-        self.dir.join(ARCHIVE).join(format!("{session}.json"))
+        self.dir.join(ARCHIVE).join(session_file(session, ".json"))
     }
 
     /// The file that records that the session was warned of a full window.
     pub(crate) fn warned(&self, session: &str) -> PathBuf {
-        self.dir.join(format!("{session}.warned"))
+        self.dir.join(session_file(session, ".warned"))
     }
 
     /// Makes the folder of the sessions, private, when it is not there.
@@ -175,7 +176,9 @@ impl Folder {
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_nanos());
         for turn in 0..1000_u32 {
-            let to = self.dir.join(format!("{session}.damaged-{stamp}-{turn}"));
+            let to = self
+                .dir
+                .join(session_file(session, &format!(".damaged-{stamp}-{turn}")));
             if to.symlink_metadata().is_ok() {
                 continue;
             }
@@ -191,7 +194,7 @@ impl Folder {
     }
 
     fn write(&self, session: &str, notes: &Notes) -> io::Result<()> {
-        let temporary = self.dir.join(format!(".{session}.tmp"));
+        let temporary = self.dir.join(format!(".{}", session_file(session, ".tmp")));
         let mut file = OpenOptions::new()
             .create(true)
             .truncate(true)

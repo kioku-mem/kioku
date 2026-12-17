@@ -20,6 +20,22 @@ pub fn is_session(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
+/// The name of a file of `session` that ends in `ending`. Each upper-case letter of the session is written `+` and the
+/// letter in lower case, so that two sessions that differ only in case have two files also on a disk that does not tell
+/// case apart, as on Windows.
+#[must_use]
+pub fn session_file(session: &str, ending: &str) -> String {
+    let mut name = String::with_capacity(session.len().saturating_add(ending.len()));
+    for letter in session.chars() {
+        if letter.is_ascii_uppercase() {
+            name.push('+');
+        }
+        name.push(letter.to_ascii_lowercase());
+    }
+    name.push_str(ending);
+    name
+}
+
 fn nobody(_: &str) -> bool {
     false
 }

@@ -90,6 +90,30 @@ fn each_session_has_its_own_notes() -> TestResult {
     Ok(())
 }
 
+// two sessions that differ only in case keep two notes, also on a disk that does not tell case apart.
+#[test]
+fn sessions_that_differ_only_in_case_have_their_own_notes() -> TestResult {
+    let (sandbox, _) = ready()?;
+    for (session, text) in [("Ab", "upper line"), ("ab", "lower line")] {
+        said_in(
+            &sandbox,
+            "ana",
+            session,
+            0,
+            &["session", "agree", "brief", text],
+        )?;
+    }
+    for (session, text) in [("Ab", "upper line"), ("ab", "lower line")] {
+        let shown = said_in(&sandbox, "ana", session, 0, &["session", "show"])?;
+        assert_eq!(
+            first_line(&shown),
+            format!("session {session} | 1 of 8 | rung none")
+        );
+        assert!(shown.stdout.contains(text), "{shown:?}");
+    }
+    Ok(())
+}
+
 // any agent, a worker and a caller with no agent write and read their notes, also a pending line of somebody else.
 #[test]
 fn any_agent_or_none_uses_the_notes() -> TestResult {

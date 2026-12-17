@@ -6,6 +6,7 @@
 use crate::nucleus_disk::Folder;
 use kioku_core::Store;
 use kioku_core::platform::CreateMode;
+use kioku_core::task_session::session_file;
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write as _};
 use std::path::PathBuf;
@@ -52,7 +53,7 @@ const AT: &str = "SELECT strftime('%Y-%m-%dT%H:%M:%fZ', ?1 / 1000.0, 'unixepoch'
 /// The count of `session`: the time in its mark, or now when it has none, and then the mark is left. `None` when the
 /// mark cannot be read or left: a count that cannot be kept is not given.
 pub(super) fn count(folder: &Folder, session: &str, store: &Store) -> Option<Count> {
-    let mark = folder.dir.join(format!("{session}.watch"));
+    let mark = folder.dir.join(session_file(session, ".watch"));
     match fs::read_to_string(&mark) {
         Ok(text) => {
             let mut lines = text.lines();
