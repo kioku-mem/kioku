@@ -18,7 +18,7 @@ that is found is connected, and the text says what was done (see [`setup`](../re
 installer ends with the status of `kioku setup`, which is 1 when a tool was left as it was. `kioku setup --undo` takes
 Kioku out of the tools again, and keeps the memory.
 
-Three variables change what it does:
+Four variables change what it does:
 
 - `KIOKU_INSTALL_DIR`: the folder for the two programs, instead of `~/.local/bin`.
 - `KIOKU_DOWNLOAD_URL`: the address to download from, instead of the newest release: a folder that holds the package
@@ -26,9 +26,10 @@ Three variables change what it does:
 - `KIOKU_NO_SETUP`, set to anything: only the two programs are put, and the last line gives the command that sets Kioku
   up. This is the way for a house in a folder of your choice, which `kioku admin install` sets up (see
   [Connect the AI tools](../guides/connect-tools.md)).
+- `KIOKU_NO_PATH`, set to anything: the profile of the shell is left as it is.
 
-This is a run with the package in a folder of the machine, on a Linux that has Claude Code and Cursor and where
-`~/.local/bin` is not in `PATH`:
+This is a run with the package in a folder of the machine, on a Linux that has Claude Code and Cursor, whose shell is
+bash and where `~/.local/bin` is not in `PATH`:
 
 ```sh
 KIOKU_DOWNLOAD_URL="file://$HOME/release" sh install.sh
@@ -50,8 +51,37 @@ To undo all of it: kioku setup --undo
 
 Restart your tools and say hello.
 
-kioku install: /srv/user/.local/bin is not in PATH; add it there, or write /srv/user/.local/bin/kioku where the text says kioku
+kioku install: /srv/user/.bashrc now puts /srv/user/.local/bin in PATH
+kioku install: open a new terminal and kioku works there; in this one, write /srv/user/.local/bin/kioku where the text says kioku
 ```
+
+## The folder of the programs in PATH
+
+When the folder of the programs is not in `PATH`, the installer adds three lines to the profile of your shell, so that
+a new terminal finds `kioku`. The shell is the one that `SHELL` names:
+
+| Shell | Profile |
+|---|---|
+| zsh | `~/.zshrc`, or `$ZDOTDIR/.zshrc` when `ZDOTDIR` is set |
+| bash on Linux | `~/.bashrc` |
+| bash on a Mac | `~/.bash_profile`, or the `~/.bash_login` or `~/.profile` that bash reads instead when there is no `~/.bash_profile` |
+| fish | `~/.config/fish/conf.d/kioku.fish`, a file of its own |
+
+These are the lines for zsh and bash, with the folder `~/.local/bin`:
+
+```sh
+# kioku-managed begin
+export PATH="$HOME/.local/bin:$PATH"
+# kioku-managed end
+```
+
+For fish the middle line is `set -gx PATH "$HOME/.local/bin" $PATH`. A profile that already has the lines is not
+written again. To take them away, delete the three lines, or for fish the whole file.
+
+The terminal where the line ran does not know `kioku` yet: the last line says to open a new terminal, and gives the full
+path to write in the one that is open. Nothing is written, and the last line says that the folder is not in `PATH`, when
+the shell is another one, when the profile is there but is not a file that can be read and written, when the folder
+has a `"`, a `$`, a backslash or a backquote, and when `KIOKU_NO_PATH` is set.
 
 ## Windows
 
@@ -63,15 +93,22 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/kioku-mem/
 
 `install.ps1` does what `install.sh` does: it downloads `kioku-windows-x86_64.zip` and `checksums.txt` from the newest
 release, checks the SHA-256 sum of the package, puts `kioku.exe` and `kioku-mcp.exe` in `%USERPROFILE%\.local\bin`, and
-runs `kioku setup` from the folder of the user. It asks for no administrator rights and does not change `PATH`. When
-the folder is not in `PATH`, it says so and gives the full path of `kioku.exe` to write. When the sum is not the one in
+runs `kioku setup` from the folder of the user. It asks for no administrator rights. When the sum is not the one in
 `checksums.txt`, nothing is installed and it exits with 1. On a Windows of another processor it says so, downloads
 nothing and exits with 1.
+
+When the folder of the programs is not in `PATH`, it adds the folder at the end of the `Path` of the user, the one in
+the registry key `HKEY_CURRENT_USER\Environment`; the `Path` of the machine is left as it is. A `Path` that already holds
+the folder is not written again. The last line says to open a new terminal, and gives the full path of `kioku.exe` to
+write in the one that is open. To take the folder away, open "Edit environment variables for your account" from the
+Start menu, select `Path`, and delete the folder from it. When the `Path` of the user cannot be read or written, when the
+folder has a `;`, and when `KIOKU_NO_PATH` is set, it is left as it is, and the last line says that the folder is not in
+`PATH`.
 
 The line starts a PowerShell of its own for the installer, so a failure ends that one and leaves open the window it was
 typed in.
 
-`KIOKU_DOWNLOAD_URL`, `KIOKU_INSTALL_DIR` and `KIOKU_NO_SETUP` work as they do for `install.sh`. The folder in
+`KIOKU_DOWNLOAD_URL`, `KIOKU_INSTALL_DIR`, `KIOKU_NO_SETUP` and `KIOKU_NO_PATH` work as they do for `install.sh`. The folder in
 `KIOKU_INSTALL_DIR` has to be under the user's folder (`USERPROFILE`), where other users cannot write: any other folder
 is refused, and nothing is installed.
 

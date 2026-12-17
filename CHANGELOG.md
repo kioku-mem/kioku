@@ -44,3 +44,9 @@ are its section.
   `kioku setup` from the home folder and end with its status, so nobody has to type a command that the terminal does
   not know yet. `KIOKU_NO_SETUP`, set to anything, keeps the line to the two programs, for a house that
   `kioku admin install` sets up.
+- After the install line, a new terminal knows `kioku`. When the folder of the programs is not in `PATH`, `install.sh`
+  adds the line that puts it there to the profile of the shell that `SHELL` names, between `# kioku-managed begin` and
+  `# kioku-managed end`: `~/.zshrc`, `~/.bashrc` on Linux, `~/.bash_profile` on a Mac, or
+  `~/.config/fish/conf.d/kioku.fish`. `install.ps1` adds the folder to the `Path` of the user. Neither writes it twice,
+  the last line says to open a new terminal, and `KIOKU_NO_PATH`, set to anything, leaves the profile and the `Path` as
+  they are. To take it away, delete the three lines from the profile, or the folder from the `Path` of the user.

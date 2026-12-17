@@ -26,9 +26,11 @@ These hold in every step, and they come before anything else on this page.
 
 ## 1. Put the programs
 
-Ask first: this downloads the two programs, `kioku` and `kioku-mcp`, and puts them in `~/.local/bin`. `KIOKU_NO_SETUP=1`
-keeps the line from setting Kioku up by itself in the home folder: on this page the person chooses the house, and each
-step that writes waits for a yes.
+Ask first: this downloads the two programs, `kioku` and `kioku-mcp`, and puts them in `~/.local/bin`; when that folder
+is not in `PATH`, it also adds three lines to the profile of the shell that put it there (see
+[Install](../start/install.md#the-folder-of-the-programs-in-path)), unless `KIOKU_NO_PATH=1` is given too.
+`KIOKU_NO_SETUP=1` keeps the line from setting Kioku up by itself in the home folder: on this page the person chooses
+the house, and each step that writes waits for a yes.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | KIOKU_NO_SETUP=1 sh
@@ -39,11 +41,13 @@ not run it on this page.
 
 ```text
 kioku install: installed kioku and kioku-mcp in /srv/user/.local/bin
-kioku install: /srv/user/.local/bin is not in PATH; add it there, or call the programs by their full path
+kioku install: /srv/user/.bashrc now puts /srv/user/.local/bin in PATH
+kioku install: open a new terminal and kioku works there; in this one, call the programs by their full path
 kioku install: next, to put Kioku in your AI tools: /srv/user/.local/bin/kioku setup
 ```
 
-When it says that the folder is not in `PATH`, use the full path of `kioku` in every command below. Check:
+When the folder was not in `PATH`, the shell you run commands in still does not know `kioku`: use its full path in every
+command below. Check:
 
 ```sh
 kioku --version

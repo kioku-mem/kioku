@@ -87,14 +87,20 @@ curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | s
 ```
 
 It downloads the package of the system from the newest release, checks its SHA-256 sum against `checksums.txt`, and
-puts `kioku` and `kioku-mcp` in `~/.local/bin`. It asks for no `sudo` and changes no file of the shell. Then it runs
-`kioku setup`, with nothing asked: the memory goes in your home folder, every AI tool it finds is connected, and it says
-what it did in plain words. `kioku setup --list` shows each setting that changed, and `kioku setup --undo` takes Kioku
-out of the tools and keeps the memory.
+puts `kioku` and `kioku-mcp` in `~/.local/bin`. It asks for no `sudo`. Then it runs `kioku setup`, with nothing asked:
+the memory goes in your home folder, every AI tool it finds is connected, and it says what it did in plain words.
+`kioku setup --list` shows each setting that changed, and `kioku setup --undo` takes Kioku out of the tools and keeps
+the memory.
+
+When `~/.local/bin` is not in `PATH`, it adds three lines between `# kioku-managed begin` and `# kioku-managed end` to
+the profile of your shell (`~/.zshrc` for zsh, `~/.bashrc` for bash on Linux, `~/.bash_profile` on a Mac, a file of
+its own in `~/.config/fish/conf.d` for fish), so that a new terminal finds `kioku`. Delete those lines to take them
+away; `KIOKU_NO_PATH=1` leaves the profile as it is.
 
 It runs on macOS and on 64-bit Linux of Intel, AMD or ARM. For 64-bit Windows of Intel or AMD there is a package and a
-line of PowerShell, `install.ps1`; that build has not been tried on a real Windows yet, and its hooks are commands of
-`sh`. The other ways to install are in [Install](docs/start/install.md).
+line of PowerShell, `install.ps1`, which puts the folder of the programs in the `Path` of the user; that build has not
+been tried on a real Windows yet, and its hooks are commands of `sh`. The other ways to install are in
+[Install](docs/start/install.md).
 
 ## Connect your agent
 
