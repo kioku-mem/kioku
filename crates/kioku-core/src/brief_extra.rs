@@ -61,19 +61,6 @@ pub struct AreaLine {
     pub waiting: i64,
 }
 
-/// An area of another drawer that is common to the drawer, with the memories that count under it.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct CommonLine {
-    /// Its short name.
-    pub name: String,
-    /// Its id.
-    pub id: String,
-    /// The drawer it lives in.
-    pub drawer: String,
-    /// The current memories that hang from it, in its drawer, at any level.
-    pub memories: i64,
-}
-
 /// What the brief says of the areas of a drawer.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Areas {
@@ -88,7 +75,7 @@ pub struct Areas {
     /// Those areas, each as the drawer and the short name.
     pub crossing_names: Vec<String>,
     /// The areas of other drawers that are common to the drawer and have memories, by short name.
-    pub common: Vec<CommonLine>,
+    pub common: Vec<crate::common_read::CommonCard>,
     /// The drawer the brief is of, empty for the whole house.
     pub drawer: String,
 }

@@ -6,15 +6,6 @@ use crate::error::{Error, Result};
 use crate::task::TaskRow;
 use rusqlite::{Connection, OptionalExtension};
 
-/// The name of the owner of the house.
-fn owner_name(conn: &Connection) -> Result<String> {
-    Ok(
-        conn.query_row("SELECT name FROM agent WHERE kind = 'owner'", [], |row| {
-            row.get(0)
-        })?,
-    )
-}
-
 /// What an area is told when it is asked to change drawer.
 fn area_stays(id: &str) -> Error {
     Error::Refused(format!(
@@ -79,7 +70,7 @@ pub(crate) fn check_root(conn: &Connection, root: &TaskRow) -> Result<Option<(St
 /// a live twin in the drawer it would go to (the same title, the same mark and the same place: what `kioku open`
 /// refuses).
 pub(crate) fn check_tasks(conn: &Connection, ids: &[String], to: &str) -> Result<()> {
-    let owner = owner_name(conn)?;
+    let owner = crate::task_owner::owner_name(conn)?;
     let mut read = conn
         .prepare("SELECT idea, state, holder, area <> 0, for_owner <> 0 FROM task WHERE id = ?1")?;
     let mut twin = conn.prepare(

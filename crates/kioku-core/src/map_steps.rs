@@ -12,11 +12,11 @@ use crate::map_resolve::{How, Mode, Resolved, Resolver};
 use crate::render::escape_line;
 
 /// A thing of the order with the place where it was written.
-pub(crate) type Placed<'a> = (usize, &'a ThingRef);
+type Placed<'a> = (usize, &'a ThingRef);
 
 /// Splits the things of the order: the first are those with a kind whose name is not the name of an alias of the order; the
 /// others (with no kind, and those named like an alias of the order) come after the aliases.
-pub(crate) fn split<'a>(request: &'a WireRequest<'_>) -> (Vec<Placed<'a>>, Vec<Placed<'a>>) {
+fn split<'a>(request: &'a WireRequest<'_>) -> (Vec<Placed<'a>>, Vec<Placed<'a>>) {
     request.things.iter().enumerate().partition(|(_, thing)| {
         thing.thing.kind.is_some()
             && !request
@@ -35,7 +35,7 @@ pub(crate) struct Failures {
 
 impl Failures {
     /// The value of a result that was not refused; a refusal is kept when it is the first one, and any other error goes on.
-    pub(crate) fn keep<T>(&mut self, result: Result<T>) -> Result<Option<T>> {
+    fn keep<T>(&mut self, result: Result<T>) -> Result<Option<T>> {
         match result {
             Ok(value) => Ok(Some(value)),
             Err(Error::Refused(text)) => {
@@ -49,7 +49,7 @@ impl Failures {
     }
 
     /// Whether the order was refused.
-    pub(crate) fn any(&self) -> bool {
+    fn any(&self) -> bool {
         self.first.is_some()
     }
 
@@ -61,7 +61,7 @@ impl Failures {
 
 /// The things that these names stand for, in the order they are given, each with the place where it was written. A name that is
 /// refused is left out and its refusal is kept.
-pub(crate) fn settle(
+fn settle(
     resolver: &Resolver<'_>,
     (here, bare): (bool, Bare),
     things: &[Placed<'_>],
@@ -152,7 +152,7 @@ fn waits(index: usize, all: &[AliasSpec], progress: &Progress) -> bool {
 /// looked for until that alias is over; the others are refused as always. An alias that is refused does not stop the rest: the first refusal is kept in
 /// `failures` and the aliases that are good are given, so the answer does not depend on the place of each alias in the order. The
 /// aliases come back in the order they were written.
-pub(crate) fn give_aliases(
+fn give_aliases(
     resolver: &Resolver<'_>,
     request: &WireRequest<'_>,
     failures: &mut Failures,
@@ -244,7 +244,7 @@ pub(crate) fn one_each(
 
 impl Resolver<'_> {
     /// The thing a name stands for, made when it does not exist.
-    pub(crate) fn settle(&self, thing: &ThingRef, here: bool, bare: Bare) -> Result<Resolved> {
+    fn settle(&self, thing: &ThingRef, here: bool, bare: Bare) -> Result<Resolved> {
         if let Some(found) = self.search(thing, Mode::Declare { here })? {
             return Ok(found);
         }

@@ -114,13 +114,10 @@ fn declare(
     request: &WireRequest<'_>,
     bare: Bare,
 ) -> Result<Wired> {
-    let agent = agent::load(conn, caller)?
-        .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
+    let agent = agent::require(conn, caller)?;
     let (drawer, class) = memory_drawer(conn, &agent, request.memory)?;
     check_phrases(conn, request.memory, (request.cables, request.retires))?;
-    let home: String = conn.query_row("SELECT id FROM drawer WHERE class = 'home'", [], |row| {
-        row.get(0)
-    })?;
+    let home = crate::map_text::home(conn)?;
     let resolver = Resolver {
         conn,
         agent: &agent,

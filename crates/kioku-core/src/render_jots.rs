@@ -18,7 +18,7 @@ pub(crate) fn write_jot_lines(out: &mut String, jots: &[JotHit], viewer: &str) {
         } else {
             jot.author.as_str()
         };
-        let day: String = jot.created_at.chars().take(10).collect();
+        let day = crate::render::day_of(&jot.created_at);
         write!(
             out,
             "jot #{} | {} | {} | drawer {}",

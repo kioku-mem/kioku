@@ -9,7 +9,7 @@ use crate::map_reach::{DrawerPlace, MapRow, MapViewer, map_reach};
 use rusqlite::Connection;
 
 /// The fewest letters of a name or an alias that is looked for in a text.
-pub(crate) const FEWEST_LETTERS: usize = 4;
+const FEWEST_LETTERS: usize = 4;
 
 /// A thing that a text names.
 #[derive(Clone, Debug, Eq, PartialEq)]

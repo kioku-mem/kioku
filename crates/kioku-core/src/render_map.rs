@@ -1,7 +1,7 @@
 //! Showing what a declaration did, and the line that says that the things of a saved memory were not noted.
 
 use crate::map_declare::{Wired, WiredThing};
-use crate::render::escape_line;
+use crate::render::{escape_line, kind_said};
 use std::fmt::Write as _;
 
 fn thing_line(thing: &WiredThing, memory_drawer: &str) -> String {
@@ -9,7 +9,7 @@ fn thing_line(thing: &WiredThing, memory_drawer: &str) -> String {
         "  thing {} | {} | {}",
         escape_line(&thing.name),
         thing.how.as_str(),
-        thing.kind.as_deref().unwrap_or("no kind")
+        kind_said(thing.kind.as_deref())
     );
     if thing.drawer != memory_drawer {
         line.push_str(" | drawer ");

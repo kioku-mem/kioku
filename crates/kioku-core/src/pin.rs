@@ -104,8 +104,7 @@ impl Store {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let agent = crate::agent::load(&tx, caller)?
-            .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
+        let agent = crate::agent::require(&tx, caller)?;
         chain::require_writer(&agent, "pin")?;
         let row = chain::find(&tx, &agent, number)?;
         if row.state == "superseded" {

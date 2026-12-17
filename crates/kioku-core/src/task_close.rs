@@ -162,13 +162,7 @@ fn check_closable(
         return Err(task::closed(row));
     }
     task_owner::check_applies(row, close.ok)?;
-    if let Some(holder) = row
-        .holder
-        .as_deref()
-        .filter(|holder| *holder != caller && !row.for_owner)
-    {
-        return Err(task::held_by(&row.id, holder));
-    }
+    task::check_not_held(row, caller)?;
     if row.area {
         crate::task_area::check_close(conn, row)?;
     }

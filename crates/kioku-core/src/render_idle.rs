@@ -1,19 +1,15 @@
 //! Showing the quiet tasks: a line for each, the question once at the end, and the way to see what did not fit.
 
 use crate::idle::{IdleTask, IdleTasks, Idled};
-use crate::render::{escape_line, plural};
-use crate::search::Scope;
+use crate::render::{cut_escaped, escape_line, plural};
+use crate::render_brief::place_options;
 use std::fmt::Write as _;
 
 /// The most letters of a title in a line.
 const TITLE_LETTERS: usize = 200;
 
 fn title_of(title: &str) -> String {
-    if title.chars().nth(TITLE_LETTERS).is_none() {
-        return escape_line(title);
-    }
-    let kept: String = title.chars().take(TITLE_LETTERS).collect();
-    format!("{}...", escape_line(&kept))
+    cut_escaped(title, TITLE_LETTERS)
 }
 
 fn line_of(task: &IdleTask, every_drawer: bool) -> String {
@@ -37,15 +33,6 @@ fn line_of(task: &IdleTask, every_drawer: bool) -> String {
         ));
     }
     parts.join(" | ")
-}
-
-/// The options that say where a look was made, as they are typed to look there again.
-fn place_options(scope: Scope<'_>) -> String {
-    match scope {
-        Scope::All => " --all".to_owned(),
-        Scope::Drawer(token) => format!(" --drawer {}", crate::render::shell_word(token)),
-        Scope::Here(_) => String::new(),
-    }
 }
 
 /// The quiet tasks as they are told: a header, a line for each task, the question once when there is any task and,

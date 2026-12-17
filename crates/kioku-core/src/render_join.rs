@@ -2,12 +2,8 @@
 
 use crate::map_merge::{Joined, Merged};
 use crate::map_move::ThingMoved;
-use crate::render::escape_line;
+use crate::render::{escape_line, kind_said};
 use std::fmt::Write as _;
-
-fn kind_said(kind: Option<&str>) -> &str {
-    kind.unwrap_or("no kind")
-}
 
 fn side(thing: &Joined) -> String {
     format!(

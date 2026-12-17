@@ -33,11 +33,11 @@ fn mark(state: &str) -> String {
 
 /// A cable as the database holds it, with the thing on the other side and the memories it names.
 struct Raw {
-    pub(crate) id: i64,
+    id: i64,
     out: bool,
     kind: String,
     state: String,
-    pub(crate) day: String,
+    day: String,
     other: (i64, String, Option<String>, String, String),
     memory: Option<i64>,
     paper: Option<String>,
@@ -168,7 +168,7 @@ fn seen_rows(viewer: &MapViewer<'_>, found: &FoundThing, raw: Vec<Raw>) -> Vec<R
             id: cable.id,
             origin,
             retired: cable.retired.map(|(at, by, _)| Retirement {
-                day: at.chars().take(10).collect(),
+                day: crate::render::day_of(&at),
                 by,
                 from: denied,
             }),

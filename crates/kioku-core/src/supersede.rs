@@ -100,8 +100,7 @@ impl Store {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let agent = crate::agent::load(&tx, caller)?
-            .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
+        let agent = crate::agent::require(&tx, caller)?;
         chain::require_writer(&agent, "replace")?;
         let mut rows: Vec<Row> = Vec::new();
         for number in request.numbers {
@@ -180,8 +179,7 @@ impl Store {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let agent = crate::agent::load(&tx, caller)?
-            .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
+        let agent = crate::agent::require(&tx, caller)?;
         chain::require_writer(&agent, "adopt")?;
         let row = chain::find(&tx, &agent, number)?;
         if row.owner == caller {

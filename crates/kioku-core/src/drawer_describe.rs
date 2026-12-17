@@ -71,7 +71,7 @@ fn check(text: &str) -> Result<(&str, usize)> {
 /// The drawer asked for, when the agent may reach it.
 fn reach(conn: &Connection, agent: &AgentInfo, choice: DrawerChoice<'_>) -> Result<String> {
     let id = memory::choose_drawer(conn, agent, choice)?;
-    if !agent.drawers.is_empty() && !agent.drawers.contains(&id) {
+    if !agent.sees(&id) {
         return Err(Error::Refused(format!(
             "agent '{}' is tied to other drawers and cannot describe here; pass --drawer <id>",
             agent.name
@@ -97,8 +97,7 @@ impl Store {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let agent = crate::agent::load(&tx, caller)?
-            .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
+        let agent = crate::agent::require(&tx, caller)?;
         if agent.kind == AgentKind::Worker {
             return Err(Error::Refused(
                 "a worker reads descriptions and does not write them; leave a note with `kioku jot` and put it in your report instead"

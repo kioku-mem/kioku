@@ -5,7 +5,6 @@ use crate::agent::{AgentInfo, AgentKind};
 use crate::error::{Error, Result};
 use crate::task::TaskRow;
 use crate::task_close::CloseTask;
-use crate::task_owner;
 use rusqlite::Connection;
 
 /// Whether `proof` is a memory that is a decision of the task, saved by `agent`.
@@ -46,7 +45,6 @@ pub(crate) fn gate(
             "--ok and --proof do not go together: --ok keeps the phrase as the proof of the closing".to_owned(),
         ));
     }
-    task_owner::check_applies(row, close.ok)?;
     if !row.for_owner || close.ok.is_some() || is_own_decision(conn, row, &info.name, proof)? {
         return Ok(());
     }

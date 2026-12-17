@@ -108,7 +108,7 @@ pub(crate) fn find_saying(
         )
         .optional()?;
     found
-        .filter(|row| agent.drawers.is_empty() || agent.drawers.contains(&row.drawer))
+        .filter(|row| agent.sees(&row.drawer))
         .ok_or_else(|| missing_saying(id, other_way))
 }
 
@@ -122,8 +122,7 @@ pub(crate) fn begin<'a>(
     let tx = store
         .conn
         .transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let info = agent::load(&tx, caller)?
-        .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
+    let info = agent::require(&tx, caller)?;
     if info.kind == AgentKind::Worker {
         return Err(Error::Refused(format!(
             "a worker does not {verb} tasks; leave a note with `kioku jot` and put it in your report instead"
@@ -142,7 +141,7 @@ pub(crate) fn check_may_write(conn: &Connection, agent: &AgentInfo, task: &TaskR
             task.id
         )));
     }
-    if !agent.drawers.is_empty() && !agent.drawers.contains(&task.drawer) {
+    if !agent.sees(&task.drawer) {
         return Err(Error::Refused(format!(
             "agent '{}' is tied to other drawers and cannot write in '{}'; ask the owner",
             agent.name, task.drawer
@@ -199,6 +198,18 @@ pub(crate) fn held_by(id: &str, holder: &str) -> Error {
         "task {id} is held by {}; leave a note for them with `kioku note {id} \"<note>\"`, or open your own task under it with `kioku open --parent {id} --why <why> <title>`",
         escape_line(holder)
     ))
+}
+
+/// Refuses a task that another agent holds; a task that waits for the owner is not refused here.
+pub(crate) fn check_not_held(row: &TaskRow, caller: &str) -> Result<()> {
+    match row
+        .holder
+        .as_deref()
+        .filter(|holder| *holder != caller && !row.for_owner)
+    {
+        Some(holder) => Err(held_by(&row.id, holder)),
+        None => Ok(()),
+    }
 }
 
 /// The refusal for a task that is closed, with the way to continue it.

@@ -209,13 +209,7 @@ impl Store {
             let what = format!("changing it with {}", asks.join(", "));
             task_owner::check_phrase_given(&info, &row, edit.ok, &what)?;
         }
-        if let Some(holder) = row
-            .holder
-            .as_deref()
-            .filter(|holder| *holder != caller && !row.for_owner)
-        {
-            return Err(task::held_by(&row.id, holder));
-        }
+        task::check_not_held(&row, caller)?;
         let order = task_order::check_edit(&tx, &info, &row, edit.after, edit.drop_after)?;
         let (next, mut changes) = plan(&row, edit);
         let (more, decision) = crate::task_edit_rod::changes(&tx, &info, &row, edit)?;

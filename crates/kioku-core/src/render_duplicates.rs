@@ -2,8 +2,9 @@
 //! the rest and the way to put the pairs right.
 
 use crate::duplicates::{AlikePair, Duplicates, DuplicatesLook};
-use crate::render::{escape_line, shell_word};
-use crate::search::{MAX_LIMIT, Scope};
+use crate::render::cut_escaped;
+use crate::render_brief::place_options;
+use crate::search::MAX_LIMIT;
 use std::fmt::Write as _;
 
 /// The most letters of a title in a line.
@@ -16,11 +17,7 @@ const OWNER_PATH: &str = "a task for the owner is closed only with the owner's w
 /// A title as data: cut to 60 letters with `...` when it is longer, and with the line breaks and the control
 /// characters written out.
 pub(crate) fn short_title(title: &str) -> String {
-    if title.chars().nth(TITLE_LETTERS).is_none() {
-        return escape_line(title);
-    }
-    let kept: String = title.chars().take(TITLE_LETTERS).collect();
-    format!("{}...", escape_line(&kept))
+    cut_escaped(title, TITLE_LETTERS)
 }
 
 /// The ids of the tasks of a pair that wait for the owner, the one opened first first.
@@ -55,15 +52,6 @@ fn pair_line(pair: &AlikePair, every_drawer: bool) -> String {
     line
 }
 
-/// The options that say where a look was made, as they are typed to look there again.
-pub(crate) fn place_options_of(scope: Scope<'_>) -> String {
-    match scope {
-        Scope::All => " --all".to_owned(),
-        Scope::Drawer(token) => format!(" --drawer {}", shell_word(token)),
-        Scope::Here(_) => String::new(),
-    }
-}
-
 fn first_line(look: &DuplicatesLook<'_>, found: &Duplicates) -> String {
     let what = if look.tasks { "tasks" } else { "memories" };
     let count = if found.pairs.is_empty() {
@@ -96,7 +84,7 @@ pub fn duplicates_report(look: &DuplicatesLook<'_>, found: &Duplicates, limit: u
         writeln!(
             text,
             "and {more} more: kioku duplicates{tasks}{} --limit {}",
-            place_options_of(look.scope),
+            place_options(look.scope),
             found.pairs.len().min(MAX_LIMIT)
         )
         .ok();

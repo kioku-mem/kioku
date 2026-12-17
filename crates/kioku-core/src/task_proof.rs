@@ -33,9 +33,7 @@ fn memory_proof(conn: &Connection, agent: &AgentInfo, digits: &str) -> Result<St
         })
         .optional()?;
     match drawer {
-        Some(drawer) if agent.drawers.is_empty() || agent.drawers.contains(&drawer) => {
-            Ok(format!("memory #{number}"))
-        }
+        Some(drawer) if agent.sees(&drawer) => Ok(format!("memory #{number}")),
         _ => Err(Error::Refused(format!(
             "there is no memory #{number} that you can see to use as a proof; if you meant a short commit hash, give 7 or more letters and digits, as in commit <hash>"
         ))),

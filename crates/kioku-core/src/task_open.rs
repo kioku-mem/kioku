@@ -78,13 +78,16 @@ pub(crate) fn free_id(conn: &Connection, drawer: &str) -> Result<String> {
             .filter_map(|number| ALPHABET.chars().nth(usize::from(number)))
             .take(4)
             .collect();
+        if tail.len() < 4 {
+            continue;
+        }
         let id = format!("{drawer}-{tail}");
         let taken: bool = conn.query_row(
             "SELECT EXISTS (SELECT 1 FROM task WHERE id = ?1)",
             [&id],
             |row| row.get(0),
         )?;
-        if tail.len() == 4 && !taken {
+        if !taken {
             return Ok(id);
         }
     }

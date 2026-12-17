@@ -102,22 +102,19 @@ impl Store {
     /// is outside the house, belongs to a drawer already, is the root of a drawer or of the house, or is inside a
     /// repository whose root is another folder.
     pub fn add_folder(&mut self, drawer: &str, given: &str) -> Result<FolderInfo> {
-        let home = self.home.clone();
+        let home = self.home.as_path();
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let id = drawer::resolve(&tx, drawer)?;
-        let class: String =
-            tx.query_row("SELECT class FROM drawer WHERE id = ?1", [&id], |row| {
-                row.get(0)
-            })?;
+        let class = crate::chain::class_of(&tx, &id)?;
         if class == "personal" {
             return Err(Error::Refused(
                 "the personal drawer has no folders: it has no path, and what is personal is reached with --drawer personal"
                     .to_owned(),
             ));
         }
-        let path = match parse(&home, given)? {
+        let path = match parse(home, given)? {
             Given::Root => ".".to_owned(),
             Given::Below(path) => path,
             Given::Outside => {
@@ -138,11 +135,11 @@ impl Store {
             )));
         }
         let place = home.join(&path);
-        if let Some(root) = context::repository_below(&home, &place)
+        if let Some(root) = context::repository_below(home, &place)
             && root != place
         {
             let shown = root
-                .strip_prefix(&home)
+                .strip_prefix(home)
                 .map_or_else(|_| root.display().to_string(), |r| r.display().to_string());
             return Err(Error::Refused(format!(
                 "the folder '{path}' is inside the repository '{shown}': a drawer comes from the root of its repository, so give '{shown}' instead"
@@ -162,12 +159,12 @@ impl Store {
     /// Returns an error when the drawer does not exist, the path is not clean, or the folder is not one of that
     /// drawer; the error names the drawer.
     pub fn remove_folder(&mut self, drawer: &str, given: &str) -> Result<FolderInfo> {
-        let home = self.home.clone();
+        let home = self.home.as_path();
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let id = drawer::resolve(&tx, drawer)?;
-        let path = match parse(&home, given)? {
+        let path = match parse(home, given)? {
             Given::Root => ".".to_owned(),
             Given::Below(path) => path,
             Given::Outside => given.to_owned(),

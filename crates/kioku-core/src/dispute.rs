@@ -168,8 +168,7 @@ impl Store {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let info = crate::agent::load(&tx, caller)?
-            .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
+        let info = crate::agent::require(&tx, caller)?;
         chain::require_writer(&info, "dispute")?;
         let first = chain::find(&tx, &info, pair.0)?;
         let second = chain::find(&tx, &info, pair.1)?;

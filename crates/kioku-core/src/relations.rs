@@ -39,10 +39,6 @@ pub struct History {
     pub pins: Vec<PinEvent>,
 }
 
-fn visible(agent: &AgentInfo, drawer: &str) -> bool {
-    agent.drawers.is_empty() || agent.drawers.iter().any(|tied| tied == drawer)
-}
-
 fn steps_where(conn: &Connection, column: &str, number: i64) -> Result<Vec<(i64, Step)>> {
     let sql = format!(
         "SELECT rowid, old, new, agent, at, reason FROM supersession WHERE {column} = ?1 ORDER BY rowid"
@@ -76,7 +72,7 @@ pub(crate) fn fill(conn: &Connection, agent: &AgentInfo, view: &mut MemoryView) 
     }
     let mut replaced = Vec::new();
     for (_, step) in steps_where(conn, "new", view.id)? {
-        if visible(agent, &chain::find_any(conn, step.old)?.drawer) {
+        if agent.sees(&chain::find_any(conn, step.old)?.drawer) {
             replaced.push(step.old);
         }
     }
@@ -91,7 +87,7 @@ pub(crate) fn fill(conn: &Connection, agent: &AgentInfo, view: &mut MemoryView) 
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let mut also = Vec::new();
     for other in others {
-        if visible(agent, &chain::find_any(conn, other)?.drawer) {
+        if agent.sees(&chain::find_any(conn, other)?.drawer) {
             also.push(other);
         }
     }

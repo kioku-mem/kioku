@@ -114,11 +114,7 @@ fn refuse_not_markable(conn: &Connection, id: &str, row: &AreaRow) -> Result<()>
             "the area {id} is closed and a closed area is common to nobody: reopen it with `kioku reopen {id} --reason <why>` and mark it then"
         )));
     }
-    let class: String = conn.query_row(
-        "SELECT class FROM drawer WHERE id = ?1",
-        [&row.drawer],
-        |found| found.get(0),
-    )?;
+    let class = crate::chain::class_of(conn, &row.drawer)?;
     if class == "personal" || class == "system" {
         return Err(Error::Refused(format!(
             "the area {id} lives in a personal or internal drawer: what is personal never becomes common; keep it there"
@@ -179,18 +175,15 @@ impl Store {
     /// drawer, when the target is the personal drawer, the drawer of the area, a drawer that does not exist, the house
     /// itself or a folder outside it, or when the area already has that mark.
     pub fn mark_common(&mut self, area: &str, target: CommonTarget<'_>) -> Result<CommonMark> {
-        let home = self.home.clone();
+        let home = self.home.as_path();
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let given = place(&home, &tx, target, true)?;
+        let given = place(home, &tx, target, true)?;
         let row = area_row(&tx, area)?;
         refuse_not_markable(&tx, area, &row)?;
         if let CommonPlace::Drawer(id) = &given {
-            let class: String =
-                tx.query_row("SELECT class FROM drawer WHERE id = ?1", [id], |found| {
-                    found.get(0)
-                })?;
+            let class = crate::chain::class_of(&tx, id)?;
             if class == "personal" {
                 return Err(Error::Refused(
                     "the personal drawer is never common: what is common stays out of what is personal; mark a drawer of work or a folder".to_owned(),
@@ -233,11 +226,11 @@ impl Store {
     /// # Errors
     /// Returns an error when the task does not exist, the target is not readable, or the area has no such mark.
     pub fn unmark_common(&mut self, area: &str, target: CommonTarget<'_>) -> Result<CommonMark> {
-        let home = self.home.clone();
+        let home = self.home.as_path();
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let given = place(&home, &tx, target, false)?;
+        let given = place(home, &tx, target, false)?;
         area_row(&tx, area)?;
         let (folder, drawer) = columns(&given);
         let removed = tx.execute(
@@ -278,7 +271,7 @@ impl Store {
             "SELECT drawer FROM common_area WHERE area = ?1 AND drawer IS NOT NULL ORDER BY drawer",
         )?;
         let mut listed = Vec::new();
-        for (id, name, home) in areas {
+        for (id, name, drawer) in areas {
             listed.push(MarkedArea {
                 folders: folders
                     .query_map([&id], |row| row.get(0))?
@@ -289,7 +282,7 @@ impl Store {
                 enters: enters(&self.conn, &id)?,
                 id,
                 name,
-                drawer: home,
+                drawer,
             });
         }
         Ok(listed)

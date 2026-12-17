@@ -134,6 +134,26 @@ fn numbers(list: &[i64]) -> String {
         .join(", ")
 }
 
+/// A text cut to `letters` letters, with `...` after it when it was longer, and escaped after the cut, so that an
+/// escape is never left half written.
+pub(crate) fn cut_escaped(text: &str, letters: usize) -> String {
+    if text.chars().nth(letters).is_none() {
+        return escape_line(text);
+    }
+    let kept: String = text.chars().take(letters).collect();
+    format!("{}...", escape_line(&kept))
+}
+
+/// The day of a stored time: its first ten letters, `YYYY-MM-DD`.
+pub(crate) fn day_of(time: &str) -> String {
+    time.chars().take(10).collect()
+}
+
+/// The kind of a thing as the answers write it: `no kind` when it has none.
+pub(crate) fn kind_said(kind: Option<&str>) -> &str {
+    kind.unwrap_or("no kind")
+}
+
 /// The count followed by the noun: `one` when the count is 1, `many` otherwise.
 pub(crate) fn plural<N: std::fmt::Display + PartialEq + From<u8> + Copy>(
     count: N,

@@ -8,7 +8,7 @@ use crate::brief_layout::{ACTIVE_ROWS, COMMIT_ROWS, OPEN_ROWS, PARKED_ROWS};
 use crate::brief_read::{Kind, Look, rows};
 use crate::connection::Store;
 use crate::drawer;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::repo_log;
 use crate::search::Scope;
 use crate::{brief_areas, brief_decide, brief_last, brief_owner, brief_quiet};
@@ -116,7 +116,6 @@ enum Target {
 }
 
 fn choose(conn: &Connection, agent: &AgentInfo, scope: Scope<'_>) -> Result<Target> {
-    let tied = |id: &str| agent.drawers.is_empty() || agent.drawers.iter().any(|d| d == id);
     match scope {
         Scope::All => Ok(Target::All),
         Scope::Drawer(token) => Ok(Target::One(drawer::resolve_for(conn, agent, token)?)),
@@ -126,25 +125,14 @@ fn choose(conn: &Connection, agent: &AgentInfo, scope: Scope<'_>) -> Result<Targ
                 .transpose()?
                 .flatten();
             Ok(id
-                .filter(|id| tied(id))
+                .filter(|id| agent.sees(id))
                 .map_or(Target::Outside, Target::One))
         }
     }
 }
 
 fn is_personal(conn: &Connection, id: &str) -> Result<bool> {
-    let class: String = conn.query_row("SELECT class FROM drawer WHERE id = ?1", [id], |row| {
-        row.get(0)
-    })?;
-    Ok(class == "personal")
-}
-
-fn owner_name(conn: &Connection) -> Result<String> {
-    Ok(conn.query_row(
-        "SELECT name FROM agent WHERE kind = 'owner' ORDER BY name LIMIT 1",
-        [],
-        |row| row.get(0),
-    )?)
+    Ok(crate::chain::class_of(conn, id)? == "personal")
 }
 
 fn card(store: &Store, conn: &Connection, id: &str) -> Result<DrawerCard> {
@@ -177,9 +165,8 @@ impl Store {
     /// caller, or the database cannot be read.
     pub fn brief(&self, caller: &str, scope: Scope<'_>) -> Result<Brief> {
         let tx = self.conn.unchecked_transaction()?;
-        let agent = agent::load(&tx, caller)?
-            .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
-        let owner = owner_name(&tx)?;
+        let agent = agent::require(&tx, caller)?;
+        let owner = crate::task_owner::owner_name(&tx)?;
         let (place, drawer) = match choose(&tx, &agent, scope)? {
             Target::Outside => return Ok(Brief::without_work(owner, Place::Outside)),
             Target::One(id) if is_personal(&tx, &id)? => {

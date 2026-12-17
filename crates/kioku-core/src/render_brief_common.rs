@@ -1,8 +1,8 @@
 //! The one line of what is common in the opening: an area, or up to three by name when there are several and a count of
 //! the others, and always whole the commands at its end.
 
-use crate::brief_extra::CommonLine;
 use crate::brief_layout::LINE_UNITS;
+use crate::common_read::CommonCard;
 use crate::render::escape_line;
 use crate::render_fit::{Piece, fit, units};
 use std::fmt::Write as _;
@@ -41,7 +41,7 @@ fn shortened(text: &str, keep: usize) -> String {
 
 /// The names of the areas as they are written, each cut to the room it has, or `None` when there is not room for
 /// `KEPT_LETTERS` letters of each name that does not fit whole.
-fn names(areas: &[&CommonLine], room: usize) -> Option<Vec<String>> {
+fn names(areas: &[&CommonCard], room: usize) -> Option<Vec<String>> {
     let whole: Vec<String> = areas.iter().map(|line| escape_line(&line.name)).collect();
     if whole.iter().map(|name| units(name)).sum::<usize>() <= room {
         return Some(whole);
@@ -72,10 +72,10 @@ fn names(areas: &[&CommonLine], room: usize) -> Option<Vec<String>> {
 }
 
 /// The line for several areas: as many as fit, three at most, and the rest counted with the way to read them.
-fn several(areas: &[CommonLine], drawer: &str) -> String {
+fn several(areas: &[CommonCard], drawer: &str) -> String {
     let most = areas.len().min(NAMED);
     for count in (1..=most).rev() {
-        let named: Vec<&CommonLine> = areas.iter().take(count).collect();
+        let named: Vec<&CommonCard> = areas.iter().take(count).collect();
         let others = areas.len().saturating_sub(count);
         let counted = if others > 0 {
             format!(", and {others} more: kioku common --drawer {drawer}")
@@ -116,7 +116,7 @@ fn several(areas: &[CommonLine], drawer: &str) -> String {
 }
 
 /// The line when not even one name has room for its letters: the name is cut as far as it has to.
-fn one_of_many(line: Option<&CommonLine>, counted: &str) -> String {
+fn one_of_many(line: Option<&CommonCard>, counted: &str) -> String {
     let Some(line) = line else {
         return String::new();
     };
@@ -132,7 +132,7 @@ fn one_of_many(line: Option<&CommonLine>, counted: &str) -> String {
 }
 
 /// Writes the line of what is common to the drawer `drawer`: nothing when no area has a memory that counts.
-pub(crate) fn common(out: &mut Vec<String>, areas: &[CommonLine], drawer: &str) {
+pub(crate) fn common(out: &mut Vec<String>, areas: &[CommonCard], drawer: &str) {
     match areas {
         [] => {}
         [one] => out.push(fit(&[

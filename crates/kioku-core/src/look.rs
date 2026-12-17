@@ -41,10 +41,7 @@ fn every(conn: &Connection, agent: &AgentInfo) -> Result<Vec<String>> {
     let ids = statement
         .query_map([], |row| row.get::<_, String>(0))?
         .collect::<std::result::Result<Vec<_>, _>>()?;
-    Ok(ids
-        .into_iter()
-        .filter(|id| agent.drawers.is_empty() || agent.drawers.contains(id))
-        .collect())
+    Ok(ids.into_iter().filter(|id| agent.sees(id)).collect())
 }
 
 /// Every drawer id of the house, the internal one included: the ids that a text may cite a task of.

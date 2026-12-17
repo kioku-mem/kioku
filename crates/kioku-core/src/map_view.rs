@@ -123,7 +123,7 @@ fn mentioned(conn: &Connection, thing: i64) -> Result<Vec<Row>> {
             Ok((
                 MemoryLine {
                     id: row.get(0)?,
-                    day: created.chars().take(10).collect(),
+                    day: crate::render::day_of(&created),
                     drawer: row.get(2)?,
                     title: row.get(4)?,
                     state: row.get(5)?,
@@ -160,7 +160,7 @@ fn named_by_text(
             Ok((
                 MemoryLine {
                     id: row.get(0)?,
-                    day: created.chars().take(10).collect(),
+                    day: crate::render::day_of(&created),
                     drawer: row.get(2)?,
                     title: row.get(4)?,
                     state: row.get(5)?,

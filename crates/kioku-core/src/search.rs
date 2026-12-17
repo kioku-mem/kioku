@@ -202,7 +202,7 @@ impl Store {
     pub fn search(&self, caller: &str, request: &Search<'_>) -> Result<Found> {
         let agent = self.agent(caller)?;
         let searched = self.search_target(&agent, request.scope, request.task)?;
-        let (one, drawer_id) = searched.bind();
+        let (level, target) = searched.bind();
         let expression = expression(request.terms, self.search_tokenizer()?);
         let limit = i64::try_from(request.limit).unwrap_or(i64::MAX);
         let letters = i64::try_from(WHOLE_LETTERS).unwrap_or(i64::MAX);
@@ -221,8 +221,8 @@ impl Store {
             .query_map(
                 (
                     &expression,
-                    one,
-                    drawer_id,
+                    level,
+                    target,
                     &agent.name,
                     limit,
                     letters,
@@ -233,7 +233,7 @@ impl Store {
             .collect::<std::result::Result<Vec<_>, _>>()?;
         let total: i64 = self.conn.query_row(
             concat!("SELECT count(*) ", matching!()),
-            (&expression, one, drawer_id, &agent.name),
+            (&expression, level, target, &agent.name),
             |row| row.get(0),
         )?;
         hops::attach(&self.conn, &agent, &mut hits)?;
@@ -243,8 +243,7 @@ impl Store {
         let things = search_things::find(&self.conn, &agent, &searched, request.terms)?;
         let neighbours =
             search_neighbours::find(&self.conn, &agent, &searched, &things, &expression)?;
-        let shown = i64::try_from(hits.len()).unwrap_or(i64::MAX);
-        let more = usize::try_from(total.saturating_sub(shown)).unwrap_or(0);
+        let more = crate::search_common::more_after(total, hits.len());
         let (jots, more_jots) =
             search_jots::find(&self.conn, &agent, &searched, &expression, limit)?;
         let (tasks, more_tasks) =

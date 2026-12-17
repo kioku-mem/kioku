@@ -6,7 +6,7 @@ use crate::error::Result;
 use crate::map_find::{FoundThing, drawer_class};
 use crate::map_reach::{DrawerClass, DrawerPlace, MapRow, MapViewer, map_reach};
 use crate::map_similar::{Overlap, more_alike, overlap, shown_when_missing, stops_creation};
-use crate::render::escape_line;
+use crate::render::{escape_line, kind_said};
 use rusqlite::Connection;
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -213,7 +213,7 @@ pub(crate) fn describe(thing: &FoundThing) -> String {
     format!(
         "{} | {} | drawer {}",
         escape_line(&thing.name),
-        thing.kind.as_deref().unwrap_or("no kind"),
+        kind_said(thing.kind.as_deref()),
         thing.drawer
     )
 }

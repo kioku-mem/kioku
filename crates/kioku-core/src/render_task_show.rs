@@ -18,11 +18,7 @@ const TITLE_LETTERS: usize = 70;
 /// A title as an index shows it: cut by whole characters before it is escaped, so an escape is never left half
 /// written.
 fn index_title(title: &str) -> String {
-    if title.chars().nth(TITLE_LETTERS).is_none() {
-        return escape_line(title);
-    }
-    let kept: String = title.chars().take(TITLE_LETTERS).collect();
-    format!("{}...", escape_line(&kept))
+    crate::render::cut_escaped(title, TITLE_LETTERS)
 }
 
 fn write_index_line(out: &mut String, hit: &Hit, viewer: &str) {

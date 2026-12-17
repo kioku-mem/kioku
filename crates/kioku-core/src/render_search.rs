@@ -52,7 +52,7 @@ pub(crate) fn hit_header(hit: &Hit, viewer: &str, title: &str) -> String {
     } else {
         hit.owner.as_str()
     };
-    let day: String = hit.created_at.chars().take(10).collect();
+    let day = crate::render::day_of(&hit.created_at);
     let state = if hit.state == "current" {
         String::new()
     } else {

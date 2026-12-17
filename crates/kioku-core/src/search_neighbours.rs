@@ -41,14 +41,14 @@ fn by_mention(
     ids: &[String],
     expression: &str,
 ) -> Result<Vec<Candidate>> {
-    let (one, drawer) = searched.bind();
+    let (level, target) = searched.bind();
     let mut statement = conn.prepare(&format!(
         "{COLUMNS}, n.thing FROM mention AS n JOIN memory AS m ON m.id = n.memory JOIN drawer AS d ON d.id = m.drawer \
          WHERE n.thing IN ({}) AND n.retired_at IS NULL AND {PLACE}",
         ids.join(", ")
     ))?;
     let rows = statement
-        .query_map((expression, one, drawer), |row| {
+        .query_map((expression, level, target), |row| {
             Ok((hit_from_row(row)?, row.get(10)?, row.get(11)?))
         })?
         .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -70,13 +70,13 @@ fn by_text(
     if phrases.is_empty() {
         return Ok(Vec::new());
     }
-    let (one, drawer) = searched.bind();
+    let (level, target) = searched.bind();
     let mut statement = conn.prepare(&format!(
         "{COLUMNS}, m.title || char(10) || m.body FROM memory AS m JOIN drawer AS d ON d.id = m.drawer \
          WHERE m.id IN (SELECT rowid FROM memory_fts WHERE memory_fts MATCH ?4) AND {PLACE}"
     ))?;
     let rows = statement
-        .query_map((expression, one, drawer, &phrases), |row| {
+        .query_map((expression, level, target, &phrases), |row| {
             Ok((
                 hit_from_row(row)?,
                 row.get::<_, String>(10)?,
@@ -153,12 +153,12 @@ pub(crate) fn find(
         (&other.created_at, other.id).cmp(&(&one.created_at, one.id))
     });
     chosen.truncate(MAX_NEIGHBOURS);
-    let mut hits: Vec<Hit> = chosen.iter().map(|(hit, _)| hit.clone()).collect();
+    let (mut hits, ranks): (Vec<Hit>, Vec<usize>) = chosen.into_iter().unzip();
     pin::attach(conn, &mut hits)?;
     Ok(hits
         .into_iter()
-        .zip(chosen)
-        .filter_map(|(hit, (_, rank))| {
+        .zip(ranks)
+        .filter_map(|(hit, rank)| {
             things.get(rank).map(|block| Neighbour {
                 hit,
                 thing: block.thing.name.clone(),

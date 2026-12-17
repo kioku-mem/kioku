@@ -1,7 +1,7 @@
 //! Showing the memories of a search whole: each body quoted in full while the bodies stay within a budget of letters, the
 //! first one always up to a fixed number of letters, and the ones that do not fit as their first lines under a head.
 
-use crate::render::{escape_line, quote_body};
+use crate::render::{escape_line, kind_said, quote_body};
 use crate::render_search::{hit_header, write_hit, write_hops};
 use crate::search::{FIRST_LETTERS, Hit, WHOLE_LETTERS};
 use std::fmt::Write;
@@ -32,7 +32,7 @@ fn write_names(out: &mut String, hit: &Hit) {
             format!(
                 "{} ({})",
                 escape_line(&named.name),
-                named.kind.as_deref().unwrap_or("no kind")
+                kind_said(named.kind.as_deref())
             )
         })
         .collect();

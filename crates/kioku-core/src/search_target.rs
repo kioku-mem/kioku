@@ -8,10 +8,6 @@ use crate::error::Result;
 use crate::search::{Scope, Searched};
 use crate::task;
 
-fn may_see(agent: &AgentInfo, drawer: &str) -> bool {
-    agent.drawers.is_empty() || agent.drawers.iter().any(|tied| tied == drawer)
-}
-
 impl Store {
     /// The place a search looks in. The folder of the caller gives its drawer first and then the rest of the house; a
     /// folder with no drawer, or with one that a tied caller does not see, gives the whole house.
@@ -37,7 +33,7 @@ impl Store {
                     .transpose()?
                     .flatten();
                 Ok(match id {
-                    Some(first) if may_see(agent, &first) => Searched::House { first },
+                    Some(first) if agent.sees(&first) => Searched::House { first },
                     _ => Searched::Everywhere,
                 })
             }

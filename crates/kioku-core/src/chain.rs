@@ -65,7 +65,7 @@ pub(crate) fn find(conn: &Connection, agent: &AgentInfo, number: i64) -> Result<
         )
         .optional()?;
     found
-        .filter(|row| agent.drawers.is_empty() || agent.drawers.contains(&row.drawer))
+        .filter(|row| agent.sees(&row.drawer))
         .ok_or_else(|| missing(number))
 }
 
