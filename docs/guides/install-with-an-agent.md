@@ -26,18 +26,21 @@ These hold in every step, and they come before anything else on this page.
 
 ## 1. Put the programs
 
-Ask first: this downloads the two programs, `kioku` and `kioku-mcp`, and puts them in `~/.local/bin`.
+Ask first: this downloads the two programs, `kioku` and `kioku-mcp`, and puts them in `~/.local/bin`. `KIOKU_NO_SETUP=1`
+keeps the line from setting Kioku up by itself in the home folder: on this page the person chooses the house, and each
+step that writes waits for a yes.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | KIOKU_NO_SETUP=1 sh
 ```
 
-Its last lines say where the programs are and the next command:
+Its last lines say where the programs are. The command they name, `kioku setup`, is the install with nothing asked: do
+not run it on this page.
 
 ```text
 kioku install: installed kioku and kioku-mcp in /srv/user/.local/bin
 kioku install: /srv/user/.local/bin is not in PATH; add it there, or call the programs by their full path
-kioku install: next, from the folder that will hold the memory: /srv/user/.local/bin/kioku admin detect
+kioku install: next, to put Kioku in your AI tools: /srv/user/.local/bin/kioku setup
 ```
 
 When it says that the folder is not in `PATH`, use the full path of `kioku` in every command below. Check:

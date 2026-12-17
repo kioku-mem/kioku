@@ -116,7 +116,8 @@ fn every_command_gives_the_way_for_an_unknown_option() -> TestResult {
     Ok(())
 }
 
-// every option that takes a value, put last in every command, and alone, gives the way to give the value.
+// every option that takes a value, put last in every command, and alone, gives the way to give the value. `--undo` takes
+// no value in `setup`, where it is the whole command (see `setup_back`), so `setup` is left out for it.
 #[test]
 fn every_option_with_a_value_gives_the_way_to_give_it_in_every_command() -> TestResult {
     let (sandbox, _) = ready()?;
@@ -127,6 +128,9 @@ fn every_option_with_a_value_gives_the_way_to_give_it_in_every_command() -> Test
         let flag = format!("--{name}");
         jobs.push((vec![flag.clone()], Case::Missing(name.clone())));
         for form in &forms {
+            if name == "undo" && form.first().is_some_and(|word| word == "setup") {
+                continue;
+            }
             jobs.push((with(form, &[&flag]), Case::Missing(name.clone())));
         }
     }

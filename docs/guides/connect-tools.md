@@ -5,7 +5,9 @@ The steps that put the memory to work in Claude Code, Antigravity and OpenCode.
 For somebody who wants the memory working in the AI tools of the machine: Claude Code, Antigravity and OpenCode. Nothing
 is written before step 3.
 
-1. Put the two programs, `kioku` and `kioku-mcp`, in one folder, and have that folder in `PATH` (see [Install](../start/install.md)).
+1. Put the two programs, `kioku` and `kioku-mcp`, in one folder, and have that folder in `PATH`. The install line does
+   it with `KIOKU_NO_SETUP=1`, which keeps it from setting Kioku up in the home folder (see
+   [Install](../start/install.md)).
 2. Go to the folder that will be the house, the one above your projects, and look. `detect` says which tools it found,
    and `install` without `--yes` says every file it would write:
 

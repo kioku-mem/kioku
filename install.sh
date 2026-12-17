@@ -1,11 +1,14 @@
 #!/bin/sh
 # Installs kioku and kioku-mcp from the newest release: it downloads the package of this system and checksums.txt,
 # checks the sum of the package, and puts both programs in ~/.local/bin, or in the folder that KIOKU_INSTALL_DIR names.
+# Then it runs `kioku setup`, which puts Kioku in every AI tool it finds and says what it did: one line is the whole
+# install. It ends with the status of `kioku setup`.
 #
 #   curl -fsSL <address of this file> | sh
 #
 # KIOKU_DOWNLOAD_URL replaces the address the files are downloaded from (a folder that holds the package and
-# checksums.txt); KIOKU_INSTALL_DIR replaces the folder the programs go to.
+# checksums.txt); KIOKU_INSTALL_DIR replaces the folder the programs go to. With KIOKU_NO_SETUP set to anything, it only
+# puts the programs and says the command that sets Kioku up.
 set -eu
 
 repository="kioku-mem/kioku"
@@ -76,10 +79,24 @@ done
 say "installed kioku and kioku-mcp in $target"
 
 case ":${PATH:-}:" in
-    *":$target:"*) next="kioku admin detect" ;;
-    *)
-        say "$target is not in PATH; add it there, or call the programs by their full path"
-        next="$target/kioku admin detect"
-        ;;
+    *":$target:"*) kioku=kioku ;;
+    *) kioku="$target/kioku" ;;
 esac
-say "next, from the folder that will hold the memory: $next"
+
+if [ -n "${KIOKU_NO_SETUP:-}" ]; then
+    [ "$kioku" = kioku ] || say "$target is not in PATH; add it there, or call the programs by their full path"
+    say "next, to put Kioku in your AI tools: $kioku setup"
+    exit 0
+fi
+
+# `kioku setup` asks nothing. Its input is closed all the same, so that it cannot take the rest of this script when the
+# script comes through a pipe, and it runs from the home folder, where the memory goes, so that the folder the line was
+# pasted in does not count.
+printf '\n'
+status=0
+(cd "${HOME:-.}" && "$target/kioku" setup < /dev/null) || status=$?
+if [ "$kioku" != kioku ]; then
+    printf '\n'
+    say "$target is not in PATH; add it there, or write $kioku where the text says kioku"
+fi
+exit "$status"

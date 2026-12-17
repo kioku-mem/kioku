@@ -87,13 +87,20 @@ curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | s
 ```
 
 It downloads the package of the system from the newest release, checks its SHA-256 sum against `checksums.txt`, and
-puts `kioku` and `kioku-mcp` in `~/.local/bin`. It asks for no `sudo` and changes no file of the shell.
+puts `kioku` and `kioku-mcp` in `~/.local/bin`. It asks for no `sudo` and changes no file of the shell. Then it runs
+`kioku setup`, with nothing asked: the memory goes in your home folder, every AI tool it finds is connected, and it says
+what it did in plain words. `kioku setup --list` shows each setting that changed, and `kioku setup --undo` takes Kioku
+out of the tools and keeps the memory.
 
 It runs on macOS and on 64-bit Linux of Intel, AMD or ARM. For 64-bit Windows of Intel or AMD there is a package and a
 line of PowerShell, `install.ps1`; that build has not been tried on a real Windows yet, and its hooks are commands of
 `sh`. The other ways to install are in [Install](docs/start/install.md).
 
 ## Connect your agent
+
+The install line already connects every tool it finds. The commands below are for a house in a folder of your choice,
+with a drawer for each project; for that, give the install line `KIOKU_NO_SETUP=1` (see
+[Install](docs/start/install.md)).
 
 Go to the folder that will hold the memory, the one above your projects. `detect` says which tools it found, and
 `install` without `--yes` says every file it would write:

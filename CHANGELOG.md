@@ -40,3 +40,7 @@ are its section.
   disk is full) and that everything is back, with no path unless a setting could not be put back.
 - In a house with no drawer of a repository, `kioku brief` from a folder that is not the root of the house says
   `no drawer holds this folder` where it said `from the root of the house`; it still opens the drawer of the root.
+- The install line is the whole install: after they put the two programs, `install.sh` and `install.ps1` run
+  `kioku setup` from the home folder and end with its status, so nobody has to type a command that the terminal does
+  not know yet. `KIOKU_NO_SETUP`, set to anything, keeps the line to the two programs, for a house that
+  `kioku admin install` sets up.

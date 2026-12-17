@@ -1,6 +1,6 @@
 # Install
 
-Put the two programs, `kioku` and `kioku-mcp`, on a Mac or on a 64-bit Linux of Intel, AMD or ARM.
+Put Kioku on a Mac or on a 64-bit Linux of Intel, AMD or ARM, and in the AI tools of the computer, with one line.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | sh
@@ -11,15 +11,24 @@ curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | s
 `install.sh` downloads the package of the system and `checksums.txt` from the newest release, checks the SHA-256 sum
 of the package, and puts `kioku` and `kioku-mcp` in `~/.local/bin`, with permission to run. When the sum is not the one
 in `checksums.txt`, nothing is installed and it exits with 1. On a system that has no package it says so, downloads
-nothing and exits with 1. At the end it says which command to run next.
+nothing and exits with 1.
 
-Two variables change where it works:
+Then it runs `kioku setup` from the home folder, and nothing is asked: the memory goes in the home folder, every AI tool
+that is found is connected, and the text says what was done (see [`setup`](../reference/commands.md#setup)). The
+installer ends with the status of `kioku setup`, which is 1 when a tool was left as it was. `kioku setup --undo` takes
+Kioku out of the tools again, and keeps the memory.
+
+Three variables change what it does:
 
 - `KIOKU_INSTALL_DIR`: the folder for the two programs, instead of `~/.local/bin`.
 - `KIOKU_DOWNLOAD_URL`: the address to download from, instead of the newest release: a folder that holds the package
   and `checksums.txt`.
+- `KIOKU_NO_SETUP`, set to anything: only the two programs are put, and the last line gives the command that sets Kioku
+  up. This is the way for a house in a folder of your choice, which `kioku admin install` sets up (see
+  [Connect the AI tools](../guides/connect-tools.md)).
 
-This is a run with the package in a folder of the machine, on a Linux where `~/.local/bin` is not in `PATH`:
+This is a run with the package in a folder of the machine, on a Linux that has Claude Code and Cursor and where
+`~/.local/bin` is not in `PATH`:
 
 ```sh
 KIOKU_DOWNLOAD_URL="file://$HOME/release" sh install.sh
@@ -28,8 +37,20 @@ KIOKU_DOWNLOAD_URL="file://$HOME/release" sh install.sh
 ```text
 kioku install: downloading kioku-linux-x86_64.tar.gz from file:///srv/user/release
 kioku install: installed kioku and kioku-mcp in /srv/user/.local/bin
-kioku install: /srv/user/.local/bin is not in PATH; add it there, or call the programs by their full path
-kioku install: next, from the folder that will hold the memory: /srv/user/.local/bin/kioku admin detect
+
+Kioku is set up.
+
+Claude Code: connected. The memory works on its own.
+Cursor: connected. The memory works when the agent asks for it.
+
+The memory of Claude Code itself is now off, so the two do not get mixed.
+A copy of every setting that changed is kept.
+To see what changed: kioku setup --list
+To undo all of it: kioku setup --undo
+
+Restart your tools and say hello.
+
+kioku install: /srv/user/.local/bin is not in PATH; add it there, or write /srv/user/.local/bin/kioku where the text says kioku
 ```
 
 ## Windows
@@ -41,18 +62,18 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/kioku-mem/
 ```
 
 `install.ps1` does what `install.sh` does: it downloads `kioku-windows-x86_64.zip` and `checksums.txt` from the newest
-release, checks the SHA-256 sum of the package, and puts `kioku.exe` and `kioku-mcp.exe` in
-`%USERPROFILE%\.local\bin`. It asks for no administrator rights and does not change `PATH`. When the folder is not in
-`PATH`, it says so and gives the next command with the full path of `kioku.exe`. When the sum is not the one in
+release, checks the SHA-256 sum of the package, puts `kioku.exe` and `kioku-mcp.exe` in `%USERPROFILE%\.local\bin`, and
+runs `kioku setup` from the folder of the user. It asks for no administrator rights and does not change `PATH`. When
+the folder is not in `PATH`, it says so and gives the full path of `kioku.exe` to write. When the sum is not the one in
 `checksums.txt`, nothing is installed and it exits with 1. On a Windows of another processor it says so, downloads
 nothing and exits with 1.
 
 The line starts a PowerShell of its own for the installer, so a failure ends that one and leaves open the window it was
 typed in.
 
-`KIOKU_DOWNLOAD_URL` and `KIOKU_INSTALL_DIR` work as they do for `install.sh`. The folder in `KIOKU_INSTALL_DIR` has to
-be under the user's folder (`USERPROFILE`), where other users cannot write: any other folder is refused, and nothing is
-installed.
+`KIOKU_DOWNLOAD_URL`, `KIOKU_INSTALL_DIR` and `KIOKU_NO_SETUP` work as they do for `install.sh`. The folder in
+`KIOKU_INSTALL_DIR` has to be under the user's folder (`USERPROFILE`), where other users cannot write: any other folder
+is refused, and nothing is installed.
 
 The programs of Windows are built and checked by the build workflow, but they have not been tried on a real Windows
 yet. On Windows `kioku admin hookup` and `kioku admin install` do not check the owner and the permissions of the
@@ -102,6 +123,8 @@ kioku 0.1.0
 
 ## Next
 
-- [A first session](first-session.md) opens a house and saves the first memory.
-- [Connect the AI tools](../guides/connect-tools.md) puts the memory to work in Claude Code, Antigravity and OpenCode.
+- Restart your AI tools and say hello: the agent has the memory.
+- [A first session](first-session.md) opens a house of its own in the terminal, saves a memory and runs a task.
+- [Connect the AI tools](../guides/connect-tools.md) sets up a house in a folder of your choice, with
+  `kioku admin install`.
 - To build the programs from the code, see [CONTRIBUTING.md](../../CONTRIBUTING.md).

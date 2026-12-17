@@ -1,17 +1,21 @@
 # Installs kioku and kioku-mcp on Windows from the newest release: it downloads kioku-windows-x86_64.zip and
 # checksums.txt, checks the sum of the package, and puts kioku.exe and kioku-mcp.exe in %USERPROFILE%\.local\bin, or
-# in the folder that KIOKU_INSTALL_DIR names. It asks for no administrator rights and does not change PATH.
+# in the folder that KIOKU_INSTALL_DIR names. It asks for no administrator rights and does not change PATH. Then it runs
+# `kioku setup`, which puts Kioku in every AI tool it finds and says what it did: one line is the whole install. It ends
+# with the status of `kioku setup`.
 #
 #   powershell -NoProfile -Command "irm <address of this file> | iex"
 #
 # KIOKU_DOWNLOAD_URL replaces the address the files are downloaded from (a folder that holds the package and
 # checksums.txt); KIOKU_INSTALL_DIR replaces the folder the programs go to. That folder has to be under the user's
-# folder (USERPROFILE), where other users cannot write.
+# folder (USERPROFILE), where other users cannot write. With KIOKU_NO_SETUP set to anything, it only puts the programs
+# and says the command that sets Kioku up.
 #
 # Everything runs inside one script block, so its variables and preferences stay out of the session that runs it.
 & {
     Set-StrictMode -Version 3.0
     $ProgressPreference = 'SilentlyContinue'
+    $setupStatus = 0
 
     $repository = 'kioku-mem/kioku'
     $package = 'kioku-windows-x86_64.zip'
@@ -133,13 +137,30 @@
         $inPath = @($env:PATH -split [IO.Path]::PathSeparator | Where-Object {
                 $_ -and $_.TrimEnd($separators) -eq $target.TrimEnd($separators)
             }).Count -gt 0
-        if ($inPath) {
-            $next = 'kioku admin detect'
+        $called = 'kioku'
+        if (-not $inPath) { $called = "& '$($kioku.Replace("'", "''"))'" }
+
+        if ($env:KIOKU_NO_SETUP) {
+            if (-not $inPath) {
+                Write-Say "$target is not in PATH; add it there, or call the programs by their full path"
+            }
+            Write-Say "next, to put Kioku in your AI tools: $called setup"
         } else {
-            Write-Say "$target is not in PATH; add it there, or call the programs by their full path"
-            $next = "& '$($kioku.Replace("'", "''"))' admin detect"
+            # `kioku setup` asks nothing, and runs from the folder of the user, where the memory goes, so that the
+            # folder the line was typed in does not count.
+            Write-Output ''
+            Push-Location -LiteralPath $userFolder
+            try {
+                & $kioku setup
+                $setupStatus = $LASTEXITCODE
+            } finally {
+                Pop-Location
+            }
+            if (-not $inPath) {
+                Write-Output ''
+                Write-Say "$target is not in PATH; add it there, or write $called where the text says kioku"
+            }
         }
-        Write-Say "next, from the folder that will hold the memory: $next"
     } finally {
         foreach ($leftover in $leftovers) {
             if (Test-Path -LiteralPath $leftover) {
@@ -147,4 +168,5 @@
             }
         }
     }
+    if ($setupStatus -ne 0) { exit $setupStatus }
 }
