@@ -80,8 +80,9 @@ written again. To take them away, delete the three lines, or for fish the whole 
 
 The terminal where the line ran does not know `kioku` yet: the last line says to open a new terminal, and gives the full
 path to write in the one that is open. Nothing is written, and the last line says that the folder is not in `PATH`, when
-the shell is another one, when the profile is there but is not a file that can be read and written, when the folder
-has a `"`, a `$`, a backslash or a backquote, and when `KIOKU_NO_PATH` is set.
+the shell is another one, when the profile is there but is not a file that can be read and written, when its lines of
+Kioku put another folder in `PATH` (an install before this one, to another folder), when the folder has a `"`, a `$`, a
+backslash or a backquote, and when `KIOKU_NO_PATH` is set.
 
 ## Windows
 

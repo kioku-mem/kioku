@@ -88,10 +88,20 @@ struct Ran {
 /// Runs `install.sh` through a pipe, as `curl ... | sh` does, with the variables of `vars`. SHELL is empty unless `vars`
 /// names one, so that no profile is written: a bash that runs as `sh` fills an unset SHELL in from the user's account.
 fn run(sandbox: &Sandbox, vars: &[(&str, &str)]) -> Result<Ran, Box<dyn Error>> {
+    run_without(sandbox, vars, &[])
+}
+
+/// Runs the line as `run` does, with the variables named in `unset` taken out of its environment.
+fn run_without(
+    sandbox: &Sandbox,
+    vars: &[(&str, &str)],
+    unset: &[&str],
+) -> Result<Ran, Box<dyn Error>> {
     let root = sandbox.root();
     let (bin, home, log) = (root.join("bin"), sandbox.user_home(), root.join("log"));
     let folder = release(root)?;
-    let mut child = Command::new("sh")
+    let mut command = Command::new("sh");
+    command
         .env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("SHELL", "")
@@ -100,7 +110,11 @@ fn run(sandbox: &Sandbox, vars: &[(&str, &str)]) -> Result<Ran, Box<dyn Error>> 
         .env("KIOKU_DOWNLOAD_URL", format!("file://{}", folder.display()))
         .env("KIOKU_INSTALL_DIR", &bin)
         .env("KIOKU_TEST_LOG", &log)
-        .envs(vars.iter().copied())
+        .envs(vars.iter().copied());
+    for name in unset {
+        command.env_remove(name);
+    }
+    let mut child = command
         .current_dir(sandbox.outside())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -281,6 +295,54 @@ fn the_profile_is_left_as_it_was_when_it_is_not_for_kioku_to_write() -> TestResu
         );
         assert_eq!(last(&ran), expected, "{case}");
     }
+    Ok(())
+}
+
+// a profile whose marks of Kioku put another folder in PATH is left as it was, and says so: a new terminal would find
+// the other folder, so the last line is the one of a folder out of PATH.
+#[test]
+fn marks_for_another_folder_leave_the_new_one_out_of_path() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let home = sandbox.user_home();
+    let (before, after) = (home.join(".local/bin"), home.join("other/bin"));
+    for bin in [&before, &after] {
+        let folder = bin.to_string_lossy().into_owned();
+        let ran = run(
+            &sandbox,
+            &[("SHELL", "/bin/zsh"), ("KIOKU_INSTALL_DIR", &folder)],
+        )?;
+        assert_eq!(ran.code, Some(0), "{}", ran.said);
+        if bin == &after {
+            let zshrc = home.join(".zshrc");
+            let block = "\n# kioku-managed begin\nexport PATH=\"$HOME/.local/bin:$PATH\"\n# kioku-managed end\n";
+            assert_eq!(std::fs::read_to_string(&zshrc)?, block);
+            let said = format!(
+                "{} has the lines of Kioku for another folder, and they are left as they are",
+                zshrc.display()
+            );
+            assert!(ran.said.contains(&said), "{}", ran.said);
+            let expected = format!(
+                "kioku install: {folder} is not in PATH; add it there, or write {folder}/kioku where the text says kioku"
+            );
+            assert_eq!(last(&ran), expected);
+        }
+    }
+    Ok(())
+}
+
+// without HOME there is no profile to write: the line still ends with the status of setup and the last line is the one
+// of a folder out of PATH.
+#[test]
+fn without_home_the_line_says_the_folder_is_out_of_path() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let ran = run_without(&sandbox, &[("SHELL", "/bin/zsh")], &["HOME"])?;
+    assert_eq!(ran.code, Some(0), "{}", ran.said);
+    assert!(ran.log.is_some(), "{}", ran.said);
+    let expected = format!(
+        "kioku install: {bin} is not in PATH; add it there, or write {bin}/kioku where the text says kioku",
+        bin = ran.bin.display()
+    );
+    assert_eq!(last(&ran), expected, "{}", ran.said);
     Ok(())
 }
 

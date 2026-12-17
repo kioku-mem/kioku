@@ -11,8 +11,8 @@
 # and `# kioku-managed end`. The profile is ~/.zshrc for zsh ($ZDOTDIR/.zshrc when ZDOTDIR is set), ~/.bashrc for bash
 # on Linux, ~/.bash_profile for bash on a Mac (or the ~/.bash_login or ~/.profile that bash reads there instead), and
 # ~/.config/fish/conf.d/kioku.fish for fish. To take them away, delete the three lines, or that file of fish. A profile
-# that already has the marks is not written again. Another shell, or a profile that cannot be written, gets nothing: the
-# last line then says that the folder is not in PATH.
+# that already has the marks is not written again. Another shell, a profile that cannot be written, or one whose marks
+# put another folder in PATH gets nothing: the last line then says that the folder is not in PATH.
 #
 # KIOKU_DOWNLOAD_URL replaces the address the files are downloaded from (a folder that holds the package and
 # checksums.txt); KIOKU_INSTALL_DIR replaces the folder the programs go to. With KIOKU_NO_SETUP set to anything, it only
@@ -93,11 +93,12 @@ case ":${PATH:-}:" in
 esac
 
 # Puts the folder of the programs in PATH for the terminals that open next: one line between the marks of Kioku in the
-# profile of the shell that SHELL names. It returns 1, and writes nothing, when KIOKU_NO_PATH is set, when the shell is
-# not zsh, bash or fish, when the profile is there but is not a plain file that can be read, when the profile cannot be
-# written, and when the folder has a character that the line would have to escape.
+# profile of the shell that SHELL names. It returns 1, and writes nothing, when KIOKU_NO_PATH is set, when HOME is not,
+# when the shell is not zsh, bash or fish, when the profile is there but is not a plain file that can be read, when its
+# marks put another folder in PATH, when the profile cannot be written, and when the folder has a character that the line
+# would have to escape.
 put_in_path() {
-    [ -z "${KIOKU_NO_PATH:-}" ] || return 1
+    [ -z "${KIOKU_NO_PATH:-}" ] && [ -n "${HOME:-}" ] || return 1
     case "$target" in
         "$HOME"/*) rest=${target#"$HOME"/} folder="\$HOME/${target#"$HOME"/}" ;;
         *) rest=$target folder=$target ;;
@@ -132,8 +133,12 @@ put_in_path() {
     if [ -e "$profile" ] || [ -L "$profile" ]; then
         [ -f "$profile" ] && [ -r "$profile" ] || return 1
         if grep -F -x -q '# kioku-managed begin' "$profile"; then
-            say "$profile already puts $target in PATH"
-            return 0
+            if grep -F -x -q "$line" "$profile"; then
+                say "$profile already puts $target in PATH"
+                return 0
+            fi
+            say "$profile has the lines of Kioku for another folder, and they are left as they are"
+            return 1
         fi
     else
         mkdir -p "${profile%/*}" 2> /dev/null || return 1
