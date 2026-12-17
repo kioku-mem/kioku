@@ -179,7 +179,7 @@ pub(crate) fn text(lines: &Lines<'_>) -> String {
         return text;
     }
     writeln!(text, "uninstalled | {counts}").ok();
-    text.push_str(&stays(house, state));
+    text.push_str(&stays(house, state, manifest));
     text
 }
 
@@ -192,14 +192,26 @@ fn how(shown_as: &str, path: Option<&str>) -> String {
     }
 }
 
-/// The lines that say what a run leaves where it was: the memory and the copies, each with how to take it away by hand.
-fn stays(house: &str, state: &Path) -> String {
+/// The lines that say what a run leaves where it was: the memory and the copies, each with how to take it away by hand. When
+/// the manifest is gone nothing is installed any more, and the command of the copies takes the whole folder of the state, so
+/// that its lock does not stay behind.
+fn stays(house: &str, state: &Path, manifest: &Path) -> String {
     let memory = format!("{}/.kioku", plain(house));
     let backups = format!("{}/backups", shown(state));
-    let on_disk = state.to_str().map(|dir| format!("{dir}/backups"));
+    let (what, folder, on_disk) = if manifest.exists() {
+        let on_disk = state.to_str().map(|dir| format!("{dir}/backups"));
+        ("them", backups.clone(), on_disk)
+    } else {
+        let on_disk = state.to_str().map(str::to_owned);
+        (
+            "them and the folder of the installer",
+            shown(state),
+            on_disk,
+        )
+    };
     format!(
-        "memory | not touched | {memory} | to delete it by hand: {} | this cannot be undone\ncopies | kept | {backups} | to delete them by hand: {}\n",
+        "memory | not touched | {memory} | to delete it by hand: {} | this cannot be undone\ncopies | kept | {backups} | to delete {what} by hand: {}\n",
         how(&memory, Some(&format!("{house}/.kioku"))),
-        how(&backups, on_disk.as_deref()),
+        how(&folder, on_disk.as_deref()),
     )
 }

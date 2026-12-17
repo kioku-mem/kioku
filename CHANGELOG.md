@@ -17,3 +17,5 @@ are its section.
 - `kioku admin detect` also says, in `note:` lines, when the settings of a tool already have another memory set up,
   by a server, a hook or a plugin. It reads only the settings of the tools: it never opens, starts or changes the
   other memory.
+- After a whole `kioku admin uninstall`, the line of the copies gives the command that removes the whole folder of the
+  installer, copies and lock, so that nothing of the installer is left once the copies are removed.

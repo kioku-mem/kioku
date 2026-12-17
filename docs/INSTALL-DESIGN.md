@@ -768,7 +768,9 @@ Reads the manifest, and for every entry in it, or in the named platforms only:
 
 It does not delete the house, the `.kioku` folder, the registered agents, the backup folder or the state folder
 (`~/.config/kioku`, which holds the backups and the lock; only `install.json` goes). The last two lines say where the memory
-and the backups are and how to remove them by hand: the `rm -r '<path>'` command is printed only when the path is absolute
+and the backups are and how to remove them by hand. When the manifest is gone, the command of the backups removes the whole
+state folder, so that the lock does not stay behind; while a manifest is left, it removes the backups alone. The
+`rm -r '<path>'` command is printed only when the path is absolute
 and has nothing but `A-Za-z0-9_./+-`, which a shell reads as it is, and with any other letter the line shows the folder and
 says that it is removed by hand, because a pasted command with a quote in the path would not delete that folder. The memory
 is not touched in any command of the first release (question 10). Without a manifest: `nothing is installed` and exit 0.
