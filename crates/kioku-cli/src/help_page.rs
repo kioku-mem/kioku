@@ -3,7 +3,7 @@
 //! With `KIOKU_WRITE_REFERENCE` set, the test writes the file and compares nothing.
 
 use crate::help_admin::ADMIN;
-use crate::help_table::{Entry, MEMORY};
+use crate::help_table::{Entry, MEMORY, SETUP};
 use crate::help_tasks::TASKS;
 use std::path::{Path, PathBuf};
 
@@ -18,7 +18,8 @@ This page is written from the program and a test compares the two. Do not edit i
 `KIOKU_WRITE_REFERENCE=1 cargo test -p kioku-cli help_page`.\n";
 
 /// The parts of the page: the title of each and its commands.
-const PARTS: [(&str, &[Entry]); 3] = [
+const PARTS: [(&str, &[Entry]); 4] = [
+    ("Setting Kioku up", SETUP),
     ("Memories, the map and the search", MEMORY),
     ("Tasks, the session and the hooks", TASKS),
     ("The owner of the house", ADMIN),
@@ -110,7 +111,7 @@ fn an_entry_with_no_form_is_a_paragraph() {
     assert_eq!(block(&entry), "The commands of the owner.\n");
 }
 
-// every command of the three tables is on the page, under the title of its part.
+// every command of the tables is on the page, under the title of its part.
 #[test]
 fn the_page_has_every_command_under_its_part() {
     let page = page();

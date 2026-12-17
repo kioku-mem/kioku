@@ -199,7 +199,7 @@ fn owned(command: &Command, store: &mut Store, out: &mut dyn Write) -> Result<()
     }
 }
 
-/// Runs an admin command.
+/// Runs an admin command, or `kioku setup`, which is the installer of the owner with its values given.
 ///
 /// # Errors
 /// Returns the failure of the command.
@@ -218,6 +218,9 @@ pub fn run(command: &Command, out: &mut dyn Write) -> Result<(), Failure> {
     }
     if let Command::Install(request) = command {
         return admin_install::run(request, out);
+    }
+    if matches!(command, Command::Setup) {
+        return crate::setup::run(out);
     }
     let caller = declared_agent()?;
     let (home, mut store) = if matches!(command, Command::Doctor) {

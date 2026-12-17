@@ -27,6 +27,9 @@ pub(crate) struct Setup<'a> {
     pub(crate) exe: &'a str,
     /// The program for assistants, resolved, when it is next to the executable.
     pub(crate) mcp: Option<&'a str>,
+    /// Whether the plan of the installer writes the hooks of the platform: `kioku setup` leaves them out where they have not
+    /// been tried with the tool on the system.
+    pub(crate) hooks: bool,
 }
 
 /// One block of what is shown: its name, where it goes and its text, which ends in a line break.
@@ -250,6 +253,7 @@ pub(crate) fn run(
         home: written_home(&home_text, user_home().as_deref()),
         exe: &exe_text,
         mcp: mcp_text.as_deref(),
+        hooks: true,
     };
     let mut shown = make(&setup)?;
     shown.notes.extend(trust_notes());
@@ -279,6 +283,7 @@ mod tests {
             home: Some("/h"),
             exe: "/x/kioku",
             mcp: None,
+            hooks: true,
         }
     }
 

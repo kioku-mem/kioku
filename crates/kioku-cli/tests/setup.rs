@@ -1,0 +1,189 @@
+//! `kioku setup` puts the memory in every tool that it finds, with nothing asked: the house in the home folder of the user,
+//! the user of the system as its owner and one agent, `assistant`, in every tool. It says what it did in plain words: the
+//! text that was approved for a person with Claude Code and Cursor, the one of a second run, the one of a computer with no
+//! tool and the one of a tool that has another memory. Only the owner runs it, and it leaves a house of another folder to
+//! `kioku admin install`. Each test starts the executable from outside, with a throwaway home folder and stub programs.
+#![cfg(unix)]
+
+#[path = "support/harness.rs"]
+mod harness;
+#[path = "support/hookup.rs"]
+mod hookup;
+#[path = "support/machine.rs"]
+mod machine;
+#[path = "support/setup.rs"]
+mod setup;
+
+use harness::TestResult;
+use machine::{SETTINGS, put, world};
+use setup::{Computer, USER};
+
+/// What a person with Claude Code and Cursor sees, as it was approved.
+const ANA: &str = "Kioku is set up.
+
+Claude Code: connected. The memory works on its own.
+Cursor: connected. The memory works when the agent asks for it.
+
+The memory of Claude Code itself is now off, so the two do not get mixed.
+A copy of every setting that changed is kept.
+To see what changed: kioku setup --list
+To undo all of it: kioku setup --undo
+
+Restart your tools and say hello.
+";
+
+const AGAIN: &str = "Kioku is already set up. Nothing changed.
+
+Claude Code: connected. The memory works on its own.
+Cursor: connected. The memory works when the agent asks for it.
+
+To see what is set up: kioku setup --list
+To undo all of it: kioku setup --undo
+";
+
+const NONE: &str = "Kioku is ready, but it found no AI tool on this computer.
+
+Your memory is in its place, and no setting of any tool was changed.
+When you install a tool, run kioku setup again.
+
+Kioku knows Claude Code, Claude Desktop, Codex, Gemini CLI, Antigravity, OpenCode, Cursor, VS Code, Devin, Kiro and Pi.
+If you use another tool, kioku setup --other shows the lines to paste in its settings.
+";
+
+const BESIDE: &str = "Kioku is set up.
+
+Claude Code: connected. The memory works on its own.
+Cursor: connected. The memory works when the agent asks for it.
+
+Claude Code already has another memory, engram. Kioku did not touch it, and the two will work side by side.
+The memory of Claude Code itself is now off, so the two do not get mixed.
+A copy of every setting that changed is kept.
+To see what changed: kioku setup --list
+To undo all of it: kioku setup --undo
+
+Restart your tools and say hello.
+";
+
+/// A computer with Claude Code and Cursor, as the person of the approved text has.
+fn with_two() -> Result<Computer, Box<dyn std::error::Error>> {
+    let computer = Computer::new(&["claude"])?;
+    computer.folder(".cursor")?;
+    Ok(computer)
+}
+
+/// The files of the tools under the home folder of the user, without the house.
+fn tools_of(computer: &Computer) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let all = world(&[&computer.user()])?;
+    let house = computer.user().join(".kioku");
+    let house = house.display().to_string();
+    Ok(all
+        .into_iter()
+        .filter(|line| !line.starts_with(&house))
+        .collect())
+}
+
+// the person with Claude Code and Cursor sees the approved text, letter by letter; the house is in the home folder, its
+// owner is the user of the system, the agent is `assistant`, and the house is not new to the first interview.
+#[test]
+fn ana_sees_the_approved_text() -> TestResult {
+    let computer = with_two()?;
+    let out = computer.run(&["setup"])?;
+    assert_eq!(
+        (out.code, out.stdout.as_str(), out.stderr.as_str()),
+        (0, ANA, "")
+    );
+    let agents = computer
+        .call(&["admin", "agent", "list"])
+        .dir(&computer.user())
+        .run()?;
+    assert_eq!(
+        agents.stdout,
+        format!("{USER} | owner\nassistant | agent\n"),
+        "{agents:?}"
+    );
+    let brief = computer
+        .call(&["brief"])
+        .dir(&computer.user())
+        .agent("assistant")
+        .run()?;
+    assert_eq!(brief.code, 0, "{brief:?}");
+    assert!(!brief.stdout.contains("interview"), "{brief:?}");
+    let settings = std::fs::read_to_string(computer.user().join(SETTINGS))?;
+    assert!(
+        settings.contains("\"autoMemoryEnabled\": false"),
+        "{settings}"
+    );
+    assert!(!computer.started());
+    Ok(())
+}
+
+// said a second time, it changes nothing and says so.
+#[test]
+fn a_second_run_changes_nothing() -> TestResult {
+    let computer = with_two()?;
+    assert_eq!(computer.run(&["setup"])?.code, 0);
+    let before = tools_of(&computer)?;
+    let out = computer.run(&["setup"])?;
+    assert_eq!((out.code, out.stdout.as_str()), (0, AGAIN), "{out:?}");
+    assert_eq!(tools_of(&computer)?, before);
+    Ok(())
+}
+
+// with no tool on the computer the memory is still opened, no setting is touched, and the text names the tools that Kioku
+// knows and the way for another one.
+#[test]
+fn with_no_tool_the_memory_is_ready() -> TestResult {
+    let computer = Computer::new(&[])?;
+    let out = computer.run(&["setup"])?;
+    assert_eq!((out.code, out.stdout.as_str()), (0, NONE), "{out:?}");
+    let left: Vec<String> = std::fs::read_dir(computer.user())?
+        .map(|entry| entry.map(|found| found.file_name().to_string_lossy().into_owned()))
+        .collect::<Result<_, _>>()?;
+    assert_eq!(left, vec![".kioku".to_owned()]);
+    Ok(())
+}
+
+// another memory that a tool already has is named by its entry and left where it is.
+#[test]
+fn another_memory_is_named_and_left() -> TestResult {
+    let computer = with_two()?;
+    let hook =
+        r#"{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "engram save"}]}]}}"#;
+    put(&computer.user().join(SETTINGS), hook.as_bytes())?;
+    let out = computer.run(&["setup"])?;
+    assert_eq!((out.code, out.stdout.as_str()), (0, BESIDE), "{out:?}");
+    let settings = std::fs::read_to_string(computer.user().join(SETTINGS))?;
+    assert!(settings.contains("engram save"), "{settings}");
+    Ok(())
+}
+
+// an agent cannot set Kioku up, with a house or before there is one.
+#[test]
+fn an_agent_is_refused() -> TestResult {
+    let computer = with_two()?;
+    let before = computer.call(&["setup"]).agent("bo").run()?;
+    assert_eq!(before.code, 1, "{before:?}");
+    assert!(before.stderr.contains("only the owner"), "{before:?}");
+    assert!(!computer.user().join(".kioku").exists());
+    assert_eq!(computer.run(&["setup"])?.code, 0);
+    let after = computer.call(&["setup"]).agent("assistant").run()?;
+    assert_eq!(after.code, 1, "{after:?}");
+    assert!(after.stderr.contains("only the owner"), "{after:?}");
+    Ok(())
+}
+
+// inside a house that is not the one of the home folder, it writes nothing and sends to `kioku admin install`.
+#[test]
+fn another_house_is_left_to_admin_install() -> TestResult {
+    let computer = with_two()?;
+    computer.sandbox.open_house("pat", &[])?;
+    let out = computer
+        .call(&["setup"])
+        .dir(&computer.sandbox.house())
+        .run()?;
+    assert_eq!(out.code, 1, "{out:?}");
+    assert!(out.stderr.contains("kioku admin install"), "{out:?}");
+    assert!(!computer.user().join(".kioku").exists());
+    assert!(!computer.user().join(".claude").exists());
+    Ok(())
+}

@@ -74,7 +74,7 @@ pub(crate) struct Planned {
     pub(crate) notes: Vec<String>,
 }
 
-fn plan(
+pub(crate) fn plan(
     row: &Row,
     (hookup, setup, marks): (&Shown, &Setup<'_>, &Marks<'_>),
     (adopt, loaded, package): (bool, Option<&Loaded>, Option<&Package>),
@@ -117,11 +117,9 @@ fn plan(
     })
 }
 
-/// The folders where the platforms keep their settings.
-fn folders_of(request: &Request, around: &Surroundings, home: &Path) -> Folders {
-    let given = request
-        .claude_dir
-        .as_ref()
+/// The folders where the platforms keep their settings; `claude_dir` is the folder of Claude Code that `--claude-dir` gives.
+pub(crate) fn folders_of(claude_dir: Option<&str>, around: &Surroundings, home: &Path) -> Folders {
+    let given = claude_dir
         .map(std::ffi::OsString::from)
         .or_else(|| std::env::var_os("CLAUDE_CONFIG_DIR").filter(|value| !value.is_empty()));
     let given = given.map(|dir| around.cwd.join(dir));
@@ -192,9 +190,8 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         .map(|path| path_text("the kioku-mcp path", path))
         .transpose()?;
     let home = path_text("the house path", house.path())?;
-    let folders = folders_of(request, &around, &user);
-    let user_text = user.display().to_string();
-    let owner = owner_of(&house)?;
+    let folders = folders_of(request.claude_dir.as_deref(), &around, &user);
+    let (user_text, owner) = (user.display().to_string(), owner_of(&house)?);
     let marks = Marks {
         house: &home,
         user: &user_text,
@@ -218,6 +215,7 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
             home: written_home(&home, Some(&user)),
             exe: &exe_text,
             mcp: mcp_text.as_deref(),
+            hooks: true,
         };
         let hookup = hookup_of(row.name, &setup)?;
         if hookup.notes.iter().any(|note| note == NO_MCP_NOTE)

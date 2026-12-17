@@ -4,15 +4,15 @@
 use crate::args::Command;
 use crate::failure::Failure;
 use crate::help_admin::{ADMIN, GROUP};
-use crate::help_table::{Entry, MEMORY};
+use crate::help_table::{Entry, MEMORY, SETUP};
 use crate::help_tasks::TASKS;
 use kioku_core::render::escape_line;
 use std::ffi::OsString;
 use std::io::Write;
 
-/// Every entry of the three tables.
+/// Every entry of the tables.
 fn entries() -> impl Iterator<Item = &'static Entry> {
-    MEMORY.iter().chain(TASKS).chain(ADMIN)
+    SETUP.iter().chain(MEMORY).chain(TASKS).chain(ADMIN)
 }
 
 /// The words of the line that name the command whose usage is asked for, when the line asks for a usage: it starts with

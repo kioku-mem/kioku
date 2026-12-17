@@ -124,6 +124,11 @@ pub fn parse(args: &[OsString]) -> Result<Command, Failure> {
         Some("ladder") => task_args::ladder(&parsed),
         Some("session") => session_args::session(&parsed),
         Some("thing") => crate::thing::parse(&parsed),
+        Some("setup") => {
+            parsed.allow(&[], "setup")?;
+            parsed.exactly::<0>("setup")?;
+            Ok(Command::Setup)
+        }
         Some(other) => Err(crate::help::unknown(other)),
     }
 }

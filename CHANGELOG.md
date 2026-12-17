@@ -26,3 +26,7 @@ are its section.
   in `--home`, Claude Code starts the program with its words, Antigravity gets the program and the house in double
   quotes, and the house is not written when it is the home folder. A path with a space now fits, and a hook no longer
   answers by itself when the program is missing: run `kioku admin uninstall` before taking the program away.
+- `kioku setup` puts Kioku in every tool that it finds, with nothing asked: the memory in the home folder, the user of
+  the system as its owner and one agent, `assistant`, in every tool. It says what it did in plain words. The hooks are
+  written only on Linux and only in Claude Code, Antigravity and OpenCode, where they were tried with the tool; the
+  other tools, and every tool on macOS and Windows, reach the memory when the agent asks for it.

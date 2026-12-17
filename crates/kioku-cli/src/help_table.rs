@@ -25,6 +25,13 @@ pub(crate) const fn entry(
     }
 }
 
+/// The command that puts Kioku in the tools of the computer.
+pub(crate) const SETUP: &[Entry] = &[entry(
+    "setup",
+    "Puts Kioku in every AI tool on the computer, with nothing asked: the memory in the home folder, the user of the system as its owner and one agent, assistant, in every tool; it turns off the memory of each tool that has one in a file, and says what it did in plain words.",
+    &["setup"],
+)];
+
 /// The commands that read and write memories and the map.
 pub(crate) const MEMORY: &[Entry] = &[
     entry(

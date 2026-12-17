@@ -51,13 +51,17 @@ fn folder(given: &str) -> Result<PathBuf, Failure> {
 }
 
 /// Whether a folder holds a house.
-fn has_house(folder: &Path) -> bool {
+pub(crate) fn has_house(folder: &Path) -> bool {
     folder.join(kioku_core::home::MARK_DIR).is_dir()
 }
 
 /// A house that is there, for its owner: the caller has to be the owner, and `--owner`, when it is given, has to be the
 /// name of the owner.
-fn existing(found: PathBuf, owner: Option<&str>, caller: Option<&str>) -> Result<House, Failure> {
+pub(crate) fn existing(
+    found: PathBuf,
+    owner: Option<&str>,
+    caller: Option<&str>,
+) -> Result<House, Failure> {
     let store = Store::open(&found)?;
     store.require_owner(caller)?;
     if let Some(said) = owner {
@@ -196,10 +200,6 @@ pub(crate) fn named(name: &str, house: &House, option: &str) -> Result<(String, 
 /// The owner of a house that `kioku setup` opens: the user of the system, from `USER` or else `LOGNAME` (`USERNAME` on
 /// Windows), as `env` reads them, in the form of a name of Kioku. Letters are lowercased, any other letter becomes `-`,
 /// the name is cut at the longest a name can be and loses the `-` at both ends; `owner` when nothing is left.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "kioku setup calls it, and no other command does")
-)]
 pub(crate) fn system_owner(env: &dyn Fn(&str) -> Option<String>) -> String {
     let vars: &[&str] = if cfg!(windows) {
         &["USERNAME"]

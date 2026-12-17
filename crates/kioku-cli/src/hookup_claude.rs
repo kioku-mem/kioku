@@ -82,6 +82,7 @@ mod tests {
             home: Some("/h"),
             exe: "/x/kioku",
             mcp: None,
+            hooks: true,
         }
     }
 

@@ -191,6 +191,7 @@ pub(crate) fn make<'a>(
             home: written_home(program.home, Some(program.user)),
             exe: program.exe,
             mcp: program.mcp,
+            hooks: true,
         };
         let shown_by_hookup = hookup_of(name, &setup)?;
         if shown_by_hookup.notes.iter().any(|note| note == NO_MCP_NOTE)

@@ -171,6 +171,8 @@ pub enum Command {
     Uninstall(crate::admin_uninstall::Request),
     /// Show what the installer would write again because the program or the house moved, or write it.
     Sync(crate::admin_sync::Request),
+    /// Put Kioku in every tool on the computer, with nothing asked.
+    Setup,
     /// Show a thing with its aliases, its cables and the memories that talk about it.
     Thing {
         name: kioku_core::ThingName,

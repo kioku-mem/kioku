@@ -116,6 +116,8 @@ mod session_args;
 mod session_close;
 mod session_fit;
 mod session_process;
+mod setup;
+mod setup_report;
 mod sync_edit;
 mod sync_plan;
 mod sync_report;

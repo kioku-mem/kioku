@@ -6,6 +6,16 @@ in the terminal.
 This page is written from the program and a test compares the two. Do not edit it: change the command, then run
 `KIOKU_WRITE_REFERENCE=1 cargo test -p kioku-cli help_page`.
 
+## Setting Kioku up
+
+### `setup`
+
+Puts Kioku in every AI tool on the computer, with nothing asked: the memory in the home folder, the user of the system as its owner and one agent, assistant, in every tool; it turns off the memory of each tool that has one in a file, and says what it did in plain words.
+
+```text
+kioku setup
+```
+
 ## Memories, the map and the search
 
 ### `brief`

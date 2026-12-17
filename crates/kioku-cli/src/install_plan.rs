@@ -117,7 +117,7 @@ pub(crate) fn claude(
         .and_then(Value::as_object)
         .ok_or_else(|| odd("settings"))?;
     let (mut wants, mut lines) = (Vec::new(), Vec::new());
-    for (event, groups) in events {
+    for (event, groups) in events.iter().filter(|_| setup.hooks) {
         let items = groups.as_array().cloned().unwrap_or_default();
         lines.extend(hook_lines(event, &items));
         wants.push(Want::Items {
@@ -179,13 +179,14 @@ pub(crate) fn antigravity(
         place: Vec::new(),
         pairs: vec![("kioku".to_owned(), hooks)],
     }];
-    let mut files = vec![target(
+    let hooks_file = target(
         dir.join("hooks.json"),
         Body::Json(wants),
         true,
         lines,
         Watch::Hooks(Vec::new()),
-    )];
+    );
+    let mut files: Vec<Target> = setup.hooks.then_some(hooks_file).into_iter().collect();
     files.extend(servers_file(shown, dir.join("mcp_config.json"))?);
     let rule = install_paper::always_on(setup.agent, setup.exe, setup.mcp.is_some());
     files.push(paper(&dir.join("rules"), rule));
@@ -207,13 +208,14 @@ pub(crate) fn opencode(
         .find(|block| block.name == "plugin")
         .ok_or_else(|| odd("plugin"))?;
     let place = dir.join("plugins").join("kioku").join("index.js");
-    let mut files = vec![target(
+    let script = target(
         place,
         Body::text(plugin.body.clone()),
         false,
         Vec::new(),
         Watch::Nothing,
-    )];
+    );
+    let mut files: Vec<Target> = setup.hooks.then_some(script).into_iter().collect();
     let rules = dir.join("kioku-rules.md");
     let (mut wants, mut lines) = (Vec::new(), Vec::new());
     if let Some(server) = server_of(shown, &["mcp", "servers", "kioku"])? {
