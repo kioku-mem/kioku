@@ -4,6 +4,7 @@
 
 use crate::admin_hookup::{Setup, Shown, builder, servers_block, unknown_platform};
 use crate::failure::Failure;
+use crate::install_paper::{self, Paper};
 use crate::install_plan::{Built, Folders, antigravity, claude, opencode};
 
 /// How the plan of a tool is made from what `hookup` shows for its agent and the folders of the settings.
@@ -13,8 +14,17 @@ pub(crate) type Plan = fn(&Shown, &Setup<'_>, &Folders) -> Result<Built, Failure
 pub(crate) enum Form {
     /// What `hookup` shows for the tool, made into a plan: its hooks, its server and its paper.
     Hookup(Plan),
-    /// The server for assistants in `mcpServers` of this file of JSON, in the folder of the settings.
-    Servers(&'static str),
+    /// The server for assistants in `mcpServers` of the file of JSON `file`, in the folder of the settings, and the paper of
+    /// Kioku where `paper` says, when the tool loads one.
+    Servers {
+        file: &'static str,
+        paper: Option<Paper>,
+    },
+}
+
+/// The form of a tool that takes the server in `file` and, when it is given, the paper.
+const fn servers(file: &'static str, paper: Option<Paper>) -> Form {
+    Form::Servers { file, paper }
 }
 
 /// The folder that the configuration folders of a tool are under.
@@ -114,7 +124,7 @@ const CLAUDE_DESKTOP: Platform = tool(
             &[".config/Claude"]
         },
     ),
-    Some(Form::Servers("claude_desktop_config.json")),
+    Some(servers("claude_desktop_config.json", None)),
 );
 
 const CODEX: Platform = tool("codex", &["codex"], (Some("CODEX_HOME"), &[".codex"]), None);
@@ -126,7 +136,7 @@ const GEMINI_CLI: Platform = Platform {
         "gemini-cli",
         &["gemini"],
         (None, &[".gemini"]),
-        Some(Form::Servers("settings.json")),
+        Some(servers("settings.json", None)),
     )
 };
 
@@ -135,7 +145,7 @@ const CURSOR: Platform = tool(
     "cursor",
     &["grok"],
     (None, &[".cursor"]),
-    Some(Form::Servers("mcp.json")),
+    Some(servers("mcp.json", Some(install_paper::CURSOR))),
 );
 
 /// The folder is the one that Copilot in VS Code shares with the other tools of Copilot.
@@ -143,28 +153,28 @@ const VSCODE: Platform = tool(
     "vscode",
     &["code"],
     (Some("COPILOT_HOME"), &[".copilot"]),
-    Some(Form::Servers("mcp-config.json")),
+    Some(servers("mcp-config.json", Some(install_paper::VSCODE))),
 );
 
 const DEVIN: Platform = tool(
     "devin",
     &["devin", "devin-desktop"],
     (None, &[".config/devin"]),
-    Some(Form::Servers("mcp_config.json")),
+    Some(servers("mcp_config.json", Some(install_paper::DEVIN))),
 );
 
 const KIRO: Platform = tool(
     "kiro",
     &["kiro", "kiro-cli"],
     (Some("KIRO_HOME"), &[".kiro"]),
-    Some(Form::Servers("settings/mcp.json")),
+    Some(servers("settings/mcp.json", Some(install_paper::KIRO))),
 );
 
 const PI: Platform = tool(
     "pi",
     &["pi"],
     (Some("PI_CODING_AGENT_DIR"), &[".pi/agent"]),
-    Some(Form::Servers("mcp.json")),
+    Some(servers("mcp.json", Some(install_paper::PI))),
 );
 
 /// The tools on Linux and macOS.
@@ -183,7 +193,8 @@ static UNIX: [Platform; 11] = [
 ];
 
 /// The tools on Windows whose documentation says where their settings are there. Where Antigravity and `OpenCode` keep
-/// them has not been measured, and the documentation of Cursor, Kiro and Pi does not say it.
+/// them has not been measured, and the documentation of Cursor, Kiro and Pi does not say it; the one of Devin does not say
+/// where it loads its rules there, so Devin gets no paper.
 static WINDOWS: [Platform; 6] = [
     Platform {
         default_programs: &[".local/bin/claude.exe"],
@@ -200,6 +211,7 @@ static WINDOWS: [Platform; 6] = [
     Platform {
         config_under: Under::AppData,
         config_dirs: &["devin"],
+        form: Some(servers("mcp_config.json", None)),
         ..DEVIN
     },
 ];
@@ -220,7 +232,7 @@ pub(crate) fn installable(name: &str) -> Option<&'static Platform> {
 /// the block of the server, made by the same code as theirs.
 pub(crate) fn hookup_of(name: &str, setup: &Setup<'_>) -> Result<Shown, Failure> {
     let row = installable(name).ok_or_else(|| unknown_platform(name))?;
-    if let Some(Form::Servers(file)) = row.form {
+    if let Some(Form::Servers { file, .. }) = row.form {
         let mut shown = Shown {
             blocks: Vec::new(),
             notes: Vec::new(),

@@ -116,6 +116,7 @@ fn item<'a>(target: &Target, record: &'a Record, program: &str) -> Result<Item<'
                 adopt: false,
                 known: Vec::new(),
                 refill: false,
+                theirs: None,
             };
             if let Verdict::Manual(cause) | Verdict::Refused(cause) = judge(&probe).verdict {
                 return Err(cause);

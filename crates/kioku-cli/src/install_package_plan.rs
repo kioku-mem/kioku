@@ -178,6 +178,7 @@ pub(crate) fn add(
             adopt: false,
             known: Vec::new(),
             refill: item.fill,
+            theirs: None,
         });
     }
     let pairs = pairs_of(package, dir);

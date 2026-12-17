@@ -11,6 +11,7 @@ pub(crate) use crate::install_folders::Folders;
 use crate::install_other::Watch;
 use crate::install_paper;
 use crate::install_server::of_block;
+use crate::install_tools;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -79,7 +80,13 @@ fn strings(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
-fn target(path: PathBuf, body: Body, hooks: bool, shows: Vec<String>, watch: Watch) -> Target {
+pub(crate) fn target(
+    path: PathBuf,
+    body: Body,
+    hooks: bool,
+    shows: Vec<String>,
+    watch: Watch,
+) -> Target {
     Target {
         path,
         body,
@@ -90,6 +97,7 @@ fn target(path: PathBuf, body: Body, hooks: bool, shows: Vec<String>, watch: Wat
         adopt: false,
         known: Vec::new(),
         refill: false,
+        theirs: None,
     }
 }
 
@@ -238,7 +246,7 @@ pub(crate) fn opencode(
 }
 
 /// The server of the block `mcp` in `mcpServers` of the file of JSON at `path`, when the block is there.
-fn servers_file(shown: &Shown, path: PathBuf) -> Result<Option<Target>, Failure> {
+pub(crate) fn servers_file(shown: &Shown, path: PathBuf) -> Result<Option<Target>, Failure> {
     let Some(server) = server_of(shown, &["mcpServers", "kioku"])? else {
         return Ok(None);
     };
@@ -266,16 +274,8 @@ pub(crate) fn build(
     let row = installable(name).ok_or_else(|| unknown_platform(name))?;
     match row.form {
         Some(Form::Hookup(plan)) => plan(shown, setup, folders),
-        Some(Form::Servers(file)) => {
-            let dir = folders.of(row).ok_or_else(|| {
-                Failure::refused(format!(
-                    "the folder of the settings of {name} is not known: APPDATA is not set"
-                ))
-            })?;
-            Ok(Built {
-                files: servers_file(shown, dir.join(file))?.into_iter().collect(),
-                server: None,
-            })
+        Some(Form::Servers { file, paper }) => {
+            install_tools::servers(row, (shown, setup), folders, (file, paper))
         }
         None => Err(unknown_platform(name)),
     }

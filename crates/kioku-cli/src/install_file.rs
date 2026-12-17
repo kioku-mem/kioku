@@ -67,7 +67,13 @@ pub(crate) struct Target {
     /// Whether the file, when it is still what an earlier run wrote, is written again with its new bytes: a file of a package
     /// that is filled with answers that may change.
     pub(crate) refill: bool,
+    /// The note of a file that may be the user's own: one that is there and is not from this installer is left out of the
+    /// plan with this note, instead of stopping the run.
+    pub(crate) theirs: Option<String>,
 }
+
+/// What a whole file that is there says when the installer did not write it.
+pub(crate) const NOT_OURS: &str = "exists and is not from this installer";
 
 /// The one verdict of a file. A cause goes after the path of the file in the line that refuses.
 #[derive(Debug, Eq, PartialEq)]
@@ -233,9 +239,7 @@ pub(crate) fn judge(target: &Target) -> Judged {
                 Judged::only(Verdict::Refused(cause(1)))
             }
         }
-        (Body::File { .. }, Some(_)) => Judged::only(Verdict::Refused(
-            "exists and is not from this installer".to_owned(),
-        )),
+        (Body::File { .. }, Some(_)) => Judged::only(Verdict::Refused(NOT_OURS.to_owned())),
     };
     Judged { sha, ..judged }
 }

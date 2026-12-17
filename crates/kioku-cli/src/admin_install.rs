@@ -12,7 +12,7 @@ use crate::hookup_trust::{check_trusted, mcp_beside, path_text, running_executab
 use crate::install_agents::hookup_of;
 use crate::install_check::who_runs;
 use crate::install_checks_run::{checked, would};
-use crate::install_file::{Judged, Target, judge};
+use crate::install_file::{Judged, NOT_OURS, Target, Verdict, judge};
 use crate::install_fill::owner_of;
 use crate::install_foreign::known_in;
 use crate::install_house::find_house;
@@ -70,6 +70,8 @@ pub(crate) struct Planned {
     pub(crate) files: Vec<(Target, Judged)>,
     /// The server for assistants that Claude Code takes by a command.
     pub(crate) command: Option<Server>,
+    /// What the run says of the files of the platform that it leaves out.
+    pub(crate) notes: Vec<String>,
 }
 
 fn plan(
@@ -82,12 +84,19 @@ fn plan(
     if let Some(package) = package {
         add(package, (row.name, setup.agent), marks, &mut built.files)?;
     }
-    let files = built.files.into_iter().map(|mut target| {
+    let (mut files, mut notes) = (Vec::new(), Vec::new());
+    for mut target in built.files {
         target.adopt = adopt;
         target.known = known_in(loaded, &target.path);
         let judged = judge(&target);
-        (target, judged)
-    });
+        if let Some(note) = &target.theirs
+            && judged.verdict == Verdict::Refused(NOT_OURS.to_owned())
+        {
+            notes.push(note.clone());
+            continue;
+        }
+        files.push((target, judged));
+    }
     let program = match &row.status {
         Status::Found { program, .. } => Some(program.clone()),
         _ => None,
@@ -102,8 +111,9 @@ fn plan(
     Ok(Planned {
         name: row.name,
         line: status_line(row.name, &row.status),
-        files: files.collect(),
+        files,
         command,
+        notes,
     })
 }
 
@@ -218,6 +228,7 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         let seen = (request.adopt, manifest.as_ref(), package.as_ref());
         planned.push(plan(row, (&hookup, &setup, &marks), seen)?);
     }
+    notes.extend(planned.iter().flat_map(|one| one.notes.clone()));
     notes.extend(package.iter().flat_map(|package| skipped(package, &chosen)));
     if let Some(failure) = refusal(&planned, &wanted) {
         return Err(failure);
