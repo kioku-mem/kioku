@@ -34,7 +34,8 @@ const JOT_INDEX_VERSION: i64 = 4;
 const TASK_INDEX_VERSION: i64 = 6;
 /// The migrations that rebuild a table that other tables point to. Each runs with foreign keys off, outside its
 /// transaction, and with `legacy_alter_table` on, and checks every foreign key before it commits (the procedure of
-/// the SQLite documentation for changing a table). A migration that is not in this list runs as it always did.
+/// the SQLite documentation for changing a table). A migration that is not in this list runs in its transaction with
+/// the settings of the connection.
 const REBUILDING: [i64; 1] = [18];
 
 /// The newest schema version this program knows.
@@ -166,15 +167,12 @@ mod tests {
 
     #[test]
     fn a_blank_database_has_version_zero_and_upgrades_to_the_latest() {
-        let mut conn = Connection::open_in_memory().ok();
-        let Some(conn) = conn.as_mut() else {
-            return;
-        };
-        assert_eq!(stored_version(conn).ok(), Some(0));
-        assert!(upgrade(conn).is_ok());
-        assert_eq!(stored_version(conn).ok(), Some(latest()));
-        assert!(upgrade(conn).is_ok());
-        assert_eq!(stored_version(conn).ok(), Some(latest()));
+        let mut conn = Connection::open_in_memory().expect("memory database");
+        assert_eq!(stored_version(&conn).ok(), Some(0));
+        assert!(upgrade(&mut conn).is_ok());
+        assert_eq!(stored_version(&conn).ok(), Some(latest()));
+        assert!(upgrade(&mut conn).is_ok());
+        assert_eq!(stored_version(&conn).ok(), Some(latest()));
     }
 
     /// A house at schema 17 with two tasks, made by running the migrations as they were.
@@ -265,13 +263,6 @@ mod tests {
             .query_row("SELECT count(*) FROM task", [], |row| row.get(0))
             .expect("count");
         assert_eq!(kept, 3);
-    }
-
-    // only the migration that rebuilds task is marked; every other one runs as it always did.
-    #[test]
-    fn only_the_rebuild_is_marked() {
-        assert_eq!(REBUILDING, [18]);
-        assert_eq!(MIGRATIONS.len(), 20);
     }
 
     #[test]

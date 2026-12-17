@@ -1,6 +1,6 @@
 //! Showing the unverified jots a search found: apart from the memories, marked, and their text quoted.
 
-use crate::render::{escape_line, quote_body, shell_word};
+use crate::render::{escape_line, plural, quote_body, shell_word};
 use crate::render_search::scope_option;
 use crate::search::{Found, MAX_LIMIT};
 use crate::search_jots::JotHit;
@@ -18,7 +18,7 @@ pub(crate) fn write_jot_lines(out: &mut String, jots: &[JotHit], viewer: &str) {
         } else {
             jot.author.as_str()
         };
-        let day: String = jot.created_at.chars().take(10).collect();
+        let day = crate::render::day_of(&jot.created_at);
         write!(
             out,
             "jot #{} | {} | {} | drawer {}",
@@ -54,8 +54,8 @@ pub(crate) fn write_jots(out: &mut String, found: &Found, words: &[String], view
         let typed: Vec<String> = words.iter().map(|word| shell_word(word)).collect();
         writeln!(
             out,
-            "{} more jots; see them with: kioku search {} --limit {total} -- {}",
-            found.more_jots,
+            "{}; see them with: kioku search {} --limit {total} -- {}",
+            plural(found.more_jots, "more jot", "more jots"),
             scope_option(&found.searched),
             typed.join(" ")
         )

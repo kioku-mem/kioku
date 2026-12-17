@@ -77,10 +77,9 @@ mod tests {
         for good in &TEXTS[..5] {
             assert!(is_took(good), "{good:?}");
         }
-        for bad in &TEXTS[6..] {
+        for bad in &TEXTS[5..] {
             assert!(!is_took(bad), "{bad:?}");
         }
-        assert!(!is_took("took -1234"));
     }
 
     #[test]

@@ -71,8 +71,7 @@ impl Store {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let info = agent::load(&tx, caller)?
-            .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
+        let info = agent::require(&tx, caller)?;
         let (drawer, task) = task_memory::place(&tx, &info, new.drawer, (new.task, ""))?;
         tx.execute(
             "INSERT INTO jot (drawer, author, text, job, task) VALUES (?1, ?2, ?3, ?4, ?5)",

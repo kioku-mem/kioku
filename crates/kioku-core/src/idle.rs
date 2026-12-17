@@ -148,7 +148,6 @@ pub(crate) fn target(
     agent: &AgentInfo,
     scope: Scope<'_>,
 ) -> Result<Option<String>> {
-    let tied = |id: &str| agent.drawers.is_empty() || agent.drawers.iter().any(|d| d == id);
     match scope {
         Scope::All => Ok(None),
         Scope::Drawer(token) => Ok(Some(drawer::resolve_for(conn, agent, token)?)),
@@ -163,7 +162,7 @@ pub(crate) fn target(
                             .to_owned(),
                     )
                 })?;
-            if !tied(&id) {
+            if !agent.sees(&id) {
                 return Err(Error::Refused(format!(
                     "agent '{}' is tied to other drawers and cannot look here; pass --drawer <id>",
                     agent.name
@@ -213,12 +212,7 @@ impl Store {
         if request.mark && !agent.personal {
             let class: Option<String> = drawer
                 .as_deref()
-                .map(|id| {
-                    self.conn
-                        .query_row("SELECT class FROM drawer WHERE id = ?1", [id], |row| {
-                            row.get(0)
-                        })
-                })
+                .map(|id| crate::chain::class_of(&self.conn, id))
                 .transpose()?;
             if class.as_deref() == Some("personal") {
                 return Err(Error::Refused(

@@ -135,7 +135,7 @@ mod tests {
         }
     }
 
-    // a decomposition never leaves a mark of those the rule takes off, or a capital of the Latin letters.
+    // a decomposition never leaves a mark of those the rule takes off.
     #[test]
     fn no_decomposition_leaves_a_mark_to_take_off() {
         for (from, to) in table() {

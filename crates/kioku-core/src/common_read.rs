@@ -81,11 +81,10 @@ impl Store {
     /// drawer.
     pub fn common_of(&self, caller: &str, scope: CommonScope<'_>) -> Result<CommonSeen> {
         let agent = self.agent(caller)?;
-        let tied = |id: &str| agent.drawers.is_empty() || agent.drawers.iter().any(|d| d == id);
         let id = match scope {
             CommonScope::Drawer(token) => {
                 let id = drawer::resolve(&self.conn, token)?;
-                if !tied(&id) {
+                if !agent.sees(&id) {
                     return Err(drawer::unknown(token));
                 }
                 id
@@ -101,7 +100,7 @@ impl Store {
                                 .to_owned(),
                         )
                     })?;
-                if !tied(&id) {
+                if !agent.sees(&id) {
                     return Err(Error::Refused(format!(
                         "agent '{}' is tied to other drawers and cannot read here; pass --drawer <id>",
                         agent.name

@@ -87,7 +87,7 @@ fn a_dispute_is_kept_as_it_was_written() -> TestResult {
     assert_eq!(
         scalar(
             &conn,
-            "SELECT group_concat(state, ',') FROM memory WHERE id IN (1, 2)"
+            &format!("SELECT group_concat(state, ',') FROM memory WHERE id IN ({a}, {b})")
         )?,
         "current,current"
     );

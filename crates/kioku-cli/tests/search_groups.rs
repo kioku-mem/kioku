@@ -498,14 +498,14 @@ fn the_lines_of_more_tasks_and_more_jots_repeat_the_group() -> Res<()> {
     assert!(
         has_line(
             &out,
-            "1 more tasks; see them with: kioku search --all --limit 2 -- '3-dec'"
+            "1 more task; see them with: kioku search --all --limit 2 -- '3-dec'"
         ),
         "{out:?}"
     );
     assert!(
         has_line(
             &out,
-            "1 more jots; see them with: kioku search --all --limit 2 -- '3-dec'"
+            "1 more jot; see them with: kioku search --all --limit 2 -- '3-dec'"
         ),
         "{out:?}"
     );

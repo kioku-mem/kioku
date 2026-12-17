@@ -1,7 +1,7 @@
 //! Showing the ladder of a session. What people wrote comes out quoted: every control character is escaped, a line
 //! break never starts another line and the text of the mark that says where the rung is never appears.
 
-use crate::render::escape_line;
+use crate::render::{escape_line, plural};
 use crate::task_ladder::{Ladder, LadderTask};
 use std::fmt::Write as _;
 
@@ -79,8 +79,9 @@ fn decisions_part(out: &mut String, ladder: &Ladder) {
     if ladder.more_decisions > 0 {
         writeln!(
             out,
-            "  {} more decisions: kioku search --task {} <words>",
-            ladder.more_decisions, ladder.rung
+            "  {}: kioku search --task {} <words>",
+            plural(ladder.more_decisions, "more decision", "more decisions"),
+            ladder.rung
         )
         .ok();
     }
@@ -98,8 +99,8 @@ fn rungs_part(out: &mut String, ladder: &Ladder) {
     if ladder.more_rungs > 0 {
         writeln!(
             out,
-            "  {} more rungs: kioku show {mother}",
-            ladder.more_rungs
+            "  {}: kioku show {mother}",
+            plural(ladder.more_rungs, "more rung", "more rungs")
         )
         .ok();
     }

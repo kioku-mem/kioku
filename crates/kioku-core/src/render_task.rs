@@ -1,7 +1,7 @@
 //! Showing tasks as lines and short answers. What people wrote is data: it comes out with its control characters
 //! escaped.
 
-use crate::render::escape_line;
+use crate::render::{escape_line, plural};
 pub use crate::render_task_areas::areas_report;
 pub use crate::render_task_edit::{edited_report, handed_report};
 pub use crate::render_task_list::list_report;
@@ -57,8 +57,7 @@ pub fn opened_line(opened: &Opened) -> String {
     line
 }
 
-/// The answer for a task of the owner: the first line is always the same, and where it hangs and what it goes after
-/// come under it.
+/// The answer for a task of the owner: the first line is always the same, and where it hangs comes under it.
 fn owner_line(opened: &Opened) -> String {
     let mut text = format!(
         "opened {} | drawer {} | parked | for owner\n",
@@ -208,7 +207,12 @@ pub fn task_card(view: &TaskView) -> String {
         text.push_str(&crate::render_task_rod::child_line(child));
     }
     if view.more_children > 0 {
-        writeln!(text, "{} more live children", view.more_children).ok();
+        writeln!(
+            text,
+            "{}",
+            plural(view.more_children, "more live child", "more live children")
+        )
+        .ok();
     }
     text.push_str(&crate::render_task_rod::closed_step_lines(view));
     if let Some(holder) = &view.holder {

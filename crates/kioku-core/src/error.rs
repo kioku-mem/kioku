@@ -50,8 +50,6 @@ pub enum Error {
     UnknownAgent(String),
     /// The command is only for the owner.
     NotOwner,
-    /// A worker tried to save a memory.
-    WorkerSave,
     /// The request is refused, with its cause and the way forward.
     Refused(String),
     /// The request is badly written.
@@ -76,7 +74,6 @@ impl Error {
             | Self::TooSlow
             | Self::UnknownAgent(_)
             | Self::NotOwner
-            | Self::WorkerSave
             | Self::Refused(_) => Class::Refused,
             Self::Usage(_) => Class::Usage,
             Self::Asked(_) => Class::Asked,
@@ -94,7 +91,8 @@ impl fmt::Display for Error {
             ),
             Self::OldSqlite { found } => write!(
                 f,
-                "SQLite {found} is too old; version 3.51.3 or later is required"
+                "SQLite {found} is too old; version {} or later is required",
+                crate::connection::MIN_SQLITE_TEXT
             ),
             Self::Busy => write!(
                 f,
@@ -111,10 +109,6 @@ impl fmt::Display for Error {
                 "agent '{name}' is not registered; ask the owner to add it"
             ),
             Self::NotOwner => write!(f, "only the owner can do this; ask the owner"),
-            Self::WorkerSave => write!(
-                f,
-                "a worker does not save memories; leave a note with `kioku jot` and put it in your report instead"
-            ),
             Self::NoHome(why)
             | Self::Storage(why)
             | Self::Refused(why)

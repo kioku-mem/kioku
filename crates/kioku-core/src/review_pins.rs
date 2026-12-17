@@ -128,7 +128,7 @@ fn line(house: &Path, row: &PinRow) -> Option<String> {
     match row.state.as_str() {
         "superseded" => None,
         "archived" => Some(format!(
-            "#{} is archived and lives in {paper} | archived memories are not pinned again; confirm it with its owner",
+            "#{} is archived and lives in {paper} | fix: confirm it with its owner; an archived memory is not pinned again",
             row.id
         )),
         _ => {

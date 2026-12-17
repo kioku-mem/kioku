@@ -50,6 +50,18 @@ pub struct AgentInfo {
     pub drawers: Vec<String>,
 }
 
+impl AgentInfo {
+    /// Whether the agent sees `drawer`: an agent tied to no drawer sees every one.
+    pub(crate) fn sees(&self, drawer: &str) -> bool {
+        self.drawers.is_empty() || self.drawers.iter().any(|tied| tied == drawer)
+    }
+}
+
+/// The agent called `name`, or `UnknownAgent` when no agent has that name.
+pub(crate) fn require(conn: &rusqlite::Connection, name: &str) -> Result<AgentInfo> {
+    load(conn, name)?.ok_or_else(|| Error::UnknownAgent(name.escape_debug().to_string()))
+}
+
 pub(crate) fn load(conn: &rusqlite::Connection, name: &str) -> Result<Option<AgentInfo>> {
     let row: Option<(String, String, bool)> = conn
         .query_row(
@@ -79,7 +91,7 @@ impl Store {
     /// # Errors
     /// Returns `UnknownAgent` when the name is not registered.
     pub fn agent(&self, name: &str) -> Result<AgentInfo> {
-        load(&self.conn, name)?.ok_or_else(|| Error::UnknownAgent(name.escape_debug().to_string()))
+        require(&self.conn, name)
     }
 
     /// Lists the agents, owner first.

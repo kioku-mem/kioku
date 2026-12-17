@@ -79,7 +79,7 @@ impl Values {
     }
 }
 
-/// A text with the double quote, the bar and everything that is not printable ASCII written as an escape, so that a
+/// A text with the double quote, the backslash and everything that is not printable ASCII written as an escape, so that a
 /// name or a value written by a person cannot fake a line, a hint or a control sequence.
 pub fn escaped(name: &str) -> String {
     let mut out = String::new();

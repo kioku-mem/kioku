@@ -114,8 +114,6 @@ impl Likeness {
 mod tests {
     use super::*;
 
-    const SPANISH_STOP: &str = include_str!("fixtures/spanish-stop.txt");
-    const ENGLISH_STOP: &str = include_str!("fixtures/english-stop.txt");
     const SPANISH_WORDS: &str = include_str!("../tests/fixtures/spanish-words.tsv");
     const ENGLISH_WORDS: &str = include_str!("../tests/fixtures/english-words.tsv");
     const SPANISH_DIFFERENCES: &str = include_str!("../tests/fixtures/spanish-differences.tsv");
@@ -194,16 +192,16 @@ mod tests {
     #[test]
     fn every_empty_word_of_the_lists_disappears() {
         for (language, text) in [
-            (Language::Spanish, SPANISH_STOP),
-            (Language::English, ENGLISH_STOP),
+            (Language::Spanish, SPANISH_EMPTY),
+            (Language::English, ENGLISH_EMPTY),
         ] {
             for word in text.lines() {
                 assert!(words(word, language).is_empty(), "{word}");
             }
             assert!(text.lines().count() > 100);
         }
-        assert_eq!(SPANISH_STOP.lines().count(), 313);
-        assert_eq!(ENGLISH_STOP.lines().count(), 127);
+        assert_eq!(SPANISH_EMPTY.lines().count(), 313);
+        assert_eq!(ENGLISH_EMPTY.lines().count(), 127);
     }
 
     fn check_table(table: &str, language: Language) -> usize {

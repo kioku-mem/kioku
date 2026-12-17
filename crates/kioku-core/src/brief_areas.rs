@@ -1,7 +1,7 @@
 //! The areas of a drawer as the brief tells them: each with its three counts, what hangs from no area and what hangs
 //! from an area of another drawer. Which task is under an area is read here for the order of the work sections too.
 
-use crate::brief_extra::{AreaLine, Areas, CommonLine};
+use crate::brief_extra::{AreaLine, Areas};
 use crate::brief_layout::AREA_ROWS;
 use crate::brief_read::Look;
 use crate::common_read;
@@ -93,7 +93,7 @@ pub(crate) fn read(conn: &Connection, look: Look<'_>) -> Result<Areas> {
 
 /// The areas that are common to the drawer, that the caller may see and that have memories that count: the line of
 /// what is common takes the place of one own area, so it is told once however many there are.
-fn common(conn: &Connection, caller: &str, drawer: &str) -> Result<Vec<CommonLine>> {
+fn common(conn: &Connection, caller: &str, drawer: &str) -> Result<Vec<common_read::CommonCard>> {
     let tied = conn
         .prepare("SELECT drawer FROM agent_drawer WHERE agent = ?1")?
         .query_map([caller], |row| row.get(0))?
@@ -101,11 +101,5 @@ fn common(conn: &Connection, caller: &str, drawer: &str) -> Result<Vec<CommonLin
     Ok(common_read::areas_of(conn, drawer, &tied)?
         .into_iter()
         .filter(|card| card.memories > 0)
-        .map(|card| CommonLine {
-            name: card.name,
-            id: card.id,
-            drawer: card.drawer,
-            memories: card.memories,
-        })
         .collect())
 }

@@ -1,4 +1,4 @@
-//! Reading what the texts of many memories name (rule N2) with the catalog of `map_text`: the catalog of each drawer is
+//! Reading what the texts of many memories name with the catalog of `map_text`: the catalog of each drawer is
 //! loaded once, and a reader of some things loads only the things that have one of their forms, so that a thing named
 //! in thousands of memories is read at once. It decides nothing of its own: what a text names is what the catalog finds.
 

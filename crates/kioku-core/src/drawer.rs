@@ -41,7 +41,7 @@ pub(crate) fn resolve(conn: &Connection, token: &str) -> Result<String> {
 /// other drawers, is answered exactly like a drawer that does not exist.
 pub(crate) fn resolve_for(conn: &Connection, agent: &AgentInfo, token: &str) -> Result<String> {
     match lookup(conn, token)? {
-        Some(id) if agent.drawers.is_empty() || agent.drawers.contains(&id) => Ok(id),
+        Some(id) if agent.sees(&id) => Ok(id),
         _ => Err(unknown_for(conn, agent, token)),
     }
 }
@@ -77,10 +77,7 @@ fn seen_by(conn: &Connection, agent: &AgentInfo) -> Result<Vec<String>> {
     let ids = statement
         .query_map([], |row| row.get::<_, String>(0))?
         .collect::<std::result::Result<Vec<_>, _>>()?;
-    Ok(ids
-        .into_iter()
-        .filter(|id| agent.drawers.is_empty() || agent.drawers.contains(id))
-        .collect())
+    Ok(ids.into_iter().filter(|id| agent.sees(id)).collect())
 }
 
 /// Finds the drawer whose root or extra folder is exactly `path`.
@@ -97,10 +94,7 @@ pub(crate) fn by_path(conn: &Connection, path: &str) -> Result<Option<String>> {
 
 /// Refuses the personal drawer, which takes neither a long name nor an alias.
 pub(crate) fn refuse_personal(conn: &Connection, id: &str) -> Result<()> {
-    let class: String = conn.query_row("SELECT class FROM drawer WHERE id = ?1", [id], |row| {
-        row.get(0)
-    })?;
-    if class == "personal" {
+    if crate::chain::class_of(conn, id)? == "personal" {
         return Err(Error::Refused(
             "the personal drawer is not named and takes no alias: it is always called personal"
                 .to_owned(),
@@ -127,14 +121,6 @@ pub(crate) fn refuse_taken(conn: &Connection, name: &str) -> Result<()> {
     }
 }
 
-fn name_in_use(conn: &Connection, name: &str) -> Result<bool> {
-    Ok(conn.query_row(
-        "SELECT EXISTS (SELECT 1 FROM drawer WHERE id = ?1) OR EXISTS (SELECT 1 FROM drawer_alias WHERE alias = ?1)",
-        [name],
-        |row| row.get(0),
-    )?)
-}
-
 impl Store {
     /// Adds a drawer for the folder `path` of the house.
     ///
@@ -144,19 +130,11 @@ impl Store {
         names::check_drawer(id)?;
         names::check_path(path)?;
         let long = name.unwrap_or(id);
-        if long.trim().is_empty() || long.chars().count() > 200 {
-            return Err(Error::Usage(
-                "the long name of a drawer has 1 to 200 characters".to_owned(),
-            ));
-        }
+        crate::drawer_name::check_long_name(long)?;
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        if name_in_use(&tx, id)? {
-            return Err(Error::Refused(format!(
-                "the name '{id}' is already used by a drawer or an alias"
-            )));
-        }
+        refuse_taken(&tx, id)?;
         if let Some(owner) = by_path(&tx, path)? {
             return Err(Error::Refused(format!(
                 "the path '{path}' already belongs to the drawer '{owner}'"
