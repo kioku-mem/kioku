@@ -1,0 +1,150 @@
+# Installs kioku and kioku-mcp on Windows from the newest release: it downloads kioku-windows-x86_64.zip and
+# checksums.txt, checks the sum of the package, and puts kioku.exe and kioku-mcp.exe in %USERPROFILE%\.local\bin, or
+# in the folder that KIOKU_INSTALL_DIR names. It asks for no administrator rights and does not change PATH.
+#
+#   powershell -NoProfile -Command "irm <address of this file> | iex"
+#
+# KIOKU_DOWNLOAD_URL replaces the address the files are downloaded from (a folder that holds the package and
+# checksums.txt); KIOKU_INSTALL_DIR replaces the folder the programs go to. That folder has to be under the user's
+# folder (USERPROFILE), where other users cannot write.
+#
+# Everything runs inside one script block, so its variables and preferences stay out of the session that runs it.
+& {
+    Set-StrictMode -Version 3.0
+    $ProgressPreference = 'SilentlyContinue'
+
+    $repository = 'OWNER/kioku'
+    $package = 'kioku-windows-x86_64.zip'
+    $programs = @('kioku.exe', 'kioku-mcp.exe')
+
+    function Write-Say([string] $Text) {
+        Write-Output "kioku install: $Text"
+    }
+
+    function Exit-Install([string] $Text) {
+        $Host.UI.WriteErrorLine("kioku install: $Text")
+        exit 1
+    }
+
+    # A folder of the machine, as a path or as a file:// address, is copied; any other address is downloaded.
+    function Get-Remote([string] $Address, [string] $Destination) {
+        $uri = $null
+        if ([Uri]::TryCreate($Address, [UriKind]::Absolute, [ref] $uri) -and $uri.IsFile) {
+            Copy-Item -LiteralPath $uri.LocalPath -Destination $Destination -ErrorAction Stop
+        } else {
+            Invoke-WebRequest -Uri $Address -OutFile $Destination -UseBasicParsing -ErrorAction Stop
+        }
+    }
+
+    # A 32-bit PowerShell on a 64-bit Windows names the processor of the machine in PROCESSOR_ARCHITEW6432.
+    $machine = $env:PROCESSOR_ARCHITEW6432
+    if (-not $machine) { $machine = $env:PROCESSOR_ARCHITECTURE }
+    if ($machine -ne 'AMD64') {
+        if (-not $machine) { $machine = 'this system' }
+        Exit-Install "there is no package for $machine`: Kioku is built for Windows on x86_64 (AMD64)"
+    }
+
+    $userFolder = $env:USERPROFILE
+    if (-not $userFolder) { Exit-Install 'USERPROFILE is not set' }
+    $userFolder = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($userFolder)
+    $target = $env:KIOKU_INSTALL_DIR
+    if (-not $target) { $target = Join-Path (Join-Path $userFolder '.local') 'bin' }
+    $target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($target)
+
+    $separators = [char[]] @('\', '/')
+    $under = $userFolder.TrimEnd($separators) + [IO.Path]::DirectorySeparatorChar
+    if (-not ($target.TrimEnd($separators) + [IO.Path]::DirectorySeparatorChar).StartsWith(
+            $under, [StringComparison]::OrdinalIgnoreCase)) {
+        Exit-Install "$target is not under the user's folder $userFolder, where other users cannot write; nothing was installed"
+    }
+
+    $base = $env:KIOKU_DOWNLOAD_URL
+    if (-not $base) { $base = "https://github.com/$repository/releases/latest/download" }
+    $base = $base.TrimEnd('/')
+
+    # Windows PowerShell 5.1 on an older .NET does not offer TLS 1.2 by itself, and GitHub asks for it.
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor
+        [Net.SecurityProtocolType]::Tls12
+
+    $work = Join-Path ([IO.Path]::GetTempPath()) ('kioku-install-' + [Guid]::NewGuid().ToString('N'))
+    $leftovers = @($work) + @($programs | ForEach-Object { Join-Path $target ".$_.new" })
+    try {
+        New-Item -ItemType Directory -Path $work -ErrorAction Stop | Out-Null
+
+        Write-Say "downloading $package from $base"
+        foreach ($file in @($package, 'checksums.txt')) {
+            try {
+                Get-Remote "$base/$file" (Join-Path $work $file)
+            } catch {
+                Exit-Install "the download of $base/$file failed"
+            }
+        }
+
+        # A line of checksums.txt is the sum, a space, and the name, which sha256sum marks with * in binary mode.
+        $expected = $null
+        foreach ($line in Get-Content -LiteralPath (Join-Path $work 'checksums.txt')) {
+            $fields = $line.Trim() -split '\s+', 2
+            if ($fields.Count -eq 2 -and $fields[1].TrimStart('*') -ceq $package) {
+                $expected = $fields[0].ToLowerInvariant()
+                break
+            }
+        }
+        if (-not $expected) { Exit-Install "checksums.txt has no sum for $package; nothing was installed" }
+        $actual = (Get-FileHash -LiteralPath (Join-Path $work $package) -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actual -cne $expected) {
+            Exit-Install "the sum of $package is not the one in checksums.txt; nothing was installed"
+        }
+
+        $unpacked = Join-Path $work 'unpacked'
+        try {
+            Expand-Archive -LiteralPath (Join-Path $work $package) -DestinationPath $unpacked -ErrorAction Stop
+        } catch {
+            Exit-Install "$package cannot be unpacked; nothing was installed"
+        }
+        foreach ($program in $programs) {
+            if (-not (Test-Path -LiteralPath (Join-Path $unpacked $program) -PathType Leaf)) {
+                Exit-Install "$package holds no $program; nothing was installed"
+            }
+        }
+
+        try {
+            New-Item -ItemType Directory -Path $target -Force -ErrorAction Stop | Out-Null
+        } catch {
+            Exit-Install "the folder $target cannot be made"
+        }
+        foreach ($program in $programs) {
+            try {
+                Copy-Item -LiteralPath (Join-Path $unpacked $program) -Destination (Join-Path $target ".$program.new") -ErrorAction Stop
+            } catch {
+                Exit-Install "$target cannot be written"
+            }
+        }
+        # Windows does not let a running program be replaced: kioku-mcp.exe runs while an AI tool has it open.
+        foreach ($program in $programs) {
+            try {
+                Move-Item -LiteralPath (Join-Path $target ".$program.new") -Destination (Join-Path $target $program) -Force -ErrorAction Stop
+            } catch {
+                Exit-Install "$program in $target cannot be replaced; if it is running, close the AI tools that use it and run the installer again"
+            }
+        }
+        Write-Say "installed kioku.exe and kioku-mcp.exe in $target"
+
+        $kioku = Join-Path $target 'kioku.exe'
+        $inPath = @($env:PATH -split [IO.Path]::PathSeparator | Where-Object {
+                $_ -and $_.TrimEnd($separators) -eq $target.TrimEnd($separators)
+            }).Count -gt 0
+        if ($inPath) {
+            $next = 'kioku admin detect'
+        } else {
+            Write-Say "$target is not in PATH; add it there, or call the programs by their full path"
+            $next = "& '$($kioku.Replace("'", "''"))' admin detect"
+        }
+        Write-Say "next, from the folder that will hold the memory: $next"
+    } finally {
+        foreach ($leftover in $leftovers) {
+            if (Test-Path -LiteralPath $leftover) {
+                Remove-Item -LiteralPath $leftover -Recurse -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+}

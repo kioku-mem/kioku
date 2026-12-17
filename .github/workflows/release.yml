@@ -92,7 +92,18 @@ jobs:
           # The packages of Linux say the system and the processor; that they are built with musl is not for their name.
           pack linux-x86_64-musl linux-x86_64
           pack linux-aarch64-musl linux-aarch64
-          sha256sum kioku-*.tar.gz > checksums.txt
+          # Windows gets a .zip, which it opens with no other program, and keeps the .exe of each program. This reads
+          # the artifact kioku-windows-x86_64 of the job windows of build.yml, which holds kioku-windows-x86_64.exe and
+          # kioku-mcp-windows-x86_64.exe. install.ps1 downloads the package by the name kioku-windows-x86_64.zip.
+          pack_zip() {
+            built=$1
+            mkdir "pack-$built"
+            cp "kioku-$built/kioku-$built.exe" "pack-$built/kioku.exe"
+            cp "kioku-$built/kioku-mcp-$built.exe" "pack-$built/kioku-mcp.exe"
+            (cd "pack-$built" && zip -X -q "../kioku-$built.zip" kioku.exe kioku-mcp.exe)
+          }
+          pack_zip windows-x86_64
+          sha256sum kioku-*.tar.gz kioku-*.zip > checksums.txt
           cat checksums.txt
       - name: Formula
         env:
@@ -106,6 +117,7 @@ jobs:
           name: packages
           path: |
             kioku-*.tar.gz
+            kioku-*.zip
             checksums.txt
             kioku.rb
           if-no-files-found: error
@@ -148,5 +160,5 @@ jobs:
             false) echo "the version $TAG is already published" >&2; exit 1 ;;
             *) echo "the state of the release $TAG cannot be read: $state" >&2; exit 1 ;;
           esac
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber kioku-*.tar.gz checksums.txt kioku.rb
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber kioku-*.tar.gz kioku-*.zip checksums.txt kioku.rb
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
