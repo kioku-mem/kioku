@@ -32,6 +32,28 @@ kioku install: /srv/user/.local/bin is not in PATH; add it there, or call the pr
 kioku install: next, from the folder that will hold the memory: /srv/user/.local/bin/kioku admin detect
 ```
 
+## Windows
+
+On a 64-bit Windows of Intel or AMD, run this line in PowerShell:
+
+```powershell
+powershell -NoProfile -Command "irm https://raw.githubusercontent.com/OWNER/kioku/main/install.ps1 | iex"
+```
+
+`install.ps1` does what `install.sh` does: it downloads `kioku-windows-x86_64.zip` and `checksums.txt` from the newest
+release, checks the SHA-256 sum of the package, and puts `kioku.exe` and `kioku-mcp.exe` in
+`%USERPROFILE%\.local\bin`. It asks for no administrator rights and does not change `PATH`. When the folder is not in
+`PATH`, it says so and gives the next command with the full path of `kioku.exe`. When the sum is not the one in
+`checksums.txt`, nothing is installed and it exits with 1. On a Windows of another processor it says so, downloads
+nothing and exits with 1.
+
+The line starts a PowerShell of its own for the installer, so a failure ends that one and leaves open the window it was
+typed in.
+
+`KIOKU_DOWNLOAD_URL` and `KIOKU_INSTALL_DIR` work as they do for `install.sh`. The folder in `KIOKU_INSTALL_DIR` has to
+be under the user's folder (`USERPROFILE`), where other users cannot write: any other folder is refused, and nothing is
+installed.
+
 ## The systems
 
 Each release has one package for each system it is built for, with both programs inside, and `checksums.txt`, which
