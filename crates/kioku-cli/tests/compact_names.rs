@@ -91,7 +91,7 @@ fn the_new_moments_exist_and_keep_the_form_of_the_command() -> TestResult {
         assert_eq!(out.code, 2, "{out:?}");
         assert_eq!(
             out.stderr.lines().next(),
-            Some("kioku: usage: kioku hook <platform> <event>")
+            Some("kioku: usage: kioku hook <platform> <event> [--agent <name>] [--home <folder>]")
         );
         let mut bogus = words.to_vec();
         bogus.push("--bogus");

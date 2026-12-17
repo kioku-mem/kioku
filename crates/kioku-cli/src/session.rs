@@ -5,6 +5,7 @@ use kioku_core::{Store, home};
 use std::cell::RefCell;
 use std::ffi::OsString;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 /// The environment variable that names the house.
 pub const HOME_VAR: &str = "KIOKU_HOME";
@@ -23,6 +24,36 @@ pub(crate) struct Call {
     pub(crate) dir: Option<PathBuf>,
     /// The session of the call, already checked to be a session name; the environment gives it when it is `None`.
     pub(crate) session: Option<String>,
+}
+
+/// Who calls and where the house is, when the command line of `kioku hook` says them. They win over `KIOKU_AGENT` and
+/// `KIOKU_HOME` for the whole process, as an assignment in front of the command did, so a setting starts the program
+/// with words and no variable.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct Given {
+    pub(crate) agent: Option<String>,
+    pub(crate) home: Option<String>,
+}
+
+static GIVEN: OnceLock<Given> = OnceLock::new();
+
+/// Keeps what the command line gave, once for the process.
+pub(crate) fn give(given: Given) {
+    GIVEN.set(given).ok();
+}
+
+/// The value of `name` that the command line gave, or else the one of the environment.
+fn given_or_environment(pick: fn(&Given) -> Option<&String>, name: &str) -> Option<OsString> {
+    GIVEN
+        .get()
+        .and_then(pick)
+        .map(OsString::from)
+        .or_else(|| std::env::var_os(name))
+}
+
+/// The house as it was given: on the command line of the hook or in `KIOKU_HOME`.
+pub(crate) fn given_home() -> Option<OsString> {
+    given_or_environment(|given| given.home.as_ref(), HOME_VAR)
 }
 
 const NO_CALL: Call = Call {
@@ -125,12 +156,12 @@ fn job_from(value: Option<OsString>) -> Option<String> {
         .filter(|text| !text.is_empty())
 }
 
-/// The caller as the launcher declared it.
+/// The caller as the launcher declared it: on the command line of the hook or in `KIOKU_AGENT`.
 ///
 /// # Errors
 /// Returns a usage failure when the variable is empty or is not UTF-8.
 pub fn declared_agent() -> Result<Option<String>, Failure> {
-    match std::env::var_os(AGENT_VAR) {
+    match given_or_environment(|given| given.agent.as_ref(), AGENT_VAR) {
         None => Ok(None),
         Some(value) => agent_from(value).map(Some),
     }
@@ -172,14 +203,13 @@ pub fn current_dir() -> Result<PathBuf, Failure> {
         .map_err(|error| Failure::no_home(format!("cannot read the current folder: {error}")))
 }
 
-/// The house, from `KIOKU_HOME` or from the folders above the current one.
+/// The house, from the command line of the hook, from `KIOKU_HOME` or from the folders above the current one.
 ///
 /// # Errors
 /// Returns a failure that names `KIOKU_HOME` when there is no house.
 pub fn locate_home() -> Result<PathBuf, Failure> {
     let cwd = current_dir()?;
-    let var = std::env::var_os(HOME_VAR);
-    Ok(home::locate(var.as_deref(), &cwd)?)
+    Ok(home::locate(given_home().as_deref(), &cwd)?)
 }
 
 /// Opens the database of the house.

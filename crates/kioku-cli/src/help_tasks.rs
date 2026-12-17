@@ -110,6 +110,6 @@ pub(crate) const TASKS: &[Entry] = &[
     entry(
         "hook",
         "What a platform starts by itself at a moment of a session. It reads the input of the process.",
-        &["hook <platform> <event>"],
+        &["hook <platform> <event> [--agent <name>] [--home <folder>]"],
     ),
 ];

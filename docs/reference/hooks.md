@@ -2,8 +2,8 @@
 
 What `kioku hook <platform> <event>` reads and answers, with the table of every moment.
 
-`kioku hook <platform> <event>` is what a platform runs by itself at a moment of a session. It takes two words and no
-option, and inside it runs the commands that an agent would type (`kioku brief`, `kioku list`, `kioku ladder` and `kioku
+`kioku hook <platform> <event>` is what a platform runs by itself at a moment of a session. It takes two words and two
+options, `--agent <name>` and `--home <folder>` (see Where and who), and inside it runs the commands that an agent would type (`kioku brief`, `kioku list`, `kioku ladder` and `kioku
 session show`) or does its own work (`session-end`, `stop`, `user-prompt-submit` and `post-tool-batch` of `claude-code`;
 `pre-invocation` and `pre-tool-use` of `antigravity`; `opencode` has one moment, which runs `kioku brief`). A platform
 has its table of moments, and a moment has its row. Nothing else of the program changes with a hook. It reads the
@@ -26,8 +26,9 @@ executable.
 - **Names.** Platform and moment are written in lowercase with hyphens and are exact: no other capital letter, no
   other separator and no name that the platform uses inside (`Claude-Code`, `claude_code` and `SessionStart` are not
   names). The moment is not the event: the hookup ties the moment to the event of the platform that delivers its
-  answer to the model, and the answer carries the name of that event. A word too few, a word too many or an option
-  exits with 2 and `kioku: usage: kioku hook <platform> <event>`. A platform or a moment that does not exist exits with
+  answer to the model, and the answer carries the name of that event. A word too few or a word too many exits with 2
+  and `kioku: usage: kioku hook <platform> <event> [--agent <name>] [--home <folder>]`; another option, or one of the two
+  given twice or empty, exits with 2 too. A platform or a moment that does not exist exits with
   1, before the input is read and before the house is looked at, writes nothing and says
   `kioku: unknown platform '<word>'` or `kioku: unknown event '<word>' for platform '<platform>'` and, in lines that
   start with `hint: `, the names that exist. It is 1 and not 2 on purpose: a platform that takes the status 2 of a hook
@@ -43,9 +44,11 @@ executable.
   (`reason` is not looked at), and `stop` keeps the three fields that its own section names. An input that does not
   finish arriving is not a broken one: it spends the deadline.
 - **Where and who.** The folder is the one of the input and, when it does not count, the one where the program runs;
-  the house comes from `KIOKU_HOME` or from the folders above that folder, and the drawer from that folder. The session
-  is the one of the input and, when it does not count, `KIOKU_SESSION`. Who calls (`KIOKU_AGENT`) and the house
-  (`KIOKU_HOME`) come from the environment, and nothing in the input changes them. The folder of the process and its
+  the house comes from `--home`, from `KIOKU_HOME` or from the folders above that folder, and the drawer from that
+  folder. The session is the one of the input and, when it does not count, `KIOKU_SESSION`. Who calls comes from
+  `--agent` or from `KIOKU_AGENT`. The two options win over the two variables, as an assignment in front of the command
+  does, so that a setting starts the program with words and no variable; only `kioku hook` takes them. Nothing in the
+  input changes who calls or the house. The folder of the process and its
   environment are not changed: the commands inside read the folder and the session of the call first.
 - **The answer** of `claude-code session-start` is one JSON object in one line with a line break at the end, written
   in one go, and the status is 0 whatever happens inside, with nothing on the errors. It has only

@@ -214,11 +214,11 @@ fn the_names_are_exact_and_a_bad_command_ends_with_two() -> Res<()> {
     for (args, first) in [
         (
             vec!["hook", "claude-code", BATCH, "extra"],
-            "kioku: usage: kioku hook <platform> <event>",
+            "kioku: usage: kioku hook <platform> <event> [--agent <name>] [--home <folder>]",
         ),
         (
             vec!["hook", "claude-code", PROMPT, "extra"],
-            "kioku: usage: kioku hook <platform> <event>",
+            "kioku: usage: kioku hook <platform> <event> [--agent <name>] [--home <folder>]",
         ),
         (
             vec!["hook", "claude-code", PROMPT, "--bogus"],

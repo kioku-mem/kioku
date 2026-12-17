@@ -250,7 +250,11 @@ fn execute(command: Command, input: &mut dyn Read, out: &mut dyn Write) -> Resul
             common_cmds::read(drawer.as_deref(), out)
         }
         thing @ Command::Thing { .. } => thing::run(&thing, out),
-        Command::Hook { platform, event } => hook::run(&platform, &event, out),
+        Command::Hook {
+            platform,
+            event,
+            given,
+        } => hook::run(&platform, &event, given, out),
         admin_command => admin::run(&admin_command, out),
     }
 }

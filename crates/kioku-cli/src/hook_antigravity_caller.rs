@@ -1,9 +1,9 @@
 //! The terminal of Antigravity has no variable that says who calls, and Kioku refuses every order that does not know it. The
-//! hook of `pre-tool-use` already has them in its own environment, because the command that starts it begins with them, so
-//! it puts them in front of the line of commands. The line is run by the shell after them, so an assignment or an `export`
+//! hook of `pre-tool-use` already knows them, from its own command line or its environment, so it puts them in front of
+//! the line of commands. The line is run by the shell after them, so an assignment or an `export`
 //! of the line wins, and a variable that the shell already has is not changed.
 
-use crate::session::{AGENT_VAR, HOME_VAR, declared_agent};
+use crate::session::{AGENT_VAR, HOME_VAR, declared_agent, given_home};
 use crate::terminal_reader::{call_of, every, parse};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -20,12 +20,13 @@ pub(crate) struct Caller {
 }
 
 impl Caller {
-    /// The caller of the hook that runs: the agent of its environment when the name is a good one, and the house of its
-    /// environment when it is an absolute path with no control character. Without a good agent, nobody.
+    /// The caller of the hook that runs: the agent of its command line or its environment when the name is a good one,
+    /// and the house given the same way when it is an absolute path with no control character. Without a good agent,
+    /// nobody.
     pub(crate) fn from_environment() -> Option<Self> {
         Self::of(
             declared_agent().ok().flatten(),
-            std::env::var(HOME_VAR).ok(),
+            given_home().and_then(|home| home.into_string().ok()),
         )
     }
 

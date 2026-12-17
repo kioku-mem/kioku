@@ -156,7 +156,11 @@ pub enum Command {
     /// Something about common areas.
     Common(crate::common_args::CommonCommand),
     /// What a platform starts by itself at a moment of a session.
-    Hook { platform: String, event: String },
+    Hook {
+        platform: String,
+        event: String,
+        given: crate::session::Given,
+    },
     /// Show what to put in the settings of a platform so that it starts the hooks and the program for assistants.
     Hookup { platform: String, agent: String },
     /// Say which of the platforms are on the machine, reading only.

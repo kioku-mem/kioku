@@ -9,7 +9,7 @@ use crate::hook_claude_code;
 use crate::hook_input::{FieldNames, read_fields};
 use crate::hook_opencode;
 use crate::hook_own::{Own, Work, take_back};
-use crate::session::{Call, within};
+use crate::session::{Call, Given, within};
 use kioku_core::render::escape_line;
 use serde_json::Value;
 use std::ffi::OsString;
@@ -119,11 +119,18 @@ fn find(platform: &str, event: &str) -> Result<(&'static Platform, &'static Mome
     Ok((table, moment))
 }
 
-/// Runs the hook of a moment: it reads the input of the process, runs the command inside and writes the answer.
+/// Runs the hook of a moment: it reads the input of the process, runs the command inside and writes the answer. Who
+/// calls and the house that the command line gives hold for the whole process, as the variables in front of it did.
 ///
 /// # Errors
 /// Returns a refusal when the platform or the moment does not exist, and a failure when the answer cannot be written.
-pub(crate) fn run(platform: &str, event: &str, out: &mut dyn Write) -> Result<(), Failure> {
+pub(crate) fn run(
+    platform: &str,
+    event: &str,
+    given: Given,
+    out: &mut dyn Write,
+) -> Result<(), Failure> {
+    crate::session::give(given);
     run_with(platform, event, inside, Box::new(std::io::stdin()), out)
 }
 

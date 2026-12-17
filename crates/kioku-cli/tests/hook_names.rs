@@ -16,7 +16,8 @@ use harness::{Out, Sandbox, TestResult};
 use hooks::{reply, start_input};
 use tasks::ready;
 
-const USAGE: &str = "kioku: usage: kioku hook <platform> <event>";
+const USAGE: &str =
+    "kioku: usage: kioku hook <platform> <event> [--agent <name>] [--home <folder>]";
 
 /// Runs `kioku hook <words>` as `bo`, with an input that would be a good one, and checks the status, that the standard
 /// output is empty and that nothing was written. Returns what it said.

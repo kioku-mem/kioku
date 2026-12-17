@@ -77,7 +77,7 @@ fn the_form_is_two_words_and_the_name_is_judged_before_the_house() -> TestResult
     let extra = refused(&world, 2, &["claude-code", "stop", "extra"])?;
     assert_eq!(
         first_line(&extra),
-        "kioku: usage: kioku hook <platform> <event>"
+        "kioku: usage: kioku hook <platform> <event> [--agent <name>] [--home <folder>]"
     );
     let option = refused(&world, 2, &["claude-code", "stop", "--bogus"])?;
     assert_eq!(first_line(&option), "kioku: unknown option --bogus");

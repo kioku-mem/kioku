@@ -279,7 +279,7 @@ kioku session close
 What a platform starts by itself at a moment of a session. It reads the input of the process.
 
 ```text
-kioku hook <platform> <event>
+kioku hook <platform> <event> [--agent <name>] [--home <folder>]
 ```
 
 ## The owner of the house

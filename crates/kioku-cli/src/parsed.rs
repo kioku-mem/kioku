@@ -204,18 +204,18 @@ fn is_admin(words: &[String], command: &str) -> bool {
     matches!(words, [first, second, ..] if first == "admin" && second == command)
 }
 
-/// Whether the option is one that only `admin hookup`, `admin install`, `admin uninstall` and `admin sync` know, given the
-/// words so far: `--agent` is of the first two, `--only` of the last three, and `--home`, `--claude-dir`, `--mode`,
-/// `--agent-for`, `--package` and `--answer` are of `admin install`.
+/// Whether the option is one that only `hook`, `admin hookup`, `admin install`, `admin uninstall` and `admin sync` know,
+/// given the words so far: `--agent` is of the first three, `--only` of the last three, `--home` of `hook` and
+/// `admin install`, and `--claude-dir`, `--mode`, `--agent-for`, `--package` and `--answer` are of `admin install`.
 fn is_installer_option(name: &str, words: &[String]) -> bool {
+    let hook = words.first().is_some_and(|word| word == "hook");
     match name {
-        "agent" => is_admin(words, "hookup") || is_admin(words, "install"),
+        "agent" => hook || is_admin(words, "hookup") || is_admin(words, "install"),
         "only" => {
             is_admin(words, "install") || is_admin(words, "uninstall") || is_admin(words, "sync")
         }
-        "home" | "claude-dir" | "mode" | "agent-for" | "package" | "answer" => {
-            is_admin(words, "install")
-        }
+        "home" => hook || is_admin(words, "install"),
+        "claude-dir" | "mode" | "agent-for" | "package" | "answer" => is_admin(words, "install"),
         _ => false,
     }
 }
