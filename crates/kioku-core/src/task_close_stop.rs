@@ -36,7 +36,7 @@ fn describe(candidate: &Candidate, holder: bool) -> String {
     text
 }
 
-/// What follows `see`: the step as the stop tells it, with the mark of the owner when it waits for him.
+/// What follows `see`: the step as the stop tells it, with the mark of the owner when it waits for the owner.
 pub(crate) fn see_line(seen: &Seen<'_>) -> String {
     let mut line = describe(seen.candidate, !seen.for_owner);
     if seen.for_owner {

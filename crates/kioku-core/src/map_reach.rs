@@ -137,7 +137,7 @@ pub fn map_reach(viewer: &MapViewer<'_>, row: &MapRow<'_>) -> bool {
     }
 }
 
-/// How many of the rows the viewer sees: every number that a command says is counted with this, after the filter.
+/// How many of the rows the viewer sees, counted after the filter of `map_reach`.
 #[must_use]
 pub fn map_reach_count<'r, 'a: 'r>(
     viewer: &MapViewer<'_>,

@@ -41,7 +41,7 @@ const WRITING: [&str; 14] = [
 const SESSION_WRITING: [&str; 2] = ["agree", "pending"];
 
 /// Why an order that writes a text is vetoed when the shell would change it.
-const WHY_VETOED: &str = "This order has a $ or a backtick that the shell would change before Kioku gets the text (a \"$200\" becomes \"00\"). Pass that text between single quotes, or through the input, with - and <<'END' (or - < file to read a file): kioku save --drawer <drawer> --kind <kind> \"<title>\" - <<'END' ... END";
+const WHY_VETOED: &str = "This order has a $ or a backtick that the shell would change before Kioku gets the text (a \"$200\" becomes \"00\"). Pass that text between single quotes, or through the input, with - and <<'END' (or - < file to read a file): kioku save --drawer <id> --kind <kind> \"<title>\" - <<'END' ... END";
 /// Why the order of the session is refused when it goes with something else.
 const WHY_ALONE: &str =
     "Run kioku session in its own call, alone: that way it carries the session of this chat.";

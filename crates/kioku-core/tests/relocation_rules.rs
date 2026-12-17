@@ -449,8 +449,7 @@ fn the_id_of_a_task_keeps_its_form_at_birth_only() -> TestResult {
     conn.execute_batch(
         "INSERT INTO task (id, drawer, title, why, created_by) VALUES ('dos-aaaa', 'dos', 'T', 'x', 'ana')",
     )?;
-    conn.execute_batch("UPDATE task SET title = title WHERE id = 'app-aaaa'")
-        .ok();
+    conn.execute_batch("UPDATE task SET title = title WHERE id = 'app-aaaa'")?;
     assert_eq!(
         scalar(
             &conn,

@@ -1,7 +1,7 @@
 //! Telling what a task says of when it is done: the lines `show` adds to the card of a task. What people wrote comes
 //! out with its control characters escaped.
 
-use crate::render::escape_line;
+use crate::render::{escape_line, plural};
 use crate::render_task_order::waits_suffix;
 use crate::task_decision::DecisionView;
 use crate::task_show::{ChildView, TaskView};
@@ -39,7 +39,11 @@ fn decision_lines(id: &str, decision: &DecisionView) -> String {
         escape_line(title)
     );
     if let Some(today) = decision.today {
-        writeln!(text, "kioku edit {id} --decision {today} --reason <why>").ok();
+        writeln!(
+            text,
+            "to follow the new memory: kioku edit {id} --decision {today} --reason <why>"
+        )
+        .ok();
     }
     text
 }
@@ -83,7 +87,16 @@ pub fn marked_line(marked: &Marked) -> String {
 pub(crate) fn closed_step_lines(view: &TaskView) -> String {
     let mut text: String = view.closed_steps.iter().map(child_line).collect();
     if view.more_closed_steps > 0 {
-        writeln!(text, "{} more closed steps", view.more_closed_steps).ok();
+        writeln!(
+            text,
+            "{}",
+            plural(
+                view.more_closed_steps,
+                "more closed step",
+                "more closed steps"
+            )
+        )
+        .ok();
     }
     match view.folded_steps {
         0 => {}

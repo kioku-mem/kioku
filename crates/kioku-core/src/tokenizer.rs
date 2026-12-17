@@ -84,16 +84,21 @@ fn rebuild_task_index(conn: &Connection, tokenizer: Tokenizer) -> Result<()> {
     Ok(())
 }
 
-/// Makes the index of the tasks use the splitter of the house, as `align_jot_index` does for the jots.
-pub(crate) fn align_task_index(conn: &Connection) -> Result<()> {
-    let stored: Option<String> = conn
+/// The splitter the house says it uses, or `None` when the setting is missing or names no splitter this program knows.
+fn stored(conn: &Connection) -> Result<Option<Tokenizer>> {
+    let text: Option<String> = conn
         .query_row(
             "SELECT value FROM meta WHERE key = 'search_tokenizer'",
             [],
             |row| row.get(0),
         )
         .optional()?;
-    match stored.as_deref().and_then(Tokenizer::parse) {
+    Ok(text.as_deref().and_then(Tokenizer::parse))
+}
+
+/// Makes the index of the tasks use the splitter of the house, as `align_jot_index` does for the jots.
+pub(crate) fn align_task_index(conn: &Connection) -> Result<()> {
+    match stored(conn)? {
         Some(Tokenizer::Trigram) => rebuild_task_index(conn, Tokenizer::Trigram),
         _ => Ok(()),
     }
@@ -109,14 +114,7 @@ fn rebuild_jot_index(conn: &Connection, tokenizer: Tokenizer) -> Result<()> {
 /// Makes the index of the jots use the splitter of the house. A house made with the default splitter needs
 /// nothing; one that changed it gets its jot index made again.
 pub(crate) fn align_jot_index(conn: &Connection) -> Result<()> {
-    let stored: Option<String> = conn
-        .query_row(
-            "SELECT value FROM meta WHERE key = 'search_tokenizer'",
-            [],
-            |row| row.get(0),
-        )
-        .optional()?;
-    match stored.as_deref().and_then(Tokenizer::parse) {
+    match stored(conn)? {
         Some(Tokenizer::Trigram) => rebuild_jot_index(conn, Tokenizer::Trigram),
         _ => Ok(()),
     }
@@ -128,15 +126,7 @@ impl Store {
     /// # Errors
     /// Returns an error when the setting cannot be read or holds a splitter this program does not know.
     pub fn search_tokenizer(&self) -> Result<Tokenizer> {
-        let stored: Option<String> = self
-            .conn
-            .query_row(
-                "SELECT value FROM meta WHERE key = 'search_tokenizer'",
-                [],
-                |row| row.get(0),
-            )
-            .optional()?;
-        stored.as_deref().and_then(Tokenizer::parse).ok_or_else(|| {
+        stored(&self.conn)?.ok_or_else(|| {
             Error::Storage("the search splitter of this house is not set".to_owned())
         })
     }

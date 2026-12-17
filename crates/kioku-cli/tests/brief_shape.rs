@@ -155,7 +155,7 @@ fn outside_a_drawer_the_brief_answers_and_asks_for_one() -> TestResult {
             lines(&out),
             [
                 "kioku ok | memories 0 | current 0 | jots 0",
-                "no drawer here | pass --drawer <drawer> to open one",
+                "no drawer here | pass --drawer <id> to open one",
                 NOTICE,
                 FOOTER,
             ],

@@ -5,8 +5,6 @@
 pub const LINE_UNITS: usize = 160;
 /// The most UTF-16 units the whole brief may have; each line break counts one.
 pub const TOTAL_UNITS: usize = 10_000;
-/// The most lines of the brief when only the sections of the first delivery are there.
-pub const FIRST_LINES: usize = 27;
 /// The most lines of the brief with every section there.
 pub const MOST_LINES: usize = 62;
 

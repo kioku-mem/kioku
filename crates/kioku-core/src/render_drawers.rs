@@ -46,7 +46,7 @@ pub fn drawers_report(work: &[DrawerWork]) -> String {
 pub fn description_report(description: &Description) -> String {
     let (Some(text), Some(by)) = (&description.text, &description.by) else {
         return format!(
-            "drawer {} | not described\nto write one: kioku describe --drawer {} '<up to 3 short lines>'\n",
+            "drawer {} | not described\nto write one: kioku describe --drawer {} \"<what this drawer is>\"\n",
             description.drawer, description.drawer
         );
     };

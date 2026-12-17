@@ -93,7 +93,7 @@ pub(crate) fn resolved(found: FoundThing, how: How) -> Resolved {
 }
 
 impl Resolver<'_> {
-    pub(crate) fn find(
+    fn find(
         &self,
         drawers: &[&str],
         thing: &ThingName,
@@ -113,11 +113,7 @@ impl Resolver<'_> {
     }
 
     /// One thing is the answer, none leaves the search going, and several are refused.
-    pub(crate) fn pick(
-        &self,
-        thing: &ThingName,
-        mut found: Vec<FoundThing>,
-    ) -> Result<Option<Resolved>> {
+    fn pick(&self, thing: &ThingName, mut found: Vec<FoundThing>) -> Result<Option<Resolved>> {
         match found.len() {
             0 => Ok(None),
             1 => Ok(found.pop().map(|one| resolved(one, How::Used))),

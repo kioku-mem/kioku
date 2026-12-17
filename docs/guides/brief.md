@@ -13,7 +13,7 @@ without writing or waiting for the turn.
 - Line 2 says the drawer, how it was reached (`from the folder <path>`, with the folder of the drawer that was found,
   `from the root of the house` or `chosen with --drawer`), its long name, its aliases and who comes in, or `every
   drawer of the house | you enter as <agent>` with `--all`. Outside any drawer (a folder of none, or an agent tied elsewhere) it
-  says `no drawer here | pass --drawer <drawer> to open one` and has no more than the notice and the foot. An unknown
+  says `no drawer here | pass --drawer <id> to open one` and has no more than the notice and the foot. An unknown
   drawer, or one an agent tied elsewhere does not see, is refused with status 1 and the same words, and they end with
   the drawers that the agent does see; the brief of the whole house names no drawer a tied agent does not see. Every
   refusal says what to do: the usage is `kioku brief [--drawer <id> | --all]`.

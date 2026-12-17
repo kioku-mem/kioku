@@ -14,7 +14,7 @@ opened. The mark is `task.for_owner`, 0 or 1.
   `kioku list` ends the line of the task with ` | for owner`.
 - **The phrase** is what the owner said, in words. An agent that is not the owner passes `--ok "<phrase>"` to each
   command below that changes the task. The phrase is kept as a memory of the kind `decision` of that task, written by
-  who passes it, and the answer says `proof: memory #<number>`. It cannot be empty, has at most 10000 bytes and no NUL
+  who passes it, and the answer says `proof: memory #<number>`. It cannot be blank, has at most 10000 bytes and no NUL
   character. **A phrase serves one command**: the database closes it when the command ends, so it opens no second
   change. The owner changes his own tasks with no phrase and none is kept. `--ok` on a task that is not an owner task is
   exit 2 and says so.

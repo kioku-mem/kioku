@@ -47,7 +47,7 @@ pub(crate) fn of_memory(
     for mut correction in copies {
         correction.id = chain::today(conn, correction.id)?;
         let drawer = chain::find_any(conn, correction.id)?.drawer;
-        if agent.drawers.is_empty() || agent.drawers.contains(&drawer) {
+        if agent.sees(&drawer) {
             found.push(correction);
         }
     }

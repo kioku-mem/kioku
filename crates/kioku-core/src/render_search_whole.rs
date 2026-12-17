@@ -1,7 +1,7 @@
 //! Showing the memories of a search whole: each body quoted in full while the bodies stay within a budget of letters, the
 //! first one always up to a fixed number of letters, and the ones that do not fit as their first lines under a head.
 
-use crate::render::{escape_line, quote_body};
+use crate::render::{escape_line, kind_said, quote_body};
 use crate::render_search::{hit_header, write_hit, write_hops};
 use crate::search::{FIRST_LETTERS, Hit, WHOLE_LETTERS};
 use std::fmt::Write;
@@ -32,7 +32,7 @@ fn write_names(out: &mut String, hit: &Hit) {
             format!(
                 "{} ({})",
                 escape_line(&named.name),
-                named.kind.as_deref().unwrap_or("no kind")
+                kind_said(named.kind.as_deref())
             )
         })
         .collect();
@@ -58,7 +58,7 @@ fn write_whole(out: &mut String, hit: &Hit, viewer: &str, text: &str, cut: bool)
     write_hops(out, hit);
 }
 
-/// Writes the memories found: a memory that no longer counts as before; a current one that another agent corrected as its
+/// Writes the memories found: a memory that no longer counts with its title and what replaced it; a current one that another agent corrected as its
 /// first line and a line for each correction, with no body; the first other current one whole up to
 /// `FIRST_LETTERS` letters; each other current one whole while the bodies written stay within `WHOLE_LETTERS`, and as its
 /// first line under `TITLES_HEAD` when it does not fit.

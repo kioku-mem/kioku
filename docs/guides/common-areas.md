@@ -33,7 +33,7 @@ How an area is shared by the drawers under a folder, or by one drawer.
     common areas it is still one line, `  common | <name> <area> (<n> memories), ... | kioku show <area> | kioku
     search looks in them`, by name. It names three areas at most, each with at least eight letters of its name
     before the dots (or the whole name when it is shorter): when three do not fit in 160 units it names two or
-    one, and the others are counted, `, and <N> more: kioku common --drawer <drawer>`, before the commands at the
+    one, and the others are counted, `, and <N> more: kioku common --drawer <id>`, before the commands at the
     end, which are never cut. An area with no memory that counts is not named. The line takes the place of one
     of the three own areas, so the opening does not grow: with it two own areas come out and `  and <N> more | kioku
     list --areas` counts the others. A drawer with no own area has the section with only that line. The whole house
@@ -43,7 +43,7 @@ How an area is shared by the drawers under a folder, or by one drawer.
     and before the jots and the tasks, a block: `from the common area <name> (<area>, drawer <drawer of the area>):`,
     the memories as `#<n> | <type> | <owner> | <day> | drawer <drawer of the area> | common | <title>` with their body
     quoted and without the task they hang from, at most three in all, and `<N> more in the common area | kioku show
-    <area>` when all that match come from one area, and `<N> more in the common areas | kioku common --drawer <drawer>`
+    <area>` when all that match come from one area, and `<N> more in the common areas | kioku common --drawer <id>`
     when they come from several. The loose memories of the drawer of the area, the jots and the personal drawer are not
     in it, a memory already printed above as a hit is not in it, the limit of the search is not spent on it, and a
     drawer that finds nothing of its own but something common does not say `nothing found`.

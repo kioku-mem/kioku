@@ -128,7 +128,6 @@ pub(crate) fn resolve_scope(
     agent: &AgentInfo,
     scope: Scope<'_>,
 ) -> Result<Option<String>> {
-    let tied = |id: &str| agent.drawers.is_empty() || agent.drawers.iter().any(|d| d == id);
     Ok(match scope {
         Scope::All => None,
         Scope::Drawer(token) => Some(drawer::resolve_for(conn, agent, token)?),
@@ -143,7 +142,7 @@ pub(crate) fn resolve_scope(
                             .to_owned(),
                     )
                 })?;
-            if !tied(&id) {
+            if !agent.sees(&id) {
                 return Err(Error::Refused(format!(
                     "agent '{}' is tied to other drawers and cannot list here; pass --drawer <id>",
                     agent.name

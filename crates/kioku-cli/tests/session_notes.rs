@@ -250,8 +250,8 @@ fn what_does_not_fit_is_refused_and_nothing_is_saved() -> TestResult {
     let cases: [(&[&str], &str); 8] = [
         (&["session", "agree", "brief", &long], "200"),
         (&["session", "agree", "brief", "two\nlines"], "one line"),
-        (&["session", "agree", "brief", "   "], "empty"),
-        (&["session", "agree", "brief", ""], "empty"),
+        (&["session", "agree", "brief", "   "], "blank"),
+        (&["session", "agree", "brief", ""], "blank"),
         (&["session", "agree", "with space", "x"], "key"),
         (&["session", "agree", &bad_key, "x"], "key"),
         (&["session", "agree", "#one", "x"], "key"),

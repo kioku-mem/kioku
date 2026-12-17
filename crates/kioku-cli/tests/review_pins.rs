@@ -181,7 +181,7 @@ fn a_pinned_memory_is_listed_when_its_paper_does_not_hold_it() -> TestResult {
             ),
             not_cited(r.prefix, "notes.md"),
             format!(
-                "#{} is archived and lives in CLAUDE.md | archived memories are not pinned again; confirm it with its owner",
+                "#{} is archived and lives in CLAUDE.md | fix: confirm it with its owner; an archived memory is not pinned again",
                 r.archived
             ),
             outside(r.absolute, &secret),

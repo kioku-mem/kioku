@@ -12,7 +12,7 @@ use crate::map_name::read_name;
 use crate::map_owner::{Ask, Order, Where, drawer_named, find_one};
 use crate::map_reach::DrawerClass;
 use crate::relocate::writer;
-use crate::render::escape_line;
+use crate::render::{escape_line, kind_said};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 /// What is asked of a move: the name as it was written and the two drawers as they were written.
@@ -49,7 +49,7 @@ fn drawers(conn: &Connection, owner: &AgentInfo, ask: &MoveAsk<'_>) -> Result<(S
     let (to, to_class) = drawer_named(conn, owner, ask.to)?;
     if from_class == DrawerClass::Personal || to_class == DrawerClass::Personal {
         return Err(Error::Refused(
-            "what is personal does not cross: drawer personal is the personal drawer and its things are never moved to or from another drawer"
+            "what is personal does not cross: the things of drawer personal are never moved to or from another drawer"
                 .to_owned(),
         ));
     }
@@ -59,10 +59,6 @@ fn drawers(conn: &Connection, owner: &AgentInfo, ask: &MoveAsk<'_>) -> Result<(S
         )));
     }
     Ok((from, to))
-}
-
-fn kind_said(kind: Option<&str>) -> &str {
-    kind.unwrap_or("no kind")
 }
 
 /// What the drawer it goes to does not allow: a thing with the same plain form and kind, merged or not, and a live thing with a kind

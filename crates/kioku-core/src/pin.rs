@@ -104,8 +104,7 @@ impl Store {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let agent = crate::agent::load(&tx, caller)?
-            .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
+        let agent = crate::agent::require(&tx, caller)?;
         chain::require_writer(&agent, "pin")?;
         let row = chain::find(&tx, &agent, number)?;
         if row.state == "superseded" {
@@ -123,7 +122,7 @@ impl Store {
         }
         if row.owner != caller {
             return Err(Error::Refused(format!(
-                "memory #{number} is owned by {}; only its owner pins it. To pin a copy of your own: kioku adopt {number}, then kioku pin <number of the copy> <paper>",
+                "memory #{number} is owned by {}; only its owner pins it; to pin a copy of your own, adopt it with `kioku adopt {number}` and pin the copy with `kioku pin <number of the copy> <paper>`",
                 row.owner
             )));
         }

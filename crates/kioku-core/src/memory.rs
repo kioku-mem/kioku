@@ -1,6 +1,6 @@
 //! Memories: saving a loose memory and reading one back.
 
-use crate::agent::{AgentInfo, AgentKind};
+use crate::agent::AgentInfo;
 use crate::connection::Store;
 use crate::drawer;
 use crate::error::{Error, Result};
@@ -103,7 +103,7 @@ pub struct MemoryView {
     pub tasks: Vec<crate::task_hanging::HangingTask>,
     /// How many more tasks are pinned to it than the ones listed.
     pub more_tasks: usize,
-    /// The disputes that name it: the question for the owner, or his answer.
+    /// The disputes that name it: the question for the owner, or the answer.
     pub disputes: crate::dispute::Disputes,
 }
 
@@ -134,7 +134,7 @@ pub(crate) fn check_may_write(agent: &AgentInfo, drawer: &str, class: &str) -> R
                 .to_owned(),
         ));
     }
-    if !agent.drawers.is_empty() && !agent.drawers.iter().any(|tied| tied == drawer) {
+    if !agent.sees(drawer) {
         return Err(Error::Refused(format!(
             "agent '{}' is tied to other drawers and cannot write here; pass --drawer <id>",
             agent.name
@@ -170,12 +170,9 @@ impl Store {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let info = crate::agent::load(&tx, caller)?
-            .ok_or_else(|| Error::UnknownAgent(caller.escape_debug().to_string()))?;
-        if info.kind == AgentKind::Worker {
-            return Err(Error::WorkerSave);
-        }
-        let (id, task) = task_memory::place(
+        let info = crate::agent::require(&tx, caller)?;
+        crate::chain::require_writer(&info, "save")?;
+        let (drawer, task) = task_memory::place(
             &tx,
             &info,
             new.drawer,
@@ -201,7 +198,7 @@ impl Store {
         if !new.allow_alike {
             let draft = save_door::Draft {
                 caller,
-                drawer: &id,
+                drawer: &drawer,
                 task: task.as_deref(),
                 title: new.title,
                 body: new.body,
@@ -212,7 +209,7 @@ impl Store {
             "INSERT INTO memory (drawer, kind, title, body, owner, via, commit_hash, origin, task) \
              VALUES (?1, ?2, ?3, ?4, ?5, 'cli', ?6, ?7, ?8)",
             (
-                &id,
+                &drawer,
                 new.kind.as_str(),
                 new.title,
                 new.body,
@@ -226,7 +223,7 @@ impl Store {
         tx.commit()?;
         Ok(Saved {
             id: number,
-            drawer: id,
+            drawer,
             task,
             kind: new.kind,
         })
@@ -272,7 +269,7 @@ impl Store {
             )
             .optional()?;
         let mut memory = found
-            .filter(|memory| info.drawers.is_empty() || info.drawers.contains(&memory.drawer))
+            .filter(|memory| info.sees(&memory.drawer))
             .ok_or_else(|| {
                 Error::Refused(format!(
                     "there is no memory #{number}; use `kioku search` to find what you need"

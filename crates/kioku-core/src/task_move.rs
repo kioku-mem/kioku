@@ -56,14 +56,7 @@ fn check_task(row: &TaskRow, caller: &str) -> Result<()> {
     if row.state == "closed" {
         return Err(task::closed(row));
     }
-    match row
-        .holder
-        .as_deref()
-        .filter(|holder| *holder != caller && !row.for_owner)
-    {
-        Some(holder) => Err(task::held_by(&row.id, holder)),
-        None => Ok(()),
-    }
+    task::check_not_held(row, caller)
 }
 
 /// The live task under `mother` that is the same task as `row`, when there is one.

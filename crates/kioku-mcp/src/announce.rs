@@ -14,8 +14,8 @@ something is decided or learned.
 
 - Start of a session: memory_brief, once. It says where you are, what is open and what waits for the person.
 - Reading: memory_search finds by words and brings the things named, the memories in full and what the map
-  connects; call it too when a name comes up that you do not know. memory_show reads one memory or one task. memory_thing shows one machine, program, person or company
-  with what it is connected to.
+  connects; call it too when a name comes up that you do not know. memory_show reads one memory or one task.
+  memory_thing shows one machine, program, person or company with what it is connected to.
 - Writing: memory_save for what a later session will need. memory_supersede when what you know replaces a memory:
   never a second memory beside the old one. memory_jot for an unverified hint.
 - Work lives in tasks: memory_open_task, memory_take_task before you work on one, memory_note_task to say where it

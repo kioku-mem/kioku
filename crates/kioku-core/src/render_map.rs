@@ -1,7 +1,7 @@
 //! Showing what a declaration did, and the line that says that the things of a saved memory were not noted.
 
 use crate::map_declare::{Wired, WiredThing};
-use crate::render::escape_line;
+use crate::render::{escape_line, kind_said};
 use std::fmt::Write as _;
 
 fn thing_line(thing: &WiredThing, memory_drawer: &str) -> String {
@@ -9,10 +9,10 @@ fn thing_line(thing: &WiredThing, memory_drawer: &str) -> String {
         "  thing {} | {} | {}",
         escape_line(&thing.name),
         thing.how.as_str(),
-        thing.kind.as_deref().unwrap_or("no kind")
+        kind_said(thing.kind.as_deref())
     );
     if thing.drawer != memory_drawer {
-        line.push_str(" | ");
+        line.push_str(" | drawer ");
         line.push_str(&thing.drawer);
     }
     if let Some(alias) = &thing.via {
@@ -22,7 +22,8 @@ fn thing_line(thing: &WiredThing, memory_drawer: &str) -> String {
     line
 }
 
-/// The answer of `wire`: one line with the counts, a line for each thing and a line for each alias.
+/// The answer of `wire`: one line with the counts, then a line for each thing, alias, retired cable and cable, the other
+/// states of each cable, and the mentions that were retired.
 #[must_use]
 pub fn wired_report(wired: &Wired) -> String {
     let new_aliases = wired.aliases.iter().filter(|given| !given.already).count();
@@ -85,7 +86,7 @@ pub fn wired_report(wired: &Wired) -> String {
                 "    other state {} | {} | {} | declared by {}",
                 escape_line(&other.state),
                 other.said_on,
-                other.origin,
+                escape_line(&other.origin),
                 escape_line(&other.agent)
             )
             .ok();
@@ -103,6 +104,6 @@ pub fn wired_report(wired: &Wired) -> String {
 pub fn not_noted_line(memory: i64, why: &str) -> String {
     let why = why.replace(['\n', '\r'], " ");
     format!(
-        "note: memory #{memory} is saved, but its things were not noted ({why}); note them with: kioku wire {memory} --thing \"<name>:<kind>\"\n"
+        "note: memory #{memory} is saved, but its things were not noted ({why}); wire them with: kioku wire {memory} --thing \"<name>:<kind>\"\n"
     )
 }

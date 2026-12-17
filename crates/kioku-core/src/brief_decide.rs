@@ -52,23 +52,6 @@ fn pinned(row: &Row<'_>) -> rusqlite::Result<Pick> {
     })
 }
 
-/// The end of the chain of replacements that starts at `memory`: the memory that counts today.
-fn today(conn: &Connection, memory: i64) -> Result<i64> {
-    let mut at = memory;
-    for _ in 0..10_000 {
-        let next: Option<i64> = conn
-            .query_row("SELECT new FROM supersession WHERE old = ?1", [at], |row| {
-                row.get(0)
-            })
-            .optional()?;
-        match next {
-            Some(found) => at = found,
-            None => break,
-        }
-    }
-    Ok(at)
-}
-
 /// Says why the memory a task is pinned to no longer counts.
 fn why(conn: &Connection, memory: i64) -> Result<String> {
     let (state, owner): (String, String) = conn.query_row(
@@ -77,7 +60,10 @@ fn why(conn: &Connection, memory: i64) -> Result<String> {
         |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
     Ok(match state.as_str() {
-        "superseded" => format!("decision #{memory} now #{}", today(conn, memory)?),
+        "superseded" => format!(
+            "decision #{memory} now #{}",
+            crate::chain::today(conn, memory)?
+        ),
         "archived" => format!("decision #{memory} in the archive"),
         _ => {
             let copier: Option<String> = conn

@@ -1,7 +1,7 @@
 //! Showing a thing: its first line, its aliases and the memories that talk about it.
 
 use crate::map_view::{MEMORIES_SHOWN, ThingView};
-use crate::render::escape_line;
+use crate::render::{escape_line, kind_said};
 use crate::render_cables::cables_section;
 use std::fmt::Write as _;
 
@@ -13,7 +13,7 @@ pub fn thing_report(view: &ThingView) -> String {
     let mut text = format!(
         "thing {} | {} | drawer {}",
         escape_line(&view.name),
-        view.kind.as_deref().unwrap_or("no kind"),
+        kind_said(view.kind.as_deref()),
         view.drawer
     );
     if view.fixed {

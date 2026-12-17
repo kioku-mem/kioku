@@ -79,12 +79,12 @@ pub(crate) fn line_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<TaskLin
     let text: Option<String> = row.get(9)?;
     let state: String = row.get(3)?;
     let note = author.zip(text);
-    let taken_apart: bool = row.get(12)?;
+    let parked_by_take: bool = row.get(12)?;
     Ok(TaskLine {
         id: row.get(0)?,
         drawer: row.get(1)?,
         title: row.get(2)?,
-        by_take: taken_apart && state == "parked" && note.is_none(),
+        by_take: parked_by_take && state == "parked" && note.is_none(),
         state,
         result: row.get(4)?,
         holder: row.get(5)?,

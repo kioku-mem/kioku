@@ -1,11 +1,10 @@
 //! Closing a task of the owner: the proof is a decision of the task saved by whoever closes it, which is what
-//! `--ok` writes. The owner abandons a task of his own without one.
+//! `--ok` writes. The owner abandons an owner task without one.
 
 use crate::agent::{AgentInfo, AgentKind};
 use crate::error::{Error, Result};
 use crate::task::TaskRow;
 use crate::task_close::CloseTask;
-use crate::task_owner;
 use rusqlite::Connection;
 
 /// Whether `proof` is a memory that is a decision of the task, saved by `agent`.
@@ -46,13 +45,12 @@ pub(crate) fn gate(
             "--ok and --proof do not go together: --ok keeps the phrase as the proof of the closing".to_owned(),
         ));
     }
-    task_owner::check_applies(row, close.ok)?;
     if !row.for_owner || close.ok.is_some() || is_own_decision(conn, row, &info.name, proof)? {
         return Ok(());
     }
     if close.result == "done" {
         return Err(Error::Usage(format!(
-            "task {} is an owner task: it is closed as done with the phrase of whoever closes it, `kioku close {} --done --reason <why> --ok \"<what the owner said>\"`, or with a proof that is a decision of this task that you saved",
+            "task {} is an owner task: it is closed as done with the phrase of the owner, `kioku close {} --done --reason <why> --ok \"<what the owner said>\"`, or with a proof that is a decision of this task that you saved",
             row.id, row.id
         )));
     }

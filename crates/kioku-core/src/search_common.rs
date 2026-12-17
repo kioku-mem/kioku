@@ -35,6 +35,11 @@ pub struct CommonFound {
 }
 
 /// The rows of the block: the current memories of an area that match, but the ones in `printed`.
+/// How many matched past the ones shown: `total` as the database counted it, `shown` the ones kept.
+pub(crate) fn more_after(total: i64, shown: usize) -> usize {
+    usize::try_from(total).unwrap_or(0).saturating_sub(shown)
+}
+
 fn rows_from(printed: &[Hit]) -> String {
     let ids: Vec<String> = printed.iter().map(|hit| hit.id.to_string()).collect();
     format!(
@@ -98,13 +103,24 @@ pub(crate) fn find(
         ],
         |row| Ok((row.get(0)?, row.get(1)?)),
     )?;
-    let more = usize::try_from(total)
-        .unwrap_or(0)
-        .saturating_sub(hits.len());
+    let more = more_after(total, hits.len());
     Ok(CommonFound {
         hits,
         more,
         areas: usize::try_from(areas).unwrap_or(0),
         drawer: id.clone(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_left_is_the_count_past_the_shown_and_never_below_none() {
+        assert_eq!(more_after(7, 5), 2);
+        assert_eq!(more_after(5, 5), 0);
+        assert_eq!(more_after(3, 5), 0);
+        assert_eq!(more_after(-1, 0), 0);
+    }
 }

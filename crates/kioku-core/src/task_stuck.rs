@@ -47,13 +47,7 @@ impl Store {
             "clearing its stuck mark"
         };
         task_owner::check_phrase_given(&info, &row, ok, what)?;
-        if let Some(holder) = row
-            .holder
-            .as_deref()
-            .filter(|holder| *holder != caller && !row.for_owner)
-        {
-            return Err(task::held_by(&row.id, holder));
-        }
+        task::check_not_held(&row, caller)?;
         match (missing, row.stuck.as_deref()) {
             (None, None) => {
                 return Err(Error::Refused(format!(

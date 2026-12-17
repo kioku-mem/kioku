@@ -26,19 +26,21 @@ pub(crate) fn find(
     if matches!(searched, Searched::Task { .. }) {
         return Ok((Vec::new(), 0));
     }
-    let (one, drawer) = searched.bind();
+    let (level, target) = searched.bind();
     let mut statement = conn.prepare(&select_lines(&format!(
         "{MATCHING} ORDER BY (t.state = 'closed'), bm25(task_fts, 3.0, 1.0, 1.0, 0.0), t.id LIMIT ?5"
     )))?;
     let lines = statement
-        .query_map((expression, one, drawer, &agent.name, limit), line_from_row)?
+        .query_map(
+            (expression, level, target, &agent.name, limit),
+            line_from_row,
+        )?
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let total: i64 = conn.query_row(
         &format!("SELECT count(*) FROM task AS t {MATCHING}"),
-        (expression, one, drawer, &agent.name),
+        (expression, level, target, &agent.name),
         |row| row.get(0),
     )?;
-    let shown = i64::try_from(lines.len()).unwrap_or(i64::MAX);
-    let more = usize::try_from(total.saturating_sub(shown)).unwrap_or(0);
+    let more = crate::search_common::more_after(total, lines.len());
     Ok((lines, more))
 }

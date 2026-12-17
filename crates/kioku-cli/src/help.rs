@@ -79,7 +79,7 @@ pub(crate) fn usage(words: &str) -> String {
 }
 
 /// The line that sends to the list of the commands.
-pub(crate) const LIST_HINT: &str = "hint: kioku --help lists the commands";
+pub(crate) const LIST_HINT: &str = "hint: `kioku --help` lists the commands";
 
 /// The refusal of a first word that is no command.
 pub(crate) fn unknown(word: &str) -> Failure {

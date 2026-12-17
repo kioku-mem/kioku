@@ -134,7 +134,7 @@ pub(crate) fn phrase(parsed: &Parsed) -> Result<Option<String>, Failure> {
     let given = parsed.one("ok")?;
     if given.as_deref().is_some_and(|text| text.trim().is_empty()) {
         return Err(Failure::usage(
-            "--ok needs the phrase of the owner in words: it cannot be empty",
+            "--ok needs the phrase of the owner in words: it cannot be blank",
         ));
     }
     Ok(given)
