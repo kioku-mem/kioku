@@ -37,7 +37,10 @@ are its section.
   connect a tool Kioku does not know, with the whole path of `kioku-mcp`, since a desktop application does not have the
   folder of the program in its `PATH`. When a write fails after the first one, `kioku setup` puts everything back as
   `admin install` does and says it in plain words: the tool, the cause (read-only, changed while Kioku was writing, the
-  disk is full) and that everything is back, with no path unless a setting could not be put back.
+  disk is full) and that everything is back, with no path unless a setting could not be put back. Run from programs in
+  another folder than the one that set Kioku up, `kioku setup` brings the settings that it put to the programs that run
+  now, as `kioku admin sync --yes` does, names the new folder and ends with 0; it no longer says that the person changed
+  them by hand.
 - In a house with no drawer of a repository, `kioku brief` from a folder that is not the root of the house says
   `no drawer holds this folder` where it said `from the root of the house`; it still opens the drawer of the root.
 - The install line is the whole install: after they put the two programs, `install.sh` and `install.ps1` run

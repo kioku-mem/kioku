@@ -6,6 +6,7 @@
 use crate::admin::say;
 use crate::admin_install::Planned;
 use crate::failure::Failure;
+use crate::hookup_trust::path_text;
 use crate::install_file::{Verdict, shown};
 use crate::install_house::{DEFAULT_AGENT, House, Settled, has_house, named, settle};
 use crate::install_modes::{Mode, Wanted};
@@ -56,6 +57,23 @@ fn describe(user: &Path, owner: &str) -> Result<(), Failure> {
     let text = format!("The memory of {owner}");
     store.describe_drawer(owner, DrawerChoice::Named("home"), &text)?;
     Ok(())
+}
+
+/// When the settings that `setup` wrote start a program of another folder, as after an install in another folder, puts them
+/// on the program that runs, as `kioku admin sync --yes` does, and gives the folder of this program. An entry that the person
+/// changed by hand is left, as `sync` leaves it, and the plan of the run says it.
+fn follow(ready: &Ready) -> Result<Option<String>, Failure> {
+    let Some(loaded) = &ready.before else {
+        return Ok(None);
+    };
+    if path_text("the executable path", &ready.exe)? == loaded.executable {
+        return Ok(None);
+    }
+    let synced = crate::admin_sync::follow(&ready.home, &mut Vec::new())?;
+    if synced.written == 0 {
+        return Ok(None);
+    }
+    Ok(ready.exe.parent().map(|dir| dir.display().to_string()))
 }
 
 /// What a run that stopped says: the refusal of `admin install` when it stopped before any write, and after one the text in
@@ -125,9 +143,13 @@ fn tools_of(planned: &[Planned], before: Option<&Loaded>) -> Vec<Tool> {
 /// back, and the whole text with status 1 when a tool was left.
 pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
     let caller = declared_agent()?;
-    let ready = ready(caller.as_deref())?;
+    let mut ready = ready(caller.as_deref())?;
     if let Some(loaded) = &ready.before {
         other_install(loaded, &ready.home)?;
+    }
+    let moved = follow(&ready)?;
+    if moved.is_some() {
+        ready = crate::setup_ready::ready(caller.as_deref())?;
     }
     let opened = match &ready.house {
         House::Opens { owner, .. } => Some(owner.clone()),
@@ -188,7 +210,7 @@ pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
         return Err(said_of(stopped, &user));
     }
     described?;
-    let text = set_up(&tools);
+    let text = set_up(&tools, moved.as_deref());
     if left.is_empty() {
         return say(out, &text);
     }

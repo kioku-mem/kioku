@@ -14,7 +14,7 @@ use crate::install_state::{State, folder_of};
 use crate::install_write::{Written, now, put};
 use crate::sync_plan::{Item, Plan};
 use crate::sync_report::{Lines, text};
-use crate::uninstall_yes::{explain, left_failure};
+use crate::uninstall_yes::explain;
 use serde_json::{Map, Value};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -110,13 +110,23 @@ fn steps(
     Ok((written, copy))
 }
 
-/// Writes the plan and says what was done. A run that left entries because the user edited them ends with a refusal that
-/// counts them, after it wrote the rest.
+/// What a run that went through did: the files that it wrote, and the entries that it left because the user edited them.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Synced {
+    pub(crate) written: usize,
+    pub(crate) left: usize,
+}
+
+/// Writes the plan and says what was done, with the entries that it left because the user edited them.
 ///
 /// # Errors
 /// Returns the refusal of the lock, of the manifest or of a file, or the cause of the first step that failed, after everything
 /// that the run made has been taken away.
-pub(crate) fn run(ask: &Ask<'_>, house: Option<House>, out: &mut dyn Write) -> Result<(), Failure> {
+pub(crate) fn run(
+    ask: &Ask<'_>,
+    house: Option<House>,
+    out: &mut dyn Write,
+) -> Result<Synced, Failure> {
     let (mut journal, mut settled) = (Journal::default(), Settled::default());
     match steps(ask, house, (&mut journal, &mut settled)) {
         Ok((written, copy)) => {
@@ -130,10 +140,10 @@ pub(crate) fn run(ask: &Ask<'_>, house: Option<House>, out: &mut dyn Write) -> R
                 copy: copy.as_deref(),
             };
             say(out, &text(&lines))?;
-            match ask.plan.items.iter().map(|item| item.edit.left.len()).sum() {
-                0 => Ok(()),
-                left => Err(left_failure(left)),
-            }
+            Ok(Synced {
+                written: written.len(),
+                left: ask.plan.items.iter().map(|item| item.edit.left.len()).sum(),
+            })
         }
         Err(failure) => {
             let touched = journal.touched();

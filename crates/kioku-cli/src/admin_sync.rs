@@ -18,8 +18,9 @@ use crate::install_state::folder_of;
 use crate::session::locate_home;
 use crate::sync_plan::{Program, make};
 use crate::sync_report::{Lines, text};
-use crate::sync_yes::{Ask, run as write};
+use crate::sync_yes::{Ask, Synced, run as write};
 use crate::uninstall_manifest::{Loaded, Record, open};
+use crate::uninstall_yes::left_failure;
 use std::path::{Path, PathBuf};
 
 /// What the owner asked for.
@@ -93,7 +94,28 @@ fn not_installed(loaded: &Loaded, only: &[String], around: &Surroundings) -> Vec
 /// Returns a refusal for each check that fails, and for a manifest or a file that stops the run.
 pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(), Failure> {
     check_caller()?;
-    sync(request, None, out)
+    sync(request, (None, None), out).and_then(edited)
+}
+
+/// A run that left entries because the user edited them ends with a refusal that counts them, after it wrote the rest.
+fn edited(synced: Synced) -> Result<(), Failure> {
+    match synced.left {
+        0 => Ok(()),
+        left => Err(left_failure(left)),
+    }
+}
+
+/// `kioku admin sync --yes` for every platform of the manifest, in the house `house`, for `kioku setup`, which says what
+/// came of it in its own words.
+///
+/// # Errors
+/// Returns a refusal for each check of a sync that fails.
+pub(crate) fn follow(house: &Path, out: &mut dyn std::io::Write) -> Result<Synced, Failure> {
+    let request = Request {
+        only: None,
+        yes: true,
+    };
+    sync(&request, (None, Some(house)), out)
 }
 
 /// Shows a change of mode and, with `--yes`, makes it: a sync that writes the agent of `change` in each platform, in the house
@@ -107,14 +129,15 @@ pub(crate) fn switch(
     out: &mut dyn std::io::Write,
 ) -> Result<(), Failure> {
     let request = Request { only: None, yes };
-    sync(&request, Some(changing), out)
+    sync(&request, (Some(changing), None), out).and_then(edited)
 }
 
+/// The run, for a change of mode when `changing` has one, and for the house `given` when the caller knows it.
 fn sync(
     request: &Request,
-    changing: Option<(Change, House)>,
+    (changing, given): (Option<(Change, House)>, Option<&Path>),
     out: &mut dyn std::io::Write,
-) -> Result<(), Failure> {
+) -> Result<Synced, Failure> {
     if request.yes {
         who_runs()?;
     }
@@ -143,9 +166,10 @@ fn sync(
         Some((change, house)) => (Some(change), Some(house)),
         None => (None, None),
     };
-    let place = match &house {
-        Some(house) => house.path().to_path_buf(),
-        None => locate_home().unwrap_or_else(|_| PathBuf::from(&loaded.house)),
+    let place = match (&house, given) {
+        (Some(house), _) => house.path().to_path_buf(),
+        (None, Some(given)) => given.to_path_buf(),
+        (None, None) => locate_home().unwrap_or_else(|_| PathBuf::from(&loaded.house)),
     };
     let home = path_text("the house path", &place)?;
     let taken = chosen(&loaded, &only, (&exe_text, &home))?;
@@ -172,7 +196,7 @@ fn sync(
             added: &[],
             copy: None,
         };
-        return say(out, &text(&lines));
+        return say(out, &text(&lines)).map(|()| Synced::default());
     }
     let mut places: Vec<&Path> = plan
         .items

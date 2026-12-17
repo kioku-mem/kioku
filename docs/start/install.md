@@ -18,6 +18,11 @@ that is found is connected, and the text says what was done (see [`setup`](../re
 installer ends with the status of `kioku setup`, which is 1 when a tool was left as it was. `kioku setup --undo` takes
 Kioku out of the tools again, and keeps the memory.
 
+The line can run again, also with the programs in another folder (another `KIOKU_INSTALL_DIR`, or a package that puts
+them elsewhere). When the tools still start the programs of the other folder, `kioku setup` writes again the settings
+that it put, so that they start the programs that run now, keeps a copy of each file as for any change, and its first
+line names the new folder. A setting that you changed by hand is left as it is, and its line says so.
+
 Four variables change what it does:
 
 - `KIOKU_INSTALL_DIR`: the folder for the two programs, instead of `~/.local/bin`.

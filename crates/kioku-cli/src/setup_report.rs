@@ -1,4 +1,5 @@
-//! What `kioku setup` says, in plain words: the names of the tools and sentences, never a path or the name of a file.
+//! What `kioku setup` says, in plain words: the names of the tools and sentences, never a path or the name of a file, except
+//! the folder of the program when the tools follow it there.
 
 use crate::install_house::DEFAULT_AGENT;
 use crate::install_write::Cause;
@@ -117,7 +118,7 @@ fn beside(tool: &Tool) -> String {
 }
 
 /// What a run that set Kioku up says: what changed, or that nothing did.
-pub(crate) fn set_up(tools: &[Tool]) -> String {
+pub(crate) fn set_up(tools: &[Tool], moved: Option<&str>) -> String {
     let mut tools: Vec<&Tool> = tools.iter().collect();
     tools.sort_by_key(|tool| order(tool.name));
     let lines: String = tools.iter().map(|tool| line(tool)).collect();
@@ -130,12 +131,18 @@ pub(crate) fn set_up(tools: &[Tool]) -> String {
             "Kioku could not connect any tool, so nothing changed.\n\n{lines}\nkioku setup --list shows each setting Kioku would change.\n"
         );
     }
-    if wrote.is_empty() {
-        return format!(
-            "Kioku is already set up. Nothing changed.\n\n{lines}\nTo see what is set up: kioku setup --list\nTo undo all of it: kioku setup --undo\n"
-        );
-    }
-    let mut text = format!("Kioku is set up.\n\n{lines}\n");
+    let head = match moved {
+        Some(folder) => format!(
+            "Kioku is set up. It is in another folder now, {folder}, and your tools start it from there."
+        ),
+        None if wrote.is_empty() => {
+            return format!(
+                "Kioku is already set up. Nothing changed.\n\n{lines}\nTo see what is set up: kioku setup --list\nTo undo all of it: kioku setup --undo\n"
+            );
+        }
+        None => "Kioku is set up.".to_owned(),
+    };
+    let mut text = format!("{head}\n\n{lines}\n");
     for tool in wrote.iter().filter(|tool| !tool.others.is_empty()) {
         text.push_str(&beside(tool));
     }
