@@ -1,8 +1,10 @@
 //! `kioku admin detect`: says which of the tools that Kioku hooks into (Claude Code, Antigravity and `OpenCode`) are on the
-//! machine. It only reads: it looks at file and folder names, starts no tool, writes nothing and needs no house.
+//! machine, and whether their settings already have another memory set up. It only reads: it looks at file and folder names
+//! and at the settings of the tools, opens no file of another memory, starts no tool, writes nothing and needs no house.
 
 use crate::admin::say;
 use crate::failure::Failure;
+use crate::install_other::{Watch, others_in, others_named};
 use crate::session::{current_dir, declared_agent, locate_home};
 use kioku_core::Store;
 use kioku_core::render::escape_line;
@@ -150,6 +152,78 @@ fn line(name: &str, status: &Status) -> String {
     }
 }
 
+/// The folder that `CLAUDE_CONFIG_DIR` gives, when it is set and not empty, from the folder of the command.
+fn claude_given(around: &Surroundings) -> Option<PathBuf> {
+    std::env::var_os("CLAUDE_CONFIG_DIR")
+        .filter(|value| !value.is_empty())
+        .map(|value| around.cwd.join(value))
+}
+
+fn places(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| (*name).to_owned()).collect()
+}
+
+/// The files of the settings of the three platforms where another memory is looked for, each with what is looked at in it:
+/// the hooks and the plugins of Claude Code and its servers in `.claude.json`, the hooks and the servers of Antigravity, and
+/// the servers and the plugins of `OpenCode`.
+fn looks(around: &Surroundings) -> Vec<(PathBuf, Watch)> {
+    let given = claude_given(around);
+    let mut looks = Vec::new();
+    let claude = given
+        .clone()
+        .or_else(|| around.home.as_ref().map(|home| home.join(".claude")));
+    if let Some(dir) = claude {
+        let settings = dir.join("settings.json");
+        looks.push((settings.clone(), Watch::Hooks(places(&["hooks"]))));
+        looks.push((settings, Watch::Servers(places(&["enabledPlugins"]))));
+    }
+    if let Some(dir) = given.or_else(|| around.home.clone()) {
+        looks.push((
+            dir.join(".claude.json"),
+            Watch::Servers(places(&["mcpServers"])),
+        ));
+    }
+    let Some(home) = &around.home else {
+        return looks;
+    };
+    let gemini = home.join(".gemini").join("config");
+    looks.push((gemini.join("hooks.json"), Watch::Hooks(Vec::new())));
+    looks.push((
+        gemini.join("mcp_config.json"),
+        Watch::Servers(places(&["mcpServers"])),
+    ));
+    let opencode = home.join(".config").join("opencode");
+    for name in ["opencode.json", "opencode.jsonc"] {
+        let file = opencode.join(name);
+        looks.push((file.clone(), Watch::Servers(places(&["mcp", "servers"]))));
+        looks.push((file, Watch::Listed(places(&["plugins"]))));
+    }
+    looks
+}
+
+/// The notes of the other memories that the settings of the tools have, one for each file and name.
+fn others(around: &Surroundings) -> Vec<String> {
+    let mut notes = Vec::new();
+    for (path, watch) in looks(around) {
+        for name in others_in(&path, &watch) {
+            notes.push(format!(
+                "note: another memory is set up in {}: {name}",
+                escaped(&path)
+            ));
+        }
+    }
+    if let Some(home) = &around.home {
+        let plugins = home.join(".config").join("opencode").join("plugins");
+        for name in others_named(&plugins) {
+            notes.push(format!(
+                "note: another memory is set up in {}: {name}",
+                escaped(&plugins)
+            ));
+        }
+    }
+    notes
+}
+
 /// The owner runs it, as every `admin` command. Nobody is asked while the caller says nothing, and without a house there is
 /// nobody to say who the owner is.
 pub(crate) fn check_caller() -> Result<(), Failure> {
@@ -181,6 +255,10 @@ pub(crate) fn run(out: &mut dyn std::io::Write) -> Result<(), Failure> {
     let mut text = format!("detect | {} platforms | {found} found\n", rows.len());
     for (name, status) in &rows {
         text.push_str(&line(name, status));
+        text.push('\n');
+    }
+    for note in others(&around) {
+        text.push_str(&note);
         text.push('\n');
     }
     say(out, &text)

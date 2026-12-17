@@ -4,8 +4,9 @@ How `kioku admin detect` and `kioku admin install` find the tools of the machine
 
 ## Detect
 
-`kioku admin detect` says which of the three platforms are on the machine. **It only reads**: it looks at the names of files
-and folders, starts no tool, writes no file and needs no house. It takes no argument and no option. It is the first step of
+`kioku admin detect` says which of the three platforms are on the machine, and whether their settings already have another
+memory. **It only reads**: it looks at the names of files and folders and at the settings of the tools, starts no tool,
+writes no file and needs no house. It takes no argument and no option. It is the first step of
 the installer described in `docs/INSTALL-DESIGN.md`; the plan that follows it is `kioku admin install` (see Install).
 
 ```text
@@ -32,6 +33,24 @@ set and not empty (a relative path is taken from the folder where the command ru
 no evidence, and `~/.claude` is not looked at), and `~/.claude` otherwise; for Antigravity `~/.gemini/config` or else
 `~/.gemini/antigravity-cli`; for OpenCode `~/.config/opencode`. A wrapper that sets `CLAUDE_CONFIG_DIR` only for the tool
 cannot be seen from here.
+
+After the lines of the platforms come the lines `note: another memory is set up in <file>: <name>`, one for each file and
+name, when the settings of a tool already have another memory. The words and the rule are the ones of the note of the
+install (see Install): a server whose name, command or arguments have a word of the list, or the word that a hook command
+of another has. `detect` looks in more places than the install, because it does not depend on what the install would
+change:
+
+| Platform | File or folder | What is looked at |
+|---|---|---|
+| Claude Code | `settings.json` of its folder | the hook commands, and the names of `enabledPlugins` |
+| Claude Code | `.claude.json` in `CLAUDE_CONFIG_DIR` when it is set, else in the home folder | the servers of `mcpServers` |
+| Antigravity | `~/.gemini/config/hooks.json` | the hook commands |
+| Antigravity | `~/.gemini/config/mcp_config.json` | the servers of `mcpServers` |
+| OpenCode | `~/.config/opencode/opencode.json` and `opencode.jsonc` | the servers of `mcp.servers`, and the names in `plugins` |
+| OpenCode | `~/.config/opencode/plugins` | the names of what is in the folder |
+
+The entries of Kioku give no note. A file that is not there, or is not strict JSON, gives none either. `detect` reads only
+those files and the names in that folder: it never opens a file of the other memory, starts it or changes it.
 
 The places are the ones of Linux. The paths of macOS and Windows are not built. The command exits 0 whatever it finds.
 Only the owner runs it, as every `admin` command: a registered agent that is not the owner, inside a house, is refused with

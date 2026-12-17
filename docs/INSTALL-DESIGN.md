@@ -229,6 +229,13 @@ opencode | absent
 The paths here are written with `~` for the example; the program prints absolute paths. It exits 0 whatever it finds,
 and it works without a house.
 
+After the platforms come the notes of another memory, with the words of the install note (section 9), for example
+`note: another memory is set up in ~/.claude.json: engram`. `detect` reads, for this, the settings of the three tools and
+nothing else: `settings.json` of Claude Code (hooks and `enabledPlugins`), its `.claude.json` (`mcpServers`, where Claude
+Code keeps the servers of the user), `hooks.json` and `mcp_config.json` of Antigravity, `opencode.json` or `.jsonc` of
+OpenCode (`mcp.servers` and `plugins`) and the names in the folder `plugins` of OpenCode. In OpenCode a hook is a plugin,
+and a memory can come to Claude Code as a plugin, so both places are looked at `[criterion]`.
+
 ## 4. What is written
 
 Scope: user scope only. Every path below is in the user's own configuration folders. Nothing inside a project is
@@ -761,7 +768,9 @@ Reads the manifest, and for every entry in it, or in the named platforms only:
 
 It does not delete the house, the `.kioku` folder, the registered agents, the backup folder or the state folder
 (`~/.config/kioku`, which holds the backups and the lock; only `install.json` goes). The last two lines say where the memory
-and the backups are and how to remove them by hand: the `rm -r '<path>'` command is printed only when the path is absolute
+and the backups are and how to remove them by hand. When the manifest is gone, the command of the backups removes the whole
+state folder, so that the lock does not stay behind; while a manifest is left, it removes the backups alone. The
+`rm -r '<path>'` command is printed only when the path is absolute
 and has nothing but `A-Za-z0-9_./+-`, which a shell reads as it is, and with any other letter the line shows the folder and
 says that it is removed by hand, because a pasted command with a quote in the path would not delete that folder. The memory
 is not touched in any command of the first release (question 10). Without a manifest: `nothing is installed` and exit 0.
@@ -981,7 +990,8 @@ It does not ask:
 
 ## 9. A memory that is already there
 
-Detection reads only the files the installer already reads, and never opens a store of another memory.
+Detection reads only the settings of the tools (section 3, "What `detect` prints"), and never opens, starts or changes a
+file of another memory. The plan of `install` gives the same note for the files it would change.
 
 | Evidence | Where | What the installer does |
 |---|---|---|
