@@ -11,7 +11,8 @@ without writing or waiting for the turn.
 - Line 1 is the line of `kioku health` (in a new house all lines move one down: see the last point); when it fails the line ends
   with ` | tell <owner>` and the brief goes on.
 - Line 2 says the drawer, how it was reached (`from the folder <path>`, with the folder of the drawer that was found,
-  `from the root of the house` or `chosen with --drawer`), its long name, its aliases and who comes in, or `every
+  `from the root of the house`, `no drawer holds this folder` for any other folder of a house with no drawer of a
+  repository, which opens the drawer of the root, or `chosen with --drawer`), its long name, its aliases and who comes in, or `every
   drawer of the house | you enter as <agent>` with `--all`. Outside any drawer (a folder of none, or an agent tied elsewhere) it
   says `no drawer here | pass --drawer <id> to open one` and has no more than the notice and the foot. An unknown
   drawer, or one an agent tied elsewhere does not see, is refused with status 1 and the same words, and they end with

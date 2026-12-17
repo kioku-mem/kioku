@@ -34,13 +34,15 @@ pub(crate) fn place_options(scope: Scope<'_>) -> String {
     }
 }
 
-/// How the drawer was reached.
+/// How the drawer was reached. `Scope::Here(None)` is a folder that no drawer holds and that is not the root of the house,
+/// which reaches the drawer of the root all the same.
 fn reached(scope: Scope<'_>) -> Vec<Piece> {
     match scope {
         Scope::Here(Some(path)) if path != "." => {
             vec![Piece::fixed("from the folder "), Piece::free(path, 1)]
         }
-        Scope::Here(_) => vec![Piece::fixed("from the root of the house")],
+        Scope::Here(Some(_)) => vec![Piece::fixed("from the root of the house")],
+        Scope::Here(None) => vec![Piece::fixed("no drawer holds this folder")],
         _ => vec![Piece::fixed("chosen with --drawer")],
     }
 }

@@ -36,3 +36,5 @@ are its section.
   turns their own memory on again and keeps the memory and the copies. `kioku setup --other` shows the lines that
   connect a tool Kioku does not know, with the whole path of `kioku-mcp`, since a desktop application does not have the
   folder of the program in its `PATH`.
+- In a house with no drawer of a repository, `kioku brief` from a folder that is not the root of the house says
+  `no drawer holds this folder` where it said `from the root of the house`; it still opens the drawer of the root.

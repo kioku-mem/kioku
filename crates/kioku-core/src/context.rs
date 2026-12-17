@@ -154,6 +154,17 @@ impl Store {
         self.site_of(&locate(self.home(), cwd))
     }
 
+    /// Whether `cwd` stands for the root of the house only because no drawer holds it: the house has no drawer of a
+    /// repository, and `cwd` is not the root of the house.
+    ///
+    /// # Errors
+    /// Returns an error when the database cannot be read.
+    pub fn by_default(&self, cwd: &Path) -> Result<bool> {
+        let at = locate(self.home(), cwd);
+        let root = at.relative.as_deref() == Some(".");
+        Ok(!root && self.site_of(&at)?.as_deref() == Some("."))
+    }
+
     fn site_of(&self, at: &Located) -> Result<Option<String>> {
         for folder in candidates(at) {
             if by_path(&self.conn, &folder)?.is_some() {

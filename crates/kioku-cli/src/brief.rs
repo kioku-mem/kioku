@@ -47,8 +47,12 @@ pub fn run(drawer: Option<&str>, all: bool, out: &mut dyn Write) -> Result<(), F
     let home = locate_home().map_err(|failure| unreachable(&failure.message))?;
     let mut store = Store::open(&home).map_err(|error| unreachable(&error.to_string()))?;
     let caller = required_agent()?;
+    let cwd = current_dir()?;
     let folder = store
-        .site(&current_dir()?)
+        .site(&cwd)
+        .map_err(|error| unreachable(&error.to_string()))?;
+    let by_default = store
+        .by_default(&cwd)
         .map_err(|error| unreachable(&error.to_string()))?;
     let scope = match (all, drawer) {
         (true, _) => Scope::All,
@@ -64,7 +68,12 @@ pub fn run(drawer: Option<&str>, all: bool, out: &mut dyn Write) -> Result<(), F
         Verdict::Fails(fault) => failing_line(&fault, &brief.owner),
     };
     store.ask_quiet(&caller, &mut brief);
-    let report = brief_report(scope, &caller, &health, &brief);
+    // A folder that reaches `home` only because no drawer holds it is not called the root of the house.
+    let shown = match scope {
+        Scope::Here(_) if by_default => Scope::Here(None),
+        _ => scope,
+    };
+    let report = brief_report(shown, &caller, &health, &brief);
     if matches!(store.is_new_house(), Ok(true)) {
         return say(out, &with_interview(&report));
     }
