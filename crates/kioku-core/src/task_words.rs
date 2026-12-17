@@ -1,5 +1,5 @@
-//! The words of a task title, and what makes two titles the same or alike. The program carries no language: a
-//! word is a run of letters and digits, with capitals and the marks of Latin letters taken off.
+//! The words of a task title, and what makes two titles the same or alike, the same in every language: a word is a
+//! run of letters and digits, with capitals and the marks of Latin letters taken off.
 
 use std::collections::BTreeSet;
 

@@ -16,11 +16,7 @@ fn shown(text: Option<&str>) -> String {
     let Some(text) = text else {
         return "none".to_owned();
     };
-    if text.chars().nth(SHOWN_LETTERS).is_none() {
-        return escape_line(text);
-    }
-    let kept: String = text.chars().take(SHOWN_LETTERS).collect();
-    format!("{}...", escape_line(&kept))
+    crate::render::cut_escaped(text, SHOWN_LETTERS)
 }
 
 /// The line that names the decision that keeps the phrase of the owner, or nothing when there is none.

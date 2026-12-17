@@ -38,7 +38,7 @@ pub struct NewTask<'a> {
     pub decision: Option<i64>,
     /// The tasks it goes after, as the person named them.
     pub after: &'a [String],
-    /// Whether the task waits for the owner of the house: it is born parked and held by him.
+    /// Whether the task waits for the owner of the house: it is born parked and held by the owner.
     pub for_owner: bool,
 }
 
@@ -78,13 +78,16 @@ pub(crate) fn free_id(conn: &Connection, drawer: &str) -> Result<String> {
             .filter_map(|number| ALPHABET.chars().nth(usize::from(number)))
             .take(4)
             .collect();
+        if tail.len() < 4 {
+            continue;
+        }
         let id = format!("{drawer}-{tail}");
         let taken: bool = conn.query_row(
             "SELECT EXISTS (SELECT 1 FROM task WHERE id = ?1)",
             [&id],
             |row| row.get(0),
         )?;
-        if tail.len() == 4 && !taken {
+        if !taken {
             return Ok(id);
         }
     }
@@ -141,7 +144,7 @@ impl Store {
         task_door::check(&tx, &drawer, parent.as_deref(), new.title, new.allow_alike)?;
         if new.for_owner && !new.after.is_empty() {
             return Err(Error::Usage(
-                "an owner task is put in order only with the phrase of the owner: open it without --after, then `kioku edit <task> --after <task> --reason <why> --ok <phrase>`".to_owned(),
+                "an owner task is put in order only with the phrase of the owner: open it without --after, then `kioku edit <task> --after <task> --reason <why> --ok \"<what the owner said>\"`".to_owned(),
             ));
         }
         let earlier = task_order::check_opening(&tx, &info, &drawer, new.after)?;

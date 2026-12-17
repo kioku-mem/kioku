@@ -130,6 +130,14 @@ fn the_class_of_the_agent_is_read_and_nothing_is_written() -> Res<()> {
         found.sort();
         Ok(found)
     };
+    // the pages of the journal go into the database first, so a write shows as other bytes in the database
+    let settled = |db: &std::path::Path| -> Res<Vec<u8>> {
+        let conn = rusqlite::Connection::open(db)?;
+        conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        drop(conn);
+        Ok(std::fs::read(db)?)
+    };
+    let bytes = settled(&win.sandbox.database())?;
     let before = names(&kioku)?;
     let wal = kioku.join("kioku.db-wal");
     let wal_before = std::fs::metadata(&wal).map(|m| m.len()).ok();
@@ -139,6 +147,10 @@ fn the_class_of_the_agent_is_read_and_nothing_is_written() -> Res<()> {
         // two connections that close at once can leave the journal behind, empty; one with pages would be a write
         assert_eq!(std::fs::metadata(&wal).map_or(0, |m| m.len()), 0);
     }
+    assert!(
+        settled(&win.sandbox.database())? == bytes,
+        "the database changed"
+    );
     std::fs::write(
         win.sandbox.database(),
         "this is not a database, just text that is long enough",

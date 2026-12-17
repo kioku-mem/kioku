@@ -52,11 +52,9 @@ const TREE: &str = "WITH RECURSIVE tree (id) AS (SELECT id FROM task WHERE id = 
 pub(crate) fn writer(conn: &Connection, caller: Option<&str>) -> Result<AgentInfo> {
     let name: String = match caller {
         Some(name) => name.to_owned(),
-        None => conn.query_row("SELECT name FROM agent WHERE kind = 'owner'", [], |row| {
-            row.get(0)
-        })?,
+        None => crate::task_owner::owner_name(conn)?,
     };
-    agent::load(conn, &name)?.ok_or_else(|| Error::UnknownAgent(name.escape_debug().to_string()))
+    agent::require(conn, &name)
 }
 
 fn strings(conn: &Connection, sql: &str, root: &TaskRow) -> Result<Vec<String>> {

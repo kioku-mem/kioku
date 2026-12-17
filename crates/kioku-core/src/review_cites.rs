@@ -11,7 +11,6 @@ use rusqlite::Connection;
 use std::collections::{HashMap, HashSet};
 
 /// Where a text is, in the order its cases are told: the memories by number, then the tasks by id.
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum Place {
     Memory(i64),
     Why(String),

@@ -24,10 +24,10 @@ pub struct FoundThing {
     pub via: Option<String>,
 }
 
-/// The class of a drawer, or `None` when there is no such drawer.
+/// The class of a drawer, or `None` when there is no such drawer or its class is not one the program knows.
 ///
 /// # Errors
-/// Returns an error when the database cannot be read or holds a class that the program does not know.
+/// Returns an error when the database cannot be read.
 pub fn drawer_class(conn: &Connection, drawer: &str) -> Result<Option<DrawerClass>> {
     let stored: Option<String> = conn
         .query_row("SELECT class FROM drawer WHERE id = ?1", [drawer], |row| {

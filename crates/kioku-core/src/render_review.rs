@@ -1,7 +1,7 @@
 //! Showing a review: a first line, the sections that have something with their cases, and what was not looked for.
 
 use crate::language::Language;
-use crate::render_duplicates::place_options_of;
+use crate::render_brief::place_options;
 use crate::review::{Reviewed, Section};
 use crate::search::{MAX_LIMIT, Scope};
 use std::fmt::Write as _;
@@ -20,7 +20,7 @@ fn checked(language: Language) -> &'static str {
 
 fn place_words(found: &Reviewed) -> String {
     found.drawer.as_ref().map_or_else(
-        || "every drawer but personal".to_owned(),
+        || "every drawer except personal and system".to_owned(),
         |drawer| format!("drawer {drawer}"),
     )
 }
@@ -35,7 +35,7 @@ fn section_text(section: &Section, scope: Scope<'_>, limit: usize) -> String {
         writeln!(
             text,
             "  and {more} more: kioku review{} --limit {}",
-            place_options_of(scope),
+            place_options(scope),
             section.cases.len().min(MAX_LIMIT)
         )
         .ok();

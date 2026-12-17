@@ -1,4 +1,4 @@
-//! Closing a task, with what happens to its children, and reopening it.
+//! Closing a task, with what happens to its children.
 
 use crate::agent::{AgentInfo, AgentKind};
 use crate::connection::Store;
@@ -40,7 +40,7 @@ pub struct CloseTask<'a> {
     pub keep: &'a [&'a str],
     /// Whether every step that the stop names stays alive.
     pub keep_all: bool,
-    /// The phrase of the owner that closes a task that waits for him, kept as the proof, when there is one.
+    /// The phrase of the owner that closes a task that waits for the owner, kept as the proof, when there is one.
     pub ok: Option<&'a str>,
 }
 
@@ -117,7 +117,8 @@ fn refuse_children(row: &TaskRow, children: &[Live]) -> Error {
     ))
 }
 
-/// An agent does not pass on, with the mother, a live child that waits for the owner: moving it needs his phrase.
+/// An agent does not pass on, with the mother, a live child that waits for the owner: moving it needs the owner's
+/// phrase.
 fn owner_children(info: &AgentInfo, children: &[Live], mother: &str, place: &str) -> Option<Error> {
     if info.kind != AgentKind::Agent {
         return None;
@@ -161,13 +162,7 @@ fn check_closable(
         return Err(task::closed(row));
     }
     task_owner::check_applies(row, close.ok)?;
-    if let Some(holder) = row
-        .holder
-        .as_deref()
-        .filter(|holder| *holder != caller && !row.for_owner)
-    {
-        return Err(task::held_by(&row.id, holder));
-    }
+    task::check_not_held(row, caller)?;
     if row.area {
         crate::task_area::check_close(conn, row)?;
     }

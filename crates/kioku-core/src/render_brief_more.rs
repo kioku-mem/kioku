@@ -1,10 +1,10 @@
-//! Showing the sections of the second delivery of the brief: where the caller wrote last, what waits for the owner,
+//! Showing the sections of the brief that come after the rows of work: where the caller wrote last, what waits for the owner,
 //! the owner's oks, the areas, the tasks with every part closed, the tasks that come from a memory that no longer
 //! counts and the quiet tasks.
 
 use crate::brief_extra::{Areas, Last, Pick, Picks, Quiet, Tail};
 use crate::idle::DEFAULT_DAYS;
-use crate::render::escape_line;
+use crate::render::{escape_line, plural};
 use crate::render_brief::place_options;
 use crate::render_fit::{NOTE_UNITS, Piece, fit};
 use crate::search::Scope;
@@ -145,14 +145,6 @@ pub(crate) fn stale(out: &mut Vec<String>, picks: &Picks, (scope, every): (Scope
     rest(out, picks.more, "kioku list --stale-decision", scope);
 }
 
-fn tasks(count: usize) -> String {
-    if count == 1 {
-        "1 task".to_owned()
-    } else {
-        format!("{count} tasks")
-    }
-}
-
 fn quiet_tail(quiet: &Quiet, owner: &str) -> String {
     let others = "already asked by another session";
     match quiet.tail {
@@ -187,7 +179,7 @@ pub(crate) fn quiet(
     }
     out.push(fit(&[Piece::fixed(format!(
         "quiet: {}, more than {DEFAULT_DAYS} days without moving | {}",
-        tasks(quiet.total),
+        plural(quiet.total, "task", "tasks"),
         quiet_tail(quiet, owner)
     ))]));
     for pick in &quiet.rows {

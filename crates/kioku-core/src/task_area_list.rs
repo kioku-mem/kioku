@@ -1,5 +1,5 @@
-//! Listing the areas of a drawer: each with its short name, its memories and what lives under it, and the short
-//! line that the list of tasks ends with.
+//! Listing the areas of a drawer: each with its short name, its memories and what lives under it. The list of tasks
+//! reads them too, for the line it ends with.
 
 use crate::connection::Store;
 use crate::error::Result;

@@ -50,7 +50,7 @@ pub(crate) fn verdict(
 }
 
 /// How two steps that ask come out: the ones that are named first, oldest first; then the ones that are only alike, the
-/// most alike first and, with the same likeness, the oldest first. `born` is the order of birth.
+/// most alike first and, with the same likeness, the oldest first. The number beside each `Why` is its order of birth.
 pub(crate) fn rank(one: (&Why, i64), other: (&Why, i64)) -> Ordering {
     let (first, second) = (one.0, other.0);
     match (&first.named, &second.named) {

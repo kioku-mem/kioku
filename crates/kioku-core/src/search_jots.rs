@@ -44,14 +44,14 @@ pub(crate) fn find(
     expression: &str,
     limit: i64,
 ) -> Result<(Vec<JotHit>, usize)> {
-    let (one, drawer) = searched.bind();
+    let (level, target) = searched.bind();
     let mut statement = conn.prepare(concat!(
         "SELECT j.id, j.author, j.created_at, j.drawer, j.job, j.text, j.task ",
         matching!(),
         " ORDER BY bm25(jot_fts), j.id DESC LIMIT ?5"
     ))?;
     let hits = statement
-        .query_map((expression, one, drawer, &agent.name, limit), |row| {
+        .query_map((expression, level, target, &agent.name, limit), |row| {
             Ok(JotHit {
                 id: row.get(0)?,
                 author: row.get(1)?,
@@ -65,11 +65,10 @@ pub(crate) fn find(
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let total: i64 = conn.query_row(
         concat!("SELECT count(*) ", matching!()),
-        (expression, one, drawer, &agent.name),
+        (expression, level, target, &agent.name),
         |row| row.get(0),
     )?;
-    let shown = i64::try_from(hits.len()).unwrap_or(i64::MAX);
-    let more = usize::try_from(total.saturating_sub(shown)).unwrap_or(0);
+    let more = crate::search_common::more_after(total, hits.len());
     Ok((hits, more))
 }
 
@@ -98,9 +97,6 @@ pub(crate) fn of_task(conn: &Connection, task: &str, limit: i64) -> Result<(Vec<
         [task],
         |row| row.get(0),
     )?;
-    let shown = i64::try_from(hits.len()).unwrap_or(i64::MAX);
-    Ok((
-        hits,
-        usize::try_from(total.saturating_sub(shown)).unwrap_or(0),
-    ))
+    let more = crate::search_common::more_after(total, hits.len());
+    Ok((hits, more))
 }

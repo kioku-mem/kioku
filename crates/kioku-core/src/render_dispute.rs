@@ -1,7 +1,7 @@
 //! Telling a dispute: what disputing did, and the lines that `show` adds to a memory or a task that is in one.
 
 use crate::dispute::{Disputed, Disputes};
-use crate::render::escape_line;
+use crate::render::{escape_line, plural};
 use std::fmt::Write as _;
 
 /// What disputing says: the question that was opened, or where the owner already has it.
@@ -39,7 +39,12 @@ pub(crate) fn dispute_lines(disputes: &Disputes) -> String {
         .ok();
     }
     if disputes.more > 0 {
-        writeln!(text, "{} more disputes", disputes.more).ok();
+        writeln!(
+            text,
+            "{}",
+            plural(disputes.more, "more dispute", "more disputes")
+        )
+        .ok();
     }
     text
 }

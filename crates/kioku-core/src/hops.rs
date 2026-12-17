@@ -31,10 +31,6 @@ pub struct Hop {
     pub drawer: Option<String>,
 }
 
-fn visible(agent: &AgentInfo, drawer: &str) -> bool {
-    agent.drawers.is_empty() || agent.drawers.iter().any(|tied| tied == drawer)
-}
-
 /// The memories a hop away from `id`, which lives in `home`, that `agent` may be shown. The personal drawer is shown
 /// only when the memory itself is in it, so a common memory never leads to a personal one.
 fn hops_of(
@@ -70,7 +66,7 @@ fn hops_of(
             })?
             .collect::<std::result::Result<Vec<(i64, String, String, String)>, _>>()?;
         for (other, title, drawer, class) in rows {
-            if visible(agent, &drawer) && (personal_ok || class != "personal") {
+            if agent.sees(&drawer) && (personal_ok || class != "personal") {
                 let elsewhere = kind == HopKind::SeeAlso && drawer != home;
                 found.push(Hop {
                     kind,

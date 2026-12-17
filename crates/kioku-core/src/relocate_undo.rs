@@ -65,7 +65,7 @@ pub(crate) fn plan(conn: &Connection, number: i64) -> Result<RelocationPlan> {
     };
     if let Some(of) = undo_of {
         return Err(Error::Refused(format!(
-            "relocation #{number} is the return of relocation #{of}, and a return is not undone (undo); relocate the tree again with `kioku admin relocate <task> --to <drawer>`"
+            "relocation #{number} is the return of relocation #{of}, and a return is not undone; relocate the tree again with `kioku admin relocate <task> --to <drawer>`"
         )));
     }
     let undone: Option<i64> = conn

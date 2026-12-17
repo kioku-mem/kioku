@@ -77,7 +77,8 @@ pub(crate) fn need_phrase(
     Ok(())
 }
 
-/// Refuses a change of a task that waits for the owner when it comes without his phrase and `--ok` on any other task.
+/// Refuses a change of a task that waits for the owner when it comes without the owner's phrase, and `--ok` on any
+/// other task.
 pub(crate) fn check_phrase_given(
     info: &AgentInfo,
     row: &TaskRow,
@@ -163,7 +164,7 @@ pub(crate) fn seal(conn: &Connection, phrase: Option<i64>) -> Result<()> {
 
 impl Store {
     /// Whether a task waits for the owner of the house and `agent` is not the one who holds it: a place where a session
-    /// of `agent` never went, because the owner holds the task and only he takes it.
+    /// of `agent` never went, because the owner holds the task and only the owner takes it.
     ///
     /// # Errors
     /// Returns an error when the database does not answer.
@@ -197,7 +198,7 @@ pub(crate) fn closer(conn: &Connection, row: &TaskRow) -> Result<Option<String>>
 
 #[cfg(test)]
 mod tests {
-    use super::title_of;
+    use super::{MAX_TITLE_BYTES, title_of};
 
     #[test]
     fn the_title_is_the_first_line_that_is_not_empty() {
@@ -207,9 +208,9 @@ mod tests {
 
     #[test]
     fn the_title_is_cut_on_a_letter() {
-        let long = "e\u{301}".repeat(800);
+        let long = format!("a{}", "\u{e9}".repeat(800));
         let title = title_of(&long);
-        assert!(title.len() <= 1_000);
+        assert_eq!(title.len(), MAX_TITLE_BYTES.saturating_sub(1));
         assert!(long.starts_with(&title));
     }
 }

@@ -52,11 +52,11 @@ fn good_calls() -> Vec<(&'static str, Value)> {
     ]
 }
 
-// M4: fields the tool does not have (two, since one alone may stand for a required field left out, F2), a value outside
+// fields the tool does not have (two, since one alone may stand for a required field left out), a value outside
 // its list, a field of the wrong type and a required field left out each answer two lines, the second naming the fields of
 // that tool, and nothing runs.
 #[test]
-fn m4_a_wrong_field_answers_two_lines_that_name_the_fields_of_the_tool() -> TestResult {
+fn a_wrong_field_answers_two_lines_that_name_the_fields_of_the_tool() -> TestResult {
     let sandbox = Sandbox::new()?;
     sandbox.full_house()?;
     let before = dump(&sandbox.house())?;
@@ -123,10 +123,10 @@ fn m4_a_wrong_field_answers_two_lines_that_name_the_fields_of_the_tool() -> Test
     Ok(())
 }
 
-// M5: without a caller no tool runs, each refusal names KIOKU_AGENT and says who sets it; with a caller, `hook` stays
+// without a caller no tool runs, each refusal names KIOKU_AGENT and says who sets it; with a caller, `hook` stays
 // refused by the generic tool.
 #[test]
-fn m5_without_a_caller_no_tool_runs_and_hook_stays_refused() -> TestResult {
+fn without_a_caller_no_tool_runs_and_hook_stays_refused() -> TestResult {
     let sandbox = Sandbox::new()?;
     sandbox.full_house()?;
     let before = dump(&sandbox.house())?;
@@ -159,10 +159,10 @@ fn m5_without_a_caller_no_tool_runs_and_hook_stays_refused() -> TestResult {
     Ok(())
 }
 
-// M10: what a command answers reaches the model as the terminal says it: the stop of save (status 4) is the text of the
+// what a command answers reaches the model as the terminal says it: the stop of save (status 4) is the text of the
 // stop, the error mark and the block `exit status 4`; the ticket it prints, given in `new`, saves.
 #[test]
-fn m10_the_stop_of_save_keeps_its_shape() -> TestResult {
+fn the_stop_of_save_keeps_its_shape() -> TestResult {
     let sandbox = Sandbox::new()?;
     sandbox.full_house()?;
     let body =
@@ -218,9 +218,9 @@ fn m10_the_stop_of_save_keeps_its_shape() -> TestResult {
     Ok(())
 }
 
-// M6: the page of the server in the library names every tool the server lists, and no longer the one tool of before.
+// the page of the server in the library names every tool the server lists.
 #[test]
-fn m6_the_page_of_the_server_names_every_tool() -> TestResult {
+fn the_page_of_the_server_names_every_tool() -> TestResult {
     let section = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/server.md"),
     )?;
@@ -232,9 +232,5 @@ fn m6_the_page_of_the_server_names_every_tool() -> TestResult {
         assert!(section.contains(&format!("| `{name}` |")), "{name}");
     }
     server.finish()?;
-    assert!(
-        !section.contains("It has one tool"),
-        "the page still says one tool"
-    );
     Ok(())
 }

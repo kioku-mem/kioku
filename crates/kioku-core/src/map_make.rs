@@ -168,7 +168,7 @@ impl Resolver<'_> {
         places
     }
 
-    /// The live thing at the end of a merge, when the viewer sees it and it is not personal.
+    /// The live thing at the end of a merge, when the viewer sees it.
     fn live_end(&self, mut id: i64) -> Result<Option<FoundThing>> {
         for _ in 0..64 {
             let row: Option<MergedRow> = self

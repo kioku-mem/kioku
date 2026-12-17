@@ -64,10 +64,6 @@ impl Order {
     }
 }
 
-fn sees(agent: &AgentInfo, drawer: &str) -> bool {
-    agent.drawers.is_empty() || agent.drawers.iter().any(|seen| seen == drawer)
-}
-
 /// The tasks that `task` goes after: id, state, title and drawer, by id.
 fn earlier_rows(conn: &Connection, task: &str) -> Result<Vec<(String, String, String, String)>> {
     let mut statement = conn.prepare(
@@ -86,7 +82,7 @@ fn earlier_rows(conn: &Connection, task: &str) -> Result<Vec<(String, String, St
 pub(crate) fn waits(conn: &Connection, agent: &AgentInfo, task: &str) -> Result<Waits> {
     let alive: Vec<String> = earlier_rows(conn, task)?
         .into_iter()
-        .filter(|(_, state, _, drawer)| state != "closed" && sees(agent, drawer))
+        .filter(|(_, state, _, drawer)| state != "closed" && agent.sees(drawer))
         .map(|(id, ..)| id)
         .collect();
     Ok(Waits {
@@ -99,7 +95,7 @@ pub(crate) fn waits(conn: &Connection, agent: &AgentInfo, task: &str) -> Result<
 pub(crate) fn view(conn: &Connection, agent: &AgentInfo, row: &TaskRow) -> Result<OrderView> {
     let seen: Vec<_> = earlier_rows(conn, &row.id)?
         .into_iter()
-        .filter(|(.., drawer)| sees(agent, drawer))
+        .filter(|(.., drawer)| agent.sees(drawer))
         .collect();
     let more_after = seen.len().saturating_sub(SHOWN);
     let after = seen
@@ -172,7 +168,7 @@ pub(crate) fn check_edit(
         if !there.iter().any(|(id, ..)| id == token) {
             let named: Vec<String> = there
                 .iter()
-                .filter(|(.., drawer)| sees(agent, drawer))
+                .filter(|(.., drawer)| agent.sees(drawer))
                 .map(|(id, ..)| id.clone())
                 .collect();
             let list = if named.is_empty() {

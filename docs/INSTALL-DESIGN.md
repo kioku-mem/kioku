@@ -143,7 +143,7 @@ note: add these groups to the hooks that settings.json already has; do not repla
 | A signal that a house is new | The first interview needs to know. See section 8. |
 | Other memories | Nothing looks for them. See section 8. |
 | A static Linux executable | Built by `cargo xtask dist` since piece 11. Before it, the executables needed the system C library. See section 11. |
-| macOS and Windows | The trust check uses `/proc/self`, and the path rule refuses `C:\...`. The README says they are not built or tested `[readme: Limits]`. |
+| macOS and Windows | The build workflow builds both programs for macOS, runs the tests there, and the release packs them. Windows is neither built nor tested, and the path rule refuses `C:\...`. |
 
 Two limits of the current code matter for the design:
 
@@ -1212,7 +1212,16 @@ Weights of the two programs, built once `[ran, piece 11]`: `kioku` 6726120 bytes
 When the machine lacks the target or `musl-gcc`, `dist` says so in one line and stops before it builds anything. No
 `[target.x86_64-unknown-linux-musl] rustflags` entry exists in any file of the repository.
 
-macOS and Windows executables are not part of this section: the README says they are not built or tested.
+### Linux on ARM
+
+`dist` builds for the musl target of the processor it runs on: `x86_64-unknown-linux-musl` on x86_64 and
+`aarch64-unknown-linux-musl` on aarch64, and it refuses any other processor before it builds `[code: xtask/src/dist.rs]`.
+The aarch64 target is Tier 2 with host tools, like the x86_64 one `[doc: https://doc.rust-lang.org/rustc/platform-support.html]`.
+The build workflow builds it on GitHub's ARM runner `ubuntu-24.04-arm`, not by cross compilation, so the three checks
+above run on the file that is handed out. Nothing of it has run yet: no ARM machine was on hand and the workflow has not
+run on GitHub `[not verified]`.
+
+macOS and Windows executables are not part of this section: macOS is built by the build workflow, and Windows is not built.
 
 ## 12. Pieces
 

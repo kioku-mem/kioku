@@ -277,11 +277,11 @@ fn tour(task: &str, shed: &str) -> Vec<Step> {
     steps
 }
 
-// M1: the server lists the fifteen tools of the contract, in their order, each with a closed schema; a tool that does
+// the server lists the fifteen tools of the contract, in their order, each with a closed schema; a tool that does
 // not exist is an error of the protocol; and each tool, given every field it has, says and leaves what the terminal
 // says and leaves for the words of the table.
 #[test]
-fn m1_fifteen_tools_in_order_and_each_runs_the_words_of_its_command() -> TestResult {
+fn fifteen_tools_in_order_and_each_runs_the_words_of_its_command() -> TestResult {
     let sandbox = Sandbox::new()?;
     sandbox.full_house()?;
     let (_, tools) = listed(&sandbox)?;
@@ -367,12 +367,12 @@ fn check_described(tool: &Value, ends: &str) {
     );
 }
 
-// M2: each description fits 600 letters of ASCII, its first sentence 200, it does not shout and it ends with its
+// each description fits 600 letters of ASCII, its first sentence 200, it does not shout and it ends with its
 // command; each field says what goes in it; a closed list is an enum; there is a title and the four hints, the three
-// that read are read only, and only brief, search, show, thing and save load always (F1); a boolean and an integer also
+// that read are read only, and only brief, search, show, thing and save load always; a boolean and an integer also
 // come as text.
 #[test]
-fn m2_what_a_model_reads_of_each_tool_is_enough_to_use_it() -> TestResult {
+fn what_a_model_reads_of_each_tool_is_enough_to_use_it() -> TestResult {
     let sandbox = Sandbox::new()?;
     sandbox.full_house()?;
     let (_, tools) = listed(&sandbox)?;
@@ -408,10 +408,10 @@ fn m2_what_a_model_reads_of_each_tool_is_enough_to_use_it() -> TestResult {
     Ok(())
 }
 
-// M3: the instructions fit 2000 bytes of ASCII, their first paragraph says alone in 250 letters what the memory is and
+// the instructions fit 2000 bytes of ASCII, their first paragraph says alone in 250 letters what the memory is and
 // when to use it, they name every tool and no other, and they say how a hint written as a command reads.
 #[test]
-fn m3_the_instructions_are_short_and_name_every_tool_and_no_other() -> TestResult {
+fn the_instructions_are_short_and_name_every_tool_and_no_other() -> TestResult {
     let sandbox = Sandbox::new()?;
     let (opening, _) = listed(&sandbox)?;
     let instructions = text(&opening, "/instructions");
@@ -439,10 +439,10 @@ fn m3_the_instructions_are_short_and_name_every_tool_and_no_other() -> TestResul
     Ok(())
 }
 
-// M7: nothing in the server looks at which client it talks to: two clients of other names get the same instructions,
+// nothing in the server looks at which client it talks to: two clients of other names get the same instructions,
 // the same list and the same answer, and that answer is the answer of the command with nothing put before it.
 #[test]
-fn m7_every_client_gets_the_same_and_the_answer_is_the_answer_of_the_command() -> TestResult {
+fn every_client_gets_the_same_and_the_answer_is_the_answer_of_the_command() -> TestResult {
     let sandbox = Sandbox::new()?;
     sandbox.full_house()?;
     sandbox.save("bo", "Gate hinge", "Oil the gate hinge twice a year.")?;

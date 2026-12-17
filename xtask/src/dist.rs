@@ -1,7 +1,7 @@
 //! The `dist` command: builds the executables that are handed out for a target that needs no system library, without the
 //! paths of the machine that built them, and checks what it built before it says it is done.
 
-use crate::dist_check::{TARGET, cycle, inspect, lacking};
+use crate::dist_check::{cycle, inspect, lacking, target_for};
 use crate::report::{Outcome, Status};
 use crate::runner::Runner;
 use crate::tools::gate;
@@ -87,9 +87,10 @@ fn check(
     runner: &dyn Runner,
     env: &dyn Fn(&str) -> Option<String>,
     target: &Path,
+    triple: &str,
     prefixes: &[(PathBuf, &str)],
 ) -> Outcome {
-    let release = target.join(TARGET).join("release");
+    let release = target.join(triple).join("release");
     let hidden = hidden(prefixes, env);
     let mut problems: Vec<String> = PROGRAMS
         .iter()
@@ -107,10 +108,21 @@ fn check(
     outcome.with_problems(problems)
 }
 
-/// Builds the release executables of the command line program and of the server for a target without the system C
-/// library, with every path of the build machine mapped away, and checks them.
+/// Builds the release executables of the command line program and of the server for the target without the system C
+/// library of the processor of this machine, with every path of the build machine mapped away, and checks them.
 #[must_use]
 pub fn dist(runner: &dyn Runner, root: &Path, env: &dyn Fn(&str) -> Option<String>) -> Outcome {
+    dist_on(runner, root, env, std::env::consts::ARCH)
+}
+
+/// What `dist` does on a machine whose processor is `arch`.
+#[must_use]
+pub fn dist_on(
+    runner: &dyn Runner,
+    root: &Path,
+    env: &dyn Fn(&str) -> Option<String>,
+    arch: &str,
+) -> Outcome {
     for name in ["RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"] {
         if env(name).is_some_and(|value| !value.is_empty()) {
             return Outcome::fail(
@@ -121,7 +133,15 @@ pub fn dist(runner: &dyn Runner, root: &Path, env: &dyn Fn(&str) -> Option<Strin
             );
         }
     }
-    if let Some(line) = lacking(runner, root) {
+    let Some(triple) = target_for(arch) else {
+        return Outcome::fail(
+            "dist",
+            vec![format!(
+                "no static executable is built for the processor {arch}: only for x86_64 and aarch64"
+            )],
+        );
+    };
+    if let Some(line) = lacking(runner, root, triple) {
         return Outcome::fail("dist", vec![line]);
     }
     let target =
@@ -143,7 +163,7 @@ pub fn dist(runner: &dyn Runner, root: &Path, env: &dyn Fn(&str) -> Option<Strin
             "--release",
             "--locked",
             "--target",
-            TARGET,
+            triple,
             "--package",
             "kioku-cli",
             "--package",
@@ -153,7 +173,7 @@ pub fn dist(runner: &dyn Runner, root: &Path, env: &dyn Fn(&str) -> Option<Strin
         ],
     );
     if built.status == Status::Ok {
-        check(runner, env, &target, &prefixes)
+        check(runner, env, &target, triple, &prefixes)
     } else {
         built
     }
@@ -164,6 +184,8 @@ mod tests {
     use super::*;
     use crate::runner::fake::{Answer, Fake};
     use crate::testutil::{TempDir, static_elf};
+
+    const X86: &str = "x86_64-unknown-linux-musl";
 
     fn env_with<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
         move |name| {
@@ -183,16 +205,16 @@ mod tests {
     }
 
     /// Both executables, static, where the build leaves them under `target` of `dir`.
-    fn built(dir: &TempDir) {
+    fn built(dir: &TempDir, triple: &str) {
         for name in PROGRAMS {
-            dir.write_bytes(&format!("target/{TARGET}/release/{name}"), &static_elf());
+            dir.write_bytes(&format!("target/{triple}/release/{name}"), &static_elf());
         }
     }
 
     #[test]
     fn every_build_path_is_mapped_in_the_build_command_and_each_program_is_said() {
         let dir = TempDir::new();
-        built(&dir);
+        built(&dir, X86);
         let target = dir.path().join("target");
         let target_text = target.to_string_lossy();
         let fake = machine(&[("rustc --print sysroot", Some((0, "/sys/root\n")))]);
@@ -201,7 +223,7 @@ mod tests {
             ("CARGO_TARGET_DIR", &*target_text),
         ];
         let env = env_with(&pairs);
-        let outcome = dist(&fake, Path::new("/work/repo"), &env);
+        let outcome = dist_on(&fake, Path::new("/work/repo"), &env, "x86_64");
         assert_eq!(outcome.status, Status::Ok, "{outcome:?}");
         let calls = fake.calls();
         let build = calls
@@ -221,7 +243,7 @@ mod tests {
             assert!(build.contains(&part), "missing {part} in {build}");
         }
         for name in PROGRAMS {
-            let line = format!("{name}: {target_text}/{TARGET}/release/{name}");
+            let line = format!("{name}: {target_text}/{X86}/release/{name}");
             assert!(outcome.details.contains(&line), "{:?}", outcome.details);
         }
         let ran: Vec<&String> = calls
@@ -242,10 +264,10 @@ mod tests {
     #[test]
     fn the_default_cargo_home_is_taken_from_the_home_folder() {
         let dir = TempDir::new();
-        built(&dir);
+        built(&dir, X86);
         let fake = machine(&[]);
         let env = env_with(&[("HOME", "/users/x")]);
-        let outcome = dist(&fake, dir.path(), &env);
+        let outcome = dist_on(&fake, dir.path(), &env, "x86_64");
         assert_eq!(outcome.status, Status::Ok, "{outcome:?}");
         let calls = fake.calls();
         let build = calls
@@ -267,12 +289,12 @@ mod tests {
     #[test]
     fn a_failed_build_or_a_search_that_finds_nothing_fails_the_command() {
         let dir = TempDir::new();
-        built(&dir);
+        built(&dir, X86);
         let broken = machine(&[("cargo build", Some((101, "error: boom")))]);
-        let outcome = dist(&broken, dir.path(), &env_with(&[]));
+        let outcome = dist_on(&broken, dir.path(), &env_with(&[]), "x86_64");
         assert_eq!(outcome.status, Status::Fail);
         let blind = machine(&[("search", Some((0, "nothing found\n")))]);
-        let outcome = dist(&blind, dir.path(), &env_with(&[]));
+        let outcome = dist_on(&blind, dir.path(), &env_with(&[]), "x86_64");
         assert_eq!(outcome.status, Status::Fail);
         assert!(
             outcome
@@ -281,6 +303,40 @@ mod tests {
                 .any(|line| line.starts_with("kioku search")),
             "{outcome:?}"
         );
+    }
+
+    #[test]
+    fn an_arm_machine_builds_for_the_arm_target_and_another_processor_is_refused() {
+        let arm = "aarch64-unknown-linux-musl";
+        let dir = TempDir::new();
+        built(&dir, arm);
+        let fake = machine(&[]);
+        let outcome = dist_on(&fake, dir.path(), &env_with(&[]), "aarch64");
+        assert_eq!(outcome.status, Status::Ok, "{outcome:?}");
+        let calls = fake.calls();
+        assert!(
+            calls
+                .iter()
+                .any(|call| call.ends_with(&format!("target-libdir --target {arm}"))),
+            "{calls:?}"
+        );
+        assert!(
+            calls
+                .iter()
+                .any(|call| call
+                    .starts_with(&format!("cargo build --release --locked --target {arm} "))),
+            "{calls:?}"
+        );
+        let line = format!("kioku: {}/target/{arm}/release/kioku", dir.path().display());
+        assert!(outcome.details.contains(&line), "{:?}", outcome.details);
+        let other = Fake::new(&[]);
+        let outcome = dist_on(&other, dir.path(), &env_with(&[]), "riscv64");
+        assert_eq!(outcome.status, Status::Fail);
+        assert!(
+            outcome.details.iter().any(|line| line.contains("riscv64")),
+            "{outcome:?}"
+        );
+        assert!(other.calls().is_empty());
     }
 
     #[test]

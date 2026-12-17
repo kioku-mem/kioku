@@ -89,14 +89,14 @@ fn commits_starting_with(repository: &Path, hash: &str) -> Option<usize> {
     }
     let wanted = format!("--disambiguate={lowered}");
     let found = git(repository, &["rev-parse", &wanted])?;
-    let mut commits = Vec::new();
+    let mut commits: usize = 0;
     for candidate in found.lines().take(MOST_CANDIDATES) {
         let kind = git(repository, &["cat-file", "-t", candidate.trim()])?;
         if kind.trim() == "commit" {
-            commits.push(candidate);
+            commits = commits.saturating_add(1);
         }
     }
-    Some(commits.len())
+    Some(commits)
 }
 
 fn refusal(what: &str) -> Error {
