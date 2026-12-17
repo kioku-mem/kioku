@@ -21,7 +21,7 @@ pub(crate) struct Built {
     pub(crate) server: Option<Value>,
 }
 
-fn odd(what: &str) -> Failure {
+pub(crate) fn odd(what: &str) -> Failure {
     Failure::refused(format!(
         "the block {what} of hookup has a form that the installer does not know"
     ))
@@ -38,7 +38,7 @@ fn block_json(shown: &Shown, name: &str) -> Result<Value, Failure> {
 }
 
 /// The server of the block `mcp`, found by the names of the objects that hold it, when the block is there.
-fn server_of(shown: &Shown, path: &[&str]) -> Result<Option<Value>, Failure> {
+pub(crate) fn server_of(shown: &Shown, path: &[&str]) -> Result<Option<Value>, Failure> {
     if !shown.blocks.iter().any(|block| block.name == "mcp") {
         return Ok(None);
     }
@@ -49,7 +49,7 @@ fn server_of(shown: &Shown, path: &[&str]) -> Result<Option<Value>, Failure> {
     Ok(Some(value))
 }
 
-fn server_line(server: &Value) -> String {
+pub(crate) fn server_line(server: &Value) -> String {
     format!("  server {server}")
 }
 
@@ -277,6 +277,7 @@ pub(crate) fn build(
         Some(Form::Servers { file, paper }) => {
             install_tools::servers(row, (shown, setup), folders, (file, paper))
         }
+        Some(Form::Toml(file)) => install_tools::toml(row, shown, folders, file),
         None => Err(unknown_platform(name)),
     }
 }

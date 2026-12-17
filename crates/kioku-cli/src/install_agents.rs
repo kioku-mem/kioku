@@ -20,6 +20,8 @@ pub(crate) enum Form {
         file: &'static str,
         paper: Option<Paper>,
     },
+    /// The server for assistants in a block of TOML at the end of this file, in the folder of the settings.
+    Toml(&'static str),
 }
 
 /// The form of a tool that takes the server in `file` and, when it is given, the paper.
@@ -127,7 +129,12 @@ const CLAUDE_DESKTOP: Platform = tool(
     Some(servers("claude_desktop_config.json", None)),
 );
 
-const CODEX: Platform = tool("codex", &["codex"], (Some("CODEX_HOME"), &[".codex"]), None);
+const CODEX: Platform = tool(
+    "codex",
+    &["codex"],
+    (Some("CODEX_HOME"), &[".codex"]),
+    Some(Form::Toml("config.toml")),
+);
 
 /// The folder `.gemini` is Antigravity's too: it is Gemini CLI's only when it holds the settings of Gemini CLI.
 const GEMINI_CLI: Platform = Platform {
@@ -232,7 +239,7 @@ pub(crate) fn installable(name: &str) -> Option<&'static Platform> {
 /// the block of the server, made by the same code as theirs.
 pub(crate) fn hookup_of(name: &str, setup: &Setup<'_>) -> Result<Shown, Failure> {
     let row = installable(name).ok_or_else(|| unknown_platform(name))?;
-    if let Some(Form::Servers { file, .. }) = row.form {
+    if let Some(Form::Servers { file, .. } | Form::Toml(file)) = row.form {
         let mut shown = Shown {
             blocks: Vec::new(),
             notes: Vec::new(),

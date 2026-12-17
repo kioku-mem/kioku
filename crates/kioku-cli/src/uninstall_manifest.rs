@@ -15,12 +15,13 @@ pub(crate) const COMMAND_PLATFORM: &str = "claude-code";
 /// What the command of that platform starts with in the manifest.
 const COMMAND_START: &str = "claude mcp add-json kioku";
 
-/// What an entry is: a whole file, a key of an object or an item of a list.
+/// What an entry is: a whole file, a key of an object, an item of a list or a block of TOML.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Kind {
     File,
     Key,
     Item,
+    Block,
 }
 
 /// One entry that the installer put in a file: where, what kind, the SHA-256 of what was put, and whether it was there before.
@@ -84,6 +85,7 @@ fn entry(raw: &Value) -> Option<Entry> {
         "file" => Kind::File,
         "key" => Kind::Key,
         "item" => Kind::Item,
+        "block" => Kind::Block,
         _ => return None,
     };
     let place = text(raw, "place")?.to_owned();

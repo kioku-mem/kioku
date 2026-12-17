@@ -10,6 +10,7 @@ use crate::install_json::{FIRST_VERSION, first_version_at, layout};
 use crate::install_other::Watch;
 use crate::install_sha::of_bytes;
 use crate::install_stale::{cause, stale};
+use crate::install_toml;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
@@ -36,6 +37,8 @@ pub(crate) enum Body {
     Json(Vec<Want>),
     /// A whole file, byte for byte, with the mode it asks for (none keeps the mode of a file that is there, or 0644).
     File { bytes: Vec<u8>, mode: Option<u32> },
+    /// A block of TOML at the end of the file, between the two lines that mark it.
+    Toml(String),
 }
 
 impl Body {
@@ -224,6 +227,14 @@ pub(crate) fn judge(target: &Target) -> Judged {
     let sha = bytes.as_deref().map(of_bytes);
     let judged = match (&target.body, bytes) {
         (Body::Json(wants), found) => judge_json(target, wants, found.as_deref()),
+        (Body::Toml(block), found) => {
+            let (verdict, added) = install_toml::judge(block, found.as_deref(), &target.known);
+            Judged {
+                verdict,
+                added,
+                sha: None,
+            }
+        }
         (Body::File { .. }, None) => Judged::only(Verdict::Create),
         (Body::File { bytes, .. }, Some(found)) if &found == bytes => {
             Judged::only(Verdict::Unchanged)

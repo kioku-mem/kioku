@@ -113,7 +113,7 @@ pub(crate) fn remove<'a>(
         let found = match entry.kind {
             Kind::Key => take_key(root, entry),
             Kind::Item => take_item(root, entry),
-            Kind::File => Found::Differs,
+            Kind::File | Kind::Block => Found::Differs,
         };
         match (found, entry.kind) {
             (Found::Removed, _) => removed.push(entry),

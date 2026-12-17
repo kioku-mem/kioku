@@ -14,6 +14,7 @@ use crate::install_other::Watch;
 use crate::install_plan::{Folders, build};
 use crate::install_sha::of_bytes;
 use crate::install_state::folder_of;
+use crate::install_toml;
 use crate::session::current_dir;
 use crate::sync_edit::{Edit, json, text};
 use crate::uninstall_manifest::{Kind, Loaded, Record};
@@ -104,6 +105,16 @@ fn item<'a>(target: &Target, record: &'a Record, program: &str) -> Result<Item<'
             }
             let entry = record.entries.iter().find(|entry| entry.kind == Kind::File);
             text(wanted, found.as_deref(), entry)
+        }
+        Body::Toml(block) => {
+            if !writable(&target.path) {
+                return Err("cannot be written".to_owned());
+            }
+            let entry = record
+                .entries
+                .iter()
+                .find(|entry| entry.kind == Kind::Block);
+            install_toml::again(block, found.as_deref(), entry)?
         }
         Body::Json(wants) => {
             let probe = Target {

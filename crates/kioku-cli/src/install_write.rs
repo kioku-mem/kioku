@@ -13,6 +13,7 @@ use crate::install_marks::entries;
 use crate::install_record::REWRITTEN;
 use crate::install_sha::of_bytes;
 use crate::install_state::State;
+use crate::install_toml;
 use kioku_core::platform::mode_of;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
@@ -70,6 +71,16 @@ fn content(target: &Target, old: &[u8]) -> Option<Content> {
                 marks: vec![line],
                 adopted: 0,
                 mode: *mode,
+            })
+        }
+        Body::Toml(block) => {
+            let text = std::str::from_utf8(old).ok()?;
+            let at = install_toml::find(text).ok()?;
+            Some(Content {
+                bytes: install_toml::with(text, at, block).into_bytes(),
+                marks: vec![install_toml::mark(block)],
+                adopted: 0,
+                mode: None,
             })
         }
         Body::Json(wants) => {

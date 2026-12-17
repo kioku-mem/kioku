@@ -7,6 +7,7 @@ use crate::hookup_trust::plain;
 use crate::install_file::shown;
 use crate::install_json::layout;
 use crate::install_sha::of_bytes;
+use crate::install_toml;
 use crate::install_write::resolve;
 use crate::uninstall_entries::{forget_hooks, prune, remove};
 use crate::uninstall_manifest::{Entry, Kind, Record};
@@ -65,6 +66,31 @@ fn read_object(old: &[u8]) -> Option<Map<String, Value>> {
     }
 }
 
+/// What to do with a file of TOML that is not exactly what the installer left: take out the block of Kioku when it is still
+/// as it was written, and leave it when the user edited it. The rest of the file is not touched.
+fn edit_block<'a>(
+    record: &'a Record,
+    old: &[u8],
+    block: &'a Entry,
+) -> (Act, usize, Vec<&'a Entry>) {
+    let text = std::str::from_utf8(old).unwrap_or_default();
+    let range = match install_toml::find(text) {
+        Ok(Some(range)) => range,
+        Ok(None) => return (Act::Keep, 0, Vec::new()),
+        Err(_) => return (Act::Keep, 0, vec![block]),
+    };
+    let held = text.get(range.clone()).unwrap_or_default();
+    if of_bytes(held.as_bytes()) != block.sha {
+        return (Act::Keep, 0, vec![block]);
+    }
+    let rest = install_toml::without(text, range);
+    if record.created && rest.trim().is_empty() {
+        (Act::Delete, 1, Vec::new())
+    } else {
+        (Act::Rewrite(rest.into_bytes()), 1, Vec::new())
+    }
+}
+
 /// What to do with a file that is not exactly what the installer left, or whose copy is not there: take out the entries that
 /// are as they were written. Says the act, how many entries it took out and the ones that stay.
 fn edit<'a>(record: &'a Record, old: &[u8], names: &[String]) -> (Act, usize, Vec<&'a Entry>) {
@@ -74,6 +100,9 @@ fn edit<'a>(record: &'a Record, old: &[u8], names: &[String]) -> (Act, usize, Ve
         .filter(|entry| !entry.pre_existing)
         .collect();
     let whole = (Act::Keep, 0, ours.clone());
+    if let Some(block) = ours.iter().find(|entry| entry.kind == Kind::Block) {
+        return edit_block(record, old, block);
+    }
     let wrote_whole = ours.iter().any(|entry| entry.kind == Kind::File);
     let Some(mut root) = read_object(old).filter(|_| !wrote_whole) else {
         return whole;
