@@ -3,10 +3,10 @@
 //! say the mode and the agents, holds what a run wants (the mode and the agent of each platform) and decides whether a run is a
 //! change of mode over what the manifest says.
 
-use crate::admin_detect::platforms;
 use crate::admin_hookup::unknown_platform;
 use crate::failure::Failure;
 use crate::hookup_trust::plain;
+use crate::install_agents::platforms;
 use crate::install_house::{DEFAULT_AGENT, House, named};
 use crate::install_manifest::MULTI;
 use crate::install_state::folder_of;

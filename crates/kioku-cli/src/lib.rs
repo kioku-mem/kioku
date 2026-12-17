@@ -51,6 +51,7 @@ mod hookup_claude;
 mod hookup_opencode;
 mod hookup_trust;
 mod idle;
+mod install_agents;
 mod install_apply;
 mod install_atomic;
 mod install_check;

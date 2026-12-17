@@ -5,10 +5,11 @@
 //! `kioku admin install --mode` over an install is the same run with another agent for some platforms (`admin_modes`).
 
 use crate::admin::say;
-use crate::admin_detect::{Status, Surroundings, check_caller, platforms, status_of};
+use crate::admin_detect::{Status, Surroundings, check_caller, status_of};
 use crate::admin_uninstall::named;
 use crate::failure::Failure;
 use crate::hookup_trust::{check_trusted, mcp_beside, path_text, running_executable};
+use crate::install_agents::platforms;
 use crate::install_check::{folders, who_runs};
 use crate::install_house::House;
 use crate::install_manifest::{Facts, path_in};

@@ -3,9 +3,10 @@
 //! it works when the house is gone; the memory, the agents and the copies of the files are not touched.
 
 use crate::admin::say;
-use crate::admin_detect::{check_caller, platforms};
+use crate::admin_detect::check_caller;
 use crate::admin_hookup::unknown_platform;
 use crate::failure::Failure;
+use crate::install_agents::platforms;
 use crate::install_check::{folders, who_runs};
 use crate::install_manifest::path_in;
 use crate::install_state::folder_of;

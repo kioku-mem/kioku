@@ -5,7 +5,7 @@
 //! that starts another program beside it mixes. An entry that is a hook of Kioku, that is not equal to one that the
 //! installer writes and whose fingerprint is not in the manifest is foreign. This code says how many, never what they hold.
 
-use crate::admin_detect::platforms;
+use crate::install_agents::platforms;
 use crate::install_file::{Body, Target, Want};
 use crate::install_other::{Command, Watch, commands};
 use crate::install_sha::of_value;

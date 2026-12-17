@@ -4,6 +4,7 @@
 
 use crate::admin::say;
 use crate::failure::Failure;
+use crate::install_agents::{Platform, platforms};
 use crate::install_other::{Watch, others_in, others_named};
 use crate::session::{current_dir, declared_agent, locate_home};
 use kioku_core::Store;
@@ -11,60 +12,6 @@ use kioku_core::platform::user_home;
 use kioku_core::render::escape_line;
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
-
-/// Where a platform keeps its program and its configuration on one system. Every relative path is under the home folder of
-/// the user.
-pub(crate) struct Platform {
-    pub(crate) name: &'static str,
-    /// The file name of the program.
-    program: &'static str,
-    /// The places of the program besides `PATH`.
-    default_programs: &'static [&'static str],
-    /// The environment variable that moves the configuration folder, when the platform has one.
-    config_var: Option<&'static str>,
-    /// The configuration folders, in the order they are looked for.
-    config_dirs: &'static [&'static str],
-}
-
-/// The places on Linux. The places of another system are a table of their own, chosen in `platforms`.
-static LINUX: [Platform; 3] = [
-    Platform {
-        name: "claude-code",
-        program: "claude",
-        default_programs: &[".local/bin/claude"],
-        config_var: Some("CLAUDE_CONFIG_DIR"),
-        config_dirs: &[".claude"],
-    },
-    Platform {
-        name: "antigravity",
-        program: "agy",
-        default_programs: &[".local/bin/agy"],
-        config_var: None,
-        config_dirs: &[".gemini/config", ".gemini/antigravity-cli"],
-    },
-    Platform {
-        name: "opencode",
-        program: "opencode",
-        default_programs: &[".opencode/bin/opencode"],
-        config_var: None,
-        config_dirs: &[".config/opencode"],
-    },
-];
-
-/// The places on Windows: only Claude Code, whose places its documentation names. Where Antigravity and `OpenCode` keep
-/// their configuration on Windows has not been measured.
-static WINDOWS: [Platform; 1] = [Platform {
-    name: "claude-code",
-    program: "claude",
-    default_programs: &[".local/bin/claude.exe"],
-    config_var: Some("CLAUDE_CONFIG_DIR"),
-    config_dirs: &[".claude"],
-}];
-
-/// The table of the system the program runs on.
-pub(crate) fn platforms() -> &'static [Platform] {
-    if cfg!(windows) { &WINDOWS } else { &LINUX }
-}
 
 /// What the program runs in: the home folder of the user, the folders of `PATH` and the folder of the command.
 pub(crate) struct Surroundings {

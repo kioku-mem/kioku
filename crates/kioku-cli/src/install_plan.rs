@@ -2,9 +2,10 @@
 //! same agent, read again as values, so that the commands of the hooks and the blocks of the servers of the plan are the
 //! ones of `hookup` and not a second copy of them.
 
-use crate::admin_hookup::{Setup, Shown};
+use crate::admin_hookup::{Setup, Shown, unknown_platform};
 use crate::failure::Failure;
 use crate::hookup_trust::plain;
+use crate::install_agents::platform;
 use crate::install_file::{Body, Target, Want};
 use crate::install_other::Watch;
 use crate::install_paper;
@@ -100,7 +101,12 @@ fn target(path: PathBuf, body: Body, hooks: bool, shows: Vec<String>, watch: Wat
     }
 }
 
-fn claude(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Failure> {
+pub(crate) fn claude(
+    shown: &Shown,
+    setup: &Setup<'_>,
+    folders: &Folders,
+) -> Result<Built, Failure> {
+    let dir = &folders.claude;
     let settings = block_json(shown, "settings")?;
     let events = settings
         .get("hooks")
@@ -147,7 +153,12 @@ fn paper(folder: &Path, text: String) -> Target {
     target(path, Body::text(text), false, Vec::new(), Watch::Nothing)
 }
 
-fn antigravity(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Failure> {
+pub(crate) fn antigravity(
+    shown: &Shown,
+    setup: &Setup<'_>,
+    folders: &Folders,
+) -> Result<Built, Failure> {
+    let dir = &folders.gemini;
     let hooks = block_json(shown, "hooks")?
         .get("kioku")
         .cloned()
@@ -192,7 +203,12 @@ fn antigravity(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Fa
     })
 }
 
-fn opencode(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Failure> {
+pub(crate) fn opencode(
+    shown: &Shown,
+    setup: &Setup<'_>,
+    folders: &Folders,
+) -> Result<Built, Failure> {
+    let dir = &folders.opencode;
     let plugin = shown
         .blocks
         .iter()
@@ -242,15 +258,12 @@ fn opencode(shown: &Shown, setup: &Setup<'_>, dir: &Path) -> Result<Built, Failu
     })
 }
 
-/// The entries of one platform, made from what `hookup` shows for it.
+/// The entries of one platform, made from what `hookup` shows for it by the plan of its row.
 pub(crate) fn build(
-    platform: &str,
+    name: &str,
     (shown, setup): (&Shown, &Setup<'_>),
     folders: &Folders,
 ) -> Result<Built, Failure> {
-    match platform {
-        "claude-code" => claude(shown, setup, &folders.claude),
-        "antigravity" => antigravity(shown, setup, &folders.gemini),
-        _ => opencode(shown, setup, &folders.opencode),
-    }
+    let row = platform(name).ok_or_else(|| unknown_platform(name))?;
+    (row.plan)(shown, setup, folders)
 }

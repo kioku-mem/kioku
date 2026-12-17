@@ -1,8 +1,9 @@
 //! The platforms that `kioku admin install` looks at: what the machine has of each one, and which ones the run takes.
 
-use crate::admin_detect::{Status, Surroundings, platforms, status_of};
+use crate::admin_detect::{Status, Surroundings, status_of};
 use crate::admin_hookup::unknown_platform;
 use crate::failure::Failure;
+use crate::install_agents::platforms;
 use crate::install_file::shown;
 use std::fmt::Write;
 
