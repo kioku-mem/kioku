@@ -131,8 +131,9 @@ detect`, and under it one line for each file with its verdict:
 - `unchanged`: everything the installer would add is already in the file.
 
 Under a file, the lines that start with two spaces are the entries that would be added, and they are the ones of
-`kioku admin hookup` for the same agent: `hook <event> [| matcher <m>] | timeout <seconds> | command <text>` for each hook
-(the command is a JSON string, as it would be written in the file) and `server <JSON>` for the program for assistants. Claude
+`kioku admin hookup` for the same agent: `hook <event> [| matcher <m>] | timeout <seconds> | command <text> [| args <words>]`
+for each hook (the command is a JSON string and the words a JSON list, as they would be written in the file; a hook of
+Claude Code is the program and its words) and `server <JSON>` for the program for assistants. Claude
 Code takes its server by a command, not by a file, and the plan has a line `command claude mcp add-json kioku --scope user
 | would run` with the server under it (`{"type":"stdio",...}`, the block of `kioku admin hookup claude-code` with its
 transport first); the plan does not run it, and says `unchanged` when the manifest shows that a run added this same server.

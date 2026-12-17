@@ -55,7 +55,17 @@ fn planned_hooks(lines: &[String]) -> Result<Vec<(String, u64)>, Box<dyn Error>>
         let (_, seconds) = head
             .rsplit_once(" | timeout ")
             .ok_or("a hook without timeout")?;
-        found.push((serde_json::from_str(command)?, seconds.parse()?));
+        // a hook in the form of an executable shows its program and then its words, as `hookup` writes them
+        let (program, words) = match command.rsplit_once(" | args ") {
+            Some((program, words)) => (program, serde_json::from_str::<Vec<String>>(words)?),
+            None => (command, Vec::new()),
+        };
+        let mut line: String = serde_json::from_str(program)?;
+        for word in words {
+            line.push(' ');
+            line.push_str(&word);
+        }
+        found.push((line, seconds.parse()?));
     }
     Ok(found)
 }
@@ -90,19 +100,6 @@ fn the_plan_holds_the_hooks_and_servers_that_hookup_shows() -> TestResult {
             "" => Vec::new(),
             name => commands(&shown.block(name)?.json()?),
         };
-        if platform == "claude-code" {
-            // a hook in the executable form shows in the plan only its `command`, the program, and not its `args`
-            for (command, _) in &mut expected {
-                let program = command
-                    .split_once(" hook ")
-                    .map_or("", |(program, _)| program);
-                *command = program.to_owned();
-            }
-            assert!(
-                expected.iter().all(|(command, _)| *command == shown.exe),
-                "{expected:?}"
-            );
-        }
         let lines = section(&out, platform);
         let mut planned = planned_hooks(&lines)?;
         expected.sort();

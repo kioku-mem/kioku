@@ -54,8 +54,8 @@ pub(crate) fn server_line(server: &Value) -> String {
     format!("  server {server}")
 }
 
-/// The lines that show the hooks of one event: the matcher, the timeout and the command of each one. An entry is a group
-/// that has its own list of hooks, or a hook.
+/// The lines that show the hooks of one event: the matcher, the timeout and the command of each one, with its words when
+/// the hook is a program and its words. An entry is a group that has its own list of hooks, or a hook.
 fn hook_lines(event: &str, entries: &[Value]) -> Vec<String> {
     let mut lines = Vec::new();
     for entry in entries {
@@ -69,8 +69,11 @@ fn hook_lines(event: &str, entries: &[Value]) -> Vec<String> {
                 .and_then(Value::as_u64)
                 .unwrap_or_default();
             let matcher = matcher.map_or_default(|text| format!(" | matcher {}", plain(text)));
+            let words = hook
+                .get("args")
+                .map_or_default(|args| format!(" | args {args}"));
             lines.push(format!(
-                "  hook {event}{matcher} | timeout {seconds} | command {command}"
+                "  hook {event}{matcher} | timeout {seconds} | command {command}{words}"
             ));
         }
     }
