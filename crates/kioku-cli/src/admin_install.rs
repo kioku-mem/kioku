@@ -5,10 +5,10 @@
 
 use crate::admin::say;
 use crate::admin_detect::{Status, Surroundings};
-use crate::admin_hookup::{NO_MCP_NOTE, Setup, Shown, builder, unknown_platform};
+use crate::admin_hookup::{NO_MCP_NOTE, Setup, Shown, builder, unknown_platform, written_home};
 use crate::admin_modes::switch;
 use crate::failure::Failure;
-use crate::hookup_trust::{check_trusted, line_text, mcp_beside, running_executable, trust_notes};
+use crate::hookup_trust::{check_trusted, mcp_beside, path_text, running_executable, trust_notes};
 use crate::install_check::who_runs;
 use crate::install_checks_run::{checked, would};
 use crate::install_file::{Judged, Target, judge};
@@ -172,12 +172,12 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
     let exe = running_executable()?;
     let mcp = mcp_beside(&exe)?;
     check_trusted(&exe, mcp.as_deref())?;
-    let exe_text = line_text("the executable path", &exe)?;
+    let exe_text = path_text("the executable path", &exe)?;
     let mcp_text = mcp
         .as_deref()
-        .map(|path| line_text("the kioku-mcp path", path))
+        .map(|path| path_text("the kioku-mcp path", path))
         .transpose()?;
-    let home = line_text("the house path", house.path())?;
+    let home = path_text("the house path", house.path())?;
     let folders = folders_of(request, &around, &user);
     let user_text = user.display().to_string();
     let owner = owner_of(&house)?;
@@ -201,7 +201,7 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
     for row in rows.iter().filter(|row| row.chosen) {
         let setup = Setup {
             agent: wanted.of(row.name).unwrap_or_default(),
-            home: &home,
+            home: written_home(&home, Some(&user)),
             exe: &exe_text,
             mcp: mcp_text.as_deref(),
         };

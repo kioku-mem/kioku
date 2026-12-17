@@ -1,5 +1,5 @@
 //! The page of the hookup says what `kioku admin hookup` writes, with the same text: the constant of the opening that
-//! failed, the notice for the person, the fallbacks, the timeout of every moment and every note of the output.
+//! failed, the fallbacks of Antigravity, the timeout of every moment and every note of the output.
 #![cfg(unix)]
 
 #[path = "support/harness.rs"]
@@ -8,7 +8,7 @@ mod harness;
 mod hookup;
 
 use harness::TestResult;
-use hookup::{FALLBACK_MESSAGE, NO_ANSWER, Rig, commands};
+use hookup::{NO_ANSWER, Rig, commands};
 use std::path::Path;
 
 const PLATFORMS: [&str; 3] = ["claude-code", "antigravity", "opencode"];
@@ -45,19 +45,12 @@ fn every_note_of_the_output_is_in_the_page() -> TestResult {
     Ok(())
 }
 
-// the constant of the opening that failed and the notice are lines of the page, and the output writes the same ones.
+// the constant of the opening that failed is a line of the page, and the plugin writes the same one.
 #[test]
-fn the_constant_and_the_notice_are_the_same_in_the_page_and_in_the_output() -> TestResult {
+fn the_constant_is_the_same_in_the_page_and_in_the_output() -> TestResult {
     let page = page()?;
     assert!(has_line(&page, NO_ANSWER));
-    assert!(has_line(&page, FALLBACK_MESSAGE));
     let rig = Rig::new(false)?;
-    let claude = rig
-        .show("claude-code", "bo")?
-        .block("settings")?
-        .body
-        .clone();
-    assert!(claude.contains(NO_ANSWER) && claude.contains(FALLBACK_MESSAGE));
     let plugin = rig.show("opencode", "bo")?.block("plugin")?.body.clone();
     assert!(plugin.contains(&format!("const MISSING = \"{NO_ANSWER}\"")));
     Ok(())

@@ -84,7 +84,8 @@ pub fn plain(out: &Out) {
     }
 }
 
-/// Every string that a key `command` holds in a value of JSON, in the order they are found.
+/// Every string that a key `command` holds in a value of JSON, in the order they are found, followed by the words of the
+/// `args` beside it, joined by spaces.
 pub fn commands(value: &Value) -> Vec<String> {
     let mut found = Vec::new();
     walk(value, &mut found);
@@ -96,7 +97,12 @@ fn walk(value: &Value, found: &mut Vec<String>) {
         Value::Object(object) => {
             for (name, inner) in object {
                 match (name.as_str(), inner) {
-                    ("command", Value::String(command)) => found.push(command.clone()),
+                    ("command", Value::String(command)) => {
+                        let words = object.get("args").and_then(Value::as_array);
+                        let all = std::iter::once(command.as_str())
+                            .chain(words.into_iter().flatten().filter_map(Value::as_str));
+                        found.push(all.collect::<Vec<_>>().join(" "));
+                    }
                     _ => walk(inner, found),
                 }
             }

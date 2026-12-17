@@ -9,10 +9,11 @@ use crate::hookup_antigravity as antigravity;
 use crate::hookup_claude as claude;
 use crate::hookup_opencode as opencode;
 use crate::hookup_trust::{
-    check_trusted, line_text, mcp_beside, plain, running_executable, trust_notes,
+    check_trusted, mcp_beside, path_text, plain, running_executable, trust_notes,
 };
+use kioku_core::platform::user_home;
 use kioku_core::{AgentKind, Store};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::fmt::Write;
 use std::path::Path;
 
@@ -20,8 +21,8 @@ use std::path::Path;
 pub(crate) struct Setup<'a> {
     /// The agent that the platform starts.
     pub(crate) agent: &'a str,
-    /// The house, resolved.
-    pub(crate) home: &'a str,
+    /// The house, resolved; none when it is the folder of the user, where the program finds it by itself.
+    pub(crate) home: Option<&'a str>,
     /// The executable `kioku`, resolved.
     pub(crate) exe: &'a str,
     /// The program for assistants, resolved, when it is next to the executable.
@@ -45,18 +46,52 @@ pub(crate) struct Shown {
 pub(crate) const NO_MCP_NOTE: &str = "kioku-mcp is not in the same folder as kioku, so there is no mcp block; put the program for assistants next to kioku and run this again";
 
 impl Setup<'_> {
-    /// The command of a moment: the two variables, the executable and the words of `kioku hook`.
+    /// The command of a moment as a line of shell: the variables, the executable and the words of `kioku hook`.
     pub(crate) fn command(&self, platform: &str, moment: &str) -> String {
+        let home = self
+            .home
+            .map_or_else(String::new, |home| format!("KIOKU_HOME={home} "));
         format!(
-            "KIOKU_AGENT={} KIOKU_HOME={} {} hook {platform} {moment}",
-            self.agent, self.home, self.exe
+            "KIOKU_AGENT={} {home}{} hook {platform} {moment}",
+            self.agent, self.exe
         )
     }
 
-    /// The two variables that the program for assistants needs in its environment.
-    pub(crate) fn environment(&self) -> Value {
-        json!({ "KIOKU_AGENT": self.agent, "KIOKU_HOME": self.home })
+    /// The words after the executable that start a moment with no shell: `kioku hook`, who calls and, when it is
+    /// written, the house.
+    pub(crate) fn words(&self, platform: &str, moment: &str) -> Vec<String> {
+        let mut words: Vec<String> = ["hook", platform, moment, "--agent", self.agent]
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        if let Some(home) = self.home {
+            words.extend(["--home".to_owned(), home.to_owned()]);
+        }
+        words
     }
+
+    /// The variables that the program for assistants needs in its environment: who calls and, when it is written, the
+    /// house.
+    pub(crate) fn environment(&self) -> Value {
+        let mut env = Map::new();
+        env.insert("KIOKU_AGENT".to_owned(), Value::from(self.agent));
+        if let Some(home) = self.home {
+            env.insert("KIOKU_HOME".to_owned(), Value::from(home));
+        }
+        Value::Object(env)
+    }
+}
+
+/// The house as the settings write it: none when it is the folder of the user, because the program finds it from there
+/// by itself and a setting that names it would only repeat it.
+pub(crate) fn written_home<'a>(house: &'a str, user: Option<&Path>) -> Option<&'a str> {
+    let same = user.is_some_and(|user| {
+        match (std::fs::canonicalize(house), std::fs::canonicalize(user)) {
+            (Ok(one), Ok(other)) => one == other,
+            _ => false,
+        }
+    });
+    (!same).then_some(house)
 }
 
 /// The seconds that the platform waits for a moment, from the row of its table.
@@ -170,8 +205,8 @@ fn render(platform: &str, agent: &str, exe: &str, shown: &Shown) -> String {
 }
 
 /// Shows the settings of a platform for an agent. The order of the checks is the one of the contract: the platform, the
-/// agent, whether the program can be trusted and whether its paths fit in a line; the first refusal is the answer and
-/// nothing is written.
+/// agent, whether the program can be trusted and whether its paths can be written (in a line of shell, only with a few
+/// signs); the first refusal is the answer and nothing is written.
 ///
 /// # Errors
 /// Returns a refusal for each check that fails.
@@ -190,10 +225,10 @@ pub(crate) fn run(
     let exe = running_executable()?;
     let mcp = mcp_beside(&exe)?;
     check_trusted(&exe, mcp.as_deref())?;
-    let exe_text = line_text("the executable path", &exe)?;
+    let exe_text = path_text("the executable path", &exe)?;
     let mcp_text = mcp
         .as_deref()
-        .map(|path| line_text("the kioku-mcp path", path))
+        .map(|path| path_text("the kioku-mcp path", path))
         .transpose()?;
     let home = std::fs::canonicalize(home).map_err(|error| {
         Failure::no_home(format!(
@@ -201,10 +236,10 @@ pub(crate) fn run(
             plain(&error.to_string())
         ))
     })?;
-    let home_text = line_text("the house path", &home)?;
+    let home_text = path_text("the house path", &home)?;
     let setup = Setup {
         agent,
-        home: &home_text,
+        home: written_home(&home_text, user_home().as_deref()),
         exe: &exe_text,
         mcp: mcp_text.as_deref(),
     };
@@ -220,20 +255,31 @@ mod tests {
     fn setup() -> Setup<'static> {
         Setup {
             agent: "bo",
-            home: "/h",
+            home: Some("/h"),
             exe: "/x/kioku",
             mcp: None,
         }
     }
 
-    /// Every `command` that has a `timeout` next to it, at any depth.
+    /// Every `command` that has a `timeout` next to it, at any depth, followed by its `args` when it has them.
     fn collect(value: &Value, found: &mut Vec<(String, u64)>) {
         match value {
             Value::Object(object) => {
                 if let (Some(Value::String(command)), Some(Value::Number(seconds))) =
                     (object.get("command"), object.get("timeout"))
                 {
-                    found.push((command.clone(), seconds.as_u64().unwrap_or(0)));
+                    let mut line = command.clone();
+                    for word in object
+                        .get("args")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_str)
+                    {
+                        line.push(' ');
+                        line.push_str(word);
+                    }
+                    found.push((line, seconds.as_u64().unwrap_or(0)));
                 }
                 object.values().for_each(|inner| collect(inner, found));
             }
@@ -244,7 +290,7 @@ mod tests {
 
     /// The platform and the moment that a command of a setting starts, when it starts `kioku hook`.
     fn moment_of(command: &str) -> Option<(String, String)> {
-        let (_, after) = command.split_once(" /x/kioku hook ")?;
+        let (_, after) = command.split_once("/x/kioku hook ")?;
         let mut words = after.split_whitespace();
         Some((words.next()?.to_owned(), words.next()?.to_owned()))
     }

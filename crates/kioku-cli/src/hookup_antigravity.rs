@@ -8,6 +8,7 @@ use crate::admin_hookup::{
 use crate::failure::Failure;
 use crate::hook::Moment;
 use crate::hook_antigravity::{PLATFORM, allow};
+use crate::hookup_trust::fits_a_line;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -53,7 +54,12 @@ fn hooks(setup: &Setup<'_>) -> Result<Value, Failure> {
 }
 
 /// What Antigravity needs: the block `hooks`, the block `mcp` when the program for assistants is there, and the notes.
+/// Its hooks are lines of shell, so the program and the house have to fit in one.
 pub(crate) fn show(setup: &Setup<'_>) -> Result<Shown, Failure> {
+    fits_a_line("the executable path", setup.exe)?;
+    if let Some(home) = setup.home {
+        fits_a_line("the house path", home)?;
+    }
     let mut shown = Shown {
         blocks: vec![json_block(
             "hooks",

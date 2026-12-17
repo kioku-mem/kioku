@@ -8,7 +8,7 @@ use crate::admin::say;
 use crate::admin_detect::{Status, Surroundings, check_caller, platforms, status_of};
 use crate::admin_uninstall::named;
 use crate::failure::Failure;
-use crate::hookup_trust::{check_trusted, line_text, mcp_beside, running_executable};
+use crate::hookup_trust::{check_trusted, mcp_beside, path_text, running_executable};
 use crate::install_check::{folders, who_runs};
 use crate::install_house::House;
 use crate::install_manifest::{Facts, path_in};
@@ -130,10 +130,10 @@ fn sync(
     let exe = running_executable()?;
     let mcp = mcp_beside(&exe)?;
     check_trusted(&exe, mcp.as_deref())?;
-    let exe_text = line_text("the executable path", &exe)?;
+    let exe_text = path_text("the executable path", &exe)?;
     let mcp_text = mcp
         .as_deref()
-        .map(|path| line_text("the kioku-mcp path", path))
+        .map(|path| path_text("the kioku-mcp path", path))
         .transpose()?;
     let (change, house) = match changing {
         Some((change, house)) => (Some(change), Some(house)),
@@ -143,7 +143,7 @@ fn sync(
         Some(house) => house.path().to_path_buf(),
         None => locate_home().unwrap_or_else(|_| PathBuf::from(&loaded.house)),
     };
-    let home = line_text("the house path", &place)?;
+    let home = path_text("the house path", &place)?;
     let taken = chosen(&loaded, &only, (&exe_text, &home))?;
     let wanted = change.as_ref().map(|change| &change.wanted);
     let program = Program {

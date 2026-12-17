@@ -1,5 +1,6 @@
 //! What the hookup checks about the program it shows: which executable it is, that it and its folders can be trusted
-//! and that its path can be written in a line of settings. The executable is the one that is running and not the first
+//! and that its path can be written in a setting: whole where the setting holds it as a value, and only with a few signs
+//! where it goes in a line of shell. The executable is the one that is running and not the first
 //! one that a search path would find, so what is shown is what will be started.
 
 use crate::failure::Failure;
@@ -98,34 +99,61 @@ const NOT_PLAIN: &str = "it has characters outside A-Za-z0-9_./+-\nhint: move th
 #[cfg(not(unix))]
 const NOT_PLAIN: &str = "it is not on a disk with a letter, or it has characters outside A-Za-z0-9_.+-\\\nhint: move the program or the house to a path on a disk with a letter, with only letters, digits and the signs _ . + -";
 
-/// The path as it is written in a line of settings, when every byte fits.
+/// Why a path cannot be written in a setting at all, and what to do.
 #[cfg(unix)]
-fn settings_text(text: &str) -> Option<String> {
-    is_plain_path(text).then(|| text.to_owned())
+const NOT_TEXT: &str =
+    "it is not UTF-8 text\nhint: move the program or the house to a path whose name is UTF-8 text";
+#[cfg(not(unix))]
+const NOT_TEXT: &str = "it is not UTF-8 text on a disk with a letter\nhint: move the program or the house to a path on a disk with a letter";
+
+/// The path as a setting writes it whole, as a value of JSON, a word of a list of arguments or a literal of JavaScript.
+#[cfg(unix)]
+fn whole_text(path: &Path) -> Option<String> {
+    path.to_str().map(str::to_owned)
 }
 
-/// The path as it is written in a line of settings, when every byte fits. Only a path on a disk with a letter fits; the
-/// long form `\\?\` that a resolved path has is taken away, and `\` is written `/`, which Windows reads as the same
-/// path: so the text needs no escape in JSON, in a command or in JavaScript.
+/// The path as a setting writes it whole. Only a path on a disk with a letter is written; the long form `\\?\` that a
+/// resolved path has is taken away, and `\` is written `/`, which Windows reads as the same path.
 #[cfg(not(unix))]
-fn settings_text(text: &str) -> Option<String> {
+fn whole_text(path: &Path) -> Option<String> {
+    let text = path.to_str()?;
     let text = text
         .strip_prefix(r"\\?\")
         .unwrap_or(text)
         .replace('\\', "/");
-    let rest = text
-        .strip_prefix(|letter: char| letter.is_ascii_alphabetic())?
+    text.strip_prefix(|letter: char| letter.is_ascii_alphabetic())?
         .strip_prefix(":/")?;
-    is_plain_path(rest).then_some(text)
+    Some(text)
 }
 
-/// The path as text for a line of settings; a refusal that says `what` when a byte does not fit.
-pub(crate) fn line_text(what: &str, path: &Path) -> Result<String, Failure> {
-    path.to_str().and_then(settings_text).ok_or_else(|| {
-        Failure::refused(format!(
-            "{what} cannot be written in a settings line: {NOT_PLAIN}"
-        ))
+/// Whether the text of a path, as `whole_text` writes it, can go in a line of shell as it is.
+#[cfg(unix)]
+fn is_plain_text(text: &str) -> bool {
+    is_plain_path(text)
+}
+
+#[cfg(not(unix))]
+fn is_plain_text(text: &str) -> bool {
+    text.get(3..).is_some_and(is_plain_path)
+}
+
+/// The path as text for a setting that holds it whole: the hooks of Claude Code, the plugin of `OpenCode` and every
+/// block of the program for assistants. A refusal that says `what` when it is not text.
+pub(crate) fn path_text(what: &str, path: &Path) -> Result<String, Failure> {
+    whole_text(path).ok_or_else(|| {
+        Failure::refused(format!("{what} cannot be written in a setting: {NOT_TEXT}"))
     })
+}
+
+/// Refuses, saying `what`, a path for a line of shell that has a byte that the line would read as something else.
+pub(crate) fn fits_a_line(what: &str, text: &str) -> Result<(), Failure> {
+    if is_plain_text(text) {
+        Ok(())
+    } else {
+        Err(Failure::refused(format!(
+            "{what} cannot be written in a settings line: {NOT_PLAIN}"
+        )))
+    }
 }
 
 #[cfg(test)]
@@ -169,21 +197,21 @@ mod tests {
     }
 
     // on Windows a path on a disk with a letter is written with `/`, also when it comes in its long form; a path of a
-    // server, one in the long form of a server and one with a space do not fit, and the text is the same path.
+    // server and one in the long form of a server are not written, one with a space is written whole but does not fit
+    // in a line, and the text is the same path.
     #[cfg(not(unix))]
     #[test]
     fn a_path_of_windows_is_written_with_slashes() {
-        assert_eq!(settings_text(r"C:\a\b").as_deref(), Some("C:/a/b"));
-        assert_eq!(settings_text(r"\\?\C:\a").as_deref(), Some("C:/a"));
-        for bad in [
-            r"\\server\x",
-            r"\\?\UNC\server\x",
-            r"C:\with space\kioku.exe",
-            r"a\b",
-            "C:",
-        ] {
-            assert_eq!(settings_text(bad), None, "{bad}");
+        let text = |path: &str| whole_text(Path::new(path));
+        assert_eq!(text(r"C:\a\b").as_deref(), Some("C:/a/b"));
+        assert_eq!(text(r"\\?\C:\a").as_deref(), Some("C:/a"));
+        for bad in [r"\\server\x", r"\\?\UNC\server\x", r"a\b", "C:"] {
+            assert_eq!(text(bad), None, "{bad}");
         }
+        let spaced = text(r"C:\with space\kioku.exe").expect("written whole");
+        assert_eq!(spaced, "C:/with space/kioku.exe");
+        assert!(!is_plain_text(&spaced));
+        assert!(is_plain_text("C:/a/b"));
         assert_eq!(Path::new("C:/a/b"), Path::new(r"C:\a\b"));
     }
 }

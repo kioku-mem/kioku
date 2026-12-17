@@ -6,17 +6,13 @@ use crate::admin_hookup::{
     FIRST_VERSION_NOTE, Setup, Shown, add_note, json_block, servers_block, timeout,
 };
 use crate::failure::Failure;
-use crate::hook::Moment;
-use crate::hook_claude_code::{NO_ANSWER, PLATFORM};
+use crate::hook_claude_code::PLATFORM;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
 /// The platform in the words of the command line.
 const NAME: &str = "claude-code";
-/// The event that starts a session.
-const START_EVENT: &str = "SessionStart";
-/// What a person sees when the program is not found and the fallback speaks for the opening.
-pub(crate) const FALLBACK_MESSAGE: &str = "Kioku does not answer, so this session goes without memory: the kioku program was not found or did not start";
+
 /// The matcher of a moment: only the opening has one. `session-start-compact` has none, so that it runs on every way
 /// of starting and leaves the pointer from the process of the session to the session; it gives back the ladder only
 /// after a compact. `session-env` has none either, so that the terminal has the session after a `resume` and a `fork`.
@@ -27,36 +23,13 @@ fn matcher(moment: &str) -> Option<&'static str> {
     }
 }
 
-/// Puts a command in single quotes for the shell, whatever it holds.
-fn quoted(text: &str) -> String {
-    format!("'{}'", text.replace('\'', "'\\''"))
-}
-
-/// What the model and the person read when the program is not found: the constant of the program and the fixed notice.
-fn fallback_json() -> String {
-    json!({
-        "hookSpecificOutput": { "hookEventName": START_EVENT, "additionalContext": NO_ANSWER },
-        "systemMessage": FALLBACK_MESSAGE,
-    })
-    .to_string()
-}
-
-/// The command of a moment. Only the opening answers when the program is missing, cannot start or has a moment written
-/// wrong, so that the model reads the same text as when the house does not answer; the others fail where it is seen.
-fn command_of(setup: &Setup<'_>, moment: &Moment) -> String {
-    let command = setup.command(NAME, moment.name);
-    if moment.name == "session-start" {
-        format!("{command} || printf '%s\\n' {}", quoted(&fallback_json()))
-    } else {
-        command
-    }
-}
-
-fn group(matcher: Option<&str>, command: &str, seconds: u64) -> Value {
+/// One group with the hook of a moment in the executable form: Claude Code starts `command` with `args` and no shell, on
+/// every system, so the hook has no variable in front and no fallback after it.
+fn group(matcher: Option<&str>, (exe, words): (&str, Vec<String>), seconds: u64) -> Value {
     let mut group = Map::new();
     group.insert(
         "hooks".to_owned(),
-        json!([{ "type": "command", "command": command, "timeout": seconds }]),
+        json!([{ "type": "command", "command": exe, "args": words, "timeout": seconds }]),
     );
     if let Some(text) = matcher {
         group.insert("matcher".to_owned(), Value::String(text.to_owned()));
@@ -70,7 +43,7 @@ fn settings(setup: &Setup<'_>) -> Result<Value, Failure> {
         let seconds = timeout(NAME, moment.name)?;
         events.entry(moment.event).or_default().push(group(
             matcher(moment.name),
-            &command_of(setup, moment),
+            (setup.exe, setup.words(NAME, moment.name)),
             seconds,
         ));
     }
@@ -102,71 +75,25 @@ pub(crate) fn show(setup: &Setup<'_>) -> Result<Shown, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::process::Command;
 
-    fn setup(exe: &'static str) -> Setup<'static> {
+    fn setup() -> Setup<'static> {
         Setup {
             agent: "bo",
-            home: "/h",
-            exe,
+            home: Some("/h"),
+            exe: "/x/kioku",
             mcp: None,
-        }
-    }
-
-    // a text with quotes comes out of the shell as it went in.
-    #[test]
-    fn a_quoted_text_comes_out_of_the_shell_as_it_went_in() {
-        for text in ["plain", "it's", "''", "a \"b\" $c `d` \\e", "", "tab\there"] {
-            let script = format!("printf '%s' {}", quoted(text));
-            let out = Command::new("sh")
-                .arg("-c")
-                .arg(&script)
-                .output()
-                .expect("sh");
-            assert_eq!(String::from_utf8_lossy(&out.stdout), text, "{text:?}");
-        }
-    }
-
-    // only the opening has a fallback, and with a program that is not there it prints the one that the program would.
-    #[test]
-    fn only_the_opening_has_a_fallback_and_it_prints_the_constant() {
-        for moment in PLATFORM.moments {
-            let command = command_of(&setup("/nonexistent/kioku"), moment);
-            assert_eq!(
-                command.contains(" || printf "),
-                moment.name == "session-start",
-                "{}",
-                moment.name
-            );
-            if moment.name == "session-start" {
-                let out = Command::new("sh")
-                    .arg("-c")
-                    .arg(&command)
-                    .output()
-                    .expect("sh");
-                assert!(out.status.success());
-                let said = String::from_utf8_lossy(&out.stdout);
-                assert!(said.ends_with('\n') && said.matches('\n').count() == 1);
-                let value: Value = serde_json::from_str(said.trim_end()).expect("JSON");
-                assert_eq!(value["hookSpecificOutput"]["additionalContext"], NO_ANSWER);
-                assert_eq!(value["hookSpecificOutput"]["hookEventName"], "SessionStart");
-                assert_eq!(value["systemMessage"], FALLBACK_MESSAGE);
-            }
         }
     }
 
     // the group that leaves the session in the terminal is the last of `SessionStart` and has no matcher.
     #[test]
     fn the_group_of_the_session_is_last_and_has_no_matcher() {
-        let value = settings(&setup("/x/kioku")).expect("settings");
+        let value = settings(&setup()).expect("settings");
         let start = value["hooks"]["SessionStart"].as_array().expect("a list");
         assert_eq!(start.len(), 3);
         let last = start.last().expect("a group");
         assert!(last.get("matcher").is_none());
-        let command = last["hooks"][0]["command"].as_str().expect("a command");
-        assert!(
-            command.ends_with(" hook claude-code session-env"),
-            "{command}"
-        );
+        assert_eq!(last["hooks"][0]["command"], "/x/kioku");
+        assert_eq!(last["hooks"][0]["args"][2], "session-env");
     }
 }

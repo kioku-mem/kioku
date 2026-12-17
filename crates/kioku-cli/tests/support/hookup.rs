@@ -20,9 +20,6 @@ pub const BUILD_FIRST: &str = "build the workspace first: the program for assist
 /// The constant that the program says to the model when the house does not answer.
 pub const NO_ANSWER: &str = "Kioku does not answer: this session runs without memory, and the owner of the house does not know yet. Whether something is in Kioku cannot be known today.";
 
-/// The notice that the fallback of `session-start` gives to the person.
-pub const FALLBACK_MESSAGE: &str = "Kioku does not answer, so this session goes without memory: the kioku program was not found or did not start";
-
 /// Copies a program and waits until it can be started. Another thread of the tests that starts a process while the copy is
 /// open for writing hands the open file to its child until the child starts its own program, and in that time the system
 /// answers "text file busy" to anybody who starts the copy; the wait ends with the first start that is not refused.
@@ -436,7 +433,7 @@ pub fn parse(out: &Out) -> Result<Shown, Box<dyn Error>> {
 }
 
 /// Every command of a hook that a setting of `claude-code` or `antigravity` holds, with its timeout, in the order that
-/// they are found.
+/// they are found. A hook in the executable form is its program and its words, joined by spaces.
 pub fn commands(value: &Value) -> Vec<(String, u64)> {
     let mut found = Vec::new();
     collect(value, &mut found);
@@ -449,7 +446,12 @@ fn collect(value: &Value, found: &mut Vec<(String, u64)>) {
             if let (Some(Value::String(command)), Some(Value::Number(seconds))) =
                 (object.get("command"), object.get("timeout"))
             {
-                found.push((command.clone(), seconds.as_u64().unwrap_or(0)));
+                let mut line = command.clone();
+                for word in words_of(object.get("args")) {
+                    line.push(' ');
+                    line.push_str(&word);
+                }
+                found.push((line, seconds.as_u64().unwrap_or(0)));
             }
             for inner in object.values() {
                 collect(inner, found);
@@ -462,6 +464,16 @@ fn collect(value: &Value, found: &mut Vec<(String, u64)>) {
         }
         _ => {}
     }
+}
+
+/// The words of a list of arguments of a hook, as text.
+pub fn words_of(args: Option<&Value>) -> Vec<String> {
+    args.and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Runs a command with `sh -c` in `dir` with only the variables given, as a platform would, and says what it did.

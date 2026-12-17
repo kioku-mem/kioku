@@ -19,8 +19,8 @@ use serde_json::{Value, json};
 use std::error::Error;
 use undo::{commands, parsed, put_json, state};
 
-/// What the variables of who calls start in a command that the installer wrote.
-const OURS: &str = "KIOKU_AGENT=bo KIOKU_HOME=";
+/// What a command that the installer wrote says after its moment: who calls and the house.
+const OURS: &str = " --agent bo --home ";
 const FOREIGN: &str = "has hooks of a Kioku that this installer did not put";
 const MIXED: &str = "has entries that hold a hook of Kioku together with other commands";
 /// What the hint says when no foreign hook sets who calls.
@@ -153,7 +153,7 @@ fn adopt_replaces_the_guarded_hooks_and_leaves_the_rest_of_the_house() -> TestRe
     let after = parsed(&user.join(SETTINGS))?;
     let calls = kioku_calls(&after);
     assert_eq!(calls.len(), MOMENTS.len(), "{after}");
-    assert!(calls.iter().all(|call| call.starts_with(OURS)), "{after}");
+    assert!(calls.iter().all(|call| call.contains(OURS)), "{after}");
     let events = hooks.as_object().ok_or("no object")?;
     let mut kept = 0;
     for (event, groups) in events {
@@ -193,7 +193,7 @@ fn what_is_in_quotes_is_not_a_command() -> TestResult {
         assert!(after.iter().any(|found| found == line), "{line}");
     }
     assert_eq!(
-        after.iter().filter(|c| c.starts_with(OURS)).count(),
+        after.iter().filter(|c| c.contains(OURS)).count(),
         MOMENTS.len()
     );
     Ok(())

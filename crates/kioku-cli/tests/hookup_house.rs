@@ -1,6 +1,7 @@
 //! The house that the settings write: the absolute and resolved path that every other command finds, and never the folder
-//! where the hookup ran or the text of `KIOKU_HOME` as it was written. It is the same in the commands of the hooks, in the
-//! plugin and in the environment of the program for assistants, on the three platforms.
+//! where the hookup ran or the text of `KIOKU_HOME` as it was written. It is the same in the commands of the hooks (the
+//! last word of a hook of Claude Code), in the plugin and in the environment of the program for assistants, on the three
+//! platforms.
 #![cfg(unix)]
 #![allow(
     clippy::indexing_slicing,
@@ -42,17 +43,22 @@ fn says_the_house(shown: &Shown, house: &str, form: &str) -> TestResult {
                 "hooks"
             };
             let found = commands(&shown.block(name)?.json()?);
-            let hooks: Vec<&(String, u64)> = found
-                .iter()
-                .filter(|(c, _)| c.starts_with("KIOKU_AGENT="))
-                .collect();
+            let hooks: Vec<&(String, u64)> =
+                found.iter().filter(|(c, _)| c.contains(" hook ")).collect();
             assert_eq!(
                 hooks.len(),
                 if platform == "claude-code" { 7 } else { 3 },
                 "{form}"
             );
             for (command, _) in hooks {
-                assert!(command.starts_with(&prefix), "{form}: {command}");
+                // the hooks of Claude Code are the program and its words, which end with the house
+                let written = if platform == "claude-code" {
+                    command.starts_with(&format!("{exe} hook "))
+                        && command.ends_with(&format!(" --agent bo --home {house}"))
+                } else {
+                    command.starts_with(&prefix)
+                };
+                assert!(written, "{form}: {command}");
             }
             let mcp = shown.block("mcp")?.json()?;
             assert_eq!(

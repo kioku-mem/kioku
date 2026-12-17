@@ -21,7 +21,7 @@ function opening(cwd, sessionID) {
     try {
       const child = spawn(EXE, ["hook", "opencode", "session-start"], {
         cwd,
-        env: { ...process.env, KIOKU_AGENT: AGENT, KIOKU_HOME: HOME_DIR },
+        env: { ...process.env, KIOKU_AGENT: AGENT, ...(HOME_DIR === null ? {} : { KIOKU_HOME: HOME_DIR }) },
         stdio: ["pipe", "pipe", "ignore"],
       })
       timer = setTimeout(() => {
@@ -70,7 +70,7 @@ export default {
         try {
           const env = event.env ?? (event.env = {})
           if (env.KIOKU_AGENT === undefined) env.KIOKU_AGENT = AGENT
-          if (env.KIOKU_HOME === undefined) env.KIOKU_HOME = HOME_DIR
+          if (env.KIOKU_HOME === undefined && HOME_DIR !== null) env.KIOKU_HOME = HOME_DIR
         } catch {
           // a failure here never stops the command
         }

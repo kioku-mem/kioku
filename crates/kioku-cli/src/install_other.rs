@@ -5,6 +5,7 @@
 
 use crate::hookup_trust::plain;
 use crate::install_file::Target;
+use crate::install_shell::simple_commands;
 use serde_json::Value;
 use std::path::Path;
 
@@ -66,13 +67,53 @@ fn is_own(command: &str) -> bool {
         .any(|(program, next)| *next == "hook" && program.rsplit('/').next() == Some("kioku"))
 }
 
-/// Every text that is the `command` of an object in `value`.
-pub(crate) fn commands<'a>(value: &'a Value, found: &mut Vec<&'a str>) {
+/// A hook command as a tool starts it: a line for a shell, or a program and its words (`command` and `args`), which the
+/// tool starts without a shell.
+pub(crate) enum Command<'a> {
+    Line(&'a str),
+    Words(&'a str, Vec<&'a str>),
+}
+
+impl Command<'_> {
+    /// The simple commands that it starts, each as its words; a line that is not understood has none.
+    pub(crate) fn simple(&self) -> Option<Vec<Vec<String>>> {
+        match self {
+            Command::Line(line) => simple_commands(line),
+            Command::Words(program, words) => Some(vec![
+                std::iter::once(program)
+                    .chain(words)
+                    .map(|word| (*word).to_owned())
+                    .collect(),
+            ]),
+        }
+    }
+
+    /// The command in one text, its words joined by spaces.
+    fn text(&self) -> String {
+        match self {
+            Command::Line(line) => (*line).to_owned(),
+            Command::Words(program, words) => std::iter::once(program)
+                .chain(words)
+                .copied()
+                .collect::<Vec<_>>()
+                .join(" "),
+        }
+    }
+}
+
+/// Every hook command in `value`: the `command` of an object, with its `args` when it has a list of them.
+pub(crate) fn commands<'a>(value: &'a Value, found: &mut Vec<Command<'a>>) {
     match value {
         Value::Object(map) => {
             for (name, inner) in map {
                 match (name.as_str(), inner) {
-                    ("command", Value::String(command)) => found.push(command),
+                    ("command", Value::String(program)) => found.push(match map.get("args") {
+                        Some(Value::Array(words)) => Command::Words(
+                            program,
+                            words.iter().filter_map(Value::as_str).collect(),
+                        ),
+                        _ => Command::Line(program),
+                    }),
                     _ => commands(inner, found),
                 }
             }
@@ -89,9 +130,10 @@ fn hooks(top: &Value, place: &[String]) -> Vec<String> {
     };
     let mut all = Vec::new();
     commands(from, &mut all);
-    all.into_iter()
+    all.iter()
+        .map(Command::text)
         .filter(|command| !is_own(command))
-        .filter_map(word_in)
+        .filter_map(|command| word_in(&command))
         .map(str::to_owned)
         .collect()
 }

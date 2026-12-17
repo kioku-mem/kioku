@@ -13,14 +13,14 @@ const NAME: &str = "opencode";
 /// The text of the plugin, with a mark where each constant goes.
 const TEMPLATE: &str = include_str!("hookup_opencode_plugin.js");
 
-/// A text as a literal of JavaScript, which is also one of JSON.
-fn literal(text: &str) -> Result<String, Failure> {
-    serde_json::to_string(text)
+/// A text as a literal of JavaScript, which is also one of JSON; `null` for none.
+fn literal(text: Option<&str>) -> Result<String, Failure> {
+    serde_json::to_string(&text)
         .map_err(|error| Failure::refused(format!("cannot write the plugin: {error}")))
 }
 
-/// The plugin: the executable, the agent, the house, the wait and the text of the opening that failed, as constants at
-/// the top, and the same lines for every house.
+/// The plugin: the executable, the agent, the house (`null` when it is not written), the wait and the text of the
+/// opening that failed, as constants at the top, and the same lines for every house.
 pub(crate) fn plugin(setup: &Setup<'_>) -> Result<String, Failure> {
     let moment = PLATFORM
         .moments
@@ -28,11 +28,11 @@ pub(crate) fn plugin(setup: &Setup<'_>) -> Result<String, Failure> {
         .ok_or_else(|| Failure::refused("the table of 'opencode' has no moment"))?;
     let wait = timeout(NAME, moment.name)?.saturating_mul(1000);
     Ok(TEMPLATE
-        .replace("@EXE@", &literal(setup.exe)?)
-        .replace("@AGENT@", &literal(setup.agent)?)
+        .replace("@EXE@", &literal(Some(setup.exe))?)
+        .replace("@AGENT@", &literal(Some(setup.agent))?)
         .replace("@HOME@", &literal(setup.home)?)
         .replace("@WAIT@", &wait.to_string())
-        .replace("@MISSING@", &literal(NO_ANSWER)?))
+        .replace("@MISSING@", &literal(Some(NO_ANSWER))?))
 }
 
 /// What `OpenCode` needs: the block `plugin`, the block `mcp` when the program for assistants is there, and the notes.

@@ -2,7 +2,7 @@
 //! write now (the same code as `install`, for the agent and the house of the manifest and the program that runs) are put
 //! against what the manifest says it wrote and against what the files hold.
 
-use crate::admin_hookup::{NO_MCP_NOTE, Setup, builder, unknown_platform};
+use crate::admin_hookup::{NO_MCP_NOTE, Setup, builder, unknown_platform, written_home};
 use crate::failure::Failure;
 use crate::install_disk::writable;
 use crate::install_file::{Body, Target, Verdict, judge, shown};
@@ -165,7 +165,7 @@ pub(crate) fn make<'a>(
         };
         let setup = Setup {
             agent,
-            home: program.home,
+            home: written_home(program.home, Some(program.user)),
             exe: program.exe,
             mcp: program.mcp,
         };

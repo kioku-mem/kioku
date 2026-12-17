@@ -532,7 +532,7 @@ fn going_back_to_the_simple_mode_rewrites_the_entries_and_leaves_what_the_user_e
         .pointer("/hooks/SessionEnd/0/hooks/0")
         .ok_or("no hook")?;
     assert_eq!(ends.get("timeout"), Some(&json!(7)));
-    assert!(ends.to_string().contains("KIOKU_AGENT=claude-code "));
+    assert!(ends.to_string().contains(r#""--agent","claude-code""#));
     assert_eq!(settings.pointer("/env/KIOKU_AGENT"), Some(&json!("scribe")));
     let mut wanted = agents;
     wanted.push("scribe".to_owned());

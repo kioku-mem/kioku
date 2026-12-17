@@ -60,9 +60,12 @@ The executable is the one that is running (`current_exe`), resolved: no link, no
 searched in `PATH` or in any variable: what is shown is what will be started. `kioku-mcp` is the one in the same folder,
 with that name, resolved the same way. The house that the setting writes is the one that the other commands find (from
 `KIOKU_HOME` or from the folders above the folder where it runs), absolute and resolved: never the working folder or the
-text of the variable as it was written. Every command of a hook starts with `KIOKU_AGENT=<name> KIOKU_HOME=<house> ` and
+text of the variable as it was written. A hook of `claude-code` is the program and its words, which end in
+`--agent <name> --home <house>`; every other command of a hook starts with `KIOKU_AGENT=<name> KIOKU_HOME=<house> `; and
 every block `mcp` has `KIOKU_AGENT` and `KIOKU_HOME` in its environment (`env` in `claude-code` and `antigravity`,
-`environment` in `opencode`). The setting sets no other variable, and none that says what kind of agent calls.
+`environment` in `opencode`). **The house is written only when it is not the folder of the user** (`HOME`, or `USERPROFILE`
+on Windows): when it is, the program finds it there by itself, and the setting has no `--home` and no `KIOKU_HOME`. The
+setting sets no other variable, and none that says what kind of agent calls.
 
 **What can be trusted.** Before it says anything the hookup checks that the executable, `kioku-mcp` when there is one, and
 every folder of the path up to `/` can be trusted. A file or a folder can be trusted when it belongs to the user that runs
@@ -87,27 +90,36 @@ Files`, with a `hint: ` line that says to install the program in one of them. Wh
 is under the folder of the user (USERPROFILE) or under Program Files`. `kioku admin install` says the same note, and it does
 not check the owner of the folders it writes in.
 
-**The characters that fit in a line.** The path of the executable, the one of `kioku-mcp` and the one of the house are
-written as they are inside a text of JSON, a command with single quotes and a file of JavaScript. They are valid only when
-every byte is in `A-Za-z0-9_./+-`. If one has another byte (a space, a quote, a `$`, a letter that is not ASCII), the status
-is 1, there is nothing on the standard output and the first line of the errors is `kioku: <what> cannot be written in a
-settings line: it has characters outside A-Za-z0-9_./+-`, with `<what>` one of `the executable path`, `the kioku-mcp path`
-and `the house path`, followed by a `hint: ` line that says to move the program or the house to a path with only those
-characters. It is checked after the trust and before anything is written. The name of the agent has no sentence of its own:
-only names of 1 to 64 lowercase letters, digits, `-` and `_` can be registered, so another byte is an agent that is not
-registered. `the kioku-mcp path` can only come out when `kioku-mcp` is a link to a file whose path has another byte.
+**The characters that fit in a setting.** The path of the executable, the one of `kioku-mcp` and the one of the house are
+written as they are inside a text of JSON, a program and its words or a file of JavaScript, and there any path that is
+UTF-8 text fits, a space included. A path that is not UTF-8 text is refused with status 1, nothing on the standard output
+and `kioku: <what> cannot be written in a setting: it is not UTF-8 text` as the first line of the errors, with `<what>` one
+of `the executable path`, `the kioku-mcp path` and `the house path`, followed by a `hint: ` line that says to move the
+program or the house.
+
+**The characters that fit in a line.** A line that a shell reads (the hooks of `antigravity`) takes the path of the
+executable and the one of the house only when every byte is in `A-Za-z0-9_./+-`. If one has another byte (a space, a quote,
+a `$`, a letter that is not ASCII), the status is 1, there is nothing on the standard output and the first line of the
+errors is `kioku: <what> cannot be written in a settings line: it has characters outside A-Za-z0-9_./+-`, with `<what>`
+`the executable path` or `the house path`, followed by a `hint: ` line that says to move the program or the house to a path
+with only those characters. Both checks come after the trust and before anything is written. The name of the agent has no
+sentence of its own: only names of 1 to 64 lowercase letters, digits, `-` and `_` can be registered, so another byte is an
+agent that is not registered.
 
 On Windows a path fits only when it is on a disk with a letter: the long form `\\?\` is taken away and every `\` is written
 `/` (`C:\kioku\bin\kioku.exe` is written `C:/kioku/bin/kioku.exe`, which Windows reads as the same path). A
-path of a server (`\\server\share`) does not fit, and the reason in the refusal is `it is not on a disk with a letter, or it
-has characters outside A-Za-z0-9_.+-\`.
+path of a server (`\\server\share`) does not fit: in a setting the reason in the refusal is `it is not UTF-8 text on a disk
+with a letter`, and in a line `it is not on a disk with a letter, or it has characters outside A-Za-z0-9_.+-\`.
 
 ## `claude-code`
 
 Block `settings`, which goes in `~/.claude/settings.json` for every project, `.claude/settings.json` for one project or
 `.claude/settings.local.json` for you alone in one project. It is an object with only the key `hooks`. Each event is a
-list of groups with `hooks` and, when the moment has one, `matcher`; each hook is `{"type": "command", "command": ...,
-"timeout": <seconds>}`. The `timeout` of each hook is the one of the row of its moment in the table of `kioku hook` (the
+list of groups with `hooks` and, when the moment has one, `matcher`; each hook is `{"type": "command", "command":
+"<executable>", "args": ["hook", "claude-code", "<moment>", "--agent", "<name>", "--home", "<house>"], "timeout":
+<seconds>}`, without `--home` and its house when the house is the folder of the user. With `args`, Claude Code starts the
+program with those words and no shell: no variable goes before it, no quote is needed for a path with a space, and on Windows
+the program is the `.exe` itself. The `timeout` of each hook is the one of the row of its moment in the table of `kioku hook` (the
 column "Timeout of the hookup" of Hooks) and is higher than its deadline, because Claude Code throws away what a hook
 wrote when it cuts it. The settings have no `onFailure`, `async`, `asyncRewake` or `shell`: a hook that fails does not
 stop an action.
@@ -128,20 +140,16 @@ stop an action.
 leave the pointer from the process of Claude Code to the session (see Sessions), and it looks at `source` to give back
 only after a compact. There is no `PostCompact`: it delivers nothing to the model.
 
-**The opening that answers when the program is not there.** The command of `session-start`, and only the one of
-`session-start`, ends in ` || printf '%s\n' '<json>'`. `<json>` is one line with only `hookSpecificOutput` (with
-`hookEventName` `SessionStart` and `additionalContext`) and `systemMessage`. The `additionalContext` is the constant of the
-program that `kioku hook claude-code session-start` gives the model when the house does not answer, byte for byte, so a
-program that is missing (127), that cannot start (126) or a moment written wrong (1) gives the model the same text. The
-`systemMessage`, which the person reads, is the second line below:
+**When the program is not there.** No hook has a fallback: there is no shell to run one. When the house does not answer,
+`kioku hook claude-code session-start` gives the model this constant:
 
 ```text
 Kioku does not answer: this session runs without memory, and the owner of the house does not know yet. Whether something is in Kioku cannot be known today.
 ```
 
-```text
-Kioku does not answer, so this session goes without memory: the kioku program was not found or did not start
-```
+When the program is missing or cannot start, nothing answers: Claude Code takes the hook as failed, which does not stop
+the session or an action (the settings have no `onFailure`), and the model gets no opening. Before the program is taken
+away, its hooks are taken out of the settings (`kioku admin uninstall`).
 
 **The session in the terminal.** Claude Code gives its hooks the session in `session_id` and puts no variable with it in
 the terminal of the agent. The one documented way is that a hook of `SessionStart` writes lines `export` in the file that
@@ -304,7 +312,7 @@ one of its hooks, in the simple mode and in the multi mode.
 
 | Tool | What gives its terminal `KIOKU_AGENT` and `KIOKU_HOME` | Who writes it |
 |---|---|---|
-| `claude-code` | The key `env` of its settings file, with the two variables. A key `env.KIOKU_AGENT` or `env.KIOKU_HOME` that the file already has with another value is refused: nothing is written and the cause is `exists and is not from this installer`. | `kioku admin install` |
+| `claude-code` | The key `env` of its settings file, with the two variables (`KIOKU_HOME` only when the house is not the folder of the user). A key `env.KIOKU_AGENT` or `env.KIOKU_HOME` that the file already has with another value is refused: nothing is written and the cause is `exists and is not from this installer`. | `kioku admin install` |
 | `antigravity` | The answer of `kioku hook antigravity pre-tool-use`: two lines in front of a line that holds an order of Kioku (see the platform `antigravity`). | The hook, with no setting |
 | `opencode` | The hook `create.before` of the shell, which the plugin registers: it sets the two variables in `event.env`. | The plugin that `install` writes |
 

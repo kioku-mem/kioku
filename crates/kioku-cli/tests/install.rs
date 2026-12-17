@@ -90,6 +90,19 @@ fn the_plan_holds_the_hooks_and_servers_that_hookup_shows() -> TestResult {
             "" => Vec::new(),
             name => commands(&shown.block(name)?.json()?),
         };
+        if platform == "claude-code" {
+            // a hook in the executable form shows in the plan only its `command`, the program, and not its `args`
+            for (command, _) in &mut expected {
+                let program = command
+                    .split_once(" hook ")
+                    .map_or("", |(program, _)| program);
+                *command = program.to_owned();
+            }
+            assert!(
+                expected.iter().all(|(command, _)| *command == shown.exe),
+                "{expected:?}"
+            );
+        }
         let lines = section(&out, platform);
         let mut planned = planned_hooks(&lines)?;
         expected.sort();

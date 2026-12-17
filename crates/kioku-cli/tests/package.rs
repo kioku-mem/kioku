@@ -78,7 +78,7 @@ fn the_settings_of_a_package_go_with_the_ones_of_kioku_in_one_write() -> TestRes
     assert_eq!(groups.first(), Some(&mine));
     assert_eq!(groups.last(), Some(&theirs));
     let all = settings.to_string();
-    assert!(all.contains(" hook claude-code "), "{all}");
+    assert!(all.contains(r#""args":["hook","claude-code","#), "{all}");
 
     let manifest = manifest(&user)?;
     let records = (manifest.get("files").and_then(Value::as_array))

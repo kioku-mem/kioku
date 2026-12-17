@@ -1,6 +1,7 @@
 //! What the hookup trusts and what fits in a line of settings: the executable, the program for assistants and every folder
 //! up to `/` have to belong to the user or to root and be written by nobody else (a folder of root with the sticky bit is
-//! fine, one of the user is not); a link is judged by where it leads; and the paths have to hold only `A-Za-z0-9_./+-`.
+//! fine, one of the user is not); a link is judged by where it leads; and the paths that go in a line of a shell (the
+//! hooks of Antigravity) have to hold only `A-Za-z0-9_./+-`, while a hook that is a program and its words takes a space.
 //! A refusal is 1, says nothing on the standard output and writes nothing.
 #![cfg(unix)]
 
@@ -33,10 +34,15 @@ fn put(rig: &Rig, name: &str) -> Result<PathBuf, Box<dyn std::error::Error>> {
 
 /// Runs the hookup of `claude-code` for `bo` with the program at `exe`, as the owner.
 fn run_at(rig: &Rig, exe: &Path) -> Result<Out, Box<dyn std::error::Error>> {
+    run_on(rig, exe, "claude-code")
+}
+
+/// Runs the hookup of `platform` for `bo` with the program at `exe`, as the owner.
+fn run_on(rig: &Rig, exe: &Path, platform: &str) -> Result<Out, Box<dyn std::error::Error>> {
     hookup::Call::new(
         &rig.sandbox,
         exe,
-        &["admin", "hookup", "claude-code", "--agent", "bo"],
+        &["admin", "hookup", platform, "--agent", "bo"],
     )
     .run()
 }
@@ -186,10 +192,10 @@ fn the_program_for_assistants_has_to_be_trusted_too() -> TestResult {
     Ok(())
 }
 
-/// Checks a refusal of 1 that says what `what` cannot be written in a line of settings.
+/// Checks that the hookup of Antigravity refuses with 1 and says what `what` cannot be written in a line of settings.
 fn does_not_fit(rig: &Rig, exe: &Path, what: &str) -> TestResult {
     let before = rig.snapshot()?;
-    let out = run_at(rig, exe)?;
+    let out = run_on(rig, exe, "antigravity")?;
     assert_eq!(out.code, 1, "{out:?}");
     assert!(out.stdout.is_empty(), "{out:?}");
     assert_eq!(
@@ -213,8 +219,8 @@ fn does_not_fit(rig: &Rig, exe: &Path, what: &str) -> TestResult {
     Ok(())
 }
 
-// a space, a quote, a `$`, a double quote, a `;` or a letter outside ASCII in the path of the executable is refused, with
-// the name of what does not fit.
+// a space, a quote, a `$`, a double quote, a `;` or a letter outside ASCII in the path of the executable is refused in a
+// line of a shell, with the name of what does not fit.
 #[test]
 fn a_path_that_does_not_fit_in_a_line_is_refused() -> TestResult {
     let rig = Rig::new(true)?;
@@ -233,9 +239,10 @@ fn a_path_that_does_not_fit_in_a_line_is_refused() -> TestResult {
     Ok(())
 }
 
-// the path of the program for assistants counts also when it is a link into a folder with a space.
+// the program for assistants goes in a block of JSON and never in a line of a shell: a link into a folder with a space is
+// shown, for Claude Code and for Antigravity, with the path it leads to.
 #[test]
-fn the_path_of_the_program_for_assistants_has_to_fit_too() -> TestResult {
+fn the_path_of_the_program_for_assistants_may_have_a_space() -> TestResult {
     let rig = Rig::new(true)?;
     let good = put(&rig, "mcp-space")?;
     let spaced = rig.installed.dir.join("a folder with spaces");
@@ -245,7 +252,15 @@ fn the_path_of_the_program_for_assistants_has_to_fit_too() -> TestResult {
     chmod(&spaced.join("kioku-mcp"), 0o755)?;
     std::fs::remove_file(good.join("kioku-mcp"))?;
     symlink(spaced.join("kioku-mcp"), good.join("kioku-mcp"))?;
-    does_not_fit(&rig, &good.join("kioku"), "the kioku-mcp path")
+    let real = std::fs::canonicalize(spaced.join("kioku-mcp"))?
+        .display()
+        .to_string();
+    for platform in ["claude-code", "antigravity"] {
+        let out = run_on(&rig, &good.join("kioku"), platform)?;
+        assert_eq!(out.code, 0, "{platform}: {out:?}");
+        assert!(out.stdout.contains(&real), "{platform}: {out:?}");
+    }
+    Ok(())
 }
 
 /// A house with the owner `pat` and the agent `bo` in a folder whose name has spaces, which does not fit in a line.
@@ -266,13 +281,13 @@ fn spaced_house(rig: &Rig) -> Result<String, Box<dyn std::error::Error>> {
     Ok(text)
 }
 
-// the path of the house counts too.
+// the path of the house counts too in a line of a shell; a hook that is a program and its words takes it with its spaces.
 #[test]
 fn the_path_of_the_house_has_to_fit_too() -> TestResult {
     let rig = Rig::new(true)?;
     let text = spaced_house(&rig)?;
     let out = rig
-        .call(&["admin", "hookup", "claude-code", "--agent", "bo"])
+        .call(&["admin", "hookup", "antigravity", "--agent", "bo"])
         .home_var(&text)
         .run()?;
     assert_eq!(out.code, 1, "{out:?}");
@@ -281,6 +296,12 @@ fn the_path_of_the_house_has_to_fit_too() -> TestResult {
         out.stderr.lines().next().unwrap_or_default(),
         "kioku: the house path cannot be written in a settings line: it has characters outside A-Za-z0-9_./+-"
     );
+    let words = rig
+        .call(&["admin", "hookup", "claude-code", "--agent", "bo"])
+        .home_var(&text)
+        .run()?;
+    assert_eq!(words.code, 0, "{words:?}");
+    assert!(words.stdout.contains(&format!("\"{text}\"")), "{words:?}");
     Ok(())
 }
 
@@ -295,7 +316,7 @@ fn trust_is_judged_before_the_characters_of_the_house() -> TestResult {
     let out = hookup::Call::new(
         &rig.sandbox,
         &dir.join("kioku"),
-        &["admin", "hookup", "claude-code", "--agent", "bo"],
+        &["admin", "hookup", "antigravity", "--agent", "bo"],
     )
     .home_var(&text)
     .run()?;
@@ -345,7 +366,7 @@ fn trust_is_judged_before_the_characters() -> TestResult {
     let rig = Rig::new(true)?;
     let dir = put(&rig, "bad space")?;
     chmod(&dir, 0o757)?;
-    let out = run_at(&rig, &dir.join("kioku"))?;
+    let out = run_on(&rig, &dir.join("kioku"), "antigravity")?;
     assert_eq!(out.code, 1, "{out:?}");
     assert!(
         out.stderr

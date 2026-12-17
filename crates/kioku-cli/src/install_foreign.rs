@@ -1,15 +1,15 @@
 //! A Kioku that this installer did not put: hooks that somebody pasted from `kioku admin hookup`, wrote by hand with guards
 //! before them, or that another build of the program wrote. A command is a hook of Kioku when one of its simple commands is:
 //! after the variables of who calls, a program called `kioku` in any folder and without its quotes, and the words `hook`, a
-//! platform and a moment. Its other simple commands have to be guards; a command that starts another program beside it mixes.
-//! An entry that is a hook of Kioku, that is not equal to one that the installer writes and whose fingerprint is not in the
-//! manifest is foreign. This code never says what an entry holds: it says how many there are.
+//! platform and a moment (`command` and `args` are one simple command). Its other simple commands have to be guards; one
+//! that starts another program beside it mixes. An entry that is a hook of Kioku, that is not equal to one that the
+//! installer writes and whose fingerprint is not in the manifest is foreign. This code says how many, never what they hold.
 
 use crate::admin_detect::platforms;
 use crate::install_file::{Body, Target, Want};
-use crate::install_other::{Watch, commands};
+use crate::install_other::{Command, Watch, commands};
 use crate::install_sha::of_value;
-use crate::install_shell::{name, parts, simple_commands};
+use crate::install_shell::{name, parts};
 use crate::uninstall_manifest::Loaded;
 use serde_json::{Map, Value};
 use std::path::Path;
@@ -22,8 +22,9 @@ const HOOK: &str = "hook";
 const GUARDS: [&str; 9] = [
     "[", "test", "cat", "exit", "echo", "printf", "true", "false", ":",
 ];
-/// The variable that says who calls, when a hook sets it.
+/// The variable and the option that say who calls, when a hook says it.
 const WHO: &str = "KIOKU_AGENT=";
+const AGENT: &str = "--agent";
 /// What the hint adds when the installer also writes who calls in the env of the same file.
 const ENV: &str = " and into env of the settings, which reaches the whole session";
 
@@ -65,8 +66,7 @@ enum Kind {
     Mixed,
 }
 
-/// Whether the words after a program called `kioku` are `hook`, a platform and a moment. What comes after the moment is not
-/// looked at: the installer puts there the answer for a program that is not found.
+/// Whether the words after a program called `kioku` are `hook`, a platform and a moment, whatever comes after the moment.
 fn is_hook_words(after: &[String]) -> bool {
     match after {
         [hook, platform, _moment, ..] => {
@@ -77,15 +77,16 @@ fn is_hook_words(after: &[String]) -> bool {
 }
 
 /// What a command is, from its simple commands. A command that is not understood (a quote that is not closed) is not a hook.
-fn kind(command: &str) -> Kind {
-    let Some(all) = simple_commands(command) else {
+fn kind(command: &Command<'_>) -> Kind {
+    let Some(all) = command.simple() else {
         return Kind::Other;
     };
     let (mut hook, mut named, mut other) = (false, false, false);
     for (before, program, after) in all.iter().filter_map(|words| parts(words)) {
         if name(program) == PROGRAM && is_hook_words(after) {
             hook = true;
-            named |= before.iter().any(|word| word.starts_with(WHO));
+            named |= before.iter().any(|word| word.starts_with(WHO))
+                || after.iter().any(|word| word == AGENT);
         } else if !GUARDS.contains(&name(program)) {
             other = true;
         }
@@ -98,7 +99,7 @@ fn kind(command: &str) -> Kind {
 }
 
 /// Whether a command starts a hook of Kioku with only guards beside it.
-fn is_hook_command(command: &str) -> bool {
+fn is_hook_command(command: &Command<'_>) -> bool {
     matches!(kind(command), Kind::Hook(_))
 }
 
@@ -106,7 +107,7 @@ fn is_hook_command(command: &str) -> bool {
 pub(crate) fn only_hooks(item: &Value) -> bool {
     let mut all = Vec::new();
     commands(item, &mut all);
-    !all.is_empty() && all.iter().all(|command| is_hook_command(command))
+    !all.is_empty() && all.iter().all(is_hook_command)
 }
 
 /// What the installer wants to find in the file, and what the manifest has of it.
@@ -130,7 +131,7 @@ impl Ctx<'_> {
         }
         let mut all = Vec::new();
         commands(item, &mut all);
-        let kinds: Vec<Kind> = all.iter().map(|command| kind(command)).collect();
+        let kinds: Vec<Kind> = all.iter().map(kind).collect();
         let named = kinds.iter().filter(|one| **one == Kind::Hook(true)).count();
         let mine = kinds
             .iter()
@@ -280,7 +281,7 @@ pub(crate) fn stops(found: &Found, adopt: bool) -> Option<String> {
         let env = if found.env { ENV } else { "" };
         let who = if found.named == 0 {
             format!(
-                "\nhint: none of them sets KIOKU_AGENT, so who calls comes from outside, as from a launcher; with --adopt the installer writes who calls into each hook{env}"
+                "\nhint: none of them says who calls (KIOKU_AGENT or --agent), so it comes from outside, as from a launcher; with --adopt the installer writes who calls into each hook{env}"
             )
         } else {
             String::new()

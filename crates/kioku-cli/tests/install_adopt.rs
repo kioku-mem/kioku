@@ -26,8 +26,10 @@ use undo::{commands, lines_with, manifest, parsed, put_json, state};
 const HOOKS: &str = ".gemini/config/hooks.json";
 /// Where another build of the program lives: not a folder of this machine.
 const FORK: &str = "/srv/forkbuild/kioku";
-/// What the variables of who calls start in a command that the installer wrote.
-const OURS: &str = "KIOKU_AGENT=bo KIOKU_HOME=";
+/// Whether a command that the installer wrote says that `bo` calls: in the variables before it or in its words.
+fn says_bo(command: &str) -> bool {
+    command.starts_with("KIOKU_AGENT=bo KIOKU_HOME=") || command.contains(" --agent bo --home ")
+}
 const STOP_OF_THE_USER: &str = "echo done";
 /// A list of hooks that the user already had, empty, in the settings of Claude Code.
 const EMPTY_OF_THE_USER: &str = "MyEmptyList";
@@ -56,22 +58,26 @@ fn map_commands(value: &mut Value, change: &dyn Fn(&str) -> String) {
     }
 }
 
-/// The command without the two variables of who calls, when it starts with them.
-fn without_variables(command: &str) -> String {
-    match command.strip_prefix("KIOKU_AGENT=") {
-        Some(rest) => rest.splitn(3, ' ').nth(2).unwrap_or_default().to_owned(),
-        None => command.to_owned(),
+/// Every hook of a value without the words after its moment, which say who calls and the house.
+fn without_who(value: &mut Value) {
+    match value {
+        Value::Object(object) => match object.get_mut("args") {
+            Some(Value::Array(words)) => words.truncate(3),
+            _ => object.values_mut().for_each(without_who),
+        },
+        Value::Array(list) => list.iter_mut().for_each(without_who),
+        _ => {}
     }
 }
 
 /// The settings of Claude Code and the hooks of Antigravity of a user who pasted the blocks that `hookup` shows for the agent
-/// `bo`, without the variables of who calls (a launcher sets them), and whose other tool runs a build of the program that is
+/// `bo`, without the words of who calls (a launcher sets them), and whose other tool runs a build of the program that is
 /// in another folder, with the variables; with things of the user's own in both.
 fn hand_made(machine: &Machine) -> Result<(Value, Value), Box<dyn Error>> {
     let rig = &machine.rig;
     let exe = text(&rig.installed.exe());
     let mut settings = rig.show("claude-code", "bo")?.block("settings")?.json()?;
-    map_commands(&mut settings, &without_variables);
+    without_who(&mut settings);
     let top = settings.as_object_mut().ok_or("no object")?;
     top.insert("model".to_owned(), json!("x"));
     top.insert("env".to_owned(), json!({"API_TOKEN": "sk-fake-1a2b3c4d"}));
@@ -188,7 +194,7 @@ fn what_only_looks_like_kioku_is_not_a_kioku_that_is_not_ours() -> TestResult {
     }
     let ours = commands(&after)
         .iter()
-        .filter(|command| command.starts_with(OURS))
+        .filter(|command| says_bo(command))
         .count();
     // every command that starts a hook of Kioku, but the one of the user that only prints the words
     assert_eq!(ours, calls(&after, "claude-code") - 1, "{after}");
@@ -256,7 +262,7 @@ fn files_after_the_adoption(
     assert_eq!(calls(&after, "claude-code"), counts.0);
     let strangers = commands(&after)
         .iter()
-        .filter(|command| command.contains(" hook claude-code ") && !command.starts_with(OURS))
+        .filter(|command| command.contains(" hook claude-code ") && !says_bo(command))
         .count();
     assert_eq!(strangers, 0, "{after}");
     assert_eq!(after.pointer("/model"), settings.pointer("/model"));
@@ -272,7 +278,7 @@ fn files_after_the_adoption(
     assert!(
         commands(ours)
             .iter()
-            .all(|c| c.starts_with(OURS) && !c.contains(FORK))
+            .all(|c| says_bo(c) && !c.contains(FORK))
     );
     Ok(())
 }
