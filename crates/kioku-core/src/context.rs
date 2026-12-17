@@ -145,6 +145,8 @@ impl Store {
     /// The folder that stands for `cwd`, relative to the house: the folder of the nearest drawer at or above `cwd`
     /// (see `candidates`), or, when there is none, the root of the repository `cwd` is in, or the folder itself
     /// outside of a repository. `None` outside of the house. The drawer of the folder is then found by exact path.
+    /// While the house has no drawer of a repository, every folder that no drawer holds is the root of the house,
+    /// inside the house or outside of it: with home as the only drawer to write to, there is nothing to guess.
     ///
     /// # Errors
     /// Returns an error when the database cannot be read.
@@ -158,7 +160,16 @@ impl Store {
                 return Ok(Some(folder));
             }
         }
-        Ok(at.relative.clone())
+        let repositories: bool = self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM drawer WHERE class = 'repo')",
+            [],
+            |row| row.get(0),
+        )?;
+        if repositories {
+            Ok(at.relative.clone())
+        } else {
+            Ok(Some(".".to_owned()))
+        }
     }
 
     /// Looks at where `cwd` is: its `site`, and the commit at the head of the repository it is in, when there is one.

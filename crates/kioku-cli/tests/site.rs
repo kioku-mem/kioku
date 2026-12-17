@@ -170,11 +170,12 @@ fn a_repository_not_added_inside_a_drawer_folder_has_no_drawer() -> TestResult {
     Ok(())
 }
 
-// the root of the house is the drawer `home` and a folder of the house that no drawer holds is nobody's: the search
-// never looks at the root of the house.
+// the root of the house is the drawer `home` and, in a house with a drawer of its own, a folder of the house that no
+// drawer holds is nobody's: the search never looks at the root of the house.
 #[test]
 fn the_root_of_the_house_is_never_searched() -> TestResult {
     let sandbox = house()?;
+    sandbox.add_drawer("app", "projects/app")?;
     let plain = folder(&sandbox, "misc/x")?;
     assert_eq!(opening(&sandbox, &plain)?, NO_DRAWER);
     let root = opening(&sandbox, &sandbox.house())?;
@@ -182,6 +183,50 @@ fn the_root_of_the_house_is_never_searched() -> TestResult {
         root.starts_with("drawer home (from the root of the house) | "),
         "{root}"
     );
+    Ok(())
+}
+
+/// `save` as `ana` in `dir`, with a title of its own, past the question of a memory that looks alike.
+fn save_in(sandbox: &Sandbox, dir: &Path, title: &str) -> Result<harness::Out, Box<dyn Error>> {
+    sandbox
+        .kioku(&[
+            "save",
+            "--kind",
+            "lesson",
+            "--",
+            title,
+            &format!("{title}, the body"),
+        ])
+        .agent("ana")
+        .dir(dir)
+        .past_the_door()
+}
+
+// while the house has no drawer but home and personal, a folder that no drawer holds is home, inside the house or
+// outside of it; with a third drawer nothing is guessed again.
+#[test]
+fn a_house_with_no_other_drawer_puts_every_folder_in_home() -> TestResult {
+    let sandbox = house()?;
+    let plain = folder(&sandbox, "misc/x")?;
+    let outside = sandbox.outside();
+    for (dir, title) in [(&plain, "Kept from inside"), (&outside, "Kept from away")] {
+        let saved = save_in(&sandbox, dir, title)?;
+        assert_eq!(saved.code, 0, "{saved:?}");
+        assert!(
+            saved.stdout.starts_with("saved #") && saved.stdout.contains(" | drawer home | "),
+            "{saved:?}"
+        );
+    }
+    sandbox.add_drawer("app", "projects/app")?;
+    for (dir, title) in [(&plain, "Lost from inside"), (&outside, "Lost from away")] {
+        let refused = save_in(&sandbox, dir, title)?;
+        assert_eq!(refused.code, 1, "{refused:?}");
+        assert!(refused.stdout.is_empty(), "{refused:?}");
+        assert_eq!(
+            refused.stderr,
+            "kioku: cannot tell which drawer this folder belongs to; it is never guessed, so pass --drawer <id>\n"
+        );
+    }
     Ok(())
 }
 
