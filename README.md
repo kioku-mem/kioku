@@ -16,6 +16,7 @@ goes to the network.
 
 <p align="center">
   <a href="CHANGELOG.md"><img alt="version: 0.1.0" src=".github/readme/badge-version.svg"></a>
+  <a href="LICENSE"><img alt="license: Apache-2.0" src=".github/readme/badge-license.svg"></a>
   <a href="docs/start/install.md#the-systems"><img alt="systems: macOS, Linux x86_64" src=".github/readme/badge-systems.svg"></a>
   <a href="docs/guides/connect-tools.md"><img alt="connects: Claude Code, Antigravity, OpenCode" src=".github/readme/badge-tools.svg"></a>
 </p>
