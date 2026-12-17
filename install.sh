@@ -6,9 +6,18 @@
 #
 #   curl -fsSL <address of this file> | sh
 #
+# When the folder of the programs is not in PATH, it adds three lines to the profile of the shell that SHELL names, so
+# that the terminals that open next find kioku: the line that puts the folder in PATH, between `# kioku-managed begin`
+# and `# kioku-managed end`. The profile is ~/.zshrc for zsh ($ZDOTDIR/.zshrc when ZDOTDIR is set), ~/.bashrc for bash
+# on Linux, ~/.bash_profile for bash on a Mac (or the ~/.bash_login or ~/.profile that bash reads there instead), and
+# ~/.config/fish/conf.d/kioku.fish for fish. To take them away, delete the three lines, or that file of fish. A profile
+# that already has the marks is not written again. Another shell, or a profile that cannot be written, gets nothing: the
+# last line then says that the folder is not in PATH.
+#
 # KIOKU_DOWNLOAD_URL replaces the address the files are downloaded from (a folder that holds the package and
 # checksums.txt); KIOKU_INSTALL_DIR replaces the folder the programs go to. With KIOKU_NO_SETUP set to anything, it only
-# puts the programs and says the command that sets Kioku up.
+# puts the programs and says the command that sets Kioku up. With KIOKU_NO_PATH set to anything, it leaves the profile
+# of the shell as it is.
 set -eu
 
 repository="kioku-mem/kioku"
@@ -83,8 +92,68 @@ case ":${PATH:-}:" in
     *) kioku="$target/kioku" ;;
 esac
 
+# Puts the folder of the programs in PATH for the terminals that open next: one line between the marks of Kioku in the
+# profile of the shell that SHELL names. It returns 1, and writes nothing, when KIOKU_NO_PATH is set, when the shell is
+# not zsh, bash or fish, when the profile is there but is not a plain file that can be read, when the profile cannot be
+# written, and when the folder has a character that the line would have to escape.
+put_in_path() {
+    [ -z "${KIOKU_NO_PATH:-}" ] || return 1
+    case "$target" in
+        "$HOME"/*) rest=${target#"$HOME"/} folder="\$HOME/${target#"$HOME"/}" ;;
+        *) rest=$target folder=$target ;;
+    esac
+    case "$rest" in
+        *[\"\$\\\`]*) return 1 ;;
+    esac
+    shell=${SHELL:-}
+    case "${shell##*/}" in
+        zsh) profile=${ZDOTDIR:-$HOME}/.zshrc ;;
+        bash)
+            # The terminal of a Mac starts bash as a login shell, which reads the first of these three that it finds.
+            profile=$HOME/.bashrc
+            if [ "$system" = Darwin ]; then
+                profile=$HOME/.bash_profile
+                for login in .bash_profile .bash_login .profile; do
+                    if [ -e "$HOME/$login" ]; then
+                        profile=$HOME/$login
+                        break
+                    fi
+                done
+            fi
+            ;;
+        fish) profile=${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/kioku.fish ;;
+        *) return 1 ;;
+    esac
+    if [ "${shell##*/}" = fish ]; then
+        line="set -gx PATH \"$folder\" \$PATH"
+    else
+        line="export PATH=\"$folder:\$PATH\""
+    fi
+    if [ -e "$profile" ] || [ -L "$profile" ]; then
+        [ -f "$profile" ] && [ -r "$profile" ] || return 1
+        if grep -F -x -q '# kioku-managed begin' "$profile"; then
+            say "$profile already puts $target in PATH"
+            return 0
+        fi
+    else
+        mkdir -p "${profile%/*}" 2> /dev/null || return 1
+    fi
+    (printf '\n# kioku-managed begin\n%s\n# kioku-managed end\n' "$line" >> "$profile") 2> /dev/null || return 1
+    say "$profile now puts $target in PATH"
+}
+
+# Says how to reach kioku when its folder is not in PATH: in a new terminal when the profile puts it there, and in this
+# one the way that $1 says.
+out_of_path() {
+    if put_in_path; then
+        say "open a new terminal and kioku works there; in this one, $1"
+    else
+        say "$target is not in PATH; add it there, or $1"
+    fi
+}
+
 if [ -n "${KIOKU_NO_SETUP:-}" ]; then
-    [ "$kioku" = kioku ] || say "$target is not in PATH; add it there, or call the programs by their full path"
+    [ "$kioku" = kioku ] || out_of_path "call the programs by their full path"
     say "next, to put Kioku in your AI tools: $kioku setup"
     exit 0
 fi
@@ -97,6 +166,6 @@ status=0
 (cd "${HOME:-.}" && "$target/kioku" setup < /dev/null) || status=$?
 if [ "$kioku" != kioku ]; then
     printf '\n'
-    say "$target is not in PATH; add it there, or write $kioku where the text says kioku"
+    out_of_path "write $kioku where the text says kioku"
 fi
 exit "$status"

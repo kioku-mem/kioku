@@ -85,7 +85,8 @@ struct Ran {
     home: PathBuf,
 }
 
-/// Runs `install.sh` through a pipe, as `curl ... | sh` does, with the variables of `vars`.
+/// Runs `install.sh` through a pipe, as `curl ... | sh` does, with the variables of `vars`. SHELL is empty unless `vars`
+/// names one, so that no profile is written: a bash that runs as `sh` fills an unset SHELL in from the user's account.
 fn run(sandbox: &Sandbox, vars: &[(&str, &str)]) -> Result<Ran, Box<dyn Error>> {
     let root = sandbox.root();
     let (bin, home, log) = (root.join("bin"), sandbox.user_home(), root.join("log"));
@@ -93,6 +94,7 @@ fn run(sandbox: &Sandbox, vars: &[(&str, &str)]) -> Result<Ran, Box<dyn Error>> 
     let mut child = Command::new("sh")
         .env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .env("SHELL", "")
         .env("HOME", &home)
         .env("TMPDIR", root)
         .env("KIOKU_DOWNLOAD_URL", format!("file://{}", folder.display()))
@@ -182,6 +184,120 @@ fn with_no_setup_the_line_only_puts_the_programs() -> TestResult {
         ran.bin.display()
     );
     assert_eq!(last, expected, "{}", ran.said);
+    Ok(())
+}
+
+/// The profile that `install.sh` writes for a shell, under the home folder `home`.
+fn profile(home: &Path, shell: &str) -> PathBuf {
+    match shell {
+        "zsh" => home.join(".zshrc"),
+        "fish" => home.join(".config/fish/conf.d/kioku.fish"),
+        _ if cfg!(target_os = "macos") => home.join(".bash_profile"),
+        _ => home.join(".bashrc"),
+    }
+}
+
+/// The last line that the line says.
+fn last(ran: &Ran) -> &str {
+    ran.said.trim_end().lines().last().unwrap_or_default()
+}
+
+// when the folder of the programs is not in PATH, the profile of the shell gets one line between the marks of Kioku that
+// puts it there, once: a second run finds the marks and writes nothing. The last line says to open a new terminal.
+#[test]
+fn the_profile_of_the_shell_puts_the_folder_in_path_once() -> TestResult {
+    for (shell, line) in [
+        ("zsh", "export PATH=\"$HOME/.local/bin:$PATH\""),
+        ("bash", "export PATH=\"$HOME/.local/bin:$PATH\""),
+        ("fish", "set -gx PATH \"$HOME/.local/bin\" $PATH"),
+    ] {
+        let sandbox = Sandbox::new()?;
+        let bin = sandbox.user_home().join(".local/bin");
+        let (login, folder) = (format!("/bin/{shell}"), bin.to_string_lossy().into_owned());
+        let vars = [("SHELL", login.as_str()), ("KIOKU_INSTALL_DIR", &folder)];
+        let first = run(&sandbox, &vars)?;
+        let second = run(&sandbox, &vars)?;
+        let written = profile(&first.home, shell);
+        let block = format!("\n# kioku-managed begin\n{line}\n# kioku-managed end\n");
+        assert_eq!(
+            std::fs::read_to_string(&written).ok(),
+            Some(block),
+            "{shell}: {}",
+            second.said
+        );
+        for (ran, word) in [(&first, "now"), (&second, "already")] {
+            let said = format!("{} {word} puts {folder} in PATH", written.display());
+            assert!(ran.said.contains(&said), "{shell}: {}", ran.said);
+            let expected = format!(
+                "kioku install: open a new terminal and kioku works there; in this one, write {folder}/kioku where the text says kioku"
+            );
+            assert_eq!(last(ran), expected, "{shell}");
+        }
+        if shell != "fish" {
+            let read = Command::new("sh")
+                .args(["-c", ". \"$1\"; printf %s \"$PATH\"", "sh"])
+                .arg(&written)
+                .env("HOME", &first.home)
+                .env("PATH", "/usr/bin")
+                .output()?;
+            assert_eq!(
+                String::from_utf8_lossy(&read.stdout),
+                format!("{folder}:/usr/bin"),
+                "{shell}"
+            );
+        }
+    }
+    Ok(())
+}
+
+// the profile is left as it was, and the last line is the one of a folder out of PATH, when KIOKU_NO_PATH is set, when
+// the shell is not one the installer knows, and when the profile is not a plain file that can be written.
+#[test]
+fn the_profile_is_left_as_it_was_when_it_is_not_for_kioku_to_write() -> TestResult {
+    for case in ["KIOKU_NO_PATH", "tcsh", "a folder", "read-only"] {
+        let sandbox = Sandbox::new()?;
+        let zshrc = sandbox.user_home().join(".zshrc");
+        let mut vars = vec![("SHELL", "/bin/zsh")];
+        match case {
+            "KIOKU_NO_PATH" => vars.push(("KIOKU_NO_PATH", "1")),
+            "tcsh" => vars = vec![("SHELL", "/bin/tcsh")],
+            "a folder" => std::fs::create_dir(&zshrc)?,
+            _ => {
+                std::fs::write(&zshrc, "# mine\n")?;
+                std::fs::set_permissions(&zshrc, std::fs::Permissions::from_mode(0o444))?;
+            }
+        }
+        let ran = run(&sandbox, &vars)?;
+        let kept = (case == "read-only").then(|| "# mine\n".to_owned());
+        assert_eq!(
+            std::fs::read_to_string(&zshrc).ok(),
+            kept,
+            "{case}: {}",
+            ran.said
+        );
+        let expected = format!(
+            "kioku install: {bin} is not in PATH; add it there, or write {bin}/kioku where the text says kioku",
+            bin = ran.bin.display()
+        );
+        assert_eq!(last(&ran), expected, "{case}");
+    }
+    Ok(())
+}
+
+// with the folder of the programs already in PATH, no profile is touched and nothing is said about PATH.
+#[test]
+fn a_folder_in_path_leaves_the_profile_alone() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let bin = sandbox.root().join("bin");
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let ran = run(&sandbox, &[("SHELL", "/bin/zsh"), ("PATH", &path)])?;
+    assert!(!ran.home.join(".zshrc").exists(), "{}", ran.said);
+    assert!(!ran.said.contains("PATH"), "{}", ran.said);
+    assert_eq!(last(&ran), "Kioku is set up.");
     Ok(())
 }
 
