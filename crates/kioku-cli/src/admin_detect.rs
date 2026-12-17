@@ -5,6 +5,7 @@ use crate::admin::say;
 use crate::failure::Failure;
 use crate::session::{current_dir, declared_agent, locate_home};
 use kioku_core::Store;
+use kioku_core::platform::user_home;
 use kioku_core::render::escape_line;
 use std::fmt::Write;
 use std::os::unix::fs::PermissionsExt;
@@ -63,9 +64,7 @@ pub(crate) struct Surroundings {
 
 impl Surroundings {
     pub(crate) fn read() -> Result<Self, Failure> {
-        let home = std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .filter(|dir| dir.is_absolute());
+        let home = user_home();
         let path = std::env::var_os("PATH").map_or_else(Vec::new, |value| {
             std::env::split_paths(&value)
                 .filter(|dir| dir.is_absolute())

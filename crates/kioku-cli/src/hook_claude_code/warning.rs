@@ -10,6 +10,7 @@ use crate::hook::{Moment, Outcome};
 use crate::hook_agy_watch::{Watching, begin};
 use crate::hook_input::Fields;
 use crate::hook_own::Work;
+use crate::hook_stop::record_path;
 use crate::nucleus_disk::Folder;
 use crate::session::{
     Call, current_dir, declared_agent, declared_session, locate_home, open_store, within,
@@ -102,18 +103,6 @@ pub(super) fn answer(moment: &Moment, outcome: &Outcome) -> Value {
         }),
         None => Value::Object(Map::new()),
     }
-}
-
-/// The path of the record: a text that is an absolute path, or that begins with `~/` and is resolved with `HOME`.
-fn record_path(value: &Value) -> Option<PathBuf> {
-    let text = value.as_str()?;
-    let path = match text.strip_prefix("~/") {
-        Some(rest) => {
-            PathBuf::from(std::env::var_os("HOME").filter(|home| !home.is_empty())?).join(rest)
-        }
-        None => PathBuf::from(text),
-    };
-    path.is_absolute().then_some(path)
 }
 
 /// Whether the input is the one of a subagent: only an `agent_id` that is a text that is not empty says it.
@@ -310,27 +299,6 @@ mod tests {
         assert!(reaches(u64::MAX, u64::MAX));
         assert!(!reaches(u64::MAX / 2, u64::MAX));
         assert!(reaches(u64::MAX, 1));
-    }
-
-    // the record is a text that is an absolute path, or that begins with `~/` and is resolved with the home of the process.
-    #[test]
-    fn the_record_is_an_absolute_path_or_one_with_a_tilde() {
-        assert_eq!(
-            record_path(&json!("/a/b.jsonl")),
-            Some(PathBuf::from("/a/b.jsonl"))
-        );
-        for bad in [
-            json!("rel.jsonl"),
-            json!("./rel.jsonl"),
-            json!(""),
-            json!("~"),
-            json!("~x/a"),
-            json!(null),
-            json!(5),
-            json!(true),
-        ] {
-            assert_eq!(record_path(&bad), None, "{bad}");
-        }
     }
 
     // only a text that is not empty is the `agent_id` of a subagent.

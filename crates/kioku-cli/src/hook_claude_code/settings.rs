@@ -2,6 +2,7 @@
 //! the one that binds least. A file that is not there, cannot be read, is not JSON or is not an object is skipped.
 
 use super::figures::MANAGED_SETTINGS;
+use kioku_core::platform::USER_HOME_VAR;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 
@@ -37,7 +38,7 @@ pub(super) fn places(env: Env<'_>, call_dir: Option<&Path>) -> Vec<PathBuf> {
     }
     let user = non_empty(env, USER_VAR)
         .map(PathBuf::from)
-        .or_else(|| non_empty(env, "HOME").map(|home| PathBuf::from(home).join(".claude")));
+        .or_else(|| non_empty(env, USER_HOME_VAR).map(|home| PathBuf::from(home).join(".claude")));
     if let Some(folder) = user {
         found.push(folder.join("settings.json"));
     }
@@ -91,7 +92,7 @@ mod tests {
             "/u/settings.json",
         ];
         assert_eq!(places, want.map(PathBuf::from));
-        let bare = [("HOME", "/h")];
+        let bare = [(USER_HOME_VAR, "/h")];
         let places = super::places(&with(&bare), Some(Path::new("/call")));
         let want = [
             MANAGED_SETTINGS,
@@ -104,7 +105,7 @@ mod tests {
             (MANAGED_VAR, ""),
             (PROJECT_VAR, ""),
             (USER_VAR, ""),
-            ("HOME", ""),
+            (USER_HOME_VAR, ""),
         ];
         let places = super::places(&with(&empty), None);
         assert_eq!(places, [PathBuf::from(MANAGED_SETTINGS)]);

@@ -11,6 +11,7 @@ use crate::hook_stop_drawers::Roots;
 use crate::hook_stop_text::notice;
 use crate::session::{current_dir, declared_agent, open_store};
 use crate::transcript::read_span;
+use kioku_core::platform::user_home;
 use kioku_core::{AgentInfo, AgentKind, Store};
 use serde_json::{Map, Value};
 use std::path::PathBuf;
@@ -29,13 +30,12 @@ pub(crate) fn work(given: &Work<'_>) -> Outcome {
     decide(given.fields).map_or_else(quiet, Outcome::Delivered)
 }
 
-/// The path of the record: a text that is an absolute path, or that begins with `~/` and is resolved with `HOME`.
+/// The path of the record: a text that is an absolute path, or that begins with `~/` and is resolved with the home of
+/// the user.
 pub(crate) fn record_path(value: &Value) -> Option<PathBuf> {
     let text = value.as_str()?;
     let path = match text.strip_prefix("~/") {
-        Some(rest) => {
-            PathBuf::from(std::env::var_os("HOME").filter(|home| !home.is_empty())?).join(rest)
-        }
+        Some(rest) => user_home()?.join(rest),
         None => PathBuf::from(text),
     };
     path.is_absolute().then_some(path)

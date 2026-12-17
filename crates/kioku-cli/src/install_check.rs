@@ -4,8 +4,9 @@
 use crate::failure::Failure;
 use crate::hookup_trust::process_owner;
 use crate::install_file::shown;
+use kioku_core::platform::{USER_HOME_VAR, user_home};
 use std::os::unix::fs::MetadataExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The user that root is.
 const ROOT: u32 = 0;
@@ -24,17 +25,14 @@ pub(crate) fn who_runs() -> Result<(), Failure> {
             "this program is run as root, so it would configure the tools of root and not those of the user\nhint: run it as the user that uses the tools, without sudo",
         ));
     }
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .filter(|dir| dir.is_absolute());
-    let Some(home) = home else {
-        return Err(Failure::refused(
-            "HOME is not set to an absolute path, so the settings of the tools cannot be found\nhint: set HOME to the home folder of the user that uses the tools",
-        ));
+    let Some(home) = user_home() else {
+        return Err(Failure::refused(format!(
+            "{USER_HOME_VAR} is not set to an absolute path, so the settings of the tools cannot be found\nhint: set {USER_HOME_VAR} to the home folder of the user that uses the tools"
+        )));
     };
     if !is_mine(&home, me) {
         return Err(Failure::refused(format!(
-            "HOME ({}) is not a folder of the user that runs the program\nhint: set HOME to the home folder of that user",
+            "{USER_HOME_VAR} ({}) is not a folder of the user that runs the program\nhint: set {USER_HOME_VAR} to the home folder of that user",
             shown(&home)
         )));
     }

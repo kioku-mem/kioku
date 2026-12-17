@@ -1,10 +1,22 @@
-//! What the system says about a file, the same on Unix and on Windows. Windows has no permission modes and stable Rust
-//! gives no link count nor file number there: a mode given is ignored, a mode read is fixed (644 for a file, 755 for a
-//! folder) and a file has one link. A file on Windows is as private as the folder of its user.
+//! What the system says about a file and about the home of the user, the same on Unix and on Windows. Windows has no
+//! permission modes and stable Rust gives no link count nor file number there: a mode given is ignored, a mode read is
+//! fixed (644 for a file, 755 for a folder) and a file has one link. A file on Windows is as private as the folder of
+//! its user.
 
 use std::fs::{DirBuilder, Metadata, OpenOptions};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+/// The variable that holds the home folder of the user.
+pub const USER_HOME_VAR: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+
+/// The home folder of the user, from [`USER_HOME_VAR`]; none when it is not an absolute path.
+#[must_use]
+pub fn user_home() -> Option<PathBuf> {
+    std::env::var_os(USER_HOME_VAR)
+        .map(PathBuf::from)
+        .filter(|dir| dir.is_absolute())
+}
 
 /// The mode that a file or a folder gets when it is created.
 pub trait CreateMode {

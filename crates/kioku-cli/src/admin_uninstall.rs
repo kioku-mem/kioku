@@ -14,7 +14,8 @@ use crate::uninstall_named::plans_of;
 use crate::uninstall_plan::would_go;
 use crate::uninstall_report::{BY_HAND, Lines, text};
 use crate::uninstall_yes::{NOTHING, run as write};
-use std::path::{Path, PathBuf};
+use kioku_core::platform::{USER_HOME_VAR, user_home};
+use std::path::Path;
 
 /// What the owner asked for.
 #[derive(Debug, Eq, PartialEq)]
@@ -46,13 +47,10 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         who_runs()?;
     }
     let only = named(request.only.as_deref())?;
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .filter(|dir| dir.is_absolute());
-    let Some(user) = home else {
-        return Err(Failure::refused(
-            "HOME is not set to an absolute path, so the settings of the tools cannot be found",
-        ));
+    let Some(user) = user_home() else {
+        return Err(Failure::refused(format!(
+            "{USER_HOME_VAR} is not set to an absolute path, so the settings of the tools cannot be found"
+        )));
     };
     let dir = folder_of(&user);
     let Some(loaded) = open(&dir)? else {
