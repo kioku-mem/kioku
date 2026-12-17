@@ -73,7 +73,12 @@ fn follow(ready: &Ready) -> Result<Option<String>, Failure> {
     if synced.written == 0 {
         return Ok(None);
     }
-    Ok(ready.exe.parent().map(|dir| dir.display().to_string()))
+    // The folder is said as a setting writes a path, which on Windows has no long form of a resolved path.
+    ready
+        .exe
+        .parent()
+        .map(|dir| path_text("the folder of the program", dir))
+        .transpose()
 }
 
 /// What a run that stopped says: the refusal of `admin install` when it stopped before any write, and after one the text in
