@@ -177,13 +177,17 @@ pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
     };
     // The lines of `admin install` name every file and copy; the person reads the plain text, and `--list` the details.
     let stopped = write_plan(ask, &mut Vec::new()).err();
-    // A run that stops after it opened the house keeps the house, so it is described all the same.
-    if let Some(owner) = opened.as_ref().filter(|_| has_house(&home)) {
-        describe(&home, owner)?;
-    }
+    // A run that stops after it opened the house keeps the house, so it is described all the same. What the stop says
+    // comes first: it names the settings that could not be put back, and a house that cannot be described must not hide
+    // them.
+    let described = match opened.as_ref().filter(|_| has_house(&home)) {
+        Some(owner) => describe(&home, owner),
+        None => Ok(()),
+    };
     if let Some(stopped) = stopped {
         return Err(said_of(stopped, &user));
     }
+    described?;
     let text = set_up(&tools);
     if left.is_empty() {
         return say(out, &text);

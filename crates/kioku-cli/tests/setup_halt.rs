@@ -50,3 +50,25 @@ fn a_write_that_fails_puts_everything_back_and_says_it_plainly() -> TestResult {
     assert!(!computer.started());
     Ok(())
 }
+
+/// A `claude` that ends well, except when it is asked to add the server: then it spoils the database of the house, which
+/// the run opened before, and fails.
+const SPOILS_THE_HOUSE: &str = "#!/bin/sh\n[ \"$2\" = add-json ] && { printf 'not a database' > \"$HOME/.kioku/kioku.db\"; exit 1; }\nexit 0\n";
+
+// a house that cannot be described after the run stopped does not hide what the stop says.
+#[test]
+fn a_house_that_cannot_be_described_does_not_hide_the_stop() -> TestResult {
+    let computer = Computer::new(&["claude"])?;
+    put(&computer.bin.join("claude"), SPOILS_THE_HOUSE.as_bytes())?;
+    let out = computer.run(&["setup"])?;
+    let expected = "Kioku could not finish, so nothing was changed.
+
+Claude Code: its settings could not be written, because something on this computer stopped the write.
+Everything Kioku had changed in this run is back as it was.
+
+Run kioku setup again. If it stops again, kioku setup --list shows each setting Kioku would change.
+";
+    assert_eq!((out.code, out.stdout.as_str()), (1, expected), "{out:?}");
+    assert!(!computer.user().join(SETTINGS).exists(), "{out:?}");
+    Ok(())
+}
