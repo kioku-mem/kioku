@@ -14,3 +14,6 @@ are its section.
   writes it with `--yes`.
 - `install.sh` puts both programs on a Mac or on a 64-bit Linux with one line, after it checks the sum of the
   package.
+- `kioku admin detect` also says, in `note:` lines, when the settings of a tool already have another memory set up,
+  by a server, a hook or a plugin. It reads only the settings of the tools: it never opens, starts or changes the
+  other memory.
