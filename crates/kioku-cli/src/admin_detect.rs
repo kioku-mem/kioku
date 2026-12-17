@@ -8,7 +8,6 @@ use kioku_core::Store;
 use kioku_core::platform::user_home;
 use kioku_core::render::escape_line;
 use std::fmt::Write;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 /// Where a platform keeps its program and its configuration on one system. Every relative path is under the home folder of
@@ -50,9 +49,19 @@ static LINUX: [Platform; 3] = [
     },
 ];
 
+/// The places on Windows: only Claude Code, whose places its documentation names. Where Antigravity and `OpenCode` keep
+/// their configuration on Windows has not been measured.
+static WINDOWS: [Platform; 1] = [Platform {
+    name: "claude-code",
+    program: "claude",
+    default_programs: &[".local/bin/claude.exe"],
+    config_var: Some("CLAUDE_CONFIG_DIR"),
+    config_dirs: &[".claude"],
+}];
+
 /// The table of the system the program runs on.
 pub(crate) fn platforms() -> &'static [Platform] {
-    &LINUX
+    if cfg!(windows) { &WINDOWS } else { &LINUX }
 }
 
 /// What the program runs in: the home folder of the user, the folders of `PATH` and the folder of the command.
@@ -96,13 +105,37 @@ pub(crate) enum Status {
 }
 
 /// A file that can run: a file, once links are followed, with a permission to run.
+#[cfg(unix)]
 fn runs(path: &Path) -> bool {
     std::fs::metadata(path)
-        .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+        .is_ok_and(|meta| meta.is_file() && kioku_core::platform::mode_of(&meta) & 0o111 != 0)
+}
+
+/// A file that can run: on Windows a file runs by its name, and only names that can run are looked for.
+#[cfg(not(unix))]
+fn runs(path: &Path) -> bool {
+    std::fs::metadata(path).is_ok_and(|meta| meta.is_file())
+}
+
+/// The names that a program has in a folder: on Windows, its name with each ending of `PATHEXT`.
+fn names_of(program: &str) -> Vec<String> {
+    if !cfg!(windows) {
+        return vec![program.to_owned()];
+    }
+    let endings = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_owned());
+    endings
+        .split(';')
+        .filter(|ending| !ending.is_empty())
+        .map(|ending| format!("{program}{}", ending.to_ascii_lowercase()))
+        .collect()
 }
 
 fn program_of(platform: &Platform, around: &Surroundings) -> Option<PathBuf> {
-    let in_path = around.path.iter().map(|dir| dir.join(platform.program));
+    let names = names_of(platform.program);
+    let in_path = around
+        .path
+        .iter()
+        .flat_map(|dir| names.iter().map(|name| dir.join(name)));
     let in_default = around.under_home(platform.default_programs).into_iter();
     in_path.chain(in_default).find(|path| runs(path))
 }
