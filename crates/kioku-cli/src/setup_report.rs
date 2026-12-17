@@ -1,5 +1,6 @@
 //! What `kioku setup` says, in plain words: the names of the tools and sentences, never a path or the name of a file.
 
+use crate::install_house::DEFAULT_AGENT;
 use crate::setup_skip::Left;
 use std::fmt::Write;
 
@@ -162,6 +163,32 @@ pub(crate) fn set_up(tools: &[Tool]) -> String {
     }
     text.push_str("A copy of every setting that changed is kept.\nTo see what changed: kioku setup --list\nTo undo all of it: kioku setup --undo\n\nRestart your tools and say hello.\n");
     text
+}
+
+/// The lines that connect a tool that Kioku does not know: the block of the server, with the whole path of `kioku-mcp`
+/// because a desktop application does not have the folder of the program in its `PATH`, and the sentence for its
+/// instructions. The path is the only one in the text.
+pub(crate) fn other(mcp: &str) -> String {
+    let command = serde_json::Value::String(mcp.to_owned());
+    format!(
+        "To connect a tool that Kioku does not know, paste these lines where your tool keeps its MCP servers:
+
+{{
+  \"mcpServers\": {{
+    \"kioku\": {{
+      \"command\": {command},
+      \"args\": [],
+      \"env\": {{ \"KIOKU_AGENT\": \"{DEFAULT_AGENT}\" }}
+    }}
+  }}
+}}
+
+Then add this sentence to the instructions your tool always reads:
+
+You have a memory called Kioku. Its tools come from the server kioku: call memory_brief at the start of a session,
+memory_search before you build something, and memory_save when something is decided or learned.
+"
+    )
 }
 
 /// What a run that found no tool says.

@@ -33,4 +33,6 @@ are its section.
   have a problem that is seen before anything is written is left as it was and the others are connected; its line says
   why, and the command ends with status 1. `kioku setup --list` says where the memory is and each setting that changed,
   with its copy, or before setup the plan of what it would change; `kioku setup --undo` takes Kioku out of every tool,
-  turns their own memory on again and keeps the memory and the copies.
+  turns their own memory on again and keeps the memory and the copies. `kioku setup --other` shows the lines that
+  connect a tool Kioku does not know, with the whole path of `kioku-mcp`, since a desktop application does not have the
+  folder of the program in its `PATH`.

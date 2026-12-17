@@ -1,7 +1,11 @@
 //! The ways of `kioku setup`: put Kioku in the tools, say what it put, or take it out. Each way is one option with no value.
 
+use crate::admin::say;
 use crate::failure::Failure;
+use crate::hookup_trust::{mcp_beside, path_text, running_executable};
 use crate::parsed::Parsed;
+use crate::setup_ready::no_server;
+use crate::setup_report::other;
 use std::io::Write;
 
 /// What the person asked of `kioku setup`.
@@ -13,10 +17,12 @@ pub enum Way {
     List,
     /// `--undo`: take Kioku out of every tool.
     Undo,
+    /// `--other`: show the lines that connect a tool that Kioku does not know.
+    Other,
 }
 
 /// The options of `kioku setup`, each one a way of it.
-pub(crate) const WAYS: [&str; 2] = ["list", "undo"];
+pub(crate) const WAYS: [&str; 3] = ["list", "undo", "other"];
 
 /// Whether `--<name>` is an option of `kioku setup`, given the words so far: it takes no value there, while `--undo` of
 /// `admin relocate` takes one.
@@ -36,6 +42,7 @@ pub(crate) fn parse(parsed: &Parsed) -> Result<crate::command::Command, Failure>
         [] => Way::Put,
         ["list"] => Way::List,
         ["undo"] => Way::Undo,
+        ["other"] => Way::Other,
         _ => return Err(Failure::usage(crate::help::usage("setup"))),
     };
     Ok(crate::command::Command::Setup(way))
@@ -50,5 +57,9 @@ pub(crate) fn run(way: &Way, out: &mut dyn Write) -> Result<(), Failure> {
         Way::Put => crate::setup::run(out),
         Way::List => crate::setup_list::run(out),
         Way::Undo => crate::setup_undo::run(out),
+        Way::Other => {
+            let mcp = mcp_beside(&running_executable()?)?.ok_or_else(no_server)?;
+            say(out, &other(&path_text("the kioku-mcp path", &mcp)?))
+        }
     }
 }

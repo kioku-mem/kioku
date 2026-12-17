@@ -41,6 +41,13 @@ pub(crate) struct Plans {
     pub(crate) exe: String,
 }
 
+/// The refusal when the server is not next to the program.
+pub(crate) fn no_server() -> Failure {
+    Failure::refused(
+        "kioku-mcp is not next to kioku, so the tools would have no way to reach the memory\nhint: install Kioku again with its install line, which puts the two programs together",
+    )
+}
+
 fn no_home() -> Failure {
     Failure::refused(
         "HOME is not set to the home folder of the user, so Kioku cannot find where the memory goes",
@@ -112,11 +119,7 @@ pub(crate) fn ready(caller: Option<&str>) -> Result<Ready, Failure> {
 /// Returns a refusal when the server is not next to the program, when a path cannot be written in a setting, or when the plan
 /// of a tool cannot be made.
 pub(crate) fn plans(ready: &Ready) -> Result<Plans, Failure> {
-    let mcp = ready.mcp.as_ref().ok_or_else(|| {
-        Failure::refused(
-            "kioku-mcp is not next to kioku, so the tools would have no way to reach the memory\nhint: install Kioku again with its install line, which puts the two programs together",
-        )
-    })?;
+    let mcp = ready.mcp.as_ref().ok_or_else(no_server)?;
     check_trusted(&ready.exe, Some(mcp))?;
     let exe = path_text("the executable path", &ready.exe)?;
     let mcp_text = path_text("the kioku-mcp path", mcp)?;
