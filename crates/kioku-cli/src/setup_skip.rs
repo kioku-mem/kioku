@@ -27,11 +27,12 @@ enum Problem {
 }
 
 /// The causes of the verdicts that come from the disk, not from what a file says.
-const LOCKED: [&str; 4] = [
+const LOCKED: [&str; 5] = [
     "cannot be written",
     "cannot be read",
     "cannot be looked at",
     "is a folder, not a file",
+    "is a link that leads nowhere",
 ];
 
 fn problem_of(platform: &Planned) -> Option<Problem> {

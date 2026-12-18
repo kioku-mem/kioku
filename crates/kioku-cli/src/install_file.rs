@@ -220,7 +220,12 @@ pub(crate) fn judge(target: &Target) -> Judged {
             ));
         }
         Ok(meta) => Some(meta.len()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            if std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_symlink()) {
+                return Judged::only(Verdict::Refused("is a link that leads nowhere".to_owned()));
+            }
+            None
+        }
         Err(_) => {
             return Judged::only(Verdict::Refused("cannot be looked at".to_owned()));
         }

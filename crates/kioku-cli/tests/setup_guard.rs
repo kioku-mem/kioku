@@ -132,3 +132,20 @@ fn undo_counts_the_settings_it_left() -> TestResult {
     assert!(left.get("hooks").is_none(), "{left}");
     Ok(())
 }
+
+// a broken symlink in one tool's settings is seen during planning: that tool is left aside and the others are connected.
+#[test]
+fn a_broken_symlink_leaves_only_that_tool_aside() -> TestResult {
+    let computer = with_two()?;
+    let servers = computer.user().join(".cursor/mcp.json");
+    let missing = computer.user().join("does-not-exist/mcp.json");
+    std::os::unix::fs::symlink(&missing, &servers)?;
+    let out = computer.run(&["setup"])?;
+    assert_eq!(out.code, 1, "{out:?}");
+    assert!(out.stdout.starts_with("Kioku is set up.\n"), "{out:?}");
+    assert!(out.stdout.lines().any(|line| line == LOCKED), "{out:?}");
+    assert!(computer.user().join(SETTINGS).is_file());
+    assert!(std::fs::symlink_metadata(&servers)?.is_symlink());
+    assert_eq!(std::fs::read_link(&servers)?, missing);
+    Ok(())
+}
