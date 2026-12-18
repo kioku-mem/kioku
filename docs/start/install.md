@@ -1,6 +1,7 @@
 # Install
 
-Put Kioku on a Mac or on a 64-bit Linux of Intel, AMD or ARM, and in the AI tools of the computer, with one line.
+Put Kioku on a 64-bit Linux of Intel, AMD or ARM, and in the AI tools of the computer, with one line. macOS and Windows
+are being built and have no release yet.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | sh
@@ -68,8 +69,7 @@ a new terminal finds `kioku`. The shell is the one that `SHELL` names:
 | Shell | Profile |
 |---|---|
 | zsh | `~/.zshrc`, or `$ZDOTDIR/.zshrc` when `ZDOTDIR` is set |
-| bash on Linux | `~/.bashrc` |
-| bash on a Mac | `~/.bash_profile`, or the `~/.bash_login` or `~/.profile` that bash reads instead when there is no `~/.bash_profile` |
+| bash | `~/.bashrc` |
 | fish | `~/.config/fish/conf.d/kioku.fish`, a file of its own |
 
 These are the lines for zsh and bash, with the folder `~/.local/bin`:
@@ -90,49 +90,6 @@ the shell is another one, when the profile is there but is not a file that can b
 Kioku put another folder in `PATH` (an install before this one, to another folder), when the folder has a `"`, a `$`, a
 backslash or a backquote, and when `KIOKU_NO_PATH` is set.
 
-## Windows
-
-On a 64-bit Windows of Intel or AMD, run this line in PowerShell:
-
-```powershell
-powershell -NoProfile -Command "irm https://raw.githubusercontent.com/kioku-mem/kioku/main/install.ps1 | iex"
-```
-
-`install.ps1` does what `install.sh` does: it downloads `kioku-windows-x86_64.zip` and `checksums.txt` from the newest
-release, checks the SHA-256 sum of the package, puts `kioku.exe` and `kioku-mcp.exe` in `%USERPROFILE%\.local\bin`, and
-runs `kioku setup` from the folder of the user. It asks for no administrator rights. When the sum is not the one in
-`checksums.txt`, nothing is installed and it exits with 1. On a Windows of another processor it says so, downloads
-nothing and exits with 1.
-
-When the folder of the programs is not in `PATH`, it adds the folder at the end of the `Path` of the user, the one in
-the registry key `HKEY_CURRENT_USER\Environment`; the `Path` of the machine is left as it is. A `Path` that already holds
-the folder is not written again. The last line says to open a new terminal, and gives the full path of `kioku.exe` to
-write in the one that is open. To take the folder away, open "Edit environment variables for your account" from the
-Start menu, select `Path`, and delete the folder from it. When the `Path` of the user cannot be read or written, when the
-folder has a `;`, and when `KIOKU_NO_PATH` is set, it is left as it is, and the last line says that the folder is not in
-`PATH`.
-
-The line starts a PowerShell of its own for the installer, so a failure ends that one and leaves open the window it was
-typed in.
-
-`KIOKU_DOWNLOAD_URL`, `KIOKU_INSTALL_DIR`, `KIOKU_NO_SETUP` and `KIOKU_NO_PATH` work as they do for `install.sh`. The folder in
-`KIOKU_INSTALL_DIR` has to be under the user's folder (`USERPROFILE`), where other users cannot write: any other folder
-is refused, and nothing is installed.
-
-On Windows `kioku setup` knows six tools: Claude Code, Claude Desktop, Codex, Gemini CLI, VS Code and Devin. It writes
-no hooks there, so each of them reaches the memory when the agent asks for it. Cursor, Antigravity, OpenCode, Kiro and
-Pi are not looked for on Windows: where they keep their settings there is not in their documentation, or has not been
-measured. `kioku setup --other` shows the lines to paste in one of them. Every path that Kioku writes in a setting or shows has `/` where
-Windows writes `\`, and Windows reads it as the same path.
-
-The line and the programs were tried on Windows 11 with PowerShell 5.1, from a terminal with administrator rights, with
-programs built from this code on another machine. The package that the build workflow makes, a user without those
-rights and PowerShell 7 have not been tried yet. The tests of the programs do not run on Windows.
-
-On Windows `kioku admin hookup` and `kioku admin install` do not check the owner and the permissions of the program and
-of its folders: they trust it because it is under the user's folder (`USERPROFILE`) or under Program Files, and they say
-so in a `note:` line (see [Hookup](../reference/hookup.md)).
-
 ## The systems
 
 Each release has one package for each system it is built for, with both programs inside, and `checksums.txt`, which
@@ -140,13 +97,10 @@ holds the SHA-256 sum of each package:
 
 | System | Package |
 |---|---|
-| macOS | `kioku-macos-universal.tar.gz` |
 | Linux, 64-bit Intel or AMD | `kioku-linux-x86_64.tar.gz` |
 | Linux, 64-bit ARM | `kioku-linux-aarch64.tar.gz` |
-| Windows, 64-bit Intel or AMD | `kioku-windows-x86_64.zip` |
 
-`install.sh` picks the Linux package by what `uname -m` says: `x86_64` or `amd64`, and `aarch64` or `arm64`.
-`install.ps1` takes the package of Windows. The `.zip` holds `kioku.exe` and `kioku-mcp.exe`.
+`install.sh` picks the package by what `uname -m` says: `x86_64` or `amd64`, and `aarch64` or `arm64`.
 
 ## By hand
 
@@ -181,9 +135,8 @@ the copies of your settings, the two programs and the lines of the profile, so f
 
 1. Run `kioku setup --list` and write down the folder of the memory and the folder of the copies that it says.
 2. Run `kioku setup --undo`.
-3. Delete `kioku` and `kioku-mcp` from the folder of the programs (`~/.local/bin`, or on Windows
-   `%USERPROFILE%\.local\bin`), and take that folder out of `PATH`: the three lines of the profile, or on Windows the
-   folder in the `Path` of the user (see above).
+3. Delete `kioku` and `kioku-mcp` from the folder of the programs (`~/.local/bin`), and take that folder out of `PATH`:
+   the three lines of the profile (see above).
 4. Delete the folder of the copies. Delete the folder of the memory only when you want to lose what it saved: this
    cannot be undone.
 

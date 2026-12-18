@@ -17,7 +17,7 @@ goes to the network.
 <p align="center">
   <a href="CHANGELOG.md"><img alt="version: 0.1.0" src=".github/readme/badge-version.svg"></a>
   <a href="LICENSE"><img alt="license: Apache-2.0" src=".github/readme/badge-license.svg"></a>
-  <a href="docs/start/install.md#the-systems"><img alt="systems: macOS, Linux, Windows" src=".github/readme/badge-systems.svg"></a>
+  <a href="docs/start/install.md#the-systems"><img alt="systems: Linux" src=".github/readme/badge-systems.svg"></a>
   <a href="docs/guides/connect-tools.md"><img alt="connects: Claude Code, Antigravity, OpenCode" src=".github/readme/badge-tools.svg"></a>
 </p>
 
@@ -93,14 +93,12 @@ the memory goes in your home folder, every AI tool it finds is connected, and it
 the memory.
 
 When `~/.local/bin` is not in `PATH`, it adds three lines between `# kioku-managed begin` and `# kioku-managed end` to
-the profile of your shell (`~/.zshrc` for zsh, `~/.bashrc` for bash on Linux, `~/.bash_profile` on a Mac, a file of
-its own in `~/.config/fish/conf.d` for fish), so that a new terminal finds `kioku`. Delete those lines to take them
-away; `KIOKU_NO_PATH=1` leaves the profile as it is.
+the profile of your shell (`~/.zshrc` for zsh, `~/.bashrc` for bash, a file of its own in `~/.config/fish/conf.d` for
+fish), so that a new terminal finds `kioku`. Delete those lines to take them away; `KIOKU_NO_PATH=1` leaves the
+profile as it is.
 
-It runs on macOS and on 64-bit Linux of Intel, AMD or ARM. For 64-bit Windows of Intel or AMD there is a package and a
-line of PowerShell, `install.ps1`, which puts the folder of the programs in the `Path` of the user; it was tried on
-Windows 11, where the tools reach the memory when the agent asks for it. The other ways to install, and how to take
-Kioku away, are in [Install](docs/start/install.md).
+It runs on 64-bit Linux of Intel, AMD or ARM. macOS and Windows are being built and have no release yet. The other
+ways to install, and how to take Kioku away, are in [Install](docs/start/install.md).
 
 ## Connect your agent
 
