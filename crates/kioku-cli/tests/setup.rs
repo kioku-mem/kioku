@@ -233,3 +233,24 @@ fn other_memories_in_claude_state_and_plugins_are_named() -> TestResult {
     );
     Ok(())
 }
+
+// a system user named `assistant` falls back to `owner` so setup does not collide with the default agent.
+#[test]
+fn a_user_named_assistant_still_completes_setup() -> TestResult {
+    let computer = with_two()?;
+    let out = computer
+        .call(&["setup"])
+        .var("USER", "assistant")
+        .var("LOGNAME", "assistant")
+        .run()?;
+    assert_eq!(out.code, 0, "{out:?}");
+    let agents = computer
+        .call(&["admin", "agent", "list"])
+        .dir(&computer.user())
+        .run()?;
+    assert_eq!(
+        agents.stdout, "owner | owner\nassistant | agent\n",
+        "{agents:?}"
+    );
+    Ok(())
+}

@@ -174,7 +174,11 @@ pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
         House::Opens { owner, .. } => Some(owner.clone()),
         House::Exists { .. } => None,
     };
-    let agents = [named(DEFAULT_AGENT, &ready.house, "--agent")?];
+    let agents = [named(
+        DEFAULT_AGENT,
+        &ready.house,
+        "kioku admin install --agent",
+    )?];
     if ready.rows.is_empty() {
         settle(ready.house, &agents, &mut Settled::default())?;
         if let Some(owner) = &opened {

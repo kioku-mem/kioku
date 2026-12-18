@@ -199,7 +199,8 @@ pub(crate) fn named(name: &str, house: &House, option: &str) -> Result<(String, 
 
 /// The owner of a house that `kioku setup` opens: the user of the system, from `USER` or else `LOGNAME` (`USERNAME` on
 /// Windows), as `env` reads them, in the form of a name of Kioku. Letters are lowercased, any other letter becomes `-`,
-/// the name is cut at the longest a name can be and loses the `-` at both ends; `owner` when nothing is left.
+/// the name is cut at the longest a name can be and loses the `-` at both ends; `owner` when nothing is left or when it
+/// would collide with `DEFAULT_AGENT`.
 pub(crate) fn system_owner(env: &dyn Fn(&str) -> Option<String>) -> String {
     let vars: &[&str] = if cfg!(windows) {
         &["USERNAME"]
@@ -220,7 +221,7 @@ pub(crate) fn system_owner(env: &dyn Fn(&str) -> Option<String>) -> String {
         .take(names::NAME_MAX)
         .collect();
     let name = name.trim_matches('-');
-    if name.is_empty() {
+    if name.is_empty() || name == DEFAULT_AGENT {
         "owner".to_owned()
     } else {
         name.to_owned()
@@ -252,12 +253,13 @@ mod tests {
         assert_eq!(owner_of(&[(USER, &"b".repeat(70))]), "b".repeat(64));
     }
 
-    // with no letter that a name can keep, or with no user, the owner is `owner`.
+    // with no letter that a name can keep, with no user, or when the name matches the default agent, the owner is `owner`.
     #[test]
     fn with_nothing_to_keep_the_owner_is_owner() {
         assert_eq!(owner_of(&[(USER, "\u{e9}.\u{e8}")]), "owner");
         assert_eq!(owner_of(&[(USER, "")]), "owner");
         assert_eq!(owner_of(&[]), "owner");
+        assert_eq!(owner_of(&[(USER, "assistant")]), "owner");
     }
 
     // on Linux and macOS, LOGNAME says the user when USER is not there or is empty.
