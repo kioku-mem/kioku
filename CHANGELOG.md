@@ -10,8 +10,8 @@ are its section.
 - Memories kept in drawers, never edited or deleted: a new one replaces the old one, which stays with who, when and
   why.
 - Tasks with their whole cycle, the map of things and the search by words.
-- The installer for Claude Code, Antigravity and OpenCode: `kioku admin install` shows what it would write, and
-  writes it with `--yes`.
+- The installer for eleven AI tools on Linux (with hooks in Claude Code, Antigravity and OpenCode):
+  `kioku admin install` shows what it would write, and writes it with `--yes`.
 - `install.sh` puts both programs on 64-bit Linux (x86_64 and aarch64) with one line, after it checks the sum of the
   package; on macOS it stops before downloading anything because macOS has no package yet.
 - Linux on 64-bit ARM has a static package of its own, `kioku-linux-aarch64.tar.gz`, which `install.sh` picks on that
@@ -26,9 +26,10 @@ are its section.
   quotes, and the house is not written when it is the home folder. A path with a space now fits, and a hook no longer
   answers by itself when the program is missing: run `kioku admin uninstall` before taking the program away.
 - `kioku setup` puts Kioku in every tool that it finds, with nothing asked: the memory in the home folder, the user of
-  the system as its owner and one agent, `assistant`, in every tool. It says what it did in plain words. The hooks are
-  written only on Linux and only in Claude Code, Antigravity and OpenCode, where they were tried with the tool; the
-  other tools, and every tool on macOS and Windows, reach the memory when the agent asks for it. A tool whose settings
+  the system as its owner and one agent, `assistant`, in every tool. It says what it did in plain words. On Linux, hooks
+  are written in Claude Code, Antigravity and OpenCode: Claude Code and OpenCode were measured with the real tools on
+  Linux, while in Antigravity the files are written as its documentation requires and the hook has not been seen running
+  in a conversation. The other tools reach the memory when the agent asks for it. A tool whose settings
   have a problem that is seen before anything is written is left as it was and the others are connected; its line says
   why, and the command ends with status 1. `kioku setup --list` says where the memory is and each setting that changed,
   with its copy, or before setup the plan of what it would change; `kioku setup --undo` takes Kioku out of every tool,
@@ -45,18 +46,13 @@ are its section.
   `kioku setup` does not connect it.
 - A `kioku hook` line that is not understood, such as an option that the program does not know, ends with status 1 and
   never with 2, which in Claude Code would refuse the message of the person.
-- On Windows `kioku setup` finds `kioku-mcp.exe` next to `kioku.exe`, takes the memory in the folder of the user as its
-  own when the line runs again, and shows and writes every path with `/` and without the long form `\\?\`. It knows six
-  tools there: Claude Code, Claude Desktop, Codex, Gemini CLI, VS Code and Devin.
 - In a house with no drawer of a repository, `kioku brief` from a folder that is not the root of the house says
   `no drawer holds this folder` where it said `from the root of the house`; it still opens the drawer of the root.
-- The install line is the whole install: after they put the two programs, `install.sh` and `install.ps1` run
-  `kioku setup` from the home folder and end with its status, so nobody has to type a command that the terminal does
-  not know yet. `KIOKU_NO_SETUP`, set to anything, keeps the line to the two programs, for a house that
-  `kioku admin install` sets up.
+- The install line is the whole install: after putting the two programs, `install.sh` runs `kioku setup` from the home
+  folder and ends with its status, so nobody has to type a command that the terminal does not know yet. `KIOKU_NO_SETUP`,
+  set to anything, keeps the line to the two programs, for a house that `kioku admin install` sets up.
 - After the install line, a new terminal knows `kioku`. When the folder of the programs is not in `PATH`, `install.sh`
   adds the line that puts it there to the profile of the shell that `SHELL` names, between `# kioku-managed begin` and
-  `# kioku-managed end`: `~/.zshrc`, `~/.bashrc` on Linux, `~/.bash_profile` on a Mac, or
-  `~/.config/fish/conf.d/kioku.fish`. `install.ps1` adds the folder to the `Path` of the user. Neither writes it twice,
-  the last line says to open a new terminal, and `KIOKU_NO_PATH`, set to anything, leaves the profile and the `Path` as
-  they are. To take it away, delete the three lines from the profile, or the folder from the `Path` of the user.
+  `# kioku-managed end`: `~/.zshrc`, `~/.bashrc`, or `~/.config/fish/conf.d/kioku.fish`. It does not write it twice, the
+  last line says to open a new terminal, and `KIOKU_NO_PATH`, set to anything, leaves the profile as it is. To take it
+  away, delete the three lines from the profile (or the fish file).

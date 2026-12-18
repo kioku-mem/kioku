@@ -73,9 +73,10 @@ setting sets no other variable, and none that says what kind of agent calls.
 every folder of the path up to `/` can be trusted. A file or a folder can be trusted when it belongs to the user that runs
 the program or to root, and nobody else can write it: the write bit of the group and the one of everybody else are off
 (`0o022`). The one exception is a folder of root with the sticky bit, as the folder for temporary files is; a folder with
-the sticky bit that belongs to the user does not count. The user that runs the program is the owner of `/proc/self`; a
-system without it is refused with a sentence that says so, and the hookup does not guess. What cannot be looked at cannot
-be trusted. The refusal is status 1, nothing on the standard output, and on the errors
+the sticky bit that belongs to the user does not count. The user that runs the program is the owner of `/proc/self`; on
+a system without `/proc` (macOS), the program creates a new temporary file in the system temporary folder and reads its
+owner. Only when neither can be read is the hookup refused with a sentence that says so; it does not guess. What cannot
+be looked at cannot be trusted. The refusal is status 1, nothing on the standard output, and on the errors
 `kioku: the executable cannot be hooked up: <path> is writable by other users` (or `is not owned by you or root`) and
 `hint: ` lines that say to take the write permission of the group and of others away with `chmod`, or to install the program
 in another folder. The path is written escaped, as the reader of commands escapes what a person wrote. **It is checked when
@@ -186,9 +187,10 @@ Block `mcp`, which goes in `.mcp.json` in the root of the project (Claude Code a
 the project is opened): `{"mcpServers": {"kioku": {"command": "<kioku-mcp>", "args": [], "env": {...}}}}`. **`claude mcp add`
 does not take a JSON**: it takes the name, one `--env` for each of the two variables and, after `--`, the program, all
 written by hand. (`claude mcp add-json` takes the JSON of one server, the object under `kioku`, and not the whole block.)
-The block shows what to put, not a command. What the documentation says about `claude mcp add` and `claude mcp add-json` was
-read and not run. Measured with Claude Code 2.1.332: the block `mcp` saved as `.mcp.json` in the root of the project is read
-and connects the server. A session without a screen asks no approval, so the question of approval was not seen.
+The block shows what to put, not a command. Measured with Claude Code 2.1.337 on Linux: `claude mcp add-json` registers
+the server and `claude mcp remove` takes it out. In an earlier run with Claude Code 2.1.332, the block `mcp` saved as
+`.mcp.json` in the root of the project was read and connected the server; a session without a screen asks no approval,
+so the question of approval was not seen.
 
 ## `antigravity`
 
@@ -296,27 +298,34 @@ not 2, for this reason (see Hooks).
 The output says it and this section says it again, with the same text. What was run with the real platform says the
 platform and its version; what is said as not measured was not run.
 
-- `antigravity`, measured with `agy` 1.5.20: an empty object `{}` in `pre-tool-use` denies the command, and in
-  `pre-invocation` it changes nothing; a hook that the platform kills at its `timeout` blocks the command, and the hook of
-  Kioku ends by itself before that and allows. Measured with `agy`: `allow` leaves the decision to the permission policy, and
-  a policy that asks still asks. With the program missing, a moment written wrong or the real program held on an input that
-  does not end, the command of the terminal runs. A `deny` of another hook wins over the `allow` of Kioku. Not measured: how
-  two hooks of `pre-tool-use` are joined (only a `deny` against an `allow` was seen), the key `metadata.user_markdown` and
-  how much text an injected step may carry.
-- `opencode`, measured with OpenCode 2.4.2: the plugin loads as the folder `kioku` with `index.js`, as the single file
-  `kioku.js` and from the global folder, without `Plugin.define`; one instance of the plugin runs for each project, and each
-  session receives the drawer of its project (the projects were run with the plugin in the folder of each project, and the
-  global folder with a session of one project); the block `mcp` of `opencode.jsonc` is read and connects the server; when a
-  call to the server comes back marked as an error, OpenCode cuts the block of code in which it runs several calls. Not
-  measured: a session with a screen (only `opencode run` was used) and the clash with another plugin, because no other
-  plugin was loaded. `KIOKU_SESSION` is not set in its terminal, and that is not measured with OpenCode either.
-- `claude-code`, measured with Claude Code 2.1.332: `systemMessage` in `SessionStart` is seen on the screen; the file of
-  `CLAUDE_ENV_FILE` is run, because `KIOKU_SESSION` in the terminal of the agent is the `session_id` (after a new session, a
-  `resume` and a `fork`), also in a subagent; after a compact the ladder with the notes of the session comes back once; the
-  block `mcp` read from the project as `.mcp.json` connects the server. Not measured: the question of approval of the
-  `.mcp.json` on a screen (a session without a screen asks none); that Claude Code reads the block `settings` from the
-  `.claude/settings.json` of the project (it was given on the command line); and that the `timeout` of 5 s of `SessionEnd`
-  lengthens the wait of 1.5 s, because a slow hook was not tried.
+- `claude-code`, measured on Linux with Claude Code 2.1.337 using the current shell-free hooks written by `kioku setup`:
+  all seven moments (`session-start`, `session-start-compact`, `session-env`, `user-prompt-submit`, `post-tool-batch`,
+  `stop`, `session-end`) fired with status 0; `session-start` delivered the opening to the model; `session-start-compact`
+  left the process pointer; `session-env` wrote `KIOKU_SESSION` via `CLAUDE_ENV_FILE`; `env.KIOKU_AGENT` reached the Bash
+  tool (`kioku health` answered `kioku ok`); `user-prompt-submit` left `.watch`; `session-end` archived a session note;
+  and the model saved and retrieved memories without being asked. In an earlier run with Claude Code 2.1.332 (older hook
+  format), `systemMessage` in `SessionStart` was seen on screen, `KIOKU_SESSION` was seen in a subagent, the ladder and
+  session notes came back once after a compact, and `.mcp.json` connected the server. Not measured with the current
+  hooks: `session-start-compact` after a real `/compact`, a real `stop` bounce after writing work without moving the
+  ladder, `env` inside a subagent, the approval question of `.mcp.json` on a screen, and a slow `SessionEnd` hook
+  exceeding 1.5 s.
+- `opencode`, measured on Linux with OpenCode 2.4.4 (`opencode run --standalone`) using the current plugin and
+  `opencode.json` written by `kioku setup`: `ctx.session.hook("context")` ran `session-start` with `--agent` and
+  `HOME_DIR = null` and delivered the opening to the model; `ctx.shell.hook("create.before")` passed `KIOKU_AGENT` to the
+  shell (`kioku health` answered `kioku ok`); the MCP server connected; and the model saved and retrieved memories without
+  being asked. In earlier runs with OpenCode 2.4.2 (older plugin format), the plugin also loaded as `kioku/index.js`,
+  `kioku.js` and from the global folder without `Plugin.define`, ran one instance per project, and OpenCode cut a
+  multi-call block when one server call returned an error. Not measured: a session with a screen (TUI), a session through
+  the shared service (without `--standalone`), coexistence with another plugin, and `KIOKU_SESSION` in its terminal
+  (OpenCode's shell hook does not receive the session).
+- `antigravity`, with the current hooks written by `kioku setup` (shell-free arguments and no `|| printf` fallback): the
+  files are written as Antigravity's documentation requires, and the hooks have not been seen running in a conversation.
+  Earlier runs with `agy` 1.5.20 used the older hook format (with a `printf` fallback) and saw that `{}` in `pre-tool-use`
+  denies the command, `{}` in `pre-invocation` changes nothing, a hook killed at `timeout` blocks the command while Kioku
+  ends before it and allows, `allow` leaves the decision to the permission policy, and a `deny` of another hook wins over
+  the `allow` of Kioku. Not measured: the current hooks in a real conversation, a missing program or exit 127 in
+  `pre-tool-use` without a `printf` fallback, how two hooks of `pre-tool-use` are joined beyond a `deny` against an
+  `allow`, `metadata.user_markdown`, and how much text an injected step may carry.
 
 ## Who calls in the terminal of the agent
 
@@ -343,12 +352,10 @@ Antigravity and the plugin of OpenCode. `kioku admin uninstall` leaves nothing o
 
 What was run: the answer of the hook of Antigravity to sample lines, and the line it gives run by `sh` with the real
 program (`kioku health` answers `kioku ok` where it was refused); the text of the plugin of OpenCode run with `node` and
-a stand-in `ctx`; the keys of `env` of Claude Code, written and refused; `sync` over a plugin of before. **What is not
-measured: any of the three with the real tool.** That a session of Claude Code, of Antigravity and of OpenCode runs
-`kioku health` in its terminal and sees `kioku ok` and not `KIOKU_AGENT is not set` is not done, because it spends the
-quota of the owner of the house and the owner decides when. Open questions of that measurement: whether `env` of Claude
-Code reaches a subagent (one earlier run of Claude Code 2.1.335, written in `docs/INSTALL-DESIGN.md`, saw it in the
-terminal of the main agent); whether the terminal of an OpenCode session started through its shared service sees what
-the hook of the shell sets; whether Antigravity runs the two lines in a `sh`, and which shell it uses on Windows. If a
-tool does not give the variables, its terminal is refused with `KIOKU_AGENT is not set` and does not act as someone
-else.
+a stand-in `ctx`; the keys of `env` of Claude Code, written and refused; `sync` over a plugin of before; and real Linux
+sessions after `kioku setup` in Claude Code 2.1.337 and OpenCode 2.4.4 (`--standalone`), where both ran `kioku health`
+in their terminal and saw `kioku ok`. What is not measured with the real tool: Antigravity with the current hooks (the
+files are written as its documentation requires and the hook has not been seen running in a conversation), whether `env`
+of Claude Code reaches a subagent, whether the terminal of an OpenCode session started through its shared service
+(without `--standalone`) sees what the plugin hook sets, and which shell Antigravity uses on Windows. If a tool does not
+give the variables, its terminal is refused with `KIOKU_AGENT is not set` and does not act as someone else.

@@ -330,12 +330,17 @@ Little room is left before the context compacts. What is not written in the note
   `kioku hook claude-code post-tool-batch extra`, or with an option that does not exist, exits with 1 and a line
   `kioku: usage: ...` or `kioku: unknown option ...` on the errors. It is 1 and not 2 so that it does not block the
   message or the batch (see [Hooks](hooks.md)). The hookup of the program never writes one.
-- **Measured with Claude Code 2.1.332.** After a compact, `SessionStart` with the matcher `compact` runs and the text
-  `From Kioku, after the compact` comes back once, with the notes of the session behind it; with a task taken, the ladder
-  of that task comes back once too, with its rung. `KIOKU_SESSION` in the terminal of the agent is the `session_id`, also
-  in a subagent, which sees the same identifier as the session that launches it.
-- **What is not measured here**: that the variables put in the block `env` of the settings are seen (they are not), that
-  the record is written late as the documentation says, and what a quiet conversation leaves in a compact.
+- **Measured on Linux.** With Claude Code 2.1.337 and the current hooks written by `kioku setup`, all seven moments
+  (`session-start`, `session-start-compact`, `session-env`, `user-prompt-submit`, `post-tool-batch`, `stop`,
+  `session-end`) fired with status 0: `session-start` delivered the opening, `session-start-compact` left the process
+  pointer, `session-env` put `KIOKU_SESSION` in Bash, `env.KIOKU_AGENT` reached Bash (`kioku health` answered
+  `kioku ok`), `user-prompt-submit` left `.watch`, and `session-end` archived a session note. In an earlier run with
+  Claude Code 2.1.332 (older hook format), after a compact `SessionStart` ran and `From Kioku, after the compact` came
+  back once with the notes and ladder, and `KIOKU_SESSION` was also seen in a subagent.
+- **What is not measured here**: `session-start-compact` after a real `/compact` with the current hooks, a real `stop`
+  bounce, that `env` of the settings reaches a subagent (and the context-window warning itself does not read the `env`
+  block of settings files), that the record is written late as the documentation says, and what a quiet conversation
+  leaves in a compact.
 
 ## The watch over what is not saved
 

@@ -22,9 +22,10 @@ use kioku_core::{DrawerChoice, Store};
 use std::io::Write;
 use std::path::Path;
 
-/// The tools whose hooks were tried with the tool itself, each with the system where they were tried. Only there does
-/// `kioku setup` write the hooks, and the tool works on its own; elsewhere it works when the agent asks for it. A system
-/// that is tried is one more line.
+/// The tools and systems where `kioku setup` writes hooks so the memory opens sessions on its own; elsewhere the memory
+/// works when the agent asks for it. On Linux, Claude Code and `OpenCode` were measured with the real tools, while in
+/// Antigravity the files are written as its documentation requires and the hook has not been seen running in a
+/// conversation. A system that is added later is one more line.
 const TRIED: [(&str, &str); 3] = [
     ("claude-code", "linux"),
     ("antigravity", "linux"),
@@ -292,7 +293,7 @@ mod tests {
         }
     }
 
-    // the hooks are written only for the three tools whose hooks were tried, and only on Linux, where they were tried.
+    // the hooks are written only for the three hook tools and only on Linux (macOS and Windows are not yet built).
     #[test]
     fn the_hooks_are_written_only_where_they_were_tried() {
         for tool in ["claude-code", "antigravity", "opencode"] {

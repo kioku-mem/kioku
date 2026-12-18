@@ -11,9 +11,10 @@ platform has three moments here, and the three exit with 0 whatever happens insi
   `conversationId` (the session of the chat: it counts when it is a session name, and if not `KIOKU_SESSION` is used; a
   loose `session_id` does not count), `transcriptPath` (`pre-invocation`: the path of the record of the chat, absolute or
   beginning with `~/`, which is resolved with `HOME`) and `toolCall` (`pre-tool-use`). Every other field is ignored, also
-  the ones that the platform adds later; who calls and the house come from the environment only. The limit of the input
-  is 8 MiB in the three moments, because the input carries the last message of the person and the whole command; one
-  that is longer is an input with no fields.
+  the ones that the platform adds later; who calls and the house come from `--agent` and `--home` on the command line
+  when given (which win over `KIOKU_AGENT` and `KIOKU_HOME` in the environment), and the input JSON never sets them. The
+  limit of the input is 8 MiB in the three moments, because the input carries the last message of the person and the
+  whole command; one that is longer is an input with no fields.
 - **The answer** is one JSON object in one line, written in one go. It never has `terminationBehavior` or `errorMessage`.
   `session-start` and `pre-invocation` answer with one injected step,
   `{"injectSteps":[{"systemMessage":{"systemMessage":"<text>"}}]}`, and with `"metadata":{"user_markdown":"<notice>"}` next
@@ -161,20 +162,24 @@ then the rewrite with the session, then who calls.
 
 ## What the hookup sets, and what is measured
 
-The hookup (see Hookup) sets the line `"<executable>" hook antigravity <moment> --agent <agent> --home "<house>"` with the
-exact name of the moment, a `timeout` of each moment above its deadline (30, 10 and 10 s) and the matcher `run_command` for
-`pre-tool-use`. The line has no fallback: the program answers within its deadline whatever the house does, and a
-missing program is a failed hook, which the documentation of Antigravity says is logged and ignored (not measured).
+The hookup (see Hookup) sets the line `"<executable>" hook antigravity <moment> --agent <agent> --home "<house>"`
+(without `--home` when the house is the home folder of the user), with the exact name of the moment, a `timeout` of each
+moment above its deadline (30, 10 and 10 s) and the matcher `run_command` for `pre-tool-use`. The line has no fallback:
+the program answers within its deadline whatever the house does, and a missing program is a failed hook, which the
+documentation of Antigravity says is logged and ignored (not measured).
 
-Measured with `agy` 1.5.20: an empty object `{}` in `pre-tool-use` denies the command (`tool call denied by pre-tool
-hook`), and in `pre-invocation` it changes nothing. With the program missing, or a moment written wrong, the command ran
-when the line still had a fallback of `printf`; without it, that case is not measured. A hook that `agy` kills at its
-`timeout` blocks the command; a hook that hangs in `pre-invocation` or in `session-start` and is killed at its `timeout` only delays (10 s
-for each call to the model, 30 s at the start). The real program, held on an input that does not end, cuts itself at 5 s,
-before the `timeout` of 10 s, answers `allow` and the command runs. Measured with `agy`, with the policy of permissions set
-to `Request Review`: `allow` leaves the decision to the policy of permissions, and a policy that asks still asks. Measured
-with `agy` 1.5.20, against another hook that denies a command: that `deny` wins, and the command does not run with the
-hooks of Kioku in place (which answer `allow`) as it does not run without them.
+With the current hooks written by `kioku setup` (shell-free arguments and no `printf` fallback), the files are written as
+Antigravity's documentation requires, and the hooks have not been seen running in a conversation. Earlier runs with `agy`
+1.5.20 used the older hook format (with a `printf` fallback) and saw: an empty object `{}` in `pre-tool-use` denies the
+command (`tool call denied by pre-tool hook`), and in `pre-invocation` it changes nothing; with the program missing or a
+moment written wrong, the command ran when the line still had a fallback of `printf` (without it, that case is not
+measured); a hook that `agy` kills at its `timeout` blocks the command, while a hook that hangs in `pre-invocation` or in
+`session-start` and is killed at its `timeout` only delays (10 s for each call to the model, 30 s at the start); the real
+program, held on an input that does not end, cuts itself at 5 s, before the `timeout` of 10 s, answers `allow` and the
+command runs; with the policy of permissions set to `Request Review`, `allow` leaves the decision to the policy of
+permissions, and a policy that asks still asks; against another hook that denies a command, that `deny` wins, and the
+command does not run with the hooks of Kioku in place (which answer `allow`) as it does not run without them.
 
-Not measured with `agy`: how two hooks of `pre-tool-use` are joined (only a `deny` against an `allow` was seen); the key
-`metadata.user_markdown`; and how much text an injected step may carry.
+Not measured with `agy`: the current hooks in a real conversation; a missing program or exit 127 in `pre-tool-use`
+without a `printf` fallback; how two hooks of `pre-tool-use` are joined (only a `deny` against an `allow` was seen); the
+key `metadata.user_markdown`; and how much text an injected step may carry.
