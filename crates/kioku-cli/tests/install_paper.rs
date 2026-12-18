@@ -511,3 +511,67 @@ fn a_file_of_the_user_in_the_place_of_the_paper_is_left() -> TestResult {
     assert!(calls(&machine)?.is_empty());
     Ok(())
 }
+
+// a failure while writing the manifest after claude mcp add-json takes the server back out of Claude Code.
+#[test]
+fn a_manifest_write_failure_removes_the_added_claude_server() -> TestResult {
+    let machine = machine()?;
+    let user = machine.user();
+    let trap = state(&user).join(".install.json.kioku-new");
+    let script = format!(
+        "#!/bin/sh\nfor word in \"$@\"; do printf '%s\\n' \"$word\" >> '{calls}'; done\nprintf '%s\\n' --end >> '{calls}'\n\
+         case \"$2\" in\n\
+         add-json) printf 1 > '{has}'; PATH=/bin:/usr/bin mkdir -p '{trap}' ;;\n\
+         remove) : > '{has}' ;;\n\
+         get) [ -s '{has}' ] || exit 1 ;;\n\
+         esac\nexit 0\n",
+        calls = text(&calls_file(&machine)),
+        has = text(&has_file(&machine)),
+        trap = text(&trap),
+    );
+    let claude = machine.bin.join("claude");
+    put(&claude, script.as_bytes())?;
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755))?;
+    let out = machine.install(&["--agent", "bo", "--yes"])?;
+    std::fs::remove_dir(&trap).ok();
+    assert_eq!(out.code, 1, "{out:?}");
+    let all = calls(&machine)?;
+    assert_eq!(all.len(), 2, "{all:?}");
+    assert_eq!(all[1], REMOVE);
+    assert!(std::fs::read_to_string(has_file(&machine))?.is_empty());
+    assert!(!user.join(CLAUDE_PAPER).exists());
+    assert!(!state(&user).join("install.json").exists());
+    Ok(())
+}
+
+// when the manifest write fails and claude mcp remove also fails, the error names the remove command and keeps backups.
+#[test]
+fn a_manifest_write_failure_names_the_server_if_remove_also_fails() -> TestResult {
+    let machine = machine()?;
+    let user = machine.user();
+    put(&user.join(".claude.json"), b"{\"numStartups\": 1}\n")?;
+    let trap = state(&user).join(".install.json.kioku-new");
+    let script = format!(
+        "#!/bin/sh\nfor word in \"$@\"; do printf '%s\\n' \"$word\" >> '{calls}'; done\nprintf '%s\\n' --end >> '{calls}'\n\
+         case \"$2\" in\n\
+         add-json) printf 1 > '{has}'; PATH=/bin:/usr/bin mkdir -p '{trap}' ;;\n\
+         remove) echo 'cannot remove' >&2; exit 1 ;;\n\
+         get) [ -s '{has}' ] || exit 1 ;;\n\
+         esac\nexit 0\n",
+        calls = text(&calls_file(&machine)),
+        has = text(&has_file(&machine)),
+        trap = text(&trap),
+    );
+    let claude = machine.bin.join("claude");
+    put(&claude, script.as_bytes())?;
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755))?;
+    let out = machine.install(&["--agent", "bo", "--yes"])?;
+    std::fs::remove_dir(&trap).ok();
+    assert_eq!(out.code, 1, "{out:?}");
+    assert!(
+        out.stderr.contains("claude mcp remove kioku --scope user"),
+        "{out:?}"
+    );
+    assert!(out.stderr.contains(".claude.json"), "{out:?}");
+    Ok(())
+}

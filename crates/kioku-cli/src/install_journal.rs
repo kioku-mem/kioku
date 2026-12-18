@@ -20,6 +20,7 @@ pub(crate) struct Journal {
     changed: Vec<Changed>,
     gone_files: Vec<Changed>,
     gone_folders: Vec<(PathBuf, u32)>,
+    stuck: Vec<PathBuf>,
 }
 
 impl Journal {
@@ -42,7 +43,8 @@ impl Journal {
             && self.files.is_empty()
             && self.changed.is_empty()
             && self.gone_files.is_empty()
-            && self.gone_folders.is_empty())
+            && self.gone_folders.is_empty()
+            && self.stuck.is_empty())
     }
 
     /// How many folders were made so far.
@@ -75,11 +77,16 @@ impl Journal {
         self.gone_folders.push((path, mode));
     }
 
+    /// A path that a failed rollback could not put back, so that copies stay and the path is named.
+    pub(crate) fn stuck(&mut self, path: PathBuf) {
+        self.stuck.push(path);
+    }
+
     /// Makes again the folders and the files that were taken away, puts back every file that was changed, and then takes away
     /// the files and the folders that were made. Says the files and the folders that could not be put back; when there is
     /// one, nothing is taken away, so that the copies stay.
     pub(crate) fn undo(&mut self) -> Vec<PathBuf> {
-        let mut failed = Vec::new();
+        let mut failed = std::mem::take(&mut self.stuck);
         for (folder, mode) in self.gone_folders.drain(..).rev() {
             if std::fs::DirBuilder::new()
                 .create_mode(mode)

@@ -146,6 +146,27 @@ pub(crate) fn add(
     Ok(copy)
 }
 
+/// Takes out a server that this run just added when a later step fails; if Claude Code refuses, records `.claude.json` as
+/// stuck and appends the manual command to `failure`.
+pub(crate) fn undo_add(
+    (program, config): (&Path, Option<&Path>),
+    user: &Path,
+    (failure, journal): (&mut Failure, &mut Journal),
+) {
+    let added = Added {
+        sha: String::new(),
+        program: program.to_path_buf(),
+        config: config.map(Path::to_path_buf),
+    };
+    if let Err(cause) = remove(&added) {
+        journal.stuck(config.unwrap_or(user).join(".claude.json"));
+        failure.message = format!(
+            "{}\nhint: the server kioku could not be taken out of Claude Code ({cause}); take it out with `{REMOVE}`",
+            failure.message
+        );
+    }
+}
+
 /// Whether Claude Code has a server named kioku: `claude mcp get kioku` exits 0 when it has one and 1 when it has none. None
 /// when it cannot be started.
 fn has_server(program: &Path, config: Option<&Path>) -> Option<bool> {

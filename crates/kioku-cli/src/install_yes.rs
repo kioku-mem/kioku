@@ -13,7 +13,7 @@ use crate::install_manifest::{Facts, load, merged, path_in, write};
 use crate::install_modes::Wanted;
 use crate::install_report::{Said, text};
 use crate::install_rows::Row;
-use crate::install_server::{Ran, Server, add, record};
+use crate::install_server::{Ran, Server, add, record, undo_add};
 use crate::install_state::{State, folder_of};
 use crate::install_write::{Cause, Written, file};
 use serde_json::Value;
@@ -106,7 +106,7 @@ fn steps(
         written.push(one);
     }
     let records: Vec<Value> = written.iter().map(|done| done.record.clone()).collect();
-    let (mut commands, mut ran) = (Vec::new(), None);
+    let (mut commands, mut ran, mut put_server) = (Vec::new(), None, None);
     for (platform, server) in adds {
         let Some(program) = &server.program else {
             continue;
@@ -117,10 +117,16 @@ fn steps(
                 *at = Some((platform.to_owned(), Cause::Other));
             })?;
         ran = Some(Ran { copy });
+        put_server = Some((program.as_path(), config));
         commands.push(record(&server.value, program, config));
     }
     let manifest = merged(old.as_ref(), facts, (records, commands));
-    let path = write(held.dir(), &manifest)?;
+    let path = write(held.dir(), &manifest).map_err(|mut failure| {
+        if let Some(added) = put_server {
+            undo_add(added, user, (&mut failure, journal));
+        }
+        failure
+    })?;
     Ok(Done {
         written,
         ran,
