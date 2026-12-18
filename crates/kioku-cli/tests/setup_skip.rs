@@ -96,3 +96,56 @@ fn when_no_tool_can_be_connected_the_text_says_so() -> TestResult {
     assert!(!computer.user().join(".config/kioku").exists());
     Ok(())
 }
+
+/// A `claude` that refuses `add-json` because a server named `kioku` is already in `.claude.json`.
+const SERVER_EXISTS: &str = "#!/bin/sh\n[ \"$2\" = add-json ] && { echo 'MCP server kioku already exists in user config' >&2; exit 1; }\nexit 0\n";
+
+// when `.claude.json` already has a `kioku` server that setup did not put, Claude Code is left aside and Cursor is connected.
+#[test]
+fn a_foreign_claude_server_leaves_claude_aside_and_connects_cursor() -> TestResult {
+    let computer = Computer::new(&["claude"])?;
+    computer.folder(".cursor")?;
+    put(&computer.bin.join("claude"), SERVER_EXISTS.as_bytes())?;
+    let state = computer.user().join(".claude.json");
+    let theirs = r#"{"mcpServers": {"kioku": {"type": "stdio", "command": "elsewhere"}}}"#;
+    put(&state, theirs.as_bytes())?;
+    let out = computer.run(&["setup"])?;
+    assert_eq!(out.code, 1, "{out:?}");
+    assert!(out.stdout.starts_with("Kioku is set up.\n"), "{out:?}");
+    assert!(
+        out.stdout.lines().any(|line| {
+            line == "Claude Code: not connected. Its settings already have a Kioku that kioku setup did not put there, so they were left as they were."
+        }),
+        "{out:?}"
+    );
+    assert!(
+        out.stdout
+            .lines()
+            .any(|line| line == "Cursor: connected. The memory works when the agent asks for it."),
+        "{out:?}"
+    );
+    assert!(computer.user().join(".cursor/mcp.json").is_file());
+    assert!(!computer.user().join(".claude/settings.json").exists());
+    assert_eq!(std::fs::read_to_string(&state)?, theirs);
+    Ok(())
+}
+
+// when `.claude.json` already holds the exact same `kioku` server (as after moving `install.json` aside), setup does not
+// call `claude mcp add-json` again and does not roll back the run.
+#[test]
+fn an_identical_claude_server_in_state_is_not_added_again() -> TestResult {
+    let computer = Computer::new(&["claude"])?;
+    computer.folder(".cursor")?;
+    let mcp = computer.installed.mcp().display().to_string();
+    let state = computer.user().join(".claude.json");
+    let same = format!(
+        r#"{{"mcpServers": {{"kioku": {{"type": "stdio", "command": "{mcp}", "args": [], "env": {{"KIOKU_AGENT": "assistant"}}}}}}}}"#
+    );
+    put(&state, same.as_bytes())?;
+    put(&computer.bin.join("claude"), SERVER_EXISTS.as_bytes())?;
+    let out = computer.run(&["setup"])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    assert!(computer.user().join(".claude/settings.json").is_file());
+    assert!(computer.user().join(".cursor/mcp.json").is_file());
+    Ok(())
+}

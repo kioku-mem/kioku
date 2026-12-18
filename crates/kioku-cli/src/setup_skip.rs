@@ -44,9 +44,16 @@ fn problem_of(platform: &Planned) -> Option<Problem> {
             Verdict::Manual(_) => Some(Problem::Form),
             _ => None,
         });
-    let unreached =
-        (platform.command.as_ref()).is_some_and(|server| !server.added && server.program.is_none());
-    in_file.or(unreached.then_some(Problem::NoProgram))
+    let command = platform.command.as_ref().and_then(|server| {
+        if server.taken {
+            Some(Problem::Taken)
+        } else if !server.added && server.program.is_none() {
+            Some(Problem::NoProgram)
+        } else {
+            None
+        }
+    });
+    in_file.or(command)
 }
 
 /// Whether the run leaves a tool as it was, and what its line says. `had` is whether an earlier run had connected it.

@@ -102,11 +102,20 @@ pub(crate) fn plan(
         _ => None,
     };
     let before = loaded.and_then(|manifest| manifest.server.as_ref());
-    let command = built.server.map(|value| Server {
-        added: before.is_some_and(|added| added.sha == of_value(&value)),
-        value,
-        program,
-        config: folders.claude_given.clone(),
+    let command = built.server.map(|value| {
+        let in_manifest = before.is_some_and(|added| added.sha == of_value(&value));
+        let (in_state, taken) = if in_manifest {
+            (false, false)
+        } else {
+            crate::install_server::state_of(&value, folders.claude_given.as_deref(), &folders.user)
+        };
+        Server {
+            added: in_manifest || in_state,
+            taken,
+            value,
+            program,
+            config: folders.claude_given.clone(),
+        }
     });
     Ok(Planned {
         name: row.name,

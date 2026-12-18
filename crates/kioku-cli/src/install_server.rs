@@ -28,6 +28,8 @@ pub(crate) struct Server {
     pub(crate) config: Option<PathBuf>,
     /// Whether an earlier run added this same server.
     pub(crate) added: bool,
+    /// Whether `.claude.json` already has a different server named `kioku` that this installer did not add.
+    pub(crate) taken: bool,
 }
 
 /// What a run did when it had Claude Code add the server: the copy of `.claude.json`, none when the file was not there.
@@ -51,6 +53,24 @@ pub(crate) fn of_block(block: Value) -> Value {
         server.extend(rest);
     }
     Value::Object(server)
+}
+
+/// Looks at `mcpServers.kioku` in `.claude.json`, when the file is there and is valid JSON: returns `(same, taken)` where
+/// `same` is true when it equals `wanted`, and `taken` is true when it holds a different server.
+pub(crate) fn state_of(wanted: &Value, config: Option<&Path>, user: &Path) -> (bool, bool) {
+    let path = config.unwrap_or(user).join(".claude.json");
+    let Some(held) = std::fs::read(&path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+        .and_then(|top| top.get("mcpServers")?.get("kioku").cloned())
+    else {
+        return (false, false);
+    };
+    if &held == wanted {
+        (true, false)
+    } else {
+        (false, true)
+    }
 }
 
 /// Runs Claude Code with `words`, with nothing on its input. Says what it answered when it fails.
