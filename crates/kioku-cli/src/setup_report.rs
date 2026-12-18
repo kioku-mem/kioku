@@ -264,5 +264,14 @@ mod tests {
             text,
             "Kioku could not finish, and some of what it changed could not be put back.\n\nCodex: its settings could not be written, because the disk is full.\nThese settings could not be put back as they were: /u/.codex/config.toml\nWhat each one held before is kept in /u/.config/kioku/backups; one that is not there was made by Kioku and can be deleted.\n\nRun kioku setup again. If it stops again, kioku setup --list shows each setting Kioku would change.\n"
         );
+        let ro = unfinished(
+            Some(("cursor", Cause::ReadOnly)),
+            &[],
+            "/u/.config/kioku/backups",
+        );
+        assert!(
+            ro.contains("Cursor: its settings could not be written, because they are read-only.\n"),
+            "{ro}"
+        );
     }
 }

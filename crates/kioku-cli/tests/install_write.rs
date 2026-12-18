@@ -420,7 +420,7 @@ fn a_run_that_stops_puts_everything_back() -> TestResult {
     std::fs::create_dir_all(blocked.join("rules"))?;
     put(&blocked.join("hooks.json"), b"{}\n")?;
     put(&blocked.join("mcp_config.json"), b"{}\n")?;
-    std::fs::set_permissions(&blocked, std::fs::Permissions::from_mode(0o555))?;
+    std::fs::create_dir(blocked.join(".hooks.json.kioku-new"))?;
     let before = world(&[&user])?;
     let house = text(&sandbox.house());
     let args = [

@@ -19,7 +19,6 @@ use hookup::{Call, Installed};
 use machine::{ALL, Machine, SETTINGS, open_folders, put, text, world};
 use serde_json::{Value, json};
 use std::error::Error;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use undo::{commands, lines_with, manifest, parsed, put_json, state};
 
@@ -386,7 +385,7 @@ fn an_adoption_that_stops_puts_everything_back() -> TestResult {
     let blocked = user.join(".gemini/config");
     std::fs::create_dir_all(blocked.join("rules"))?;
     put(&blocked.join("mcp_config.json"), b"{}\n")?;
-    std::fs::set_permissions(&blocked, std::fs::Permissions::from_mode(0o555))?;
+    std::fs::create_dir(blocked.join(".hooks.json.kioku-new"))?;
     let before = world(&[&user])?;
 
     let out = machine.install(&["--agent", "bo", "--adopt", "--yes"])?;

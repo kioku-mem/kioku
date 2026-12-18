@@ -12,8 +12,7 @@ mod machine;
 
 use harness::{Out, Sandbox, TestResult};
 use hookup::{Call, Installed};
-use machine::{ALL, Machine, SETTINGS, open_folders, put, stub, text, world};
-use std::os::unix::fs::PermissionsExt;
+use machine::{ALL, Machine, SETTINGS, put, stub, text, world};
 use std::path::{Path, PathBuf};
 
 /// One call of the table: the arguments, who calls, whether it is inside the house, and what it says.
@@ -244,9 +243,10 @@ fn stops_half_way(installed: &Installed) -> TestResult {
     std::fs::create_dir_all(blocked.join("rules"))?;
     put(&blocked.join("hooks.json"), b"{}\n")?;
     put(&blocked.join("mcp_config.json"), b"{}\n")?;
-    std::fs::set_permissions(&blocked, std::fs::Permissions::from_mode(0o555))?;
+    let trap = blocked.join(".hooks.json.kioku-new");
+    std::fs::create_dir(&trap)?;
     let failed = first_command(&sandbox, installed, &bin)?;
-    open_folders(&user)?;
+    std::fs::remove_dir(&trap)?;
     assert_eq!(failed.code, 1, "{failed:?}");
     assert!(failed.stderr.contains("they stay"), "{failed:?}");
     assert!(sandbox.house().join(".kioku").is_dir());

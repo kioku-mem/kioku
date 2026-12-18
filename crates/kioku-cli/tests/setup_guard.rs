@@ -149,3 +149,23 @@ fn a_broken_symlink_leaves_only_that_tool_aside() -> TestResult {
     assert_eq!(std::fs::read_link(&servers)?, missing);
     Ok(())
 }
+
+// a writable file inside a read-only folder is caught during planning so only that tool is left aside.
+#[test]
+fn a_file_in_a_read_only_folder_is_left() -> TestResult {
+    let computer = with_two()?;
+    let cursor = computer.user().join(".cursor");
+    let servers = cursor.join("mcp.json");
+    put(&servers, b"{}\n")?;
+    std::fs::create_dir_all(cursor.join("rules"))?;
+    std::fs::set_permissions(&cursor, std::fs::Permissions::from_mode(0o555))?;
+    let out = computer.run(&["setup"]);
+    std::fs::set_permissions(&cursor, std::fs::Permissions::from_mode(0o755))?;
+    let out = out?;
+    assert_eq!(out.code, 1, "{out:?}");
+    assert!(out.stdout.starts_with("Kioku is set up.\n"), "{out:?}");
+    assert!(out.stdout.lines().any(|line| line == LOCKED), "{out:?}");
+    assert!(computer.user().join(SETTINGS).is_file());
+    assert_eq!(std::fs::read(&servers)?, b"{}\n");
+    Ok(())
+}

@@ -1,7 +1,7 @@
 //! `kioku setup` stopped by a write that fails after the first write: everything it changed is put back, and it says so in
-//! plain words, with the name of the tool and the cause and no path. The failure is a real one: the file of the settings
-//! of Cursor can be written, so the plan takes it, but its folder is read-only, so the write by a temporary file next to it
-//! fails. Each test starts the executable from outside, with a throwaway home folder and stub programs.
+//! plain words, with the name of the tool and the cause and no path. The failure is a real one: the settings file and its
+//! folder are writable, so the plan takes it, and a folder in the place of the temporary file next to it stops the write.
+//! Each test starts the executable from outside, with a throwaway home folder and stub programs.
 #![cfg(unix)]
 
 #[path = "support/harness.rs"]
@@ -16,11 +16,10 @@ mod setup;
 use harness::TestResult;
 use machine::{SETTINGS, put};
 use setup::Computer;
-use std::os::unix::fs::PermissionsExt;
 
 const UNFINISHED: &str = "Kioku could not finish, so nothing was changed.
 
-Cursor: its settings could not be written, because they are read-only.
+Cursor: its settings could not be written, because something on this computer stopped the write.
 Everything Kioku had changed in this run is back as it was.
 
 Run kioku setup again. If it stops again, kioku setup --list shows each setting Kioku would change.
@@ -37,10 +36,10 @@ fn a_write_that_fails_puts_everything_back_and_says_it_plainly() -> TestResult {
     let servers = cursor.join("mcp.json");
     put(&servers, b"{}\n")?;
     std::fs::create_dir_all(cursor.join("rules"))?;
-    std::fs::set_permissions(&cursor, std::fs::Permissions::from_mode(0o555))?;
-    let out = computer.run(&["setup"]);
-    std::fs::set_permissions(&cursor, std::fs::Permissions::from_mode(0o755))?;
-    let out = out?;
+    let blocker = cursor.join(".mcp.json.kioku-new");
+    std::fs::create_dir(&blocker)?;
+    let out = computer.run(&["setup"])?;
+    std::fs::remove_dir(&blocker)?;
     assert_eq!((out.code, out.stdout.as_str()), (1, UNFINISHED), "{out:?}");
     assert!(out.stderr.is_empty(), "{out:?}");
     assert_eq!(std::fs::read(&settings)?, b"{\"theme\": \"dark\"}\n");

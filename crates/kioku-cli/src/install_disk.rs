@@ -2,18 +2,42 @@
 
 use std::path::Path;
 
-/// Whether a person could write the file: it is not read-only and the system opens it for writing, or it does not exist
-/// and the folder that would hold it is not read-only. Opening it for appending changes nothing.
+/// Whether a folder can be written to by its owner.
+fn folder_writable(dir: &Path) -> bool {
+    std::fs::metadata(dir).is_ok_and(|meta| {
+        if !meta.is_dir() || meta.permissions().readonly() {
+            return false;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            meta.permissions().mode() & 0o200 != 0
+        }
+        #[cfg(not(unix))]
+        {
+            true
+        }
+    })
+}
+
+/// Whether a person could write the file: it is not read-only, the system opens it for writing and the folder that holds
+/// the real file is writable, or it does not exist and the nearest folder above it is writable. Opening it for appending
+/// changes nothing.
 pub(crate) fn writable(path: &Path) -> bool {
     match std::fs::metadata(path) {
         Ok(meta) => {
-            !meta.permissions().readonly()
-                && std::fs::OpenOptions::new().append(true).open(path).is_ok()
+            if meta.permissions().readonly()
+                || std::fs::OpenOptions::new().append(true).open(path).is_err()
+            {
+                return false;
+            }
+            let real = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+            real.parent().is_none_or(folder_writable)
         }
         Err(_) => path
             .ancestors()
             .skip(1)
-            .find_map(|dir| std::fs::metadata(dir).ok())
-            .is_some_and(|meta| meta.is_dir() && !meta.permissions().readonly()),
+            .find(|dir| dir.exists())
+            .is_some_and(folder_writable),
     }
 }

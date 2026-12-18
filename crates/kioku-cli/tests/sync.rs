@@ -21,7 +21,6 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::error::Error;
 use std::fmt::Write;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use undo::{commands, lines_with, manifest, parsed, plain, put_json, state};
 
@@ -373,10 +372,7 @@ fn a_run_that_stops_puts_everything_back() -> TestResult {
     put_json(&user.join(SETTINGS), &the_users_settings())?;
     undo::install(&machine)?;
     let other = Installed::new(true)?;
-    std::fs::set_permissions(
-        user.join(".config/opencode"),
-        std::fs::Permissions::from_mode(0o555),
-    )?;
+    std::fs::create_dir(user.join(".config/opencode/.opencode.jsonc.kioku-new"))?;
     let mut before = world(&[&user])?;
     before.sort_unstable();
 

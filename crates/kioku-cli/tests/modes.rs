@@ -15,10 +15,9 @@ mod undo;
 
 use harness::{Out, TestResult};
 use hookup::{Call, Installed};
-use machine::{ALL, Machine, SETTINGS, open_folders, text, world};
+use machine::{ALL, Machine, SETTINGS, text, world};
 use serde_json::{Value, json};
 use std::error::Error;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use undo::{commands, lines_with, manifest, parsed, plain, put_json, state};
 
@@ -332,12 +331,13 @@ fn only_a_preview(machine: &Machine, (tree, agents): (&[String], &[String])) -> 
 fn a_run_that_stops(machine: &Machine, counts: &[i64]) -> TestResult {
     let user = machine.user();
     let folder = user.join(".config/opencode");
-    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o555))?;
+    let blocker = folder.join(".opencode.jsonc.kioku-new");
+    std::fs::create_dir(&blocker)?;
     let mut tree = world(&[&user])?;
     tree.sort_unstable();
     let stopped = machine.install(&["--mode", "multi", "--yes"])?;
     let after = world(&[&user]);
-    open_folders(&user)?;
+    std::fs::remove_dir(&blocker)?;
     let mut after = after?;
     after.sort_unstable();
     assert_eq!(after, tree, "{stopped:?}");
