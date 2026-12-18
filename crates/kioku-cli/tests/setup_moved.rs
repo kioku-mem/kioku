@@ -15,7 +15,7 @@ mod setup;
 
 use harness::TestResult;
 use hookup::Installed;
-use machine::{SETTINGS, put};
+use machine::{SETTINGS, put, world};
 use setup::Computer;
 
 /// A computer with Claude Code and Cursor where `kioku setup` ran once, and the program then put in another folder.
@@ -104,5 +104,24 @@ Restart your tools and say hello.
         "{out:?}"
     );
     assert_eq!(std::fs::read_to_string(&servers)?, changed);
+    Ok(())
+}
+
+// a program moved to a folder without kioku-mcp is refused before any setting or manifest is rewritten.
+#[test]
+fn a_move_without_the_server_changes_nothing() -> TestResult {
+    let mut computer = Computer::new(&["claude"])?;
+    computer.folder(".cursor")?;
+    assert_eq!(computer.run(&["setup"])?.code, 0);
+    let before = world(&[&computer.user()])?;
+    computer.installed = Installed::new(false)?;
+    let out = computer.run(&["setup"])?;
+    assert_eq!(out.code, 1, "{out:?}");
+    assert!(out.stdout.is_empty(), "{out:?}");
+    assert!(
+        out.stderr.contains("kioku-mcp is not next to kioku"),
+        "{out:?}"
+    );
+    assert_eq!(world(&[&computer.user()])?, before);
     Ok(())
 }

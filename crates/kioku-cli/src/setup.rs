@@ -14,7 +14,7 @@ use crate::install_other::others;
 use crate::install_state::folder_of;
 use crate::install_yes::{Ask, Stopped, write_plan};
 use crate::session::declared_agent;
-use crate::setup_ready::{Plans, Ready, plans, ready};
+use crate::setup_ready::{Plans, Ready, no_server, plans, ready};
 use crate::setup_report::{Done, Tool, none, set_up, unfinished};
 use crate::setup_skip::left_of;
 use crate::uninstall_manifest::Loaded;
@@ -68,6 +68,9 @@ fn follow(ready: &Ready) -> Result<Option<String>, Failure> {
     };
     if path_text("the executable path", &ready.exe)? == loaded.executable {
         return Ok(None);
+    }
+    if ready.mcp.is_none() {
+        return Err(no_server());
     }
     let synced = crate::admin_sync::follow(&ready.home, &mut Vec::new())?;
     if synced.written == 0 {
