@@ -10,7 +10,7 @@ use crate::hookup_trust::path_text;
 use crate::install_file::{Verdict, shown};
 use crate::install_house::{DEFAULT_AGENT, House, Settled, has_house, named, settle};
 use crate::install_modes::{Mode, Wanted};
-use crate::install_other::others;
+use crate::install_other::{extra_for, others};
 use crate::install_state::folder_of;
 use crate::install_yes::{Ask, Stopped, write_plan};
 use crate::session::declared_agent;
@@ -97,7 +97,12 @@ fn said_of(stopped: Stopped, user: &Path) -> Failure {
 }
 
 /// What the text says of each tool of the plan.
-fn tools_of(planned: &[Planned], before: Option<&Loaded>) -> Vec<Tool> {
+fn tools_of(
+    planned: &[Planned],
+    before: Option<&Loaded>,
+    user: &Path,
+    claude_given: Option<&Path>,
+) -> Vec<Tool> {
     let had = before.map_or_else(Vec::new, Loaded::platforms);
     planned
         .iter()
@@ -121,7 +126,13 @@ fn tools_of(planned: &[Planned], before: Option<&Loaded>) -> Vec<Tool> {
             let wrote = writes.count() > 0
                 || (platform.command.as_ref()).is_some_and(|server| !server.added);
             let mut found: Vec<String> = Vec::new();
-            for name in platform.files.iter().flat_map(|(target, _)| others(target)) {
+            let extra = extra_for(platform.name, user, claude_given);
+            for name in platform
+                .files
+                .iter()
+                .flat_map(|(target, _)| others(target))
+                .chain(extra)
+            {
                 if !found.contains(&name) {
                     found.push(name);
                 }
@@ -177,6 +188,7 @@ pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
         exe: exe_text,
     } = plans(&ready)?;
     let Ready {
+        around,
         user,
         house,
         home,
@@ -184,7 +196,10 @@ pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
         mut rows,
         ..
     } = ready;
-    let tools = tools_of(&planned, before.as_ref());
+    let claude_given = std::env::var_os("CLAUDE_CONFIG_DIR")
+        .filter(|value| !value.is_empty())
+        .map(|value| around.cwd.join(value));
+    let tools = tools_of(&planned, before.as_ref(), &user, claude_given.as_deref());
     let left: Vec<&str> = (tools.iter())
         .filter(|tool| tool.left.is_some())
         .map(|tool| tool.name)

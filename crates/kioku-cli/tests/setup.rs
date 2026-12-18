@@ -199,3 +199,37 @@ fn another_house_is_left_to_admin_install() -> TestResult {
     assert!(!computer.user().join(".claude").exists());
     Ok(())
 }
+
+// other memories in .claude.json, Claude Code enabledPlugins, and OpenCode plugins folder are also named by setup.
+#[test]
+fn other_memories_in_claude_state_and_plugins_are_named() -> TestResult {
+    let computer = Computer::new(&["claude", "opencode"])?;
+    let user = computer.user();
+    put(
+        &user.join(".claude.json"),
+        br#"{"mcpServers": {"mem0": {"command": "mem0-mcp"}}}"#,
+    )?;
+    put(
+        &user.join(SETTINGS),
+        br#"{"enabledPlugins": {"claude-mem@market.test": true}}"#,
+    )?;
+    put(
+        &user.join(".config/opencode/plugins/engram.js"),
+        b"// plugin\n",
+    )?;
+    let out = computer.run(&["setup"])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    assert!(
+        out.stdout.contains(
+            "Claude Code already has other memories, claude-mem@market.test and mem0. Kioku did not touch them, and they will work side by side with it."
+        ),
+        "{out:?}"
+    );
+    assert!(
+        out.stdout.contains(
+            "OpenCode already has another memory, engram.js. Kioku did not touch it, and the two will work side by side."
+        ),
+        "{out:?}"
+    );
+    Ok(())
+}
