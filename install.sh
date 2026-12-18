@@ -60,10 +60,10 @@ fail() {
 system=$(uname -s)
 machine=$(uname -m)
 case "$system/$machine" in
-    Darwin/*) package=kioku-macos-universal.tar.gz ;;
+    Darwin/*) fail "this release ships packages for Linux on x86_64 and aarch64; macOS has no package yet" ;;
     Linux/x86_64 | Linux/amd64) package=kioku-linux-x86_64.tar.gz ;;
     Linux/aarch64 | Linux/arm64) package=kioku-linux-aarch64.tar.gz ;;
-    *) fail "there is no package for $system on $machine: Kioku is built for macOS and for Linux on x86_64 and aarch64" ;;
+    *) fail "there is no package for $system on $machine: this release ships packages for Linux on x86_64 and aarch64" ;;
 esac
 
 if command -v curl > /dev/null 2>&1; then

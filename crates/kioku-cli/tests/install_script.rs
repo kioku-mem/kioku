@@ -506,6 +506,57 @@ fn a_linked_profile_is_written_through_and_its_target_is_named() -> TestResult {
     Ok(())
 }
 
+// on macOS and on other systems without a release package, install.sh stops before downloading anything and names the
+// Linux packages that this release ships.
+#[test]
+fn on_macos_install_sh_stops_before_downloading_anything() -> TestResult {
+    for (system, machine, expected) in [
+        (
+            "Darwin",
+            "arm64",
+            "kioku install: this release ships packages for Linux on x86_64 and aarch64; macOS has no package yet",
+        ),
+        (
+            "FreeBSD",
+            "amd64",
+            "kioku install: there is no package for FreeBSD on amd64: this release ships packages for Linux on x86_64 and aarch64",
+        ),
+    ] {
+        let sandbox = Sandbox::new()?;
+        let fakebin = sandbox.root().join("fakebin");
+        std::fs::create_dir_all(&fakebin)?;
+        let tried = sandbox.root().join("download-tried");
+        program(
+            &fakebin.join("uname"),
+            &format!(
+                "#!/bin/sh\ncase \"${{1:-}}\" in\n  -s) echo {system} ;;\n  -m) echo {machine} ;;\n  *) echo {system} ;;\nesac\n"
+            ),
+        )?;
+        for downloader in ["curl", "wget"] {
+            program(
+                &fakebin.join(downloader),
+                "#!/bin/sh\necho tried > \"$KIOKU_DOWNLOAD_TRIED\"\nexit 99\n",
+            )?;
+        }
+        let path = format!(
+            "{}:{}",
+            fakebin.display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
+        let tried_str = tried.to_string_lossy().into_owned();
+        let ran = run(
+            &sandbox,
+            &[("PATH", &path), ("KIOKU_DOWNLOAD_TRIED", &tried_str)],
+        )?;
+        assert_eq!(ran.code, Some(1), "{system}: {}", ran.said);
+        assert_eq!(ran.said.trim(), expected, "{system}");
+        assert!(!tried.exists(), "{system}: downloader ran: {}", ran.said);
+        assert!(!ran.bin.join("kioku").exists(), "{system}: {}", ran.said);
+        assert!(ran.log.is_none(), "{system}: {}", ran.said);
+    }
+    Ok(())
+}
+
 // the installer of Windows cannot run here: this only holds that it runs setup, from the folder of the user, takes its
 // status and knows KIOKU_NO_SETUP, as `install.sh` does.
 #[test]

@@ -12,8 +12,8 @@ are its section.
 - Tasks with their whole cycle, the map of things and the search by words.
 - The installer for Claude Code, Antigravity and OpenCode: `kioku admin install` shows what it would write, and
   writes it with `--yes`.
-- `install.sh` puts both programs on a Mac or on a 64-bit Linux with one line, after it checks the sum of the
-  package.
+- `install.sh` puts both programs on 64-bit Linux (x86_64 and aarch64) with one line, after it checks the sum of the
+  package; on macOS it stops before downloading anything because macOS has no package yet.
 - Linux on 64-bit ARM has a static package of its own, `kioku-linux-aarch64.tar.gz`, which `install.sh` picks on that
   processor.
 - `kioku admin detect` also says, in `note:` lines, when the settings of a tool already have another memory set up,
