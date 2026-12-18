@@ -405,7 +405,7 @@ Folder: `~/.config/opencode/` (the answer of `opencode debug paths config` when 
 - **`plugins/kioku/index.js`**: the `plugin` block of `kioku admin hookup opencode` `[ran]`, in a folder of ours. The docs
   say global plugins are loaded from `~/.config/opencode/plugins/` and that "immediate plugin package directories" load
   `[doc: https://opencode.ai/docs/plugins/]`. Whole-file mark.
-- **`opencode.json` or `opencode.jsonc`**, whichever exists (a new `opencode.jsonc` is created when neither does):
+- **`opencode.json` or `opencode.jsonc`**, whichever exists (a new `opencode.json` is created when neither does):
   - `mcp.servers.kioku` = `{"type": "local", "command": ["<kioku-mcp>"], "environment": {...}}`
     `[doc: https://opencode.ai/docs/mcp-servers/]` `[ran]`. There is no `enabled` key; the docs use `disabled`.
   - `instructions`: one item added to the array, the absolute path of `kioku-rules.md` (below). The docs say the

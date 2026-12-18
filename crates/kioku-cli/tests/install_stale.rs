@@ -26,7 +26,7 @@ const FILES: [&str; 5] = [
     ".gemini/config/hooks.json",
     ".gemini/config/mcp_config.json",
     ".config/opencode/plugins/kioku/index.js",
-    ".config/opencode/opencode.jsonc",
+    ".config/opencode/opencode.json",
 ];
 
 /// `install` for the agent `bo` by another copy of the program, which is in another folder.

@@ -82,7 +82,7 @@ platform antigravity | found | program /srv/user/bin/agy | skipped
 platform opencode | found | program /srv/user/bin/opencode | config /srv/user/.config/opencode
 file /srv/user/.config/opencode/plugins/kioku/index.js | would create
 file /srv/user/.config/opencode/kioku-rules.md | would create
-file /srv/user/.config/opencode/opencode.jsonc | would create
+file /srv/user/.config/opencode/opencode.json | would create
   server {"command":["/usr/local/bin/kioku-mcp"],"environment":{"KIOKU_AGENT":"bo","KIOKU_HOME":"/srv/casa"},"type":"local"}
 plan | update 0 | create 3 | unchanged 0 | run 0
 nothing was changed: add --yes to do it
@@ -221,7 +221,7 @@ how to go on (`run again with --only <platforms> to leave the others out`, and t
   of the installer (the plugin of OpenCode, a short paper) exists and is not the same;
 - the file or its folder cannot be written, the file is a folder, or it cannot be read;
 - `opencode.json` and `opencode.jsonc` both exist (OpenCode merges them and the owner says which one to edit); when only one
-  exists it is that one, and when none exists the plan creates `opencode.jsonc`;
+  exists it is that one, and when none exists the plan creates `opencode.json`;
 - `claude` is not on the machine (only `config-only`) and the command `claude mcp add-json` would have to run.
 
 Each refusal keeps everything: no file is written whatever is found, and a plan that has one refusal in one platform is not
@@ -376,7 +376,7 @@ file /srv/user/.gemini/config/hooks.json | would update | rewritten 1 | would ba
 file /srv/user/.gemini/config/mcp_config.json | would update | rewritten 1 | would back up
 platform opencode | 2 files
 file /srv/user/.config/opencode/plugins/kioku/index.js | would update | rewritten 1 | would back up
-file /srv/user/.config/opencode/opencode.jsonc | would update | rewritten 1 | would back up
+file /srv/user/.config/opencode/opencode.json | would update | rewritten 1 | would back up
 command claude mcp add-json kioku '{"command":"/usr/local/bin/kioku-mcp","args":[],"env":{"KIOKU_AGENT":"claude-code","KIOKU_HOME":"/srv/casa"}}' --scope user | to run by hand
 note: the agent bo keeps what it saved and still holds 1 task; `kioku edit <task> --for <agent>` hands one over
 plan | update 5 | create 0 | unchanged 0 | left 0 | by hand 1

@@ -235,7 +235,7 @@ fn expected_changes(copies: &str) -> (BTreeSet<String>, BTreeSet<String>) {
         ".gemini/config/rules/kioku.md",
         ".config/opencode/plugins/kioku/index.js",
         ".config/opencode/kioku-rules.md",
-        ".config/opencode/opencode.jsonc",
+        ".config/opencode/opencode.json",
         ".config/kioku/lock",
         ".config/kioku/install.json",
     ]

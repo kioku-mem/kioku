@@ -231,7 +231,11 @@ pub(crate) fn opencode(
     });
     let (json, jsonc) = (dir.join("opencode.json"), dir.join("opencode.jsonc"));
     let both = json.exists() && jsonc.exists();
-    let path = if json.exists() { json } else { jsonc };
+    let path = if jsonc.exists() && !json.exists() {
+        jsonc
+    } else {
+        json
+    };
     let look = Watch::Servers(strings(&["mcp", "servers"]));
     let mut file = target(path, Body::Json(wants), false, lines, look);
     if both {

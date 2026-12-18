@@ -27,7 +27,7 @@ use undo::{commands, lines_with, manifest, parsed, plain, put_json, state};
 const HOOKS: &str = ".gemini/config/hooks.json";
 const SERVERS: &str = ".gemini/config/mcp_config.json";
 const PLUGIN: &str = ".config/opencode/plugins/kioku/index.js";
-const CONFIG: &str = ".config/opencode/opencode.jsonc";
+const CONFIG: &str = ".config/opencode/opencode.json";
 const FILES: [&str; 8] = [
     SETTINGS,
     ".claude/rules/kioku.md",
@@ -372,7 +372,7 @@ fn a_run_that_stops_puts_everything_back() -> TestResult {
     put_json(&user.join(SETTINGS), &the_users_settings())?;
     undo::install(&machine)?;
     let other = Installed::new(true)?;
-    std::fs::create_dir(user.join(".config/opencode/.opencode.jsonc.kioku-new"))?;
+    std::fs::create_dir(user.join(".config/opencode/.opencode.json.kioku-new"))?;
     let mut before = world(&[&user])?;
     before.sort_unstable();
 
@@ -386,7 +386,7 @@ fn a_run_that_stops_puts_everything_back() -> TestResult {
     assert!(out.stdout.is_empty(), "{out:?}");
     // The papers name no program, so the run does not write them; the configuration of OpenCode is the first file of that folder
     // that it writes.
-    let config = ".config/opencode/opencode.jsonc";
+    let config = ".config/opencode/opencode.json";
     let cause = format!("kioku: {}/{config} could not be written", text(&user));
     assert!(out.stderr.starts_with(&cause), "{out:?}");
     let hint = "hint: everything that this run changed was put back";

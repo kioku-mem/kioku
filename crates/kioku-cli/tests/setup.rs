@@ -315,3 +315,30 @@ fn two_distinct_memories_are_both_named_without_marketplace_suffix() -> TestResu
     assert!(!out.stdout.contains('@'), "{out:?}");
     Ok(())
 }
+
+// with no OpenCode config yet, setup creates opencode.json; an existing opencode.jsonc with comments is refused untouched.
+#[test]
+fn opencode_creates_json_and_leaves_commented_jsonc_untouched() -> TestResult {
+    let computer = Computer::new(&["opencode"])?;
+    let dir = computer.user().join(".config/opencode");
+    let out = computer.run(&["setup"])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    assert!(dir.join("opencode.json").is_file(), "{out:?}");
+    assert!(!dir.join("opencode.jsonc").exists(), "{out:?}");
+
+    let computer2 = Computer::new(&["opencode"])?;
+    let dir2 = computer2.user().join(".config/opencode");
+    let commented = b"// OpenCode config\n{\n  \"theme\": \"dark\"\n}\n";
+    put(&dir2.join("opencode.jsonc"), commented)?;
+    let out2 = computer2.run(&["setup"])?;
+    assert_eq!(out2.code, 1, "{out2:?}");
+    assert!(
+        out2.stdout.contains(
+            "OpenCode: not connected. Its settings have a form Kioku does not understand, so they were left as they were."
+        ),
+        "{out2:?}"
+    );
+    assert_eq!(std::fs::read(dir2.join("opencode.jsonc"))?, commented);
+    assert!(!dir2.join("opencode.json").exists(), "{out2:?}");
+    Ok(())
+}

@@ -353,7 +353,7 @@ fn other_rows() -> Vec<Row> {
             Some("{\"mcpServers\": []}"),
             "`mcpServers` is not a JSON object",
         ),
-        row("no file of opencode", jsonc, None, "create"),
+        row("no file of opencode", json, None, "create"),
         row("only the json of opencode", json, Some("{}"), "update"),
         both,
         row(

@@ -117,7 +117,7 @@ fn what_the_user_edited_or_added_stays() -> TestResult {
         .ok_or("no object")?
         .insert("mine".to_owned(), json!(1));
     put_json(&hooks_file, &hooks)?;
-    let jsonc = at(&user, ".config/opencode/opencode.jsonc");
+    let jsonc = at(&user, ".config/opencode/opencode.json");
     let mut servers = parsed(&jsonc)?;
     servers
         .pointer_mut("/mcp/servers/kioku")
@@ -233,7 +233,7 @@ fn what_the_installer_made_goes_only_when_nothing_of_the_user_is_in_it() -> Test
     for gone in [
         SETTINGS,
         ".gemini/config/hooks.json",
-        ".config/opencode/opencode.jsonc",
+        ".config/opencode/opencode.json",
         ".config/opencode/plugins/kioku/index.js",
     ] {
         assert!(!at(&user, gone).exists(), "{gone} stayed");
@@ -286,13 +286,13 @@ fn only_takes_away_the_platforms_that_it_names() -> TestResult {
     assert_eq!(out.code, 0, "{out:?}");
     assert!(!at(&user, ".gemini/config/hooks.json").exists());
     assert!(!at(&user, ".gemini").exists());
-    for stays in [SETTINGS, ".config/opencode/opencode.jsonc"] {
+    for stays in [SETTINGS, ".config/opencode/opencode.json"] {
         assert!(at(&user, stays).is_file(), "{stays} went");
     }
     let mut files = vec![
         text(&at(&user, SETTINGS)),
         text(&at(&user, ".claude/rules/kioku.md")),
-        text(&at(&user, ".config/opencode/opencode.jsonc")),
+        text(&at(&user, ".config/opencode/opencode.json")),
         text(&at(&user, ".config/opencode/kioku-rules.md")),
         text(&at(&user, ".config/opencode/plugins/kioku/index.js")),
     ];

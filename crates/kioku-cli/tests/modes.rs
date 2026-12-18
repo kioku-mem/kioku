@@ -24,7 +24,7 @@ use undo::{commands, lines_with, manifest, parsed, plain, put_json, state};
 const HOOKS: &str = ".gemini/config/hooks.json";
 const SERVERS: &str = ".gemini/config/mcp_config.json";
 const PLUGIN: &str = ".config/opencode/plugins/kioku/index.js";
-const CONFIG: &str = ".config/opencode/opencode.jsonc";
+const CONFIG: &str = ".config/opencode/opencode.json";
 /// Each platform with the files that the installer writes for it.
 const FILES: [(&str, &[&str]); 3] = [
     ("claude-code", &[SETTINGS]),
@@ -331,7 +331,7 @@ fn only_a_preview(machine: &Machine, (tree, agents): (&[String], &[String])) -> 
 fn a_run_that_stops(machine: &Machine, counts: &[i64]) -> TestResult {
     let user = machine.user();
     let folder = user.join(".config/opencode");
-    let blocker = folder.join(".opencode.jsonc.kioku-new");
+    let blocker = folder.join(".opencode.json.kioku-new");
     std::fs::create_dir(&blocker)?;
     let mut tree = world(&[&user])?;
     tree.sort_unstable();

@@ -115,7 +115,7 @@ file /srv/user/.gemini/config/rules/kioku.md | would create
 platform opencode | found | program /usr/local/bin/opencode
 file /srv/user/.config/opencode/plugins/kioku/index.js | would create
 file /srv/user/.config/opencode/kioku-rules.md | would create
-file /srv/user/.config/opencode/opencode.jsonc | would create
+file /srv/user/.config/opencode/opencode.json | would create
 note: another memory is set up in /srv/user/.gemini/config/hooks.json: engram
 plan | update 1 | create 7 | unchanged 0 | run 1
 nothing was changed: add --yes to do it
@@ -147,7 +147,7 @@ file /srv/user/.gemini/config/rules/kioku.md | created
 platform opencode | found | program /usr/local/bin/opencode
 file /srv/user/.config/opencode/plugins/kioku/index.js | created
 file /srv/user/.config/opencode/kioku-rules.md | created
-file /srv/user/.config/opencode/opencode.jsonc | created
+file /srv/user/.config/opencode/opencode.json | created
 note: another memory is set up in /srv/user/.gemini/config/hooks.json: engram
 installed | files 8 | commands 1 | manifest /srv/user/.config/kioku/install.json
 ```
@@ -181,7 +181,7 @@ file /srv/user/.gemini/config/rules/kioku.md | unchanged
 platform opencode | found | program /usr/local/bin/opencode | config /srv/user/.config/opencode
 file /srv/user/.config/opencode/plugins/kioku/index.js | unchanged
 file /srv/user/.config/opencode/kioku-rules.md | unchanged
-file /srv/user/.config/opencode/opencode.jsonc | unchanged
+file /srv/user/.config/opencode/opencode.json | unchanged
 note: another memory is set up in /srv/user/.gemini/config/hooks.json: engram
 plan | update 0 | create 0 | unchanged 8 | run 0
 nothing was changed: add --yes to do it
