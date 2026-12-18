@@ -128,7 +128,7 @@ pub(crate) fn set_up(tools: &[Tool], moved: Option<&str>) -> String {
     let connected = (tools.iter()).any(|tool| tool.left.is_none_or(|left| left.connected));
     if !connected {
         return format!(
-            "Kioku could not connect any tool, so nothing changed.\n\n{lines}\nkioku setup --list shows each setting Kioku would change.\n"
+            "Kioku could not connect any tool.\n\nYour memory is in its place, and no setting of any tool was changed.\n\n{lines}\nkioku setup --list shows each setting Kioku would change.\n"
         );
     }
     let head = match moved {

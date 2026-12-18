@@ -72,7 +72,9 @@ fn a_setting_changed_by_hand_is_left() -> TestResult {
     Ok(())
 }
 
-const NONE_CONNECTED: &str = "Kioku could not connect any tool, so nothing changed.
+const NONE_CONNECTED: &str = "Kioku could not connect any tool.
+
+Your memory is in its place, and no setting of any tool was changed.
 
 OpenCode: not connected. Its settings have a form Kioku does not understand, so they were left as they were.
 
