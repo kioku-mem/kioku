@@ -10,6 +10,8 @@ are its section.
 - Memories kept in drawers, never edited or deleted: a new one replaces the old one, which stays with who, when and
   why.
 - Tasks with their whole cycle, the map of things and the search by words.
+- Closing a task as done with a commit proof requires 7 to 64 hexadecimal digits and checks that the commit exists
+  unambiguously in the git repository of the task's drawer, whether or not the task has `--done-when`.
 - The installer for eleven AI tools on Linux (with hooks in Claude Code, Antigravity and OpenCode):
   `kioku admin install` shows what it would write, and writes it with `--yes`.
 - `install.sh` puts both programs on 64-bit Linux (x86_64 and aarch64) with one line, after it checks the sum of the

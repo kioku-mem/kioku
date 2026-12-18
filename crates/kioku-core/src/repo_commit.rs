@@ -1,5 +1,5 @@
-//! Whether a commit exists in the repository of a drawer: a done task that says when it is done is closed only with a
-//! commit that is there. git is asked with a clean environment and a time limit, and a refusal is never silent.
+//! Whether a commit exists in the repository of a drawer: a task closed as done with a commit proof is closed only
+//! with a commit that is there. git is asked with a clean environment and a time limit, and a refusal is never silent.
 
 use crate::context::{GIT_PATIENCE, repository_root};
 use crate::error::{Error, Result};
@@ -105,8 +105,8 @@ fn refusal(what: &str) -> Error {
     ))
 }
 
-/// Checks the proof of a task that is closed as done: when the task says when it is done and the proof is a commit
-/// hash, that commit must exist in the repository of the drawer of the task.
+/// Checks the proof of a task that is closed as done: when the proof is a commit hash, that commit must exist in the
+/// repository of the drawer of the task, whether or not the task has a `done_when` condition.
 ///
 /// # Errors
 /// Returns a refusal when the drawer has no repository, git cannot be asked, or the commit is not there.
@@ -120,7 +120,7 @@ pub(crate) fn check_close(
     let Some(hash) = proof.and_then(|text| text.strip_prefix("commit ")) else {
         return Ok(());
     };
-    if result != "done" || row.done_when.is_none() {
+    if result != "done" {
         return Ok(());
     }
     let shown = escape_line(hash);

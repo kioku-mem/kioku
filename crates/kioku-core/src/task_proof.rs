@@ -8,12 +8,12 @@ use std::path::Path;
 
 /// The most digits of the number of a memory.
 const MOST_DIGITS: usize = 18;
-/// The fewest and the most letters and digits of a commit hash.
+/// The fewest and the most hexadecimal digits of a commit hash.
 const HASH_LETTERS: std::ops::RangeInclusive<usize> = 7..=64;
 
 fn not_a_proof(raw: &str) -> Error {
     Error::Usage(format!(
-        "'{}' is not a proof; give a commit hash (7 to 64 letters and digits), the number of a memory you can see, or the path of a file that exists, with --proof",
+        "'{}' is not a proof; give a commit hash (7 to 64 hexadecimal digits), the number of a memory you can see, or the path of a file that exists, with --proof",
         escape_line(raw)
     ))
 }
@@ -21,7 +21,7 @@ fn not_a_proof(raw: &str) -> Error {
 fn memory_proof(conn: &Connection, agent: &AgentInfo, digits: &str) -> Result<String> {
     if digits.len() > MOST_DIGITS {
         return Err(Error::Usage(format!(
-            "a memory number in --proof has at most {MOST_DIGITS} digits; a commit hash has letters and digits"
+            "a memory number in --proof has at most {MOST_DIGITS} digits; a commit hash has hexadecimal digits"
         )));
     }
     let number: i64 = digits
@@ -35,7 +35,7 @@ fn memory_proof(conn: &Connection, agent: &AgentInfo, digits: &str) -> Result<St
     match drawer {
         Some(drawer) if agent.sees(&drawer) => Ok(format!("memory #{number}")),
         _ => Err(Error::Refused(format!(
-            "there is no memory #{number} that you can see to use as a proof; if you meant a short commit hash, give 7 or more letters and digits, as in commit <hash>"
+            "there is no memory #{number} that you can see to use as a proof; if you meant a short commit hash, give 7 or more hexadecimal digits, as in commit <hash>"
         ))),
     }
 }
@@ -65,7 +65,7 @@ pub(crate) fn classify(
     if !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()) {
         return memory_proof(conn, agent, digits);
     }
-    if HASH_LETTERS.contains(&raw.len()) && raw.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+    if HASH_LETTERS.contains(&raw.len()) && raw.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Ok(format!("commit {raw}"));
     }
     path_proof(raw, dir)

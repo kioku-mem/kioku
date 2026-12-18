@@ -40,8 +40,9 @@ records what its parent left owing.
   The task another agent holds is not taken, parked or closed by anyone else; leave a note or open a task under it.
 - Parking needs a note. A note is signed by who writes it. A worker reads (`list`, `show`, `history`) and writes
   nothing here; it leaves a jot.
-- A proof is read by its form: 7 to 64 letters and digits is a `commit`, up to 18 digits (with or without `#`) is a
-  `memory` the closer can see, and a file that exists is a `path`, kept absolute. The truth of a proof is not checked.
+- A proof is read by its form: 7 to 64 hexadecimal digits is a `commit`, up to 18 digits (with or without `#`) is a
+  `memory` the closer can see, and a file that exists is a `path`, kept absolute. Commit proofs on `--done` are checked
+  against git (see below); memories and file paths are checked only for existence and visibility.
 - A task with live children is not closed. With `--abandoned`, `--close-children` closes all the live descendants as
   abandoned (nothing is touched when another agent holds one) and `--children-to <task>` passes the live children to
   another live task of the same drawer.
@@ -109,10 +110,10 @@ records what its parent left owing.
   on, and closes and changes nothing; the memory of another agent stays current and the answer says whose it is.
   `kioku show <memory>` ends with a `from this:` line for each task that comes from it. `kioku list --old-decision`
   finds the alive tasks that come from a memory that no longer counts.
-- A task that says when it is done and is closed as done with a commit as its proof needs that commit to exist in the
+- A task closed as done with a commit as its proof (with or without `--done-when`) needs that commit to exist in the
   repository of its drawer: the nearest one above the folder of the drawer, without leaving the house, wherever the
-  command runs. A drawer with no repository, or git that fails or takes more than five seconds, refuses the closing.
-  Closing as abandoned, a task with no done-when and a proof that is not a commit need no repository.
+  command runs. A drawer with no repository, an ambiguous short hash, or git that fails or takes more than five seconds
+  refuses the closing. Closing as abandoned and a proof that is not a commit need no repository.
 - A closed step is not found by `kioku search`. `kioku show` of a live work lists its closed steps (ten, then `N
   more closed steps`); a closed work folds them into `N closed steps` and `--all` lists them.
 - `kioku close --done` stops once, with exit 4 and nothing written, when a live step of the same work that is older than

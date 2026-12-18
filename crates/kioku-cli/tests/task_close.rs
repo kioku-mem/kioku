@@ -6,7 +6,7 @@ mod harness;
 mod tasks;
 
 use harness::TestResult;
-use tasks::{open, open_child, ready, run, said, snapshot, state, take, text};
+use tasks::{home_commit, open, open_child, ready, run, said, snapshot, state, take, text};
 
 fn row(
     sandbox: &harness::Sandbox,
@@ -64,6 +64,7 @@ fn closing_asks_for_its_result_its_reason_and_its_proof() -> TestResult {
 #[test]
 fn a_proof_is_read_by_its_form() -> TestResult {
     let (sandbox, _) = ready()?;
+    let commit = home_commit(&sandbox)?;
     let id = open(&sandbox, "ana", "Fix the printer")?;
     take(&sandbox, "ana", &id)?;
     let folder = sandbox.root().join("papers");
@@ -126,7 +127,7 @@ fn a_proof_is_read_by_its_form() -> TestResult {
             &id,
             "--done",
             "--proof",
-            "abc1234",
+            &commit,
             "--reason",
             "The printer prints again",
         ],
@@ -137,7 +138,7 @@ fn a_proof_is_read_by_its_form() -> TestResult {
             &id,
             "state || '|' || result || '|' || holder || '|' || proof || '|' || close_reason"
         )?,
-        "closed|done|ana|commit abc1234|The printer prints again"
+        format!("closed|done|ana|commit {commit}|The printer prints again")
     );
     Ok(())
 }
@@ -245,6 +246,7 @@ fn closing_answers_one_line_and_says_who_closed() -> TestResult {
 #[test]
 fn a_parent_does_not_leave_children_hanging() -> TestResult {
     let (sandbox, _) = ready()?;
+    let commit = home_commit(&sandbox)?;
     let mother = open(&sandbox, "ana", "Orchard plan")?;
     let first = open_child(&sandbox, "ana", &mother, "Prune trees")?;
     let second = said(
@@ -275,7 +277,7 @@ fn a_parent_does_not_leave_children_hanging() -> TestResult {
             mother.as_str(),
             "--done",
             "--proof",
-            "abc1234",
+            commit.as_str(),
             "--reason",
             "x",
         ],
@@ -515,12 +517,13 @@ fn the_children_go_to_another_parent() -> TestResult {
             "Closed first",
         ],
     )?;
+    let commit = home_commit(&sandbox)?;
     let done = said(
         &sandbox,
         "ana",
         0,
         &[
-            "close", &other, "--done", "--proof", "abc1234", "--reason", "All done",
+            "close", &other, "--done", "--proof", &commit, "--reason", "All done",
         ],
     )?;
     assert_eq!(done.stdout, format!("closed {other} (done)\n"));
@@ -532,6 +535,7 @@ fn the_children_go_to_another_parent() -> TestResult {
 #[test]
 fn reopening_asks_for_its_reason_and_its_closer() -> TestResult {
     let (sandbox, _) = ready()?;
+    let commit = home_commit(&sandbox)?;
     let id = open(&sandbox, "ana", "The printer again")?;
     take(&sandbox, "ana", &id)?;
     said(
@@ -550,7 +554,7 @@ fn reopening_asks_for_its_reason_and_its_closer() -> TestResult {
             &id,
             "--done",
             "--proof",
-            "abc1234",
+            &commit,
             "--reason",
             "Done once",
         ],
@@ -599,7 +603,7 @@ fn reopening_asks_for_its_reason_and_its_closer() -> TestResult {
             &id,
             "--done",
             "--proof",
-            "abc1234",
+            &commit,
             "--reason",
             "Done twice",
         ],

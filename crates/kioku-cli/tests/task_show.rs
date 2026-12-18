@@ -6,7 +6,7 @@ mod harness;
 mod tasks;
 
 use harness::TestResult;
-use tasks::{count, open, open_child, ready, said, snapshot, take};
+use tasks::{count, home_commit, open, open_child, ready, said, snapshot, take};
 
 // show says the title, the reason, a line with the state, the parent, who holds it, the newest notes with their
 // author, and from the closing its result, its reason and its proof; after reopening it says why; seeing does not
@@ -52,21 +52,23 @@ fn show_tells_the_task() -> TestResult {
         "{out:?}"
     );
     assert!(out.stdout.contains("Waiting for the spare part"), "{out:?}");
+    let commit = home_commit(&sandbox)?;
     take(&sandbox, "ana", &id)?;
     said(
         &sandbox,
         "ana",
         0,
         &[
-            "close", &id, "--done", "--proof", "abc1234", "--reason", "Pruned",
+            "close", &id, "--done", "--proof", &commit, "--reason", "Pruned",
         ],
     )?;
     let out = said(&sandbox, "ana", 0, &["show", &id])?;
+    let expected_proof = format!("proof: commit {commit}");
     for needle in [
         "state: closed",
         "result: done",
         "reason: Pruned",
-        "proof: commit abc1234",
+        expected_proof.as_str(),
     ] {
         assert!(
             out.stdout.lines().any(|line| line == needle),
@@ -100,6 +102,7 @@ fn history_tells_everything_that_happened() -> TestResult {
     take(&sandbox, "ana", &id)?;
     said(&sandbox, "ana", 0, &["park", &id, "The parked note"])?;
     said(&sandbox, "bo", 0, &["note", &id, "A loose note"])?;
+    let commit = home_commit(&sandbox)?;
     take(&sandbox, "ana", &id)?;
     said(
         &sandbox,
@@ -110,7 +113,7 @@ fn history_tells_everything_that_happened() -> TestResult {
             &id,
             "--done",
             "--proof",
-            "abc1234",
+            &commit,
             "--reason",
             "Done once",
         ],
@@ -135,11 +138,12 @@ fn history_tells_everything_that_happened() -> TestResult {
         ],
         "{out:?}"
     );
+    let expected_proof = format!("commit {commit}");
     for needle in [
         "The parked note",
         "A loose note",
         "Done once",
-        "commit abc1234",
+        expected_proof.as_str(),
         "It broke again",
         " | bo | ",
         " | ana | ",

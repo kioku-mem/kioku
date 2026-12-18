@@ -1,5 +1,5 @@
-//! Closing a step as done: a task that says when it is done and is closed as done with a commit as its proof needs
-//! that commit to exist in the repository of its drawer, wherever the command is run from.
+//! Closing a task as done with a commit proof: any task (with or without `--done-when`) closed as done with a
+//! hexadecimal commit hash needs that commit to exist in the repository of its drawer, wherever the command runs.
 
 #[path = "support/harness.rs"]
 mod harness;
@@ -98,15 +98,20 @@ fn a_commit_that_does_not_exist_does_not_close_a_step() -> TestResult {
     )?;
     assert!(tag.stderr.contains("exist"), "{tag:?}");
     sandbox.git(&app, &["branch", "release1"])?;
-    let branch = refused(
-        &sandbox,
-        "ana",
-        1,
-        &[
-            "close", &id, "--done", "--proof", "release1", "--reason", "A branch",
-        ],
-    )?;
-    assert!(branch.stderr.contains("exist"), "{branch:?}");
+    for word in ["release1", "arreglado"] {
+        let plain_word = refused(
+            &sandbox,
+            "ana",
+            2,
+            &[
+                "close", &id, "--done", "--proof", word, "--reason", "A word",
+            ],
+        )?;
+        assert!(
+            plain_word.stderr.contains("not a proof"),
+            "{word}: {plain_word:?}"
+        );
+    }
     assert_eq!(state(&sandbox, &id)?, "open -");
     let closed = said(
         &sandbox,
@@ -206,10 +211,9 @@ fn a_drawer_inside_a_repository_uses_it() -> TestResult {
     Ok(())
 }
 
-// what is not checked: closing as abandoned, a task that says nothing of when it is done, and a proof that is not a
-// commit.
+// what does not check git: closing as abandoned, and a proof that is not a commit (a memory or a file).
 #[test]
-fn only_a_done_step_with_a_commit_is_checked() -> TestResult {
+fn abandoned_and_non_commit_proofs_need_no_repository() -> TestResult {
     let (sandbox, app) = ready()?;
     make_repo(&sandbox, &app)?;
     let abandoned = step(&sandbox, "Dig the well")?;
@@ -218,35 +222,6 @@ fn only_a_done_step_with_a_commit_is_checked() -> TestResult {
         "ana",
         0,
         &["close", &abandoned, "--abandoned", "--reason", "No water"],
-    )?;
-    let plain = said(
-        &sandbox,
-        "ana",
-        0,
-        &[
-            "open",
-            "--drawer",
-            "app",
-            "--why",
-            "x",
-            "--",
-            "A plain task",
-        ],
-    )?;
-    let plain = opened_id(&plain);
-    said(
-        &sandbox,
-        "ana",
-        0,
-        &[
-            "close",
-            &plain,
-            "--done",
-            "--proof",
-            "abcdef1234",
-            "--reason",
-            "As before",
-        ],
     )?;
     said(
         &sandbox,
@@ -277,6 +252,160 @@ fn only_a_done_step_with_a_commit_is_checked() -> TestResult {
         ],
     )?;
     assert_eq!(by_note.stdout, format!("closed {level} (done)\n"));
+    Ok(())
+}
+
+// a task without --done-when follows the same commit proof rules: plain words are rejected as not a proof, a missing
+// hex hash is refused, a real commit closes it, and a drawer with no repository refuses commit proofs just as a step
+// does.
+#[test]
+fn a_plain_task_without_done_when_checks_commits_and_requires_a_repo() -> TestResult {
+    let (sandbox, app) = ready()?;
+    let (first, _, _) = make_repo(&sandbox, &app)?;
+    let plain = said(
+        &sandbox,
+        "ana",
+        0,
+        &[
+            "open",
+            "--drawer",
+            "app",
+            "--why",
+            "x",
+            "--",
+            "A plain task",
+        ],
+    )?;
+    let plain = opened_id(&plain);
+    let word = refused(
+        &sandbox,
+        "ana",
+        2,
+        &[
+            "close",
+            &plain,
+            "--done",
+            "--proof",
+            "arreglado",
+            "--reason",
+            "Not a hex hash",
+        ],
+    )?;
+    assert!(word.stderr.contains("not a proof"), "{word:?}");
+    let missing = refused(
+        &sandbox,
+        "ana",
+        1,
+        &[
+            "close",
+            &plain,
+            "--done",
+            "--proof",
+            "abcdef1234",
+            "--reason",
+            "Invented commit",
+        ],
+    )?;
+    assert!(missing.stderr.contains("exist"), "{missing:?}");
+    assert_eq!(state(&sandbox, &plain)?, "open -");
+    let closed = said(
+        &sandbox,
+        "ana",
+        0,
+        &[
+            "close", &plain, "--done", "--proof", &first, "--reason", "Real",
+        ],
+    )?;
+    assert_eq!(closed.stdout, format!("closed {plain} (done)\n"));
+    assert_eq!(state(&sandbox, &plain)?, "closed ana");
+
+    let no_repo = said(
+        &sandbox,
+        "ana",
+        0,
+        &["open", "--why", "x", "--", "Plain task without repo"],
+    )?;
+    let no_repo = opened_id(&no_repo);
+    let out = refused(
+        &sandbox,
+        "ana",
+        1,
+        &[
+            "close",
+            &no_repo,
+            "--done",
+            "--proof",
+            &first,
+            "--reason",
+            "No repository here",
+        ],
+    )?;
+    assert!(out.stderr.contains("repository"), "{out:?}");
+    assert_eq!(state(&sandbox, &no_repo)?, "open -");
+    Ok(())
+}
+
+// an ambiguous short commit hash is refused both with and without --done-when.
+#[cfg(unix)]
+#[test]
+fn an_ambiguous_commit_hash_is_refused_with_and_without_done_when() -> TestResult {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (sandbox, app) = ready()?;
+    make_repo(&sandbox, &app)?;
+    let with_cond = step(&sandbox, "Step with condition")?;
+    let without_cond = opened_id(&said(
+        &sandbox,
+        "ana",
+        0,
+        &[
+            "open",
+            "--drawer",
+            "app",
+            "--why",
+            "x",
+            "--",
+            "Task without condition",
+        ],
+    )?);
+
+    let fakebin = sandbox.root().join("fakegit");
+    std::fs::create_dir_all(&fakebin)?;
+    let git_stub = fakebin.join("git");
+    std::fs::write(
+        &git_stub,
+        "#!/bin/sh\n\
+         case \"$1\" in\n\
+           rev-parse) printf 'abcdef1000000000000000000000000000000001\\nabcdef1000000000000000000000000000000002\\n' ;;\n\
+           cat-file) printf 'commit\\n' ;;\n\
+           *) exit 1 ;;\n\
+         esac\n",
+    )?;
+    std::fs::set_permissions(&git_stub, std::fs::Permissions::from_mode(0o755))?;
+    let path = format!(
+        "{}:{}",
+        fakebin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+
+    for id in [&with_cond, &without_cond] {
+        let out = sandbox
+            .kioku(&[
+                "close",
+                id,
+                "--done",
+                "--proof",
+                "abcdef1",
+                "--reason",
+                "Ambiguous hash",
+            ])
+            .agent("ana")
+            .env_path(&path)
+            .run()?;
+        assert_eq!(out.code, 1, "{id}: {out:?}");
+        assert!(out.stderr.contains("ambiguous"), "{id}: {out:?}");
+        assert_eq!(state(&sandbox, id)?, "open -");
+    }
     Ok(())
 }
 

@@ -10,7 +10,7 @@ mod tasks;
 
 use harness::TestResult;
 use ideas::{idea, listed};
-use tasks::{count, open, ready, said, state, take, text};
+use tasks::{count, home_commit, open, ready, said, state, take, text};
 
 // search finds an idea by its words, alive or closed, in the block of the tasks with the line of any task, and
 // does not show the parent of the ideas.
@@ -190,6 +190,7 @@ fn an_idea_is_closed_and_reopened_like_any_task() -> TestResult {
         1
     );
     // and it is done with its proof
+    let commit = home_commit(&sandbox)?;
     take(&sandbox, "ana", &parrot)?;
     said(
         &sandbox,
@@ -200,7 +201,7 @@ fn an_idea_is_closed_and_reopened_like_any_task() -> TestResult {
             &parrot,
             "--done",
             "--proof",
-            "abc1234",
+            &commit,
             "--reason",
             "It whistles",
         ],
