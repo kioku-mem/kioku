@@ -221,7 +221,7 @@ fn other_memories_in_claude_state_and_plugins_are_named() -> TestResult {
     assert_eq!(out.code, 0, "{out:?}");
     assert!(
         out.stdout.contains(
-            "Claude Code already has other memories, claude-mem@market.test and mem0. Kioku did not touch them, and they will work side by side with it."
+            "Claude Code already has other memories, claude-mem and mem0. Kioku did not touch them, and they will work side by side with it."
         ),
         "{out:?}"
     );
@@ -252,5 +252,66 @@ fn a_user_named_assistant_still_completes_setup() -> TestResult {
         agents.stdout, "owner | owner\nassistant | agent\n",
         "{agents:?}"
     );
+    Ok(())
+}
+
+// a memory present both as an MCP server and as a plugin with @marketplace is named once without the @ suffix.
+#[test]
+fn a_memory_in_both_server_and_plugin_is_named_once() -> TestResult {
+    let computer = Computer::new(&["claude"])?;
+    let user = computer.user();
+    let plugin = ["engram", "@", "engram"].concat();
+    put(
+        &user.join(".claude.json"),
+        br#"{"mcpServers": {"engram": {"command": "engram", "args": ["mcp"]}}}"#,
+    )?;
+    put(
+        &user.join(SETTINGS),
+        format!("{{\"enabledPlugins\": {{\"{plugin}\": true}}}}").as_bytes(),
+    )?;
+    let out = computer.run(&["setup"])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    assert!(
+        out.stdout.contains(
+            "Claude Code already has another memory, engram. Kioku did not touch it, and the two will work side by side."
+        ),
+        "{out:?}"
+    );
+    assert!(!out.stdout.contains('@'), "{out:?}");
+    let list = computer.run(&["setup", "--list"])?;
+    assert_eq!(list.code, 0, "{list:?}");
+    let notes: Vec<&str> = list
+        .stdout
+        .lines()
+        .filter(|line| line.starts_with("note: another memory is set up in "))
+        .collect();
+    assert_eq!(notes.len(), 1, "{list:?}");
+    assert!(notes[0].ends_with(": engram"), "{notes:?}");
+    Ok(())
+}
+
+// two genuinely distinct memories are both named, without any @marketplace suffix.
+#[test]
+fn two_distinct_memories_are_both_named_without_marketplace_suffix() -> TestResult {
+    let computer = Computer::new(&["claude"])?;
+    let user = computer.user();
+    let plugin = ["claude-mem", "@", "thedotmack"].concat();
+    put(
+        &user.join(".claude.json"),
+        br#"{"mcpServers": {"engram": {"command": "engram", "args": ["mcp"]}}}"#,
+    )?;
+    put(
+        &user.join(SETTINGS),
+        format!("{{\"enabledPlugins\": {{\"{plugin}\": true}}}}").as_bytes(),
+    )?;
+    let out = computer.run(&["setup"])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    assert!(
+        out.stdout.contains(
+            "Claude Code already has other memories, claude-mem and engram. Kioku did not touch them, and they will work side by side with it."
+        ),
+        "{out:?}"
+    );
+    assert!(!out.stdout.contains('@'), "{out:?}");
     Ok(())
 }

@@ -10,7 +10,7 @@ use crate::hookup_trust::path_text;
 use crate::install_file::{Verdict, shown};
 use crate::install_house::{DEFAULT_AGENT, House, Settled, has_house, named, settle};
 use crate::install_modes::{Mode, Wanted};
-use crate::install_other::{extra_for, others};
+use crate::install_other::{extra_for, others, short_name};
 use crate::install_state::folder_of;
 use crate::install_yes::{Ask, Stopped, write_plan};
 use crate::session::declared_agent;
@@ -133,8 +133,9 @@ fn tools_of(
                 .flat_map(|(target, _)| others(target))
                 .chain(extra)
             {
-                if !found.contains(&name) {
-                    found.push(name);
+                let clean = short_name(&name);
+                if !found.iter().any(|held| held.eq_ignore_ascii_case(clean)) {
+                    found.push(clean.to_owned());
                 }
             }
             let done = match (wrote, before.is_some() && !had.contains(&platform.name)) {

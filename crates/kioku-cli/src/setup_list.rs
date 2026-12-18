@@ -10,6 +10,7 @@ use crate::hookup_trust::{mcp_beside, plain};
 use crate::install_file::shown;
 use crate::install_fill::owner_of;
 use crate::install_house::{DEFAULT_AGENT, House};
+use crate::install_other::dedupe_notes;
 use crate::install_preview::render;
 use crate::install_state::folder_of;
 use crate::setup_ready::{Ready, plans, ready};
@@ -169,7 +170,7 @@ fn installed(ready: &Ready, loaded: &Loaded) -> Result<String, Failure> {
             };
         }
     }
-    for note in others(&ready.around) {
+    for note in dedupe_notes(others(&ready.around)) {
         writeln!(text, "{note}").ok();
     }
     Ok(text)
@@ -184,7 +185,7 @@ fn would(ready: &Ready) -> Result<String, Failure> {
     } else {
         plans(ready)?.planned
     };
-    let notes = planned.iter().flat_map(|one| one.notes.clone()).collect();
+    let notes = dedupe_notes(planned.iter().flat_map(|one| one.notes.clone()).collect());
     let mut text = render(&planned, &ready.rows, (lead, notes));
     text.push_str("nothing was changed: kioku setup makes these changes\n");
     Ok(text)

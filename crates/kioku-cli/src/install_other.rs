@@ -225,3 +225,35 @@ pub(crate) fn extra_for(platform: &str, user: &Path, claude_given: Option<&Path>
     }
     once(found)
 }
+
+/// The name of another memory without a `@marketplace` suffix when there is a name before `@`.
+pub(crate) fn short_name(name: &str) -> &str {
+    match name.split_once('@') {
+        Some((head, _)) if !head.is_empty() => head,
+        _ => name,
+    }
+}
+
+/// Normalizes `note: another memory is set up in <path>: <name>` lines for `setup --list`: strips `@...` from each name
+/// and keeps each memory name once. Other notes pass through untouched.
+pub(crate) fn dedupe_notes(notes: Vec<String>) -> Vec<String> {
+    const LEAD: &str = "note: another memory is set up in ";
+    let mut seen: Vec<String> = Vec::new();
+    let mut out = Vec::new();
+    for note in notes {
+        let Some((prefix, raw)) = note
+            .strip_prefix(LEAD)
+            .and_then(|rest| rest.rsplit_once(": "))
+        else {
+            out.push(note);
+            continue;
+        };
+        let clean = short_name(raw);
+        if seen.iter().any(|held| held.eq_ignore_ascii_case(clean)) {
+            continue;
+        }
+        seen.push(clean.to_owned());
+        out.push(format!("{LEAD}{prefix}: {clean}"));
+    }
+    out
+}
