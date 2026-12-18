@@ -112,8 +112,9 @@ note: add these groups to the hooks that settings.json already has; do not repla
   an unregistered name gives 1; an unknown platform gives 1 and lists the three names in a `hint:` line `[ran]`.
 - The agent cannot be the owner of the house: a setting must not hand the owner's orders to a model `[readme]`.
 - Before it prints, it checks that the executable, `kioku-mcp` and every folder up to `/` belong to the user or to
-  root and are not writable by group or others (`0o022`); the check reads `/proc/self`, so a system without it is
-  refused `[readme: What can be trusted]`. It also refuses a path that is not UTF-8 text, and in the line of Antigravity
+  root and are not writable by group or others (`0o022`); the check reads `/proc/self` and, on a system without `/proc`
+  (macOS), falls back to the owner of a new temporary file created in the temporary folder `[code: hookup_trust/owner.rs]`.
+  It also refuses a path that is not UTF-8 text, and in the line of Antigravity
   a path with a character that a shell reads inside double quotes (`"`, `$`, a backtick, `\`, `%`, a control character)
   `[readme: The characters that fit in a line]`.
 - Opening a house is the only thing it writes `[readme]`. After the three runs the house held only `.kioku/kioku.db`
@@ -146,7 +147,7 @@ note: add these groups to the hooks that settings.json already has; do not repla
 | A signal that a house is new | The first interview needs to know. See section 8. |
 | Other memories | Nothing looks for them. See section 8. |
 | A static Linux executable | Built by `cargo xtask dist` since piece 11. Before it, the executables needed the system C library. See section 11. |
-| macOS and Windows | The build workflow builds both programs for macOS, runs the tests there, and the release packs them. Windows is neither built nor tested, and the path rule refuses `C:\...`. |
+| macOS and Windows | The first release builds, checks and ships Linux only (x86_64 and aarch64). macOS and Windows are not yet built or shipped as releases; the code already normalizes `C:\...` to `C:/...` on Windows `[code: hookup_trust.rs]` and defines six Windows tools `[code: install_agents.rs]`, while hooks and release workflows for both systems come later. |
 
 Two limits of the current code matter for the design:
 
@@ -223,10 +224,18 @@ tool was started]`. So the order is: `PATH`, then the default place, then the co
 ### What `detect` prints
 
 ```
-detect | 3 platforms | 1 found
+detect | 11 platforms | 1 found
 claude-code | found | program ~/.local/bin/claude | config ~/.claude
 antigravity | config-only | config ~/.gemini/config
 opencode | absent
+claude-desktop | absent
+codex | absent
+gemini-cli | absent
+cursor | absent
+vscode | absent
+devin | absent
+kiro | absent
+pi | absent
 ```
 
 The paths here are written with `~` for the example; the program prints absolute paths. It exits 0 whatever it finds,
@@ -517,26 +526,24 @@ Reasons, in order of weight:
 3. The refusal is the default failure: if a channel stops working after an update of the tool, the agent gets
    `KIOKU_AGENT is not set` and does not act as someone else.
 
-### What is not known, and the first measurement
+### What is measured, and what is still not known
 
-A and D are documented and have never been run with this program. Before the release, each of the three has to be run
-once with the real tool in a clean user folder, and the result written in the README under "What is measured": start a
-session, make the agent run `kioku health` in its terminal, and see it answer `kioku ok` instead of
-`KIOKU_AGENT is not set`. Three more doubts to settle in the same run:
+Measured on Linux after `kioku setup` with the current shell-free hooks:
 
-- Claude Code: does `env` reach the Bash tool of the agent, and a subagent? The page says "subprocesses Claude Code
-  starts" and does not list the Bash tool. Measured once on Linux with Claude Code 2.1.335, in a running session: seven
-  variables that the `env` key of the user settings file declares were absent from the environment the tool was
-  started with (read from `/proc/<pid>/environ`) and present in the shell of the Bash tool of the main agent
-  `[ran]`. A subagent, a value that the starting environment also sets, and the other systems are `[not verified]`.
-- OpenCode runs a shared service, and the CLI page lists commands to start, disable and enable it `[doc:
-  https://opencode.ai/docs/cli/]`. The rules page says the service reads some variables at startup and
-  that `opencode service set env` persists them for the service `[doc: https://opencode.ai/docs/rules/]`; it names
-  that command only for the `OPENCODE_DISABLE_*` variables, and the CLI page does not list it. Whether the terminal of a session started through the service sees the variables
-  of the plugin hook is not stated `[not verified]`.
-- Antigravity on Windows: the shell of `run_command`, and of hook commands, is not stated in the pages read
-  `[not verified]`. Its `statusLine` and `title` commands run through `cmd /c` on Windows `[doc:
-  https://antigravity.google/docs/settings/]`, which says nothing about `run_command`.
+- Claude Code 2.1.337: all seven hook moments fired, `env.KIOKU_AGENT` in `settings.json` reached the Bash tool
+  (`kioku health` answered `kioku ok`), `KIOKU_SESSION` reached Bash via `CLAUDE_ENV_FILE`, and the model saved and
+  retrieved memories without being asked. A subagent, a real `/compact` with the current hooks, a real `stop` bounce,
+  and other systems remain `[not verified]`.
+- OpenCode 2.4.4 (`opencode run --standalone`): `ctx.session.hook("context")` delivered the opening and
+  `ctx.shell.hook("create.before")` passed `KIOKU_AGENT` to the shell (`kioku health` answered `kioku ok`), and the
+  model saved and retrieved memories without being asked. OpenCode runs a shared service, and whether the terminal of a
+  session started through the shared service (without `--standalone`) or a TUI session sees what the plugin hook sets is
+  `[not verified]`.
+- Antigravity: the files are written as its documentation requires, and the current hooks have not been seen running in
+  a conversation (`[not verified]`; on the Linux test machine `agy 1.5.24` required signing in). On Windows, hook
+  commands run with `cmd.exe` (as `docs/reference/hookup.md` notes), while `run_command` shell behavior on Windows
+  remains `[not verified]`. Its `statusLine` and `title` commands run through `cmd /c` on Windows `[doc:
+  https://antigravity.google/docs/settings/]`.
 
 ### Windows, in one paragraph
 
@@ -1004,7 +1011,7 @@ file of another memory. The plan of `install` gives the same note for the files 
 | A `kioku` entry that is not ours | `hooks.json`, `mcp_config.json`, `mcpServers`, `mcp.servers` | Refuses (section 4, rule 1). |
 | Another memory server | Any other entry of `mcpServers` or `mcp.servers` whose name or command contains a word of a short list kept in the program: `engram`, `memory`, `mem0`, `claude-mem` `[criterion]` | `note: another memory is set up in <file>: <name>`. Installs. |
 | Another memory's hooks | Any hook command containing a word of the same list | Same note. |
-| A memory built into the tool | Claude Code: `autoMemoryEnabled` in `settings.json`, on when the key is not there `[doc: https://code.claude.com/docs/en/memory.md]` `[ran: key names of a real settings file]`. Gemini CLI: `experimental.autoMemory` in `settings.json`. Codex: `memories` of `[features]` in `config.toml`. The terminal of Cursor: `enabled` of `[memory]` in `~/.grok/config.toml`. The last three are off unless the user turned them on `[doc]` | Not reported as a conflict. The installer turns it off (Claude Code always, the others only when the key is true; the file of the terminal of Cursor only when it is there), so that the agent keeps what it learns in Kioku. The manifest records the entry with the kind `off` and whether the key held true or was not there, and no other value. `uninstall` gives back true, or takes the key away, when the key is still off; a key that the user turned on again stays, and the run says so. Claude Desktop, VS Code and Devin turn their memory off only in their own window or in the account, and Kiro chooses it in its own view: the installer leaves them as they are. |
+| A memory built into the tool | Claude Code: `autoMemoryEnabled` in `settings.json`, on when the key is not there `[doc: https://code.claude.com/docs/en/memory.md]` `[ran: key names of a real settings file]`. Gemini CLI: `experimental.autoMemory` in `settings.json`, off unless set true. Codex: `memories` of `[features]` in `config.toml`, off unless set true. The terminal of Cursor (`grok`): `enabled` of `[memory]` in `~/.grok/config.toml` (`%USERPROFILE%\.grok\config.toml` on Windows), **on by default (`default on`)** `[doc: https://docs.grok.com/build/settings/reference.md]` `[doc: https://docs.grok.com/build/settings.md]`. | Not reported as a conflict. The installer turns it off (Claude Code always; Gemini CLI and Codex only when the key is true; `~/.grok/config.toml` currently only flips an existing `enabled = true` line to `false` when the file exists, leaving the `default on` case unchanged until updated), so that the agent keeps what it learns in Kioku. The manifest records the entry with the kind `off` and whether the key held true or was not there, and no other value. `uninstall` gives back true, or takes the key away, when the key is still off; a key that the user turned on again stays, and the run says so. Claude Desktop, VS Code and Devin turn their memory off only in their own window or in the account, and Kiro chooses it in its own view: the installer leaves them as they are. |
 
 What the installer does and does not do:
 
@@ -1245,7 +1252,7 @@ The order puts what only reads first, then what writes, then what undoes, then t
 
 ### Piece 1: detect
 
-1. `kioku admin detect` prints one line for each of the three platforms, with `found`, `config-only` or `absent` and
+1. `kioku admin detect` prints one line for each platform known on the system (eleven on Linux and macOS, six on Windows), with `found`, `config-only`, `program-only` or `absent` and
    the path that is the evidence.
 2. A program found in `PATH` or in the default place makes `found`; a configuration folder alone makes
    `config-only`.
