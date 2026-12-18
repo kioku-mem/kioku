@@ -133,6 +133,35 @@ if [ -n "$found" ] && [ "$found" != "$target/kioku" ]; then
     fi
 fi
 
+# Follows a symlink (up to 16 hops) without relying on GNU-only `readlink -f`.
+resolve_link() {
+    cur=$1
+    hops=0
+    while [ -L "$cur" ] && [ "$hops" -lt 16 ]; do
+        dest=$(readlink "$cur" 2> /dev/null || true)
+        [ -n "$dest" ] || break
+        case "$dest" in
+            /*) cur=$dest ;;
+            *) cur="${cur%/*}/$dest" ;;
+        esac
+        hops=$((hops + 1))
+    done
+    case "$cur" in
+        */*) dir=${cur%/*}; base=${cur##*/} ;;
+        *) dir="."; base=$cur ;;
+    esac
+    [ -n "$dir" ] || dir="/"
+    if resolved_dir=$(cd "$dir" 2> /dev/null && pwd -P); then
+        if [ "$resolved_dir" = "/" ]; then
+            printf '/%s\n' "$base"
+        else
+            printf '%s/%s\n' "$resolved_dir" "$base"
+        fi
+    else
+        printf '%s\n' "$cur"
+    fi
+}
+
 # Puts the folder of the programs in PATH for the terminals that open next: one line between the marks of Kioku in the
 # profile of the shell that SHELL names. It returns 1, and writes nothing, when KIOKU_NO_PATH is set, when HOME is not,
 # when the shell is not zsh, bash or fish, when the profile is there but is not a plain file that can be read, when its
@@ -187,6 +216,10 @@ put_in_path() {
         mkdir -p "${profile%/*}" 2> /dev/null || return 1
     fi
     (printf '\n# kioku-managed begin\n%s\n# kioku-managed end\n' "$line" >> "$profile") 2> /dev/null || return 1
+    if [ -L "$profile" ]; then
+        link_target=$(resolve_link "$profile" || true)
+        [ -n "$link_target" ] && say "$profile is a link to $link_target"
+    fi
     say "$profile now puts $target in PATH"
 }
 

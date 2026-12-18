@@ -477,6 +477,35 @@ fn a_newline_in_install_dir_is_not_written_to_the_profile() -> TestResult {
     Ok(())
 }
 
+// when the shell profile is a symlink, install.sh writes through the link and names the file it leads to.
+#[test]
+fn a_linked_profile_is_written_through_and_its_target_is_named() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let real = sandbox.root().join("dotfiles/bashrc");
+    std::fs::create_dir_all(real.parent().ok_or("no parent")?)?;
+    std::fs::write(&real, "# mine\n")?;
+    let link = profile(&sandbox.user_home(), "bash");
+    std::os::unix::fs::symlink(&real, &link)?;
+    let ran = run(&sandbox, &[("SHELL", "/bin/bash"), ("KIOKU_NO_SETUP", "1")])?;
+    assert_eq!(ran.code, Some(0), "{}", ran.said);
+    assert!(std::fs::symlink_metadata(&link)?.is_symlink());
+    let written = std::fs::read_to_string(&real)?;
+    assert!(written.starts_with("# mine\n"), "{written}");
+    assert!(written.contains("export PATH=\""), "{written}");
+    let resolved = std::fs::canonicalize(&real)?;
+    let expected = format!(
+        "kioku install: {} is a link to {}",
+        link.display(),
+        resolved.display()
+    );
+    assert!(
+        ran.said.lines().any(|line| line == expected),
+        "expected {expected:?} in:\n{}",
+        ran.said
+    );
+    Ok(())
+}
+
 // the installer of Windows cannot run here: this only holds that it runs setup, from the folder of the user, takes its
 // status and knows KIOKU_NO_SETUP, as `install.sh` does.
 #[test]

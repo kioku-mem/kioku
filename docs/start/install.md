@@ -81,7 +81,8 @@ export PATH="$HOME/.local/bin:$PATH"
 ```
 
 For fish the middle line is `set -gx PATH "$HOME/.local/bin" $PATH`. A profile that already has the lines is not
-written again. To take them away, delete the three lines, or for fish the whole file.
+written again. When the profile is a link, the lines go through the link and the installer names the file it leads to.
+To take them away, delete the three lines, or for fish the whole file.
 
 The terminal where the line ran does not know `kioku` yet: the last line says to open a new terminal, and gives the full
 path to write in the one that is open. Nothing is written, and the last line says that the folder is not in `PATH`, when
