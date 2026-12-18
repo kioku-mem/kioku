@@ -73,6 +73,31 @@ fn undo_takes_kioku_out_of_every_tool() -> TestResult {
     Ok(())
 }
 
+// the settings of Claude Code are a link to a file kept in another folder, and the file already has a hook of the user:
+// setup writes where the link leads, and the undo gives that file back byte for byte with the link still in its place.
+#[test]
+fn undo_gives_back_a_linked_file_that_had_a_hook_of_the_user() -> TestResult {
+    const MINE: &[u8] =
+        b"{\n\t\"hooks\": {\"Stop\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"echo done\"}]}]}\n}";
+    let computer = Computer::new(&["claude"])?;
+    let real = computer.user().join("dotfiles/settings.json");
+    let link = computer.user().join(SETTINGS);
+    put(&real, MINE)?;
+    put(&link, b"")?;
+    std::fs::remove_file(&link)?;
+    std::os::unix::fs::symlink(&real, &link)?;
+    assert_eq!(computer.run(&["setup"])?.code, 0);
+    let written = std::fs::read_to_string(&real)?;
+    assert!(written.contains("echo done"), "{written}");
+    assert_ne!(written.as_bytes(), MINE);
+    let out = computer.run(&["setup", "--undo"])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    assert_eq!(std::fs::read(&real)?, MINE);
+    assert!(std::fs::symlink_metadata(&link)?.is_symlink());
+    assert_eq!(std::fs::read_link(&link)?, real);
+    Ok(())
+}
+
 // a setting of Kioku that was changed by hand stays, its line says so, and the undo ends with status 1.
 #[test]
 fn undo_leaves_a_setting_changed_by_hand() -> TestResult {
