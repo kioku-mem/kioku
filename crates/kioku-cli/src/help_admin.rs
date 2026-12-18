@@ -92,7 +92,7 @@ pub(crate) const ADMIN: &[Entry] = &[
     ),
     entry(
         "admin detect",
-        "Says which of Claude Code, Antigravity and OpenCode are on the machine, and whether their settings already have another memory. It writes nothing.",
+        "Says which of the AI tools Kioku knows are on the machine, and whether their settings already have another memory. It writes nothing.",
         &["admin detect"],
     ),
     entry(
