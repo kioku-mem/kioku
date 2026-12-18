@@ -41,6 +41,14 @@ are its section.
   another folder than the one that set Kioku up, `kioku setup` brings the settings that it put to the programs that run
   now, as `kioku admin sync --yes` does, names the new folder and ends with 0; it no longer says that the person changed
   them by hand.
+- `kioku admin detect` has a state `program-only`, for a tool of which only a program with a name that other programs
+  have too was found (`grok` for Cursor, `pi` for Pi): without its folder of settings the tool is not taken as found, and
+  `kioku setup` does not connect it.
+- A `kioku hook` line that is not understood, such as an option that the program does not know, ends with status 1 and
+  never with 2, which in Claude Code would refuse the message of the person.
+- On Windows `kioku setup` finds `kioku-mcp.exe` next to `kioku.exe`, takes the memory in the folder of the user as its
+  own when the line runs again, and shows and writes every path with `/` and without the long form `\\?\`. It knows six
+  tools there: Claude Code, Claude Desktop, Codex, Gemini CLI, VS Code and Devin.
 - In a house with no drawer of a repository, `kioku brief` from a folder that is not the root of the house says
   `no drawer holds this folder` where it said `from the root of the house`; it still opens the drawer of the root.
 - The install line is the whole install: after they put the two programs, `install.sh` and `install.ps1` run

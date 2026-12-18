@@ -98,9 +98,9 @@ its own in `~/.config/fish/conf.d` for fish), so that a new terminal finds `kiok
 away; `KIOKU_NO_PATH=1` leaves the profile as it is.
 
 It runs on macOS and on 64-bit Linux of Intel, AMD or ARM. For 64-bit Windows of Intel or AMD there is a package and a
-line of PowerShell, `install.ps1`, which puts the folder of the programs in the `Path` of the user; that build has not
-been tried on a real Windows yet, and its hooks are commands of `sh`. The other ways to install are in
-[Install](docs/start/install.md).
+line of PowerShell, `install.ps1`, which puts the folder of the programs in the `Path` of the user; it was tried on
+Windows 11, where the tools reach the memory when the agent asks for it. The other ways to install, and how to take
+Kioku away, are in [Install](docs/start/install.md).
 
 ## Connect your agent
 

@@ -118,10 +118,19 @@ typed in.
 `KIOKU_INSTALL_DIR` has to be under the user's folder (`USERPROFILE`), where other users cannot write: any other folder
 is refused, and nothing is installed.
 
-The programs of Windows are built and checked by the build workflow, but they have not been tried on a real Windows
-yet. On Windows `kioku admin hookup` and `kioku admin install` do not check the owner and the permissions of the
-program and of its folders: they trust it because it is under the user's folder (`USERPROFILE`) or under Program Files,
-and they say so in a `note:` line (see [Hookup](../reference/hookup.md)). The hooks they write are commands of `sh`.
+On Windows `kioku setup` knows six tools: Claude Code, Claude Desktop, Codex, Gemini CLI, VS Code and Devin. It writes
+no hooks there, so each of them reaches the memory when the agent asks for it. Cursor, Antigravity, OpenCode, Kiro and
+Pi are not looked for on Windows: where they keep their settings there is not in their documentation, or has not been
+measured. `kioku setup --other` shows the lines to paste in one of them. Every path that Kioku writes in a setting or shows has `/` where
+Windows writes `\`, and Windows reads it as the same path.
+
+The line and the programs were tried on Windows 11 with PowerShell 5.1, from a terminal with administrator rights, with
+programs built from this code on another machine. The package that the build workflow makes, a user without those
+rights and PowerShell 7 have not been tried yet. The tests of the programs do not run on Windows.
+
+On Windows `kioku admin hookup` and `kioku admin install` do not check the owner and the permissions of the program and
+of its folders: they trust it because it is under the user's folder (`USERPROFILE`) or under Program Files, and they say
+so in a `note:` line (see [Hookup](../reference/hookup.md)).
 
 ## The systems
 
@@ -163,6 +172,22 @@ kioku --version
 ```text
 kioku 0.1.0
 ```
+
+## Take Kioku away
+
+`kioku setup --undo` takes Kioku out of every tool and turns the own memory of each tool on again. It keeps the memory,
+the copies of your settings, the two programs and the lines of the profile, so four steps take away all of it:
+
+1. Run `kioku setup --list` and write down the folder of the memory and the folder of the copies that it says.
+2. Run `kioku setup --undo`.
+3. Delete `kioku` and `kioku-mcp` from the folder of the programs (`~/.local/bin`, or on Windows
+   `%USERPROFILE%\.local\bin`), and take that folder out of `PATH`: the three lines of the profile, or on Windows the
+   folder in the `Path` of the user (see above).
+4. Delete the folder of the copies. Delete the folder of the memory only when you want to lose what it saved: this
+   cannot be undone.
+
+A house that `kioku admin install` set up is taken away with `kioku admin uninstall` (see
+[Uninstall and sync](../guides/uninstall-and-sync.md)).
 
 ## Next
 

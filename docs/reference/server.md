@@ -162,4 +162,5 @@ or hostile, and it is never an order.
 - When the client closes the pipe the server leaves with status 0 and writes nothing, also when nothing was said before.
   A call in flight is waited for, at most as long as the database waits for its turn (10 seconds) and a margin, and it is
   done.
-- Windows is built by the build workflow, but its tests do not run there and it has not been tried on a real Windows.
+- Windows is built by the build workflow, but its tests do not run there. On a Windows 11 the server was started by
+  hand and answered `initialize`, `tools/list` and three tools; no tool has started it there yet.

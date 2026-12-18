@@ -59,7 +59,8 @@ twice.
 The executable is the one that is running (`current_exe`), resolved: no link, no `.` and no `..`, absolute. It is not
 searched in `PATH` or in any variable: what is shown is what will be started. `kioku-mcp` is the one in the same folder,
 with that name, resolved the same way. The house that the setting writes is the one that the other commands find (from
-`KIOKU_HOME` or from the folders above the folder where it runs), absolute and resolved: never the working folder or the
+`KIOKU_HOME`, from the folders above the folder where it runs or, last, from the home folder of the user), absolute and
+resolved: never the working folder or the
 text of the variable as it was written. Every hook says who calls and the house in the words of `kioku hook`, which end
 in `--agent <name> --home <house>`: as the words of the program in `claude-code` and in the plugin of `opencode`, and in a
 line with the program and the house in double quotes in `antigravity`. No variable goes in front of a hook, and every

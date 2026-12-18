@@ -48,8 +48,8 @@ executable.
   (`reason` is not looked at), and `stop` keeps the three fields that its own section names. An input that does not
   finish arriving is not a broken one: it spends the deadline.
 - **Where and who.** The folder is the one of the input and, when it does not count, the one where the program runs;
-  the house comes from `--home`, from `KIOKU_HOME` or from the folders above that folder, and the drawer from that
-  folder. The session is the one of the input and, when it does not count, `KIOKU_SESSION`. Who calls comes from
+  the house comes from `--home`, from `KIOKU_HOME`, from the folders above that folder or, when none of them has one,
+  from the home folder of the user, and the drawer from that folder. The session is the one of the input and, when it does not count, `KIOKU_SESSION`. Who calls comes from
   `--agent` or from `KIOKU_AGENT`. The two options win over the two variables, as an assignment in front of the command
   does, so that a setting starts the program with words and no variable; only `kioku hook` takes them. Nothing in the
   input changes who calls or the house. The folder of the process and its
