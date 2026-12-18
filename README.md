@@ -18,7 +18,7 @@ goes to the network.
   <a href="CHANGELOG.md"><img alt="version: 0.1.0" src=".github/readme/badge-version.svg"></a>
   <a href="LICENSE"><img alt="license: Apache-2.0" src=".github/readme/badge-license.svg"></a>
   <a href="docs/start/install.md#the-systems"><img alt="systems: Linux" src=".github/readme/badge-systems.svg"></a>
-  <a href="docs/guides/connect-tools.md"><img alt="connects: Claude Code, Antigravity, OpenCode" src=".github/readme/badge-tools.svg"></a>
+  <a href="docs/guides/connect-tools.md"><img alt="connects: 11 AI tools" src=".github/readme/badge-tools.svg"></a>
 </p>
 
 <p align="center">
@@ -136,8 +136,8 @@ when a session starts. [Connect the AI tools](docs/guides/connect-tools.md) has 
 - Tasks run their whole cycle: open, take, park, leave notes, close with their proof, reopen.
 - A map of the things that memories talk about, and the cables that join them.
 - In Claude Code, the ladder and the notes of the session come back after a compact.
-- An installer for Claude Code, Antigravity and OpenCode: `kioku admin install` shows what it would write, and writes
-  it with `--yes`.
+- An installer for eleven AI tools on Linux (with hooks in Claude Code, Antigravity and OpenCode): `kioku setup` connects
+  every tool it finds, and `kioku admin install` shows what it would write before writing with `--yes`.
 - `kioku-mcp`, a server of the Model Context Protocol, so that an assistant can use the memory without a terminal.
 
 ## A first session

@@ -67,15 +67,24 @@ It only reads: it starts no tool and writes nothing. It says which tools it foun
 settings of a tool already have another memory:
 
 ```text
-detect | 3 platforms | 3 found
+detect | 11 platforms | 3 found
 claude-code | found | program /usr/local/bin/claude | config /srv/user/.claude
 antigravity | found | program /usr/local/bin/agy | config /srv/user/.gemini/config
 opencode | found | program /usr/local/bin/opencode
+claude-desktop | absent
+codex | absent
+gemini-cli | absent
+cursor | absent
+vscode | absent
+devin | absent
+kiro | absent
+pi | absent
 note: another memory is set up in /srv/user/.claude.json: engram
 note: another memory is set up in /srv/user/.gemini/config/hooks.json: engram
 ```
 
-- `found`: the program of the tool is there; the install takes it.
+- `found`: the program of the tool is there (or, for tools detected by their folder alone, its settings folder is there);
+  the install takes it.
 - `config-only`: only the settings folder is there; the install leaves it out unless `--only` names it.
 - `program-only`: only a program with a name that other programs have too (`grok` for Cursor, `pi` for Pi) is there;
   the install leaves it out unless `--only` names it.
