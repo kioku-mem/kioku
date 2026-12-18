@@ -1,10 +1,20 @@
-# Hands out a version. A tag v<version> is refused unless it is the workspace version and CHANGELOG.md has its
-# section. Then the build workflow builds and tests the two programs, each system gets one package with both programs
-# and a line in checksums.txt, kioku.rb is the Homebrew formula of the version with the address and the sum of each
-# package, and the release is published with the section of CHANGELOG.md as its notes.
+# Publishes a release from a tag v<version>.
 #
-# Started by hand, on a branch, it is a rehearsal: it does everything for the workspace version except publishing,
-# and keeps the packages as an artifact of the run. A rehearsal proves the names that the two workflows share.
+# 1. `prepare` validates the tag against Cargo.toml and CHANGELOG.md, extracts the release notes, and checks whether
+#    `build.yml` already built and verified this exact commit on `main`. If a push build for the same commit is still
+#    running, it waits for it instead of compiling a second time in parallel.
+# 2. `build` calls `./.github/workflows/build.yml` only when no reusable build run with unexpired package artifacts
+#    exists for this commit.
+# 3. `pack` collects the archives listed in RELEASE_TARGETS, writes checksums.txt, verifies install.sh against the
+#    final release directory (linux-x86_64 archive + final checksums.txt), and uploads the `packages` artifact.
+# 4. `publish` runs only on tags (`github.ref_type == 'tag'`) and is the only job with `contents: write`. It keeps the
+#    release in draft until every file is uploaded, then publishes it.
+#
+# Started by hand (`workflow_dispatch`), it runs as a rehearsal: it builds or reuses packages, checks install.sh and
+# uploads `packages` as a workflow artifact, without touching GitHub Releases.
+#
+# Adding macOS or Windows later: add its job to build.yml and add `macos-universal` or `windows-x86_64` to
+# RELEASE_TARGETS below. Once macOS ships, re-enable packaging/homebrew/formula.sh here to emit kioku.rb.
 name: release
 
 on:
@@ -12,139 +22,245 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
-# No job gets a permission it does not ask for below. Each action is taken by its commit, not by a tag that can move,
-# and the checkout keeps no token in the working folder, because no later step needs one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+# No job receives a permission it does not declare below. Every third-party action is pinned by its commit SHA.
 permissions: {}
 
+env:
+  # Single list of targets shipped in this release. Each entry expects an artifact `package-<target>` from build.yml
+  # holding `kioku-<target>.tar.gz` (or `kioku-<target>.zip` for `windows-*`).
+  RELEASE_TARGETS: linux-x86_64 linux-aarch64
+
 jobs:
-  notes:
+  prepare:
+    name: check tag and find existing build
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     outputs:
       version: ${{ steps.version.outputs.version }}
+      build_run_id: ${{ steps.reuse.outputs.build_run_id }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+
       - name: Toolchain
-        run: rustup show active-toolchain || rustup toolchain install stable
-      - name: Check the tag and write the notes
+        shell: bash
+        run: rustup show active-toolchain
+
+      - name: Check tag and write release notes
+        shell: bash
         run: |
-          # A rehearsal has no tag to check: it asks for the notes of the workspace version.
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             cargo xtask release-notes "$GITHUB_REF_NAME" > notes.md
           else
             cargo xtask release-notes > notes.md
           fi
           cat notes.md
-      - name: The version
+
+      - name: Workspace version
         id: version
+        shell: bash
         run: |
-          # The workspace version, which the step above has checked against the tag.
           version=$(cargo metadata --locked --no-deps --format-version 1 |
             jq -r '.packages[] | select(.name == "kioku-cli") | .version')
           echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: notes
           path: notes.md
+          retention-days: 7
           if-no-files-found: error
 
+      # Avoid compiling twice when a tag lands on a commit already built on main:
+      # look up `build.yml` runs triggered by `push` for this exact `GITHUB_SHA`, wait if one is still running, and
+      # verify that every required `package-<target>` artifact exists and has not expired.
+      - name: Look for a verified build of this commit
+        id: reuse
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          has_all_artifacts() {
+            local run_id="$1"
+            local names
+            names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.expired == false) | .name')
+            for target in $RELEASE_TARGETS; do
+              if ! printf '%s\n' "$names" | grep -F -x -q "package-$target"; then
+                return 1
+              fi
+            done
+            return 0
+          }
+
+          # If a push run of build.yml for this commit is queued or in progress, wait up to 15 minutes so pushing main
+          # and the tag together does not build twice in parallel.
+          deadline=$((SECONDS + 900))
+          while true; do
+            runs_json=$(gh api \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&event=push&exclude_pull_requests=true&per_page=10")
+            active_id=$(printf '%s' "$runs_json" | \
+              jq -r '.workflow_runs[] | select(.status != "completed") | .id' | head -n 1)
+            if [ -z "$active_id" ] || [ "$SECONDS" -ge "$deadline" ]; then
+              break
+            fi
+            echo "Waiting for in-progress build run $active_id on commit $GITHUB_SHA..."
+            sleep 15
+          done
+
+          runs_json=$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success&exclude_pull_requests=true&per_page=10")
+          found=""
+          for run_id in $(printf '%s' "$runs_json" | jq -r '.workflow_runs[].id'); do
+            if has_all_artifacts "$run_id"; then
+              found="$run_id"
+              break
+            fi
+          done
+
+          if [ -n "$found" ]; then
+            echo "Reusing verified artifacts from build run $found for commit $GITHUB_SHA."
+          else
+            echo "No reusable build run with unexpired artifacts found for commit $GITHUB_SHA; running build.yml."
+          fi
+          echo "build_run_id=$found" >> "$GITHUB_OUTPUT"
+
   build:
-    needs: notes
-    # A called workflow can keep or lower these permissions, never raise them: its jobs read the code.
+    name: build from scratch
+    needs: prepare
+    if: needs.prepare.outputs.build_run_id == ''
     permissions:
       contents: read
     uses: ./.github/workflows/build.yml
 
   pack:
-    needs: [notes, build]
+    name: assemble and check release files
+    needs: [prepare, build]
+    # Because `build` is intentionally skipped when reusing an existing build run, `!cancelled()` overrides the implicit
+    # `success()` check so `pack` runs whenever `prepare` succeeded and `build` either succeeded or was skipped.
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
-    # The job reads the code only for the template of the formula and the script that fills it in. The artifacts of the
-    # same run come and go without the token of the workflow.
+    timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           path: source
           persist-credentials: false
-      # With no name, every artifact of the run comes down into a folder that has its name.
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-      - name: Pack
+
+      - name: Download packages from reused build run
+        if: needs.prepare.outputs.build_run_id != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: package-*
+          path: incoming
+          run-id: ${{ needs.prepare.outputs.build_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Download packages from this run
+        if: needs.prepare.outputs.build_run_id == ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: package-*
+          path: incoming
+
+      - name: Collect archives and write checksums.txt
+        shell: bash
         run: |
-          # Packs the two programs of one artifact of build.yml. The artifact and its files are named there, in the
-          # upload step of each job: the folder is kioku-<built>, and it holds kioku-<built> and kioku-mcp-<built>.
-          # An artifact does not keep the mode of its files, so the programs are made executable again here.
-          pack() {
-            built=$1
-            package=$2
-            mkdir "pack-$package"
-            cp "kioku-$built/kioku-$built" "pack-$package/kioku"
-            cp "kioku-$built/kioku-mcp-$built" "pack-$package/kioku-mcp"
-            chmod 755 "pack-$package/kioku" "pack-$package/kioku-mcp"
-            tar -C "pack-$package" --owner=0 --group=0 --numeric-owner -czf "kioku-$package.tar.gz" kioku kioku-mcp
-          }
-          # This makes kioku-macos-universal.tar.gz, kioku-linux-x86_64.tar.gz and kioku-linux-aarch64.tar.gz: install.sh
-          # downloads them by these names.
-          pack macos-universal macos-universal
-          # The packages of Linux say the system and the processor; that they are built with musl is not for their name.
-          pack linux-x86_64-musl linux-x86_64
-          pack linux-aarch64-musl linux-aarch64
-          # Windows gets a .zip, which it opens with no other program, and keeps the .exe of each program. This reads
-          # the artifact kioku-windows-x86_64 of the job windows of build.yml, which holds kioku-windows-x86_64.exe and
-          # kioku-mcp-windows-x86_64.exe. install.ps1 downloads the package by the name kioku-windows-x86_64.zip.
-          pack_zip() {
-            built=$1
-            mkdir "pack-$built"
-            cp "kioku-$built/kioku-$built.exe" "pack-$built/kioku.exe"
-            cp "kioku-$built/kioku-mcp-$built.exe" "pack-$built/kioku-mcp.exe"
-            (cd "pack-$built" && zip -X -q "../kioku-$built.zip" kioku.exe kioku-mcp.exe)
-          }
-          pack_zip windows-x86_64
-          sha256sum kioku-*.tar.gz kioku-*.zip > checksums.txt
-          cat checksums.txt
-      - name: Formula
-        env:
-          VERSION: ${{ needs.notes.outputs.version }}
+          mkdir -p dist
+          for target in $RELEASE_TARGETS; do
+            case "$target" in
+              windows-*) archive="kioku-$target.zip" ;;
+              *) archive="kioku-$target.tar.gz" ;;
+            esac
+            src="incoming/package-$target/$archive"
+            if [ ! -f "$src" ]; then
+              echo "Missing expected release archive: $src" >&2
+              exit 1
+            fi
+            cp "$src" "dist/$archive"
+          done
+
+          (
+            cd dist
+            LC_ALL=C sha256sum kioku-* > checksums.txt
+            cat checksums.txt
+            sha256sum -c checksums.txt
+          )
+
+      # Verify install.sh against the exact files and combined checksums.txt that will be uploaded to the release.
+      - name: Verify install.sh against final release files
+        shell: bash
         run: |
-          # The Homebrew formula of this version. A package with no sum in checksums.txt stops the run here.
-          sh source/packaging/homebrew/formula.sh "$VERSION" "$GITHUB_REPOSITORY" checksums.txt > kioku.rb
-          cat kioku.rb
+          dist_dir="$PWD/dist"
+          installer="$PWD/source/install.sh"
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          home="$work/home"
+          mkdir -p "$home"
+
+          (cd "$home" && env -i \
+            HOME="$home" \
+            USER=probe \
+            LOGNAME=probe \
+            SHELL=/bin/bash \
+            PATH="/usr/bin:/bin" \
+            TMPDIR="$work" \
+            KIOKU_DOWNLOAD_URL="file://$dist_dir" \
+            sh < "$installer")
+
+          (cd "$home" && env -i \
+            HOME="$home" \
+            PATH="$home/.local/bin:/usr/bin:/bin" \
+            "$home/.local/bin/kioku" --version)
+
+      # Homebrew formula (kioku.rb) is omitted while the release ships Linux only, because
+      # packaging/homebrew/formula.sh requires kioku-macos-universal.tar.gz. Re-add it here once macOS joins
+      # RELEASE_TARGETS and validate the generated file with `ruby -c dist/kioku.rb`.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: packages
-          path: |
-            kioku-*.tar.gz
-            kioku-*.zip
-            checksums.txt
-            kioku.rb
+          path: dist/*
+          retention-days: 14
           if-no-files-found: error
 
   publish:
+    name: publish GitHub release
     if: github.ref_type == 'tag'
-    needs: [notes, pack]
+    needs: [prepare, pack]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      # The only job that can write to the repository takes its one action by its commit, not by a tag that can move.
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: notes
+          path: notes
+
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: packages
-      - name: Publish
+          path: packages
+
+      - name: Publish release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          # The release is a draft until every file is in it, so this step can be run again after it failed halfway:
-          # it takes the draft that is there, uploads over what it holds and publishes at the end. A version that is
-          # already published is never touched. Only the answer "release not found" means that there is no release:
-          # with any other failure of the question the step ends, so that a second draft is never made by mistake.
+          # Keep the release as a draft until every file is uploaded so a partial failure can be retried safely.
+          # Refuse to touch a version that is already published.
           if state=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2> view.err); then
             :
           elif grep -q 'release not found' view.err; then
@@ -153,12 +269,24 @@ jobs:
             cat view.err >&2
             exit 1
           fi
+
           case "$state" in
-            absent) gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-                      --title "Kioku ${TAG#v}" --notes-file notes.md ;;
-            true) echo "a draft of $TAG is there: going on with it" ;;
-            false) echo "the version $TAG is already published" >&2; exit 1 ;;
-            *) echo "the state of the release $TAG cannot be read: $state" >&2; exit 1 ;;
+            absent)
+              gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+                --title "Kioku ${TAG#v}" --notes-file notes/notes.md
+              ;;
+            true)
+              echo "A draft of $TAG exists: continuing with it."
+              ;;
+            false)
+              echo "The version $TAG is already published." >&2
+              exit 1
+              ;;
+            *)
+              echo "The state of release $TAG cannot be read: $state" >&2
+              exit 1
+              ;;
           esac
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber kioku-*.tar.gz kioku-*.zip checksums.txt kioku.rb
+
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber packages/*
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

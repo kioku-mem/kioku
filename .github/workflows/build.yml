@@ -1,71 +1,93 @@
-# Builds the two programs, kioku and kioku-mcp, for macOS (Apple silicon and Intel) and for Linux (x86_64 and aarch64)
-# as static musl binaries, keeps them as a downloadable artifact for each system, and then runs the test suite on macOS.
-# The binaries are kept before the tests run, so a failing test does not hide them. Each Linux binary is built on a
-# runner of its own processor, so that cargo xtask dist runs what it built. On Windows it checks that every package and
-# test compiles, builds both programs and keeps them as the artifact kioku-windows-x86_64; the tests do not run there.
+# Checks the repository on Linux, builds static Linux packages (x86_64 and aarch64) with cargo xtask dist, and tests
+# each freshly packed tarball on a clean runner through install.sh, kioku and kioku-mcp.
 #
-# The release workflow calls this one to build a version and packs what it keeps. The pack step of release.yml reads
-# an artifact named kioku-<built> that holds the files kioku-<built> and kioku-mcp-<built> (with .exe on Windows): a name
-# changed in an upload step here is changed there too, and a rehearsal of the release workflow proves it.
+# Artifact contract shared with release.yml and tools.yml:
+# Each target job uploads an artifact named `package-<target>` holding `kioku-<target>.tar.gz`.
+# Keeping the archive itself inside the artifact preserves executable file modes (755), which artifact upload strips.
 name: build
 
 on:
   push:
     branches: [main]
-  # Every pull request to main runs the jobs macos, linux-musl and windows, which the rules of main can require to pass.
   pull_request:
     branches: [main]
   workflow_dispatch:
   workflow_call:
 
-# No job gets a permission it does not ask for below. Each action is taken by its commit, not by a tag that can move,
-# and the checkout keeps no token in the working folder, because no later step needs one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# No job receives a permission it does not declare below. Every third-party action is pinned by its commit SHA and
+# actions/checkout leaves no token in git config.
 permissions: {}
 
 jobs:
-  macos:
-    runs-on: macos-latest
+  check:
+    name: check on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Toolchain and targets
-        run: |
-          rustup show active-toolchain || rustup toolchain install stable
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          rustc --version
-      - name: Build Apple silicon
-        run: cargo build --locked --release -p kioku-cli -p kioku-mcp --target aarch64-apple-darwin
-      - name: Build Intel
-        run: cargo build --locked --release -p kioku-cli -p kioku-mcp --target x86_64-apple-darwin
-      - name: Check the binaries
-        run: |
-          file target/aarch64-apple-darwin/release/kioku target/x86_64-apple-darwin/release/kioku
-          lipo -create -output kioku-macos-universal \
-            target/aarch64-apple-darwin/release/kioku target/x86_64-apple-darwin/release/kioku
-          lipo -create -output kioku-mcp-macos-universal \
-            target/aarch64-apple-darwin/release/kioku-mcp target/x86_64-apple-darwin/release/kioku-mcp
-          file kioku-macos-universal kioku-mcp-macos-universal
-          for b in kioku-macos-universal kioku-mcp-macos-universal; do
-            codesign --verify --verbose "$b" || codesign --force --sign - "$b"
-          done
-          home=$(mktemp -d)
-          KIOKU_HOME="$home" ./kioku-macos-universal admin init --owner probe
-          KIOKU_HOME="$home" KIOKU_AGENT=probe ./kioku-macos-universal brief
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: kioku-macos-universal
-          path: |
-            kioku-macos-universal
-            kioku-mcp-macos-universal
-          if-no-files-found: error
-      - name: Test on macOS
-        run: cargo test --locked --workspace --no-fail-fast
 
-  linux-musl:
+      - name: Toolchain
+        shell: bash
+        run: |
+          rustup show active-toolchain
+          rustc --version
+          cargo --version
+
+      # cargo xtask check requires cargo-audit and cargo-deny (xtask/src/tools.rs). Download their pinned static Linux
+      # releases into RUNNER_TEMP (outside GITHUB_WORKSPACE so git ls-files in xtask never sees untracked files) and
+      # verify each SHA-256 digest before unpacking.
+      - name: Install cargo-audit and cargo-deny
+        shell: bash
+        run: |
+          tools_dir="$RUNNER_TEMP/xtask-tools"
+          bin_dir="$tools_dir/bin"
+          mkdir -p "$bin_dir"
+
+          audit_ver="v0.23.0"
+          audit_name="cargo-audit-x86_64-unknown-linux-musl-$audit_ver"
+          audit_tgz="$tools_dir/$audit_name.tgz"
+          audit_sha="4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811"
+          curl -fsSL -o "$audit_tgz" \
+            "https://github.com/rustsec/rustsec/releases/download/cargo-audit/$audit_ver/$audit_name.tgz"
+          printf '%s  %s\n' "$audit_sha" "$audit_tgz" | sha256sum -c -
+          tar -xzf "$audit_tgz" -C "$tools_dir" "$audit_name/cargo-audit"
+          install -m 755 "$tools_dir/$audit_name/cargo-audit" "$bin_dir/cargo-audit"
+
+          deny_ver="0.22.3"
+          deny_name="cargo-deny-$deny_ver-x86_64-unknown-linux-musl"
+          deny_tgz="$tools_dir/$deny_name.tar.gz"
+          deny_sha="f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c"
+          curl -fsSL -o "$deny_tgz" \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/$deny_ver/$deny_name.tar.gz"
+          printf '%s  %s\n' "$deny_sha" "$deny_tgz" | sha256sum -c -
+          tar -xzf "$deny_tgz" -C "$tools_dir" "$deny_name/cargo-deny"
+          install -m 755 "$tools_dir/$deny_name/cargo-deny" "$bin_dir/cargo-deny"
+
+          echo "$bin_dir" >> "$GITHUB_PATH"
+          "$bin_dir/cargo-audit" --version
+          "$bin_dir/cargo-deny" --version
+
+      # cargo xtask check runs format, clippy, `cargo test --workspace --locked`, cargo-audit, cargo-deny, private
+      # built-in scans, ascii, size, cheats, main-thin, changelog and docs in one pass without running tests twice.
+      # KIOKU_PRIVATE_TERMS=none disables only the external private word list; built-in scans still run.
+      - name: Run repository checks and tests
+        shell: bash
+        env:
+          KIOKU_PRIVATE_TERMS: none
+        run: cargo xtask check
+
+  linux:
+    name: build Linux (${{ matrix.arch }})
     strategy:
+      fail-fast: false
       matrix:
         include:
           - runner: ubuntu-latest
@@ -73,6 +95,7 @@ jobs:
           - runner: ubuntu-24.04-arm
             arch: aarch64
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     permissions:
       contents: read
     env:
@@ -81,53 +104,150 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Toolchain and target
+
+      - name: Toolchain and musl target
+        shell: bash
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
-          rustup show active-toolchain || rustup toolchain install stable
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq musl-tools
+          rustup show active-toolchain
           rustup target add "$ARCH-unknown-linux-musl"
-      - name: Build static
+          rustc --version
+
+      # cargo xtask dist builds static musl kioku and kioku-mcp with --remap-path-prefix, checks static ELF and no
+      # leaked build paths, and runs a clean init/agent/brief/save/search cycle plus kioku-mcp start.
+      - name: Build and check static binaries
+        shell: bash
         run: cargo xtask dist
-      - name: Check the binary
+
+      - name: Pack archive
+        shell: bash
         run: |
           release="target/$ARCH-unknown-linux-musl/release"
-          file "$release/kioku" "$release/kioku-mcp"
-          cp "$release/kioku" "kioku-linux-$ARCH-musl"
-          cp "$release/kioku-mcp" "kioku-mcp-linux-$ARCH-musl"
+          stage="$RUNNER_TEMP/pack-linux-$ARCH"
+          out="$RUNNER_TEMP/dist-linux-$ARCH"
+          mkdir -p "$stage" "$out"
+          cp "$release/kioku" "$stage/kioku"
+          cp "$release/kioku-mcp" "$stage/kioku-mcp"
+          chmod 755 "$stage/kioku" "$stage/kioku-mcp"
+          file "$stage/kioku" "$stage/kioku-mcp"
+          tar -C "$stage" --owner=0 --group=0 --numeric-owner \
+            -czf "$out/kioku-linux-$ARCH.tar.gz" kioku kioku-mcp
+          sha256sum "$out/kioku-linux-$ARCH.tar.gz"
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: kioku-linux-${{ matrix.arch }}-musl
-          path: |
-            kioku-linux-${{ matrix.arch }}-musl
-            kioku-mcp-linux-${{ matrix.arch }}-musl
+          name: package-linux-${{ matrix.arch }}
+          path: ${{ runner.temp }}/dist-linux-${{ matrix.arch }}/kioku-linux-${{ matrix.arch }}.tar.gz
+          retention-days: 14
           if-no-files-found: error
 
-  windows:
-    runs-on: windows-latest
+  verify-package:
+    name: test Linux package (${{ matrix.arch }})
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     permissions:
       contents: read
+    env:
+      ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Toolchain
-        run: |
-          rustup show active-toolchain
-          rustc --version
-      - name: Check every package and test
-        run: cargo check --locked --workspace --all-targets
-      - name: Build
-        run: cargo build --locked --release -p kioku-cli -p kioku-mcp
-      - name: Check the binaries
-        run: |
-          Copy-Item target/release/kioku.exe kioku-windows-x86_64.exe
-          Copy-Item target/release/kioku-mcp.exe kioku-mcp-windows-x86_64.exe
-          ./kioku-windows-x86_64.exe --version
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: kioku-windows-x86_64
-          path: |
-            kioku-windows-x86_64.exe
-            kioku-mcp-windows-x86_64.exe
-          if-no-files-found: error
+          name: package-linux-${{ matrix.arch }}
+          path: ${{ runner.temp }}/release
+
+      # Runs install.sh from scratch against the freshly packed tarball and checksums.txt in an empty HOME with no AI
+      # tools installed, then checks kioku and kioku-mcp. Because no AI tool is present on a clean runner, `kioku setup`
+      # opens ~/.kioku and writes no tool settings, and `kioku setup --undo` exercises the no-op path; connecting and
+      # disconnecting real AI tools is checked in tools.yml.
+      - name: Test install.sh, kioku setup and kioku-mcp
+        shell: bash
+        run: |
+          rel="$RUNNER_TEMP/release"
+          package="kioku-linux-$ARCH.tar.gz"
+          (cd "$rel" && sha256sum "$package" > checksums.txt)
+          cat "$rel/checksums.txt"
+
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          home="$work/home"
+          mkdir -p "$home"
+
+          # Run install.sh against the local release directory in an empty HOME.
+          (cd "$home" && env -i \
+            HOME="$home" \
+            USER=probe \
+            LOGNAME=probe \
+            SHELL=/bin/bash \
+            PATH="/usr/bin:/bin" \
+            TMPDIR="$work" \
+            KIOKU_DOWNLOAD_URL="file://$rel" \
+            sh < "$GITHUB_WORKSPACE/install.sh")
+
+          kioku_bin="$home/.local/bin/kioku"
+          mcp_bin="$home/.local/bin/kioku-mcp"
+          test -x "$kioku_bin"
+          test -x "$mcp_bin"
+          test -d "$home/.kioku"
+          grep -F -q "# kioku-managed begin" "$home/.bashrc"
+          grep -F -q '.local/bin' "$home/.bashrc"
+
+          clean_run() {
+            (cd "$home" && env -i \
+              HOME="$home" \
+              USER=probe \
+              LOGNAME=probe \
+              PATH="$home/.local/bin:/usr/bin:/bin" \
+              "$@")
+          }
+
+          version_out=$(clean_run "$kioku_bin" --version)
+          echo "$version_out"
+          echo "$version_out" | grep -E -q '^kioku [0-9]+\.[0-9]+\.[0-9]+'
+
+          list_out=$(clean_run "$kioku_bin" setup --list)
+          echo "$list_out"
+          echo "$list_out" | grep -F -q "no manifest"
+
+          setup_out=$(clean_run "$kioku_bin" setup)
+          echo "$setup_out"
+          echo "$setup_out" | grep -F -q "found no AI tool"
+
+          undo_out=$(clean_run "$kioku_bin" setup --undo)
+          echo "$undo_out"
+          echo "$undo_out" | grep -F -q "not set up in any tool"
+
+          # Send MCP initialize, notifications/initialized and tools/list over stdio to kioku-mcp.
+          {
+            printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"package-check","version":"0"}}}\n'
+            printf '{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
+            printf '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n'
+          } | (cd "$home" && env -i \
+            HOME="$home" \
+            KIOKU_HOME="$home/.kioku" \
+            KIOKU_AGENT=assistant \
+            PATH="$home/.local/bin:/usr/bin:/bin" \
+            "$mcp_bin") > "$work/mcp.out" 2> "$work/mcp.err"
+
+          test ! -s "$work/mcp.err"
+          test "$(wc -l < "$work/mcp.out")" -eq 2
+          jq -e 'select(.id == 1) | .result.serverInfo.name == "kioku-mcp"' "$work/mcp.out" > /dev/null
+          jq -e 'select(.id == 2) | (.result.tools | map(.name)) as $t |
+            ($t | index("memory_brief") != null) and
+            ($t | index("memory_search") != null) and
+            ($t | index("memory_save") != null) and
+            ($t | index("memory_command") != null)' "$work/mcp.out" > /dev/null
+          jq -c '{id, server: .result.serverInfo.name, tool_count: (.result.tools | length)}' "$work/mcp.out"

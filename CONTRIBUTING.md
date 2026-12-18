@@ -12,7 +12,7 @@ tests, documentation and releases.
 | `crates/kioku-mcp` | The `kioku-mcp` program: a server of the Model Context Protocol with a tool for each common command of `kioku` and a generic one for the rest. |
 | `xtask` | The repository checks and the release build, written with the standard library only. |
 | `.githooks` | Git hooks that call the checks before a commit is accepted. |
-| `packaging` | What hands Kioku out through a package manager: the template of the Homebrew formula and the script that fills it in. |
+| `packaging` | What hands Kioku out through a package manager: the template of the Homebrew formula and the script that fills it in, kept in the repository while releases ship Linux only. |
 | `docs` | The library: how to start, guides, concepts and the reference. |
 
 ## Build and run
@@ -158,24 +158,28 @@ tag after it, it refuses a tag that is not `v` and the workspace version.
 ## Handing out a version
 
 A version is handed out by its tag. With the workspace version raised and its section written, tag the commit
-`v<version>` and push the tag. `.github/workflows/release.yml` does the rest: it refuses a tag that is not the
-workspace version or has no section, calls the build workflow, which builds both programs for macOS and for Linux on
-x86_64 and on aarch64 and runs the tests, packs `kioku` and `kioku-mcp` into one package for each system, writes
-`checksums.txt` and publishes the release with the section as its notes. The packages are named without the version,
-`kioku-macos-universal.tar.gz`, `kioku-linux-x86_64.tar.gz` and `kioku-linux-aarch64.tar.gz`, so the address of the
-newest one does not change. The release also carries `kioku.rb`, the Homebrew formula of the version:
-`packaging/homebrew/formula.sh` writes it from `packaging/homebrew/kioku.rb.in` with the version, the repository and the
-sum of each package, and a test of `xtask` runs that script. Copying the formula to a tap is done by hand. No release is made by hand.
-`install.sh` downloads a package by that name, and `checksums.txt`, from the newest release: renaming a package
-changes it too. No check of the repository runs it.
+`v<version>` and push the tag. `.github/workflows/release.yml` does the rest: `prepare` refuses a tag that is not the
+workspace version or has no section, writes the notes, and looks for a verified push run of `.github/workflows/build.yml`
+for that exact commit (waiting if one is still running). When unexpired package artifacts exist for every target in
+`RELEASE_TARGETS`, it reuses them; otherwise `build` calls `build.yml`, which runs `cargo xtask check`, builds both
+static programs for Linux on x86_64 and aarch64 with `cargo xtask dist`, packs `kioku` and `kioku-mcp` into one archive
+for each architecture, and tests each archive on a clean runner through `install.sh`, `kioku` and `kioku-mcp`. Then
+`pack` collects the archives, writes `checksums.txt` and checks `install.sh` against that final folder, and `publish`
+creates the release with the section as its notes. The packages are named without the version,
+`kioku-linux-x86_64.tar.gz` and `kioku-linux-aarch64.tar.gz`, so the address of the newest one does not change. The
+Homebrew formula template and script (`packaging/homebrew/kioku.rb.in` and `packaging/homebrew/formula.sh`, tested by
+`xtask`) stay in the repository, and releases do not carry `kioku.rb` while there is no macOS package. No release is
+made by hand. `install.sh` downloads a package by that name, and `checksums.txt`, from the newest release: renaming a
+package changes it too. Both `build.yml` (`verify-package`) and `release.yml` (`pack`) run `install.sh` against the
+built archive, and `crates/kioku-cli/tests/install_script.rs` tests it locally.
 
 The release is a draft until every file is in it. When the publish job fails halfway, run that job again: it goes on
 with the draft, uploads over what it holds and publishes at the end. It refuses to touch a version that is already
 published.
 
 To rehearse, start the release workflow by hand on a branch. It does everything for the workspace version except
-publishing, and keeps the packages, `checksums.txt` and `kioku.rb` as the artifact `packages` of the run. Rehearse
-after changing either workflow: the two share the names of the artifacts.
+publishing, and keeps the packages and `checksums.txt` as the artifact `packages` of the run. Rehearse after changing
+either workflow: the two share the names of the artifacts.
 
 ## Review by hand
 
@@ -200,12 +204,17 @@ signatures. Kioku is licensed under Apache-2.0 (`LICENSE`): a contribution is ac
 
 ## Pull requests
 
-A pull request goes to `main`, and `.github/workflows/build.yml` runs on it: the job `macos` builds both programs for
-macOS, starts them and runs the tests; the job `linux-musl` builds the static programs for Linux with
-`cargo xtask dist`, which checks them. The workflows of a pull request from outside the project may wait until the
-maintainer approves them. The maintainer is the one who merges.
+A pull request goes to `main`, and `.github/workflows/build.yml` runs on it: the job `check` runs `cargo xtask check`
+(with `KIOKU_PRIVATE_TERMS=none`, so every built-in check and every workspace test runs), the job `linux` builds the
+static programs for Linux on x86_64 and aarch64 with `cargo xtask dist` and packs each archive, and the job
+`verify-package` tests each archive on a clean runner through `install.sh`, `kioku` and `kioku-mcp`. A separate
+workflow, `.github/workflows/tools.yml`, runs on `main` when installer or hook files change, on a weekly schedule, and
+by hand, to test `install.sh`, `kioku setup`, `kioku setup --list` and `kioku setup --undo` against real Linux
+installations of Claude Code, OpenCode and Antigravity CLI without accounts. The workflows of a pull request from
+outside the project may wait until the maintainer approves them. The maintainer is the one who merges.
 
-GitHub does not run `cargo xtask check`: run it before you push, as the hooks do.
+GitHub runs `cargo xtask check` without the external private list (`KIOKU_PRIVATE_TERMS=none`): run it locally with your
+private list before you push, as the hooks do.
 
 ## Contributions made with AI tools
 

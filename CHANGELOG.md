@@ -16,7 +16,6 @@ are its section.
   package.
 - Linux on 64-bit ARM has a static package of its own, `kioku-linux-aarch64.tar.gz`, which `install.sh` picks on that
   processor.
-- Each release carries `kioku.rb`, a Homebrew formula for that version with the address and the sum of each package.
 - `kioku admin detect` also says, in `note:` lines, when the settings of a tool already have another memory set up,
   by a server, a hook or a plugin. It reads only the settings of the tools: it never opens, starts or changes the
   other memory.
