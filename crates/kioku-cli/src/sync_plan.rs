@@ -12,7 +12,7 @@ use crate::install_manifest::{not_understood, path_in};
 use crate::install_modes::Wanted;
 use crate::install_other::Watch;
 use crate::install_plan::{Folders, build};
-use crate::install_sha::of_bytes;
+use crate::install_sha::{of_bytes, of_value};
 use crate::install_state::folder_of;
 use crate::install_toml;
 use crate::session::current_dir;
@@ -50,6 +50,8 @@ pub(crate) struct Plan<'a> {
     /// Whether a run had Claude Code add the server, so that this one puts it again by the same command; when not, the owner
     /// does it by hand.
     pub(crate) runs: bool,
+    /// Whether any platform was left out because one of its files could not be read or written.
+    pub(crate) skipped: bool,
 }
 
 /// The folder of a platform, as the manifest says where its files are; the usual one when the run does not take it. The
@@ -164,11 +166,13 @@ fn refusal(problems: &[String]) -> Option<Failure> {
     Some(Failure::refused(message))
 }
 
-/// The plan for the files of `chosen`. A file that the manifest has and that cannot be read as it is stops the run.
+/// The plan for the files of `chosen`. A file that the manifest has and that cannot be read as it is stops the run, unless
+/// `skip_broken` is set, in which case that platform is left out so the healthy ones still move.
 pub(crate) fn make<'a>(
     loaded: &Loaded,
     chosen: &[&'a Record],
     program: &Program<'_>,
+    skip_broken: bool,
 ) -> Result<Plan<'a>, Failure> {
     let folders = folders_of(chosen, program.user)?;
     let mut names: Vec<&str> = Vec::new();
@@ -179,7 +183,7 @@ pub(crate) fn make<'a>(
     }
     let moved = program.exe != loaded.executable || program.home != loaded.house;
     let (mut items, mut problems) = (Vec::new(), Vec::new());
-    let (mut notes, mut server) = (Vec::new(), None);
+    let (mut notes, mut server, mut skipped) = (Vec::new(), None, false);
     for name in names {
         let held = loaded.agent_of(name);
         let wanted = program.wanted.and_then(|wanted| wanted.of(name));
@@ -200,6 +204,7 @@ pub(crate) fn make<'a>(
             notes.push(NO_MCP_NOTE.to_owned());
         }
         let built = build(name, (&shown_by_hookup, &setup), &folders)?;
+        let (mut tool_items, mut tool_problems) = (Vec::new(), Vec::new());
         for target in &built.files {
             let ours = chosen
                 .iter()
@@ -208,12 +213,27 @@ pub(crate) fn make<'a>(
                 continue;
             };
             match item(target, record, &loaded.executable) {
-                Ok(done) => items.push(done),
-                Err(cause) => problems.push(format!("{} {cause}", shown(&target.path))),
+                Ok(done) => tool_items.push(done),
+                Err(cause) => tool_problems.push(format!("{} {cause}", shown(&target.path))),
             }
         }
+        if !tool_problems.is_empty() {
+            if skip_broken {
+                skipped = true;
+            } else {
+                problems.extend(tool_problems);
+            }
+            continue;
+        }
+        items.extend(tool_items);
         if moved || agent != held.unwrap_or_default() {
-            server = server.or(built.server);
+            let next = built.server.filter(|value| {
+                loaded
+                    .server
+                    .as_ref()
+                    .is_none_or(|added| added.sha != of_value(value))
+            });
+            server = server.or(next);
         }
     }
     match refusal(&problems) {
@@ -223,6 +243,7 @@ pub(crate) fn make<'a>(
             notes,
             server,
             runs: loaded.server.is_some(),
+            skipped,
         }),
     }
 }

@@ -94,7 +94,7 @@ fn not_installed(loaded: &Loaded, only: &[String], around: &Surroundings) -> Vec
 /// Returns a refusal for each check that fails, and for a manifest or a file that stops the run.
 pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(), Failure> {
     check_caller()?;
-    sync(request, (None, None), out).and_then(edited)
+    sync(request, (None, None), false, out).and_then(edited)
 }
 
 /// A run that left entries because the user edited them ends with a refusal that counts them, after it wrote the rest.
@@ -115,7 +115,7 @@ pub(crate) fn follow(house: &Path, out: &mut dyn std::io::Write) -> Result<Synce
         only: None,
         yes: true,
     };
-    sync(&request, (None, Some(house)), out)
+    sync(&request, (None, Some(house)), true, out)
 }
 
 /// Shows a change of mode and, with `--yes`, makes it: a sync that writes the agent of `change` in each platform, in the house
@@ -129,13 +129,14 @@ pub(crate) fn switch(
     out: &mut dyn std::io::Write,
 ) -> Result<(), Failure> {
     let request = Request { only: None, yes };
-    sync(&request, (Some(changing), None), out).and_then(edited)
+    sync(&request, (Some(changing), None), false, out).and_then(edited)
 }
 
 /// The run, for a change of mode when `changing` has one, and for the house `given` when the caller knows it.
 fn sync(
     request: &Request,
     (changing, given): (Option<(Change, House)>, Option<&Path>),
+    skip_broken: bool,
     out: &mut dyn std::io::Write,
 ) -> Result<Synced, Failure> {
     if request.yes {
@@ -181,7 +182,7 @@ fn sync(
         user: &user,
         wanted,
     };
-    let mut plan = make(&loaded, &taken, &program)?;
+    let mut plan = make(&loaded, &taken, &program, skip_broken)?;
     if let Some(change) = &change {
         plan.notes.extend(change.notes.iter().cloned());
     }
@@ -204,13 +205,13 @@ fn sync(
         .filter(|item| item.edit.bytes.is_some())
         .map(|item| item.record.path.as_path())
         .collect();
-    if !places.is_empty() {
+    if !places.is_empty() || (plan.server.is_some() && loaded.server.is_some()) {
         places.push(&manifest);
         folders(&places)?;
     }
     // An entry that the user edited still starts the old program, and `uninstall` and the next `sync` tell it from one that the
     // user took out by that program, so the manifest keeps it until nothing is left.
-    let stays = plan.items.iter().any(|item| !item.edit.left.is_empty());
+    let stays = plan.skipped || plan.items.iter().any(|item| !item.edit.left.is_empty());
     let agents = names_of(taken.iter().copied())
         .into_iter()
         .filter_map(|platform| {

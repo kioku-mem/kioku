@@ -161,7 +161,7 @@ pub(crate) fn text(lines: &Lines<'_>) -> String {
         text.push_str("nothing was changed: add --yes to do it\n");
         return text;
     }
-    let tail = if update.saturating_add(create) > 0 {
+    let tail = if update.saturating_add(create) > 0 || (plan.server.is_some() && plan.runs) {
         format!("manifest {}", shown(manifest))
     } else {
         "nothing needed writing".to_owned()

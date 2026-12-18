@@ -73,7 +73,7 @@ fn follow(ready: &Ready) -> Result<Option<String>, Failure> {
         return Err(no_server());
     }
     let synced = crate::admin_sync::follow(&ready.home, &mut Vec::new())?;
-    if synced.written == 0 {
+    if synced.written == 0 && !synced.server {
         return Ok(None);
     }
     // The folder is said as a setting writes a path, which on Windows has no long form of a resolved path.

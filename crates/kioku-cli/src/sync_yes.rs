@@ -30,8 +30,9 @@ pub(crate) struct Ask<'a> {
     pub(crate) added: Option<&'a Added>,
 }
 
-/// What the run did: the files it wrote and the copy of `.claude.json` that it made before it put the server again.
-type Done = (Vec<Written>, Option<PathBuf>);
+/// What the run did: the files it wrote, the copy of `.claude.json` it made before replacing the server, and whether it
+/// replaced the server.
+type Done = (Vec<Written>, Option<PathBuf>, bool);
 
 /// The manifest as it was, with the fingerprint of each item that the run writes in place of the one that the manifest has for
 /// it, so that the record keeps one entry for each thing and not the old one beside the new one.
@@ -76,8 +77,9 @@ fn steps(
         .iter()
         .filter(|item| item.edit.bytes.is_some())
         .collect();
-    if todo.is_empty() {
-        return Ok((Vec::new(), None));
+    let has_server = ask.plan.server.is_some() && ask.added.is_some();
+    if todo.is_empty() && !has_server {
+        return Ok((Vec::new(), None, false));
     }
     let mut state = State::take(ask.user, journal)?;
     let Some(old) = load(state.dir())? else {
@@ -99,22 +101,25 @@ fn steps(
         )?);
     }
     let records: Vec<Value> = written.iter().map(|done| done.record.clone()).collect();
-    let (mut commands, mut copy) = (Vec::new(), None);
+    let (mut commands, mut copy, mut updated_server) = (Vec::new(), None, false);
     if let (Some(server), Some(added)) = (&ask.plan.server, ask.added) {
         copy = replace(server, added, ask.user, (&mut state, journal))?;
         let config = added.config.as_deref();
         commands.push(record(server, &added.program, config));
+        updated_server = true;
     }
     let manifest = merged(Some(&swapped(old, &todo)), &ask.facts, (records, commands));
     write(state.dir(), &manifest)?;
-    Ok((written, copy))
+    Ok((written, copy, updated_server))
 }
 
-/// What a run that went through did: the files that it wrote, and the entries that it left because the user edited them.
+/// What a run that went through did: the files that it wrote, the entries that it left because the user edited them, and
+/// whether it replaced the server of Claude Code.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Synced {
     pub(crate) written: usize,
     pub(crate) left: usize,
+    pub(crate) server: bool,
 }
 
 /// Writes the plan and says what was done, with the entries that it left because the user edited them.
@@ -129,7 +134,7 @@ pub(crate) fn run(
 ) -> Result<Synced, Failure> {
     let (mut journal, mut settled) = (Journal::default(), Settled::default());
     match steps(ask, house, (&mut journal, &mut settled)) {
-        Ok((written, copy)) => {
+        Ok((written, copy, server)) => {
             let manifest = path_in(&folder_of(ask.user));
             let lines = Lines {
                 manifest: &manifest,
@@ -143,6 +148,7 @@ pub(crate) fn run(
             Ok(Synced {
                 written: written.len(),
                 left: ask.plan.items.iter().map(|item| item.edit.left.len()).sum(),
+                server,
             })
         }
         Err(failure) => {
