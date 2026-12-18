@@ -22,7 +22,23 @@ set -eu
 
 repository="kioku-mem/kioku"
 base=${KIOKU_DOWNLOAD_URL:-https://github.com/$repository/releases/latest/download}
-target=${KIOKU_INSTALL_DIR:-${HOME:?HOME is not set}/.local/bin}
+home_dir=${HOME:-}
+while [ "${home_dir%/}" != "$home_dir" ] && [ "$home_dir" != "/" ]; do
+    home_dir=${home_dir%/}
+done
+if [ -n "${KIOKU_INSTALL_DIR:-}" ]; then
+    target=$KIOKU_INSTALL_DIR
+else
+    : "${HOME:?HOME is not set}"
+    if [ "$home_dir" = "/" ]; then
+        target="/.local/bin"
+    else
+        target="${home_dir}/.local/bin"
+    fi
+fi
+while [ "${target%/}" != "$target" ] && [ "$target" != "/" ]; do
+    target=${target%/}
+done
 relative_target=0
 case "$target" in
     /*) ;;
@@ -98,10 +114,24 @@ for program in kioku kioku-mcp; do
 done
 say "installed kioku and kioku-mcp in $target"
 
+in_path=0
 case ":${PATH:-}:" in
-    *":$target:"*) kioku=kioku ;;
+    *":$target:"*)
+        in_path=1
+        kioku=kioku
+        ;;
     *) kioku="$target/kioku" ;;
 esac
+
+found=$(command -v kioku 2> /dev/null || true)
+if [ -n "$found" ] && [ "$found" != "$target/kioku" ]; then
+    found_dir=$(cd "${found%/*}" 2> /dev/null && pwd || true)
+    target_dir=$(cd "$target" 2> /dev/null && pwd || true)
+    if [ -z "$found_dir" ] || [ "$found_dir" != "$target_dir" ]; then
+        say "another kioku comes first in PATH ($found), so kioku runs that one instead of $target/kioku"
+        kioku="$target/kioku"
+    fi
+fi
 
 # Puts the folder of the programs in PATH for the terminals that open next: one line between the marks of Kioku in the
 # profile of the shell that SHELL names. It returns 1, and writes nothing, when KIOKU_NO_PATH is set, when HOME is not,
@@ -109,31 +139,33 @@ esac
 # marks put another folder in PATH, when the profile cannot be written, and when the folder has a character that the line
 # would have to escape.
 put_in_path() {
-    [ -z "${KIOKU_NO_PATH:-}" ] && [ -n "${HOME:-}" ] || return 1
+    [ -z "${KIOKU_NO_PATH:-}" ] && [ -n "${home_dir:-}" ] || return 1
     case "$target" in
-        "$HOME"/*) rest=${target#"$HOME"/} folder="\$HOME/${target#"$HOME"/}" ;;
+        "$home_dir"/*) rest=${target#"$home_dir"/} folder="\$HOME/${target#"$home_dir"/}" ;;
         *) rest=$target folder=$target ;;
     esac
+    nl=$(printf '\n_')
+    nl=${nl%_}
     case "$rest" in
-        *[\"\$\\\`]*) return 1 ;;
+        *[\"\$\\\`]* | *"$nl"* | *[[:cntrl:]]*) return 1 ;;
     esac
     shell=${SHELL:-}
     case "${shell##*/}" in
-        zsh) profile=${ZDOTDIR:-$HOME}/.zshrc ;;
+        zsh) profile=${ZDOTDIR:-$home_dir}/.zshrc ;;
         bash)
             # The terminal of a Mac starts bash as a login shell, which reads the first of these three that it finds.
-            profile=$HOME/.bashrc
+            profile=$home_dir/.bashrc
             if [ "$system" = Darwin ]; then
-                profile=$HOME/.bash_profile
+                profile=$home_dir/.bash_profile
                 for login in .bash_profile .bash_login .profile; do
-                    if [ -e "$HOME/$login" ]; then
-                        profile=$HOME/$login
+                    if [ -e "$home_dir/$login" ]; then
+                        profile=$home_dir/$login
                         break
                     fi
                 done
             fi
             ;;
-        fish) profile=${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/kioku.fish ;;
+        fish) profile=${XDG_CONFIG_HOME:-$home_dir/.config}/fish/conf.d/kioku.fish ;;
         *) return 1 ;;
     esac
     if [ "${shell##*/}" = fish ]; then
@@ -169,7 +201,7 @@ out_of_path() {
 }
 
 if [ -n "${KIOKU_NO_SETUP:-}" ]; then
-    [ "$kioku" = kioku ] || out_of_path "call the programs by their full path"
+    [ "$in_path" -eq 1 ] || out_of_path "call the programs by their full path"
     say "next, to put Kioku in your AI tools: $kioku setup"
     exit 0
 fi
@@ -180,7 +212,7 @@ fi
 printf '\n'
 status=0
 (cd "${HOME:-.}" && "$target/kioku" setup < /dev/null) || status=$?
-if [ "$kioku" != kioku ]; then
+if [ "$in_path" -eq 0 ]; then
     printf '\n'
     out_of_path "write $kioku where the text says kioku"
 fi

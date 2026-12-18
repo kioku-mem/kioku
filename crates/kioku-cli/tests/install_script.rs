@@ -382,6 +382,101 @@ fn a_relative_install_dir_runs_setup_and_writes_an_absolute_path() -> TestResult
     Ok(())
 }
 
+// a trailing slash in KIOKU_INSTALL_DIR or HOME is stripped so PATH matching and messages stay clean.
+#[test]
+fn a_trailing_slash_in_install_dir_or_home_is_stripped() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let bin = sandbox.root().join("bin");
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let with_slash = format!("{}/", bin.display());
+    let ran = run(
+        &sandbox,
+        &[
+            ("SHELL", "/bin/bash"),
+            ("PATH", &path),
+            ("KIOKU_INSTALL_DIR", &with_slash),
+        ],
+    )?;
+    assert_eq!(ran.code, Some(0), "{}", ran.said);
+    assert!(!ran.home.join(".bashrc").exists(), "{}", ran.said);
+    assert!(!ran.said.contains("PATH"), "{}", ran.said);
+    assert!(!ran.said.contains("/bin//"), "{}", ran.said);
+
+    let sandbox2 = Sandbox::new()?;
+    let home_slash = format!("{}/", sandbox2.user_home().display());
+    let ran2 = run_without(
+        &sandbox2,
+        &[
+            ("SHELL", "/bin/bash"),
+            ("HOME", &home_slash),
+            ("KIOKU_NO_SETUP", "1"),
+        ],
+        &["KIOKU_INSTALL_DIR"],
+    )?;
+    assert_eq!(ran2.code, Some(0), "{}", ran2.said);
+    assert!(!ran2.said.contains("//.local/bin"), "{}", ran2.said);
+    assert!(!ran2.said.contains("//.bashrc"), "{}", ran2.said);
+    let bashrc = std::fs::read_to_string(ran2.home.join(".bashrc"))?;
+    assert!(
+        bashrc.contains("export PATH=\"$HOME/.local/bin:$PATH\""),
+        "{bashrc}"
+    );
+    Ok(())
+}
+
+// another kioku earlier in PATH is reported and the next command uses the full path of the newly installed program.
+#[test]
+fn an_earlier_kioku_in_path_gets_a_warning() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let old = sandbox.root().join("oldbin");
+    std::fs::create_dir_all(&old)?;
+    let old_kioku = old.join("kioku");
+    program(&old_kioku, "#!/bin/sh\necho old\n")?;
+    let bin = sandbox.root().join("bin");
+    let path = format!(
+        "{}:{}:{}",
+        old.display(),
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let ran = run(&sandbox, &[("PATH", &path), ("KIOKU_NO_SETUP", "1")])?;
+    assert_eq!(ran.code, Some(0), "{}", ran.said);
+    assert!(
+        ran.said.contains(&old_kioku.display().to_string()),
+        "{}",
+        ran.said
+    );
+    let expected = format!(
+        "kioku install: next, to put Kioku in your AI tools: {}/kioku setup",
+        bin.display()
+    );
+    assert_eq!(last(&ran), expected, "{}", ran.said);
+    Ok(())
+}
+
+// a newline in KIOKU_INSTALL_DIR is rejected by put_in_path so the shell profile is never split across lines.
+#[test]
+fn a_newline_in_install_dir_is_not_written_to_the_profile() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let weird = format!("{}/dir\nevil", sandbox.user_home().display());
+    let ran = run(
+        &sandbox,
+        &[
+            ("SHELL", "/bin/bash"),
+            ("KIOKU_INSTALL_DIR", &weird),
+            ("KIOKU_NO_SETUP", "1"),
+        ],
+    )?;
+    assert_eq!(ran.code, Some(0), "{}", ran.said);
+    assert!(!ran.home.join(".bashrc").exists(), "{}", ran.said);
+    assert!(ran.said.contains("is not in PATH"), "{}", ran.said);
+    Ok(())
+}
+
 // the installer of Windows cannot run here: this only holds that it runs setup, from the folder of the user, takes its
 // status and knows KIOKU_NO_SETUP, as `install.sh` does.
 #[test]
