@@ -83,6 +83,7 @@ mod tests {
             exe: "/x/kioku",
             mcp: None,
             hooks: true,
+            opencode: crate::hookup_opencode::OpenCodeLine::V2,
         }
     }
 

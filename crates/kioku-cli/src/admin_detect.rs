@@ -228,7 +228,9 @@ fn looks(around: &Surroundings) -> Vec<(PathBuf, Watch)> {
     for name in ["opencode.json", "opencode.jsonc"] {
         let file = opencode.join(name);
         looks.push((file.clone(), Watch::Servers(places(&["mcp", "servers"]))));
-        looks.push((file, Watch::Listed(places(&["plugins"]))));
+        looks.push((file.clone(), Watch::Servers(places(&["mcp"]))));
+        looks.push((file.clone(), Watch::Listed(places(&["plugins"]))));
+        looks.push((file, Watch::Listed(places(&["plugin"]))));
     }
     looks
 }

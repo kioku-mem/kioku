@@ -5,6 +5,7 @@
 use crate::admin_detect::app_data;
 use crate::admin_hookup::{NO_MCP_NOTE, Setup, written_home};
 use crate::failure::Failure;
+use crate::hookup_opencode::OpenCodeLine;
 use crate::install_agents::hookup_of;
 use crate::install_disk::writable;
 use crate::install_file::{Body, Target, Verdict, judge, shown};
@@ -166,6 +167,22 @@ fn refusal(problems: &[String]) -> Option<Failure> {
     Some(Failure::refused(message))
 }
 
+/// Which `OpenCode` release line the manifest holds: V1 when it recorded `mcp.kioku`, otherwise V2.
+fn opencode_line(chosen: &[&Record]) -> OpenCodeLine {
+    let v1 = chosen.iter().any(|record| {
+        record.platform == "opencode"
+            && record
+                .entries
+                .iter()
+                .any(|entry| entry.kind == Kind::Key && entry.place == "mcp.kioku")
+    });
+    if v1 {
+        OpenCodeLine::V1
+    } else {
+        OpenCodeLine::V2
+    }
+}
+
 /// The plan for the files of `chosen`. A file that the manifest has and that cannot be read as it is stops the run, unless
 /// `skip_broken` is set, in which case that platform is left out so the healthy ones still move.
 pub(crate) fn make<'a>(
@@ -190,12 +207,18 @@ pub(crate) fn make<'a>(
         let Some(agent) = wanted.or(held) else {
             return Err(not_understood(&path_in(&folder_of(program.user))));
         };
+        let opencode = if name == "opencode" {
+            opencode_line(chosen)
+        } else {
+            OpenCodeLine::V2
+        };
         let setup = Setup {
             agent,
             home: written_home(program.home, Some(program.user)),
             exe: program.exe,
             mcp: program.mcp,
-            hooks: true,
+            hooks: opencode == OpenCodeLine::V2,
+            opencode,
         };
         let shown_by_hookup = hookup_of(name, &setup)?;
         if shown_by_hookup.notes.iter().any(|note| note == NO_MCP_NOTE)

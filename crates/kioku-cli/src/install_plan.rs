@@ -80,7 +80,7 @@ fn hook_lines(event: &str, entries: &[Value]) -> Vec<String> {
     lines
 }
 
-fn strings(names: &[&str]) -> Vec<String> {
+pub(crate) fn strings(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
@@ -201,59 +201,7 @@ pub(crate) fn opencode(
     setup: &Setup<'_>,
     folders: &Folders,
 ) -> Result<Built, Failure> {
-    let dir = &folders.opencode;
-    let plugin = shown
-        .blocks
-        .iter()
-        .find(|block| block.name == "plugin")
-        .ok_or_else(|| odd("plugin"))?;
-    let place = dir.join("plugins").join("kioku").join("index.js");
-    let script = target(
-        place,
-        Body::text(plugin.body.clone()),
-        false,
-        Vec::new(),
-        Watch::Nothing,
-    );
-    let mut files: Vec<Target> = setup.hooks.then_some(script).into_iter().collect();
-    let rules = dir.join("kioku-rules.md");
-    let (mut wants, mut lines) = (Vec::new(), Vec::new());
-    if let Some(server) = server_of(shown, &["mcp", "servers", "kioku"])? {
-        lines.push(server_line(&server));
-        wants.push(Want::Keys {
-            place: strings(&["mcp", "servers"]),
-            pairs: vec![("kioku".to_owned(), server)],
-        });
-    }
-    wants.push(Want::Items {
-        place: strings(&["instructions"]),
-        items: vec![Value::String(rules.to_string_lossy().into_owned())],
-    });
-    let (json, jsonc) = (dir.join("opencode.json"), dir.join("opencode.jsonc"));
-    let both = json.exists() && jsonc.exists();
-    let path = if jsonc.exists() && !json.exists() {
-        jsonc
-    } else {
-        json
-    };
-    let look = Watch::Servers(strings(&["mcp", "servers"]));
-    let mut file = target(path, Body::Json(wants), false, lines, look);
-    if both {
-        file.stop = Some("and opencode.jsonc both exist; OpenCode merges them, and which one to edit is the owner's call".to_owned());
-    }
-    let text = install_paper::text(setup.agent, setup.exe, setup.mcp.is_some());
-    files.push(target(
-        rules,
-        Body::text(text),
-        false,
-        Vec::new(),
-        Watch::Nothing,
-    ));
-    files.push(file);
-    Ok(Built {
-        files,
-        server: None,
-    })
+    crate::hookup_opencode::plan(shown, setup, folders)
 }
 
 /// The server of the block `mcp` in `mcpServers` of the file of JSON at `path`, when the block is there.

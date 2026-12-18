@@ -63,7 +63,7 @@ change:
 | Claude Code | `.claude.json` in `CLAUDE_CONFIG_DIR` when it is set, else in the home folder | the servers of `mcpServers` |
 | Antigravity | `~/.gemini/config/hooks.json` | the hook commands |
 | Antigravity | `~/.gemini/config/mcp_config.json` | the servers of `mcpServers` |
-| OpenCode | `~/.config/opencode/opencode.json` and `opencode.jsonc` | the servers of `mcp.servers`, and the names in `plugins` |
+| OpenCode | `~/.config/opencode/opencode.json` and `opencode.jsonc` | the servers of `mcp.servers` and `mcp`, and the names in `plugins` and `plugin` |
 | OpenCode | `~/.config/opencode/plugins` | the names of what is in the folder |
 
 The entries of Kioku give no note. A file that is not there, or is not strict JSON, gives none either. `detect` reads only
@@ -202,7 +202,7 @@ You have a memory called Kioku. You act in it as the agent `bo`.
 
 Another memory that is already set up gets a line `note: another memory is set up in <file>: <name>`, and the plan goes on
 with status 0. The installer looks for it in the files it would change, and in nothing else. It is a server of `mcpServers`
-(Antigravity) or of `mcp.servers` (OpenCode), other than `kioku`, whose name, command or arguments have one of the words
+(Antigravity) or of `mcp.servers` and `mcp` (OpenCode), other than `kioku`, whose name, command or arguments have one of the words
 `engram`, `memory`, `mem0` and `claude-mem` in any case; the note says the name of the server. It is also a hook command
 of another (in the hooks of the settings of Claude Code or in `hooks.json` of Antigravity) that has one of the words; the
 note says the word that matched, in the place of the name. There is one note for each file and name. The entries of Kioku

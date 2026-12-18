@@ -1,10 +1,11 @@
 //! What a run of `kioku setup` and the plan of `kioku setup --list` start from: the house in the home folder of the user, the
 //! tools that are found, and the plan of each one, made as `kioku admin install` makes it.
 
-use crate::admin_detect::{Surroundings, status_of};
+use crate::admin_detect::{Status, Surroundings, status_of};
 use crate::admin_hookup::{Setup, written_home};
 use crate::admin_install::{Planned, folders_of, plan};
 use crate::failure::Failure;
+use crate::hookup_opencode::{OpenCodeLine, probe_version};
 use crate::hookup_trust::{check_trusted, mcp_beside, path_text, running_executable};
 use crate::install_agents::{hookup_of, platforms};
 use crate::install_check::who_runs;
@@ -136,12 +137,19 @@ pub(crate) fn plans(ready: &Ready) -> Result<Plans, Failure> {
     };
     let mut planned = Vec::new();
     for row in &ready.rows {
+        let opencode = match &row.status {
+            Status::Found { program, .. } if row.name == "opencode" => probe_version(program),
+            _ => OpenCodeLine::V2,
+        };
+        let hooks = on_its_own(row.name, std::env::consts::OS)
+            && (row.name != "opencode" || opencode == OpenCodeLine::V2);
         let setup = Setup {
             agent: DEFAULT_AGENT,
             home: written_home(&home, Some(&ready.user)),
             exe: &exe,
             mcp: Some(&mcp_text),
-            hooks: on_its_own(row.name, std::env::consts::OS),
+            hooks,
+            opencode,
         };
         let hookup = hookup_of(row.name, &setup)?;
         let around = (false, ready.before.as_ref(), None);

@@ -259,6 +259,14 @@ Block `mcp`, which goes in `opencode.jsonc` in the root of the project or in `~/
 project: `{"mcp": {"servers": {"kioku": {"type": "local", "command": ["<kioku-mcp>"], "environment": {...}}}}}`. It has no
 `enabled`.
 
+**OpenCode 1.x and 2.x.** The plugin and the `mcp.servers.kioku` block above are for OpenCode 2.x. OpenCode 1.x expects
+local MCP servers directly under `mcp.<name>` and uses a different plugin format, so it does not load
+`plugins/kioku/index.js`. Before writing OpenCode settings, `kioku setup` runs `opencode --version`: for 1.x it writes
+`mcp.kioku` and the rules file without the V2 plugin, and reports OpenCode as working when the agent asks for it; for
+2.x it writes `mcp.servers.kioku`, the rules file and (on Linux) the plugin; when the version cannot be read or is
+outside 1.x and 2.x, it leaves OpenCode untouched, reports `not connected`, connects the other tools and exits with 1.
+`kioku admin hookup opencode` and `kioku admin install` do not run `opencode` and keep the 2.x form.
+
 ```text
 note: add the mcp block to the key mcp of opencode.jsonc and keep the plugin in its own folder kioku; do not replace the file
 note: measured with OpenCode 2.4.2: the plugin loads as the folder kioku with index.js, as the single file kioku.js and from the global folder, without Plugin.define

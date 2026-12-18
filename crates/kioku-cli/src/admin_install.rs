@@ -8,6 +8,7 @@ use crate::admin_detect::{Status, Surroundings};
 use crate::admin_hookup::{NO_MCP_NOTE, Setup, Shown, written_home};
 use crate::admin_modes::switch;
 use crate::failure::Failure;
+use crate::hookup_opencode::OpenCodeLine;
 use crate::hookup_trust::{check_trusted, mcp_beside, path_text, running_executable, trust_notes};
 use crate::install_agents::hookup_of;
 use crate::install_check::who_runs;
@@ -72,6 +73,8 @@ pub(crate) struct Planned {
     pub(crate) command: Option<Server>,
     /// What the run says of the files of the platform that it leaves out.
     pub(crate) notes: Vec<String>,
+    /// Whether the plan includes hooks for this platform.
+    pub(crate) hooks: bool,
 }
 
 pub(crate) fn plan(
@@ -123,6 +126,7 @@ pub(crate) fn plan(
         files,
         command,
         notes,
+        hooks: setup.hooks,
     })
 }
 
@@ -154,6 +158,38 @@ fn opened(
     };
     let package = open_package(&around.cwd.join(dir), user)?;
     answered(package, &request.answers).map(Some)
+}
+
+fn plan_chosen(
+    request: &Request,
+    rows: &[Row],
+    wanted: &Wanted,
+    texts: (&str, Option<&str>, &str),
+    marks: &Marks<'_>,
+    user: &Path,
+    package: Option<&Package>,
+) -> Result<(Vec<Planned>, Vec<String>), Failure> {
+    let manifest = open(&folder_of(user)).ok().flatten();
+    let (mut planned, mut notes) = (Vec::new(), trust_notes());
+    for row in rows.iter().filter(|row| row.chosen) {
+        let setup = Setup {
+            agent: wanted.of(row.name).unwrap_or_default(),
+            home: written_home(texts.2, Some(user)),
+            exe: texts.0,
+            mcp: texts.1,
+            hooks: true,
+            opencode: OpenCodeLine::V2,
+        };
+        let hookup = hookup_of(row.name, &setup)?;
+        if hookup.notes.iter().any(|note| note == NO_MCP_NOTE)
+            && !notes.iter().any(|note| note == NO_MCP_NOTE)
+        {
+            notes.push(NO_MCP_NOTE.to_owned());
+        }
+        let seen = (request.adopt, manifest.as_ref(), package);
+        planned.push(plan(row, (&hookup, &setup, marks), seen)?);
+    }
+    Ok((planned, notes))
 }
 
 /// Shows the plan of an install and, with `--yes`, writes it.
@@ -216,25 +252,16 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
         .collect();
     let wanted = Wanted::new(mode, given, &chosen)?;
     let agents = find_agents(&wanted, &house)?;
-    let manifest = open(&folder_of(&user)).ok().flatten();
-    let (mut planned, mut notes) = (Vec::new(), trust_notes());
-    for row in rows.iter().filter(|row| row.chosen) {
-        let setup = Setup {
-            agent: wanted.of(row.name).unwrap_or_default(),
-            home: written_home(&home, Some(&user)),
-            exe: &exe_text,
-            mcp: mcp_text.as_deref(),
-            hooks: true,
-        };
-        let hookup = hookup_of(row.name, &setup)?;
-        if hookup.notes.iter().any(|note| note == NO_MCP_NOTE)
-            && !notes.iter().any(|note| note == NO_MCP_NOTE)
-        {
-            notes.push(NO_MCP_NOTE.to_owned());
-        }
-        let seen = (request.adopt, manifest.as_ref(), package.as_ref());
-        planned.push(plan(row, (&hookup, &setup, &marks), seen)?);
-    }
+    let texts = (exe_text.as_str(), mcp_text.as_deref(), home.as_str());
+    let (planned, mut notes) = plan_chosen(
+        request,
+        &rows,
+        &wanted,
+        texts,
+        &marks,
+        &user,
+        package.as_ref(),
+    )?;
     notes.extend(planned.iter().flat_map(|one| one.notes.clone()));
     notes.extend(package.iter().flat_map(|package| skipped(package, &chosen)));
     if let Some(failure) = refusal(&planned, &wanted) {

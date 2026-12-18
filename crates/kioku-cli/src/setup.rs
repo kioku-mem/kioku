@@ -104,7 +104,7 @@ fn tools_of(
     planned
         .iter()
         .map(|platform| {
-            let alone = on_its_own(platform.name, std::env::consts::OS);
+            let alone = platform.hooks;
             if let Some(left) = left_of(platform, had.contains(&platform.name)) {
                 return Tool {
                     name: platform.name,
@@ -280,6 +280,7 @@ mod tests {
                     exe: "/x/kioku",
                     mcp: Some("/x/kioku-mcp"),
                     hooks,
+                    opencode: crate::hookup_opencode::OpenCodeLine::V2,
                 };
                 let shown = hookup_of(tool, &setup).expect("hookup");
                 let built = build(tool, (&shown, &setup), &folders).expect("plan");

@@ -7,7 +7,7 @@ use crate::failure::Failure;
 use crate::hook::PLATFORMS;
 use crate::hookup_antigravity as antigravity;
 use crate::hookup_claude as claude;
-use crate::hookup_opencode as opencode;
+use crate::hookup_opencode::{self as opencode, OpenCodeLine};
 use crate::hookup_trust::{
     check_trusted, mcp_beside, path_text, plain, running_executable, trust_notes,
 };
@@ -30,6 +30,8 @@ pub(crate) struct Setup<'a> {
     /// Whether the plan of the installer writes the hooks of the platform: `kioku setup` leaves them out where they have not
     /// been tried with the tool on the system.
     pub(crate) hooks: bool,
+    /// Which major release line of `OpenCode` the settings target (1.x vs 2.x).
+    pub(crate) opencode: OpenCodeLine,
 }
 
 /// One block of what is shown: its name, where it goes and its text, which ends in a line break.
@@ -254,6 +256,7 @@ pub(crate) fn run(
         exe: &exe_text,
         mcp: mcp_text.as_deref(),
         hooks: true,
+        opencode: OpenCodeLine::V2,
     };
     let mut shown = make(&setup)?;
     shown.notes.extend(trust_notes());
@@ -284,6 +287,7 @@ mod tests {
             exe: "/x/kioku",
             mcp: None,
             hooks: true,
+            opencode: OpenCodeLine::V2,
         }
     }
 

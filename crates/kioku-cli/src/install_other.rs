@@ -215,9 +215,12 @@ pub(crate) fn extra_for(platform: &str, user: &Path, claude_given: Option<&Path>
         }
         "opencode" if !cfg!(windows) => {
             let opencode = user.join(".config").join("opencode");
-            let listed = Watch::Listed(vec!["plugins".to_owned()]);
+            let listed_v2 = Watch::Listed(vec!["plugins".to_owned()]);
+            let listed_v1 = Watch::Listed(vec!["plugin".to_owned()]);
             for name in ["opencode.json", "opencode.jsonc"] {
-                found.extend(others_in(&opencode.join(name), &listed));
+                let file = opencode.join(name);
+                found.extend(others_in(&file, &listed_v2));
+                found.extend(others_in(&file, &listed_v1));
             }
             found.extend(others_named(&opencode.join("plugins")));
         }

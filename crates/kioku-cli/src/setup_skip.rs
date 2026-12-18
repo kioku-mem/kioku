@@ -2,6 +2,7 @@
 //! written: the run goes on with the others, and the line of each of them says why.
 
 use crate::admin_install::Planned;
+use crate::hookup_opencode::{UNKNOWN_VERSION_STOP, UNSUPPORTED_VERSION_STOP};
 use crate::install_file::Verdict;
 
 /// A tool that the run leaves as it was.
@@ -24,6 +25,10 @@ enum Problem {
     Taken,
     /// The program that adds the server of Kioku is not on the computer.
     NoProgram,
+    /// The version of `OpenCode` could not be read.
+    VersionUnknown,
+    /// `OpenCode` answered a major version outside 1.x and 2.x.
+    VersionUnsupported,
 }
 
 /// The causes of the verdicts that come from the disk, not from what a file says.
@@ -42,6 +47,12 @@ fn problem_of(platform: &Planned) -> Option<Problem> {
         .find_map(|(_, judged)| match &judged.verdict {
             Verdict::Refused(cause) if LOCKED.contains(&cause.as_str()) => Some(Problem::Locked),
             Verdict::Refused(_) => Some(Problem::Taken),
+            Verdict::Manual(cause) if cause == UNKNOWN_VERSION_STOP => {
+                Some(Problem::VersionUnknown)
+            }
+            Verdict::Manual(cause) if cause == UNSUPPORTED_VERSION_STOP => {
+                Some(Problem::VersionUnsupported)
+            }
             Verdict::Manual(_) => Some(Problem::Form),
             _ => None,
         });
@@ -83,6 +94,18 @@ pub(crate) fn left_of(platform: &Planned, had: bool) -> Option<Left> {
         }
         (Problem::NoProgram, false) => {
             "not connected. Its program was not found on this computer, so its settings were left as they were."
+        }
+        (Problem::VersionUnknown, true) => {
+            "connected. Kioku could not tell which version of OpenCode this is, so Kioku left it as it is."
+        }
+        (Problem::VersionUnknown, false) => {
+            "not connected. Kioku could not tell which version of OpenCode this is, so its settings were left as they were."
+        }
+        (Problem::VersionUnsupported, true) => {
+            "connected. Kioku does not know this version of OpenCode, so Kioku left it as it is."
+        }
+        (Problem::VersionUnsupported, false) => {
+            "not connected. Kioku does not know this version of OpenCode, so its settings were left as they were."
         }
     };
     Some(Left {

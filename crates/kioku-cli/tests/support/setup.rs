@@ -8,6 +8,9 @@ use crate::machine::{QUIET, put, stub, text};
 use std::error::Error;
 use std::path::PathBuf;
 
+/// A fake `OpenCode` 2.x for setup tests: answers its version to `--version` and leaves a mark on any other call.
+const OPENCODE_V2: &str = "#!/bin/sh\n[ \"$1\" = --version ] && { echo 'opencode v2.4.4'; exit 0; }\necho started > \"$HOME/started\"\n";
+
 /// The user of the system, and so the owner of the house that `setup` opens.
 pub const USER: &str = "ana";
 
@@ -28,6 +31,9 @@ impl Computer {
         }
         if programs.contains(&"claude") {
             put(&bin.join("claude"), QUIET.as_bytes())?;
+        }
+        if programs.contains(&"opencode") {
+            put(&bin.join("opencode"), OPENCODE_V2.as_bytes())?;
         }
         Ok(Self {
             sandbox,
