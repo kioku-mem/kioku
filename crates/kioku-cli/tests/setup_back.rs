@@ -218,3 +218,43 @@ fn setup_takes_one_way_at_a_time() -> TestResult {
     }
     Ok(())
 }
+
+// before setup, --list reports broken, conflicting or read-only settings with their cause and never calls them unchanged.
+#[test]
+fn list_before_setup_reports_problems_instead_of_unchanged() -> TestResult {
+    let computer = Computer::new(&["opencode", "codex"])?;
+    let user = computer.user();
+    put(&user.join(".cursor/mcp.json"), b"{broken json")?;
+    put(&user.join(".config/opencode/opencode.json"), b"{}\n")?;
+    put(&user.join(".config/opencode/opencode.jsonc"), b"{}\n")?;
+    put(
+        &user.join(".codex/config.toml"),
+        b"[mcp_servers.kioku]\ncommand = \"old\"\n",
+    )?;
+    let out = computer.run(&["setup", "--list"])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    for bad in [
+        ".cursor/mcp.json",
+        ".config/opencode/opencode.json",
+        ".codex/config.toml",
+    ] {
+        let path = user.join(bad);
+        let prefix = format!("file {} | ", path.display());
+        let line = out
+            .stdout
+            .lines()
+            .find(|line| line.starts_with(&prefix))
+            .ok_or_else(|| format!("missing line for {bad}: {}", out.stdout))?;
+        assert!(!line.contains("| unchanged"), "{line}");
+        assert!(
+            line.contains("| skipped | ") || line.contains("| refused | "),
+            "{line}"
+        );
+    }
+    assert!(
+        out.stdout
+            .contains("plan | update 0 | create 3 | unchanged 0 | run 0 | skipped 3"),
+        "{out:?}"
+    );
+    Ok(())
+}
