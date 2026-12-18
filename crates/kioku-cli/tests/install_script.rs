@@ -363,6 +363,25 @@ fn a_folder_in_path_leaves_the_profile_alone() -> TestResult {
     Ok(())
 }
 
+// a relative KIOKU_INSTALL_DIR is made absolute before setup runs and before it is written to the shell profile.
+#[test]
+fn a_relative_install_dir_runs_setup_and_writes_an_absolute_path() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let ran = run(
+        &sandbox,
+        &[("SHELL", "/bin/bash"), ("KIOKU_INSTALL_DIR", "./mybin")],
+    )?;
+    assert_eq!(ran.code, Some(0), "{}", ran.said);
+    let expected_bin = sandbox.outside().join("mybin");
+    assert!(expected_bin.join("kioku").is_file(), "{}", ran.said);
+    assert!(ran.log.is_some(), "setup did not run: {}", ran.said);
+    let bashrc = std::fs::read_to_string(ran.home.join(".bashrc"))?;
+    let line = format!("export PATH=\"{}:$PATH\"", expected_bin.display());
+    assert!(bashrc.contains(&line), "{bashrc}");
+    assert!(!bashrc.contains("./mybin"), "{bashrc}");
+    Ok(())
+}
+
 // the installer of Windows cannot run here: this only holds that it runs setup, from the folder of the user, takes its
 // status and knows KIOKU_NO_SETUP, as `install.sh` does.
 #[test]

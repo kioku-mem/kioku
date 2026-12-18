@@ -23,6 +23,14 @@ set -eu
 repository="kioku-mem/kioku"
 base=${KIOKU_DOWNLOAD_URL:-https://github.com/$repository/releases/latest/download}
 target=${KIOKU_INSTALL_DIR:-${HOME:?HOME is not set}/.local/bin}
+relative_target=0
+case "$target" in
+    /*) ;;
+    *)
+        relative_target=1
+        target="$(pwd)/$target"
+        ;;
+esac
 
 say() {
     printf 'kioku install: %s\n' "$*"
@@ -78,6 +86,9 @@ for program in kioku kioku-mcp; do
 done
 
 mkdir -p "$target" || fail "the folder $target cannot be made"
+if [ "$relative_target" -eq 1 ]; then
+    target=$(cd "$target" && pwd)
+fi
 for program in kioku kioku-mcp; do
     cp "$work/unpacked/$program" "$target/.$program.new" || fail "$target cannot be written"
     chmod 755 "$target/.$program.new"
