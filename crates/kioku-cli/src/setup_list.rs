@@ -9,13 +9,14 @@ use crate::failure::Failure;
 use crate::hookup_trust::{mcp_beside, plain};
 use crate::install_file::shown;
 use crate::install_fill::owner_of;
-use crate::install_house::DEFAULT_AGENT;
+use crate::install_house::{DEFAULT_AGENT, House};
 use crate::install_preview::render;
 use crate::install_state::folder_of;
 use crate::setup_ready::{Ready, plans, ready};
 use crate::setup_report::order;
 use crate::uninstall_manifest::{Entry, Kind, Loaded, Record};
 use crate::uninstall_named::plans_of;
+use kioku_core::{AgentKind, Store};
 use serde_json::Value;
 use std::fmt::Write as _;
 use std::io::Write;
@@ -24,8 +25,30 @@ use std::path::Path;
 /// What the list says of an entry that the person changed after it was written.
 const BY_HAND: &str = " (changed by hand)";
 
+/// The owner of `house`: from `fallback` when it is the same house, or opened from `house` (`unknown` when it cannot be
+/// opened).
+fn house_owner(house: &Path, fallback: &House) -> Result<String, Failure> {
+    let same = std::fs::canonicalize(house)
+        .is_ok_and(|real| std::fs::canonicalize(fallback.path()).is_ok_and(|other| real == other));
+    if same {
+        return owner_of(fallback);
+    }
+    let Ok(store) = Store::open(house) else {
+        return Ok("unknown".to_owned());
+    };
+    Ok(store
+        .agents()?
+        .into_iter()
+        .find(|agent| agent.kind == AgentKind::Owner)
+        .map_or_else(|| "unknown".to_owned(), |agent| agent.name))
+}
+
 /// The first lines: the memory, the programs, the folder of the state and the copies.
-fn head(ready: &Ready, (house, exe): (&Path, &Path), agent: &str) -> Result<String, Failure> {
+fn head(
+    ready: &Ready,
+    (house, exe): (&Path, &Path),
+    (owner, agent): (&str, &str),
+) -> Result<String, Failure> {
     let state = folder_of(&ready.user);
     let manifest = if ready.before.is_some() {
         "manifest install.json"
@@ -37,7 +60,7 @@ fn head(ready: &Ready, (house, exe): (&Path, &Path), agent: &str) -> Result<Stri
     let mut text = format!(
         "memory | {}/.kioku | owner {} | agent {agent}\nprogram {} | server {server}\nstate {} | {manifest}\n",
         shown(house),
-        plain(&owner_of(&ready.house)?),
+        plain(owner),
         shown(exe),
         shown(&state),
     );
@@ -118,7 +141,8 @@ fn installed(ready: &Ready, loaded: &Loaded) -> Result<String, Failure> {
         .and_then(|name| loaded.agent_of(name))
         .unwrap_or(DEFAULT_AGENT);
     let (house, exe) = (Path::new(&loaded.house), Path::new(&loaded.executable));
-    let mut text = head(ready, (house, exe), agent)?;
+    let owner = house_owner(house, &ready.house)?;
+    let mut text = head(ready, (house, exe), (&owner, agent))?;
     let chosen = loaded.chosen(&[]);
     let plans = plans_of(loaded, &chosen)?;
     names.sort_by_key(|name| order(name));
@@ -153,7 +177,8 @@ fn installed(ready: &Ready, loaded: &Loaded) -> Result<String, Failure> {
 
 /// What `setup` would change, before anything is set up.
 fn would(ready: &Ready) -> Result<String, Failure> {
-    let lead = head(ready, (&ready.home, &ready.exe), DEFAULT_AGENT)?;
+    let owner = owner_of(&ready.house)?;
+    let lead = head(ready, (&ready.home, &ready.exe), (&owner, DEFAULT_AGENT))?;
     let planned = if ready.rows.is_empty() {
         Vec::new()
     } else {

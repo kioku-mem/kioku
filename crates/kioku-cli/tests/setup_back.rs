@@ -258,3 +258,40 @@ fn list_before_setup_reports_problems_instead_of_unchanged() -> TestResult {
     );
     Ok(())
 }
+
+// after admin install configured another house, setup --list reports the owner of that house, not the system user.
+#[test]
+fn list_reports_the_owner_of_the_manifest_house() -> TestResult {
+    let computer = Computer::new(&["claude"])?;
+    let house = computer.sandbox.house();
+    let house_text = house.display().to_string();
+    let install = computer
+        .call(&[
+            "admin",
+            "install",
+            "--home",
+            &house_text,
+            "--owner",
+            "pat",
+            "--agent",
+            "bo",
+            "--yes",
+        ])
+        .run()?;
+    assert_eq!(install.code, 0, "{install:?}");
+    let out = computer.run(&["setup", "--list"])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    let first = out.stdout.lines().next().unwrap_or_default();
+    assert!(first.contains("owner pat | agent bo"), "{first}");
+    assert!(!first.contains(&format!("owner {USER}")), "{first}");
+
+    std::fs::remove_dir_all(house.join(".kioku"))?;
+    let missing = computer.run(&["setup", "--list"])?;
+    assert_eq!(missing.code, 0, "{missing:?}");
+    let first_missing = missing.stdout.lines().next().unwrap_or_default();
+    assert!(
+        first_missing.contains("owner unknown | agent bo"),
+        "{first_missing}"
+    );
+    Ok(())
+}
