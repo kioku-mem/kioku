@@ -26,15 +26,18 @@ use std::path::Path;
 /// works when the agent asks for it. On Linux, Claude Code, Antigravity and `OpenCode` were all measured with the real
 /// tools using the current hooks. On macOS, all three tools use the same hook format as on Linux and tests run on
 /// GitHub macOS runners, though no live conversation has been seen on a Mac yet. On Windows, `OpenCode` 2.x was
-/// measured in a live conversation on Windows 11 (`opencode v2.6.4`); Claude Code and Antigravity stay on level 1
-/// until a live conversation is measured on Windows.
-const TRIED: [(&str, &str); 7] = [
+/// measured in a live conversation on Windows 11 (`opencode v2.6.4`), and Claude Code's startup, prompt and
+/// session-end hooks were observed firing with `claude.exe 2.1.353` without an account (no live model conversation and
+/// no tool-turn, stop or compact hooks observed on Windows); Antigravity stays on level 1 because `agy.exe` stops at
+/// sign-in before firing hooks.
+const TRIED: [(&str, &str); 8] = [
     ("claude-code", "linux"),
     ("antigravity", "linux"),
     ("opencode", "linux"),
     ("claude-code", "macos"),
     ("antigravity", "macos"),
     ("opencode", "macos"),
+    ("claude-code", "windows"),
     ("opencode", "windows"),
 ];
 
@@ -311,16 +314,16 @@ mod tests {
         }
     }
 
-    // the hooks are written for the three hook tools on Linux and macOS, and for OpenCode on Windows; the other
-    // Windows tools and other tools stay on level 1.
+    // the hooks are written for the three hook tools on Linux and macOS, and for Claude Code and OpenCode on Windows;
+    // Antigravity on Windows and other tools stay on level 1.
     #[test]
     fn the_hooks_are_written_only_where_they_were_tried() {
         for tool in ["claude-code", "antigravity", "opencode"] {
             assert!(on_its_own(tool, "linux"), "{tool}");
             assert!(on_its_own(tool, "macos"), "{tool}");
         }
+        assert!(on_its_own("claude-code", "windows"));
         assert!(on_its_own("opencode", "windows"));
-        assert!(!on_its_own("claude-code", "windows"));
         assert!(!on_its_own("antigravity", "windows"));
         assert!(!on_its_own("cursor", "linux"));
         assert!(!on_its_own("cursor", "macos"));

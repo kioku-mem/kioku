@@ -106,11 +106,69 @@ fn setup_with_no_tools_opens_the_house_in_userprofile() -> TestResult {
     Ok(())
 }
 
+fn assert_connected(machine: &Machine) -> TestResult {
+    let home = machine.sandbox.user_home();
+    let cc_text = std::fs::read_to_string(home.join(".claude/settings.json"))?;
+    assert!(cc_text.contains("\"hooks\""), "{cc_text}");
+    assert!(cc_text.contains("\"customProbe\""), "{cc_text}");
+    for path in [
+        home.join(".gemini/config/mcp_config.json"),
+        home.join(".config/opencode/opencode.json"),
+        machine.appdata.join("Claude/claude_desktop_config.json"),
+    ] {
+        assert!(path.exists(), "expected {}", path.display());
+        let text = std::fs::read_to_string(&path)?;
+        assert!(text.contains("kioku-mcp.exe"), "{}: {text}", path.display());
+    }
+    assert!(
+        home.join(".config/opencode/plugins/kioku/index.js")
+            .exists(),
+        "expected OpenCode plugin"
+    );
+    assert!(
+        !home.join(".gemini/config/hooks.json").exists(),
+        "Antigravity stays on level 1 in setup on Windows"
+    );
+    Ok(())
+}
+
+fn assert_undone(machine: &Machine) -> TestResult {
+    let home = machine.sandbox.user_home();
+    assert!(home.join(".kioku/kioku.db").exists());
+    let cc_after_undo = std::fs::read_to_string(home.join(".claude/settings.json"))?;
+    assert!(!cc_after_undo.contains("\"hooks\""), "{cc_after_undo}");
+    assert!(
+        cc_after_undo.contains("\"customProbe\""),
+        "user setting must survive undo: {cc_after_undo}"
+    );
+    assert!(
+        !home
+            .join(".config/opencode/plugins/kioku/index.js")
+            .exists(),
+        "setup --undo removes OpenCode plugin"
+    );
+    for path in [
+        home.join(".gemini/config/mcp_config.json"),
+        home.join(".config/opencode/opencode.json"),
+        machine.appdata.join("Claude/claude_desktop_config.json"),
+    ] {
+        if path.exists() {
+            let text = std::fs::read_to_string(&path)?;
+            assert!(!text.contains("kioku-mcp"), "{}: {text}", path.display());
+        }
+    }
+    Ok(())
+}
+
 // `kioku setup` connects Claude Code, Antigravity, OpenCode and Claude Desktop on Windows, is idempotent, lists what
 // changed, and undoes it cleanly.
 #[test]
 fn setup_connects_lists_and_undoes_tools_on_windows() -> TestResult {
     let machine = Machine::new()?;
+    Machine::put(
+        &machine.sandbox.user_home().join(".claude/settings.json"),
+        "{\"customProbe\":\"keep-me\"}\n",
+    )?;
     Machine::put(&machine.bin.join("claude.cmd"), CLAUDE_STUB)?;
     Machine::put(&machine.bin.join("opencode.cmd"), OPENCODE_STUB)?;
     Machine::put(&machine.local_appdata.join("agy/bin/agy.exe"), "")?;
@@ -121,45 +179,14 @@ fn setup_connects_lists_and_undoes_tools_on_windows() -> TestResult {
     assert!(first.stderr.is_empty(), "{first:?}");
     assert!(first.stdout.starts_with("Kioku is set up.\n"), "{first:?}");
     for line in [
-        "Claude Code: connected. The memory works when the agent asks for it.",
+        "Claude Code: connected. The memory works on its own.",
         "Antigravity: connected. The memory works when the agent asks for it.",
         "OpenCode: connected. The memory works on its own.",
         "Claude Desktop: connected. The memory works when the agent asks for it.",
     ] {
         assert!(first.stdout.contains(line), "missing {line}: {first:?}");
     }
-
-    let agy_mcp = machine
-        .sandbox
-        .user_home()
-        .join(".gemini/config/mcp_config.json");
-    let agy_hooks = machine
-        .sandbox
-        .user_home()
-        .join(".gemini/config/hooks.json");
-    let oc_cfg = machine
-        .sandbox
-        .user_home()
-        .join(".config/opencode/opencode.json");
-    let oc_plugin = machine
-        .sandbox
-        .user_home()
-        .join(".config/opencode/plugins/kioku/index.js");
-    let desktop_cfg = machine.appdata.join("Claude/claude_desktop_config.json");
-    for path in [&agy_mcp, &oc_cfg, &desktop_cfg] {
-        assert!(path.exists(), "expected {}", path.display());
-        let text = std::fs::read_to_string(path)?;
-        assert!(text.contains("kioku-mcp.exe"), "{}: {text}", path.display());
-    }
-    assert!(
-        oc_plugin.exists(),
-        "expected OpenCode plugin {}",
-        oc_plugin.display()
-    );
-    assert!(
-        !agy_hooks.exists(),
-        "Antigravity stays on level 1 in setup on Windows"
-    );
+    assert_connected(&machine)?;
 
     let again = machine.run(&["setup"])?;
     assert_eq!(again.code, 0, "{again:?}");
@@ -173,7 +200,7 @@ fn setup_connects_lists_and_undoes_tools_on_windows() -> TestResult {
     let list = machine.run(&["setup", "--list"])?;
     assert_eq!(list.code, 0, "{list:?}");
     for row in [
-        "claude-code | level 1, works when asked",
+        "claude-code | level 2, works on its own",
         "claude-desktop | level 1, works when asked",
         "antigravity | level 1, works when asked",
         "opencode | level 2, works on its own",
@@ -184,17 +211,5 @@ fn setup_connects_lists_and_undoes_tools_on_windows() -> TestResult {
     let undo = machine.run(&["setup", "--undo"])?;
     assert_eq!(undo.code, 0, "{undo:?}");
     assert!(undo.stderr.is_empty(), "{undo:?}");
-    assert!(machine.sandbox.user_home().join(".kioku/kioku.db").exists());
-    assert!(
-        !oc_plugin.exists(),
-        "setup --undo removes OpenCode plugin {}",
-        oc_plugin.display()
-    );
-    for path in [&agy_mcp, &oc_cfg, &desktop_cfg] {
-        if path.exists() {
-            let text = std::fs::read_to_string(path)?;
-            assert!(!text.contains("kioku-mcp"), "{}: {text}", path.display());
-        }
-    }
-    Ok(())
+    assert_undone(&machine)
 }

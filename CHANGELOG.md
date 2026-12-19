@@ -45,8 +45,10 @@ are its section.
   are written in Claude Code, Antigravity and OpenCode, all measured with the real tools on Linux. On macOS,
   `kioku setup` writes the same hooks for all three tools (tests run on GitHub macOS runners; no live conversation has
   been seen on a Mac yet). On Windows, `kioku setup` writes hooks for OpenCode 2.x (measured in a live conversation on
-  Windows 11 with OpenCode 2.6.4), while Claude Code and Antigravity stay on level 1 until a live conversation is
-  measured there. The other tools reach the memory when the agent asks for it. A tool whose settings
+  Windows 11 with OpenCode 2.6.4) and Claude Code (`SessionStart`, `UserPromptSubmit` and `SessionEnd` hooks observed
+  firing with `claude.exe 2.1.353` without an account; no live model conversation or tool-turn/stop/compact hooks
+  observed on Windows), while Antigravity stays on level 1 because `agy.exe` stops at sign-in before firing hooks. The
+  other tools reach the memory when the agent asks for it. A tool whose settings
   have a problem that is seen before anything is written is left as it was and the others are connected; its line says
   why, and the command ends with status 1. `kioku setup --list` says where the memory is and each setting that changed,
   with its copy, or before setup the plan of what it would change; `kioku setup --undo` takes Kioku out of every tool,

@@ -124,22 +124,25 @@ folder in `KIOKU_INSTALL_DIR` has to be under the user's folder (`USERPROFILE`),
 other folder is refused, and nothing is installed.
 
 On Windows `kioku setup` knows eight tools: Claude Code, Claude Desktop, Antigravity, OpenCode, Codex, Gemini CLI, VS
-Code and Devin. For OpenCode 2.x, `kioku setup` writes the plugin, rules and MCP server (level 2, works on its own). For
-Claude Code and Antigravity, `kioku setup` connects them at level 1 (works when the agent asks for it) because their
-live conversations have not been measured on Windows yet; `kioku admin install --yes` writes their hooks if you ask for
-them explicitly. Cursor, Kiro and Pi are not looked for on Windows yet: `kioku setup --other` shows the lines to paste
-in one of them. Every path that Kioku writes in a setting or shows has `/` where Windows writes `\`, and Windows reads
-it as the same path.
+Code and Devin. For OpenCode 2.x and Claude Code, `kioku setup` writes their hooks/plugin, rules and MCP server (level
+2, works on its own). For Antigravity, `kioku setup` connects it at level 1 (works when the agent asks for it) because
+`agy.exe` stops at Google sign-in before firing hooks, so its hook execution by `agy.exe` has not been measured on
+Windows; `kioku admin install --yes` writes Antigravity's hooks if you ask for them explicitly. Cursor, Kiro and Pi are
+not looked for on Windows yet: `kioku setup --other` shows the lines to paste in one of them. Every path that Kioku
+writes in a setting or shows has `/` where Windows writes `\`, and Windows reads it as the same path.
 
 **What was measured on Windows.** On Windows 11 (x86_64): `install.ps1` and `kioku setup` (first run, idempotent second
 run, `--list`, `--undo`) were measured in Windows PowerShell 5.1 (with `ExecutionPolicy = Restricted`), PowerShell 7,
 and a standard local user account without administrator rights; OpenCode 2.6.4 ran a live conversation with the Kioku
-plugin, rules and `kioku-mcp.exe` and retrieved a saved memory; Claude Code 2.1.353 registered `kioku-mcp.exe` (`claude
-mcp get kioku` reported `Connected`), ran its exec `SessionStart` hook, and carried `CLAUDE_CODE_SESSION_ID` to both
-`kioku.exe` and `kioku-mcp.exe`; and Antigravity 1.6.1 was detected at `%LOCALAPPDATA%\agy\bin\agy.exe` with its
-`hooks.json` (`call "..."`) commands running through `cmd.exe /c`. Not yet measured on Windows: live conversations in
-Claude Code and Antigravity (which require signed-in accounts), which shell Antigravity's `run_command` uses on Windows,
-OpenCode 1.x, and Windows ARM64.
+plugin, rules and `kioku-mcp.exe` and retrieved a saved memory; Claude Code 2.1.353 registered and connected
+`kioku-mcp.exe` (`claude mcp get kioku` reported `Connected`), fired `SessionStart` (delivering `additionalContext`),
+`UserPromptSubmit` and `SessionEnd` hooks with status 0 without an account, carried `CLAUDE_CODE_SESSION_ID` to both
+`kioku.exe` and `kioku-mcp.exe`, and continued without hanging when `kioku.exe` was missing; and Antigravity 1.6.1 was
+detected at `%LOCALAPPDATA%\agy\bin\agy.exe` with its `hooks.json` (`call "..."`) commands verified directly through
+`cmd.exe /c`. Not yet measured on Windows: a live model conversation in Claude Code on Windows, the Claude Code hooks
+that require a model turn (`PostToolBatch`, `Stop`, and `SessionStart` on `compact`), hook firing or a live conversation
+in Antigravity (`agy.exe` stops at Google sign-in), which shell Antigravity's `run_command` uses on Windows, OpenCode
+1.x, and Windows ARM64.
 
 On Windows `kioku admin hookup` and `kioku admin install` do not check the owner and the permissions of the program and
 of its folders: they trust it because it is under the user's folder (`USERPROFILE`) or under Program Files, and they say

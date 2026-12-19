@@ -24,7 +24,7 @@ kiro | absent
 pi | absent
 ```
 
-The first line says how many platforms there are on this system (eleven on Linux and macOS, six on Windows) and how many
+The first line says how many platforms there are on this system (eleven on Linux and macOS, eight on Windows) and how many
 are `found`. Then comes one line per platform, in the order of the table in `install_agents.rs` (`claude-code`,
 `antigravity`, `opencode`, `claude-desktop`, `codex`, `gemini-cli`, `cursor`, `vscode`, `devin`, `kiro`, `pi` on Linux
 and macOS), with one status and the path that is the evidence; the paths are absolute.
@@ -70,11 +70,13 @@ change:
 The entries of Kioku give no note. A file that is not there, or is not strict JSON, gives none either. `detect` reads only
 those files and the names in that folder: it never opens a file of the other memory, starts it or changes it.
 
-The places above are the ones of Linux and macOS. On Windows six tools are looked for (`claude-code`, `claude-desktop`,
-`codex`, `gemini-cli`, `vscode`, `devin`): programs are searched with the endings of `PATHEXT` (`claude.exe`,
-`claude.cmd`...) in `PATH` (and `.local\bin\claude.exe` under `USERPROFILE` for Claude Code), the user folder is
-`USERPROFILE` (`HOME` is not read), and `claude-desktop` and `devin` use `%APPDATA%\Claude` and `%APPDATA%\devin`. On
-Windows the notes of another memory come only from the two files of Claude Code. The command exits 0 whatever it finds.
+The places above are the ones of Linux and macOS. On Windows eight tools are looked for (`claude-code`, `antigravity`,
+`opencode`, `claude-desktop`, `codex`, `gemini-cli`, `vscode`, `devin`): programs are searched with the endings of
+`PATHEXT` (`claude.exe`, `claude.cmd`, `opencode.cmd`...) in `PATH` (and `.local\bin\claude.exe` under `USERPROFILE`
+for Claude Code, `agy\bin\agy.exe` under `LOCALAPPDATA` for Antigravity), the user folder is `USERPROFILE` (`HOME` is
+not read), OpenCode uses `%USERPROFILE%\.config\opencode` (or `OPENCODE_CONFIG_DIR`), and `claude-desktop` and `devin`
+use `%APPDATA%\Claude` and `%APPDATA%\devin`. On Windows the notes of another memory come from the settings files of
+Claude Code, Antigravity and OpenCode. The command exits 0 whatever it finds.
 Only the owner runs it, as every `admin` command: a registered agent that is not the owner, inside a house, is refused with
 status 1 and `kioku: only the owner can do this; ask the owner`; with no `KIOKU_AGENT`, or with no house to say who the owner
 is, it goes on and does not open any house.
@@ -113,7 +115,7 @@ The options, all optional:
   is badly written (status 2), and a platform that the run does not take is refused.
 - `--only <platform>[,<platform>...]`: the platforms to take, from the tools known on this system (`claude-code`,
   `antigravity`, `opencode`, `claude-desktop`, `codex`, `gemini-cli`, `cursor`, `vscode`, `devin`, `kiro`, `pi` on Linux
-  and macOS; the six Windows tools on Windows). Without it the run takes the ones that `kioku admin detect` says are
+  and macOS; the eight Windows tools on Windows). Without it the run takes the ones that `kioku admin detect` says are
   `found`. A platform that is named and is `absent` is refused, unless a requirement of the package puts its program (see
   [What a package needs on the machine](packages.md#what-a-package-needs-on-the-machine)); a `config-only` one is taken,
   but for `claude-code` it stops the run, see below. If no platform is taken the run is refused. A platform that is not

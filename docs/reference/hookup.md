@@ -370,10 +370,15 @@ platform and its version; what is said as not measured was not run.
   Restricted`), PowerShell 7 and a non-admin standard local user account; OpenCode 2.6.4 live conversation with the
   plugin at `%USERPROFILE%\.config\opencode\plugins\kioku\index.js`, rules file and `kioku-mcp.exe` (and `child.kill()`
   timeout cleanup on Windows Node 26.15.1); Claude Code 2.1.353 `claude mcp add-json` / `claude mcp get kioku`
-  (`Connected`), exec `SessionStart` hook, and `CLAUDE_CODE_SESSION_ID` in both `kioku.exe` and `kioku-mcp.exe`; and
-  Antigravity 1.6.1 detection at `%LOCALAPPDATA%\agy\bin\agy.exe` with `hooks.json` (`call "..."`) commands run through
-  `cmd.exe /c`. Not measured on Windows: live conversations in Claude Code and Antigravity (require signed-in accounts),
-  which shell Antigravity's `run_command` uses on Windows, OpenCode 1.x, and Windows ARM64.
+  (`Connected`), `SessionStart` (`session-start` delivering `additionalContext`, `session-start-compact`, `session-env`),
+  `UserPromptSubmit` and `SessionEnd` hooks observed firing via `uv_spawn` with status 0 without an account (leaving
+  `.kioku/session/*.watch`), clean `ENOENT` continuation without hanging when `kioku.exe` is missing, and
+  `CLAUDE_CODE_SESSION_ID` in both `kioku.exe` and `kioku-mcp.exe`; and Antigravity 1.6.1 detection at
+  `%LOCALAPPDATA%\agy\bin\agy.exe` with `hooks.json` (`call "..."`) commands run directly through `cmd.exe /c`. Not
+  measured on Windows: a live model conversation in Claude Code, the Claude Code hooks that require a model turn
+  (`PostToolBatch`, `Stop`, `SessionStart` on `compact`), hook firing or a live conversation in Antigravity (`agy.exe`
+  stops at Google OAuth login before firing hooks), which shell Antigravity's `run_command` uses on Windows, OpenCode
+  1.x, and Windows ARM64.
 
 ## Who calls in the terminal of the agent
 

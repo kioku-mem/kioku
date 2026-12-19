@@ -150,9 +150,11 @@ when a session starts. [Connect the AI tools](docs/guides/connect-tools.md) has 
 - An installer for eleven AI tools on Linux and macOS and eight on Windows (with hooks in Claude Code, Antigravity and
   OpenCode; on Linux all three were measured with the real tools, on macOS tests and package checks run on GitHub macOS
   runners using the same hook format while no live conversation has been observed on a Mac yet, and on Windows `kioku
-  setup` writes hooks for OpenCode 2.x, which was measured in a live conversation on Windows 11, while Claude Code and
-  Antigravity stay on level 1 until a live conversation is measured there): `kioku setup` connects every tool it finds,
-  and `kioku admin install` shows what it would write before writing with `--yes`.
+  setup` writes hooks for OpenCode 2.x, measured in a live conversation on Windows 11, and for Claude Code, whose
+  startup, prompt and session-end hooks were observed firing with `claude.exe 2.1.353` without an account while no live
+  model conversation or tool-turn/stop/compact hooks have been observed on Windows; Antigravity stays on level 1 on
+  Windows because `agy.exe` requires sign-in before firing hooks): `kioku setup` connects every tool it finds, and
+  `kioku admin install` shows what it would write before writing with `--yes`.
 - `kioku-mcp`, a server of the Model Context Protocol, so that an assistant can use the memory without a terminal.
 
 ## A first session
