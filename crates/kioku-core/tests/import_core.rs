@@ -45,7 +45,7 @@ fn plan_is_read_only_and_apply_preserves_dates_and_is_idempotent() -> TestResult
             "Keep invoice numbers gapless",
             "Sequence is assigned inside the accounting transaction.",
             Some("2025-04-01T14:00:00+02:00"),
-            Some("Billing API"),
+            Some("Billing-API"),
         ),
         item(
             "engram:103",
@@ -145,14 +145,14 @@ fn unmapped_projects_are_reported_and_refuse_apply_unless_explicitly_routed() ->
             "Shop A",
             "Inventory sync.",
             Some("2025-01-02"),
-            Some("My Shop"),
+            Some("My-Shop"),
         ),
         item(
             "engram:3",
             "Shop B",
             "Order queue.",
             Some("2025-01-03"),
-            Some("My Shop"),
+            Some("My-Shop"),
         ),
         item(
             "engram:4",
@@ -166,11 +166,17 @@ fn unmapped_projects_are_reported_and_refuse_apply_unless_explicitly_routed() ->
     let plan = store.plan_import("ana", &items, &ImportOptions::default())?;
     assert_eq!(plan.to_import, 4);
     assert_eq!(plan.unmapped_projects.len(), 2);
-    assert_eq!(plan.unmapped_projects[0].project, "My Shop");
-    assert_eq!(plan.unmapped_projects[0].suggested_id, "my-shop");
+    assert_eq!(plan.unmapped_projects[0].project, "My-Shop");
+    assert_eq!(
+        plan.unmapped_projects[0].suggested_id.as_deref(),
+        Some("my-shop")
+    );
     assert_eq!(plan.unmapped_projects[0].count, 2);
     assert_eq!(plan.unmapped_projects[1].project, "payments_v2");
-    assert_eq!(plan.unmapped_projects[1].suggested_id, "payments_v2");
+    assert_eq!(
+        plan.unmapped_projects[1].suggested_id.as_deref(),
+        Some("payments_v2")
+    );
     assert_eq!(plan.unmapped_projects[1].count, 1);
 
     // Applying without --to-home or --drawer writes 0 rows and refuses.

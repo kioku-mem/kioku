@@ -3,6 +3,7 @@
 use crate::import::format::ParsedImport;
 use kioku_core::render::escape_line;
 use kioku_core::{DrawerCount, ImportPlan, ImportResult, UnmappedProject};
+use std::collections::BTreeMap;
 
 fn push_skips(lines: &mut Vec<String>, parsed: &ParsedImport) {
     if parsed.skipped_superseded > 0 {
@@ -32,23 +33,39 @@ fn push_drawers(lines: &mut Vec<String>, heading: &str, drawers: &[DrawerCount])
     }
 }
 
+fn count_label(entry: &UnmappedProject) -> String {
+    let noun = if entry.count == 1 {
+        "memory"
+    } else {
+        "memories"
+    };
+    format!("{} ({} {noun})", escape_line(&entry.project), entry.count)
+}
+
 fn push_unmapped(lines: &mut Vec<String>, unmapped: &[UnmappedProject], home_drawer: &str) {
     if unmapped.is_empty() {
         return;
     }
     lines.push("Projects without a Kioku drawer:".to_owned());
+    let mut by_id: BTreeMap<&str, Vec<&UnmappedProject>> = BTreeMap::new();
+    let mut without_id: Vec<&UnmappedProject> = Vec::new();
     for entry in unmapped {
-        let noun = if entry.count == 1 {
-            "memory"
-        } else {
-            "memories"
-        };
+        match entry.suggested_id.as_deref() {
+            Some(id) => by_id.entry(id).or_default().push(entry),
+            None => without_id.push(entry),
+        }
+    }
+    for (id, group) in by_id {
+        let labels: Vec<String> = group.into_iter().map(count_label).collect();
         lines.push(format!(
-            "  {} ({} {noun}) -> kioku admin drawer add {} --path {}",
-            escape_line(&entry.project),
-            entry.count,
-            entry.suggested_id,
-            entry.suggested_id
+            "  {} -> kioku admin drawer add {id} --path {id}",
+            labels.join(", ")
+        ));
+    }
+    for entry in without_id {
+        lines.push(format!(
+            "  {} -> pass --drawer <id> or --to-home",
+            count_label(entry)
         ));
     }
     lines.push(

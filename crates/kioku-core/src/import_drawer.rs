@@ -7,37 +7,24 @@ use crate::memory::check_may_write;
 use crate::names;
 use rusqlite::{Connection, OptionalExtension};
 
-/// Turns an arbitrary project name into a clean Kioku drawer id (1..=64 `[a-z0-9_-]`, no leading `-`).
+fn has_path_syntax(project: &str) -> bool {
+    project.contains("..") || project.contains('/') || project.contains('\\')
+}
+
+/// Returns the lowercase drawer id for `project` when it is already a valid Kioku drawer name
+/// (1..=64 `[a-z0-9_-]`, no leading `-`, no path syntax such as `..`, `/`, `\`), so creating that
+/// drawer will make `lookup_project_drawer` match `project` on the next run. Returns `None` otherwise.
 #[must_use]
-pub fn suggest_drawer_id(project: &str) -> String {
-    let mut slug = String::new();
-    let mut last_sep = false;
-    for ch in project.trim().chars() {
-        let lower = ch.to_ascii_lowercase();
-        if lower.is_ascii_lowercase() || lower.is_ascii_digit() || lower == '_' {
-            slug.push(lower);
-            last_sep = false;
-        } else if !slug.is_empty() && !last_sep {
-            slug.push('-');
-            last_sep = true;
-        }
+pub fn suggest_drawer_id(project: &str) -> Option<String> {
+    let trimmed = project.trim();
+    if trimmed.is_empty() || has_path_syntax(trimmed) {
+        return None;
     }
-    while slug.ends_with('-') {
-        slug.pop();
-    }
-    while slug.starts_with('-') {
-        slug.remove(0);
-    }
-    if slug.len() > names::NAME_MAX {
-        slug.truncate(names::NAME_MAX);
-        while slug.ends_with('-') {
-            slug.pop();
-        }
-    }
-    if slug.is_empty() || names::check_drawer(&slug).is_err() {
-        "project".to_owned()
+    let lower = trimmed.to_ascii_lowercase();
+    if names::check_drawer(&lower).is_ok() {
+        Some(lower)
     } else {
-        slug
+        None
     }
 }
 
@@ -47,17 +34,13 @@ pub(crate) fn lookup_project_drawer(
     project: &str,
 ) -> Result<Option<String>> {
     let trimmed = project.trim();
-    if trimmed.is_empty() {
+    if trimmed.is_empty() || has_path_syntax(trimmed) {
         return Ok(None);
     }
-    let slug = suggest_drawer_id(trimmed);
     let mut candidates = vec![trimmed.to_owned()];
     let lower = trimmed.to_ascii_lowercase();
     if lower != trimmed {
         candidates.push(lower);
-    }
-    if !candidates.iter().any(|c| c == &slug) {
-        candidates.push(slug);
     }
     for token in candidates {
         if let Some(id) = drawer::lookup(conn, &token)?

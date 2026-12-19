@@ -44,8 +44,8 @@ pub struct ImportOptions {
 pub struct UnmappedProject {
     /// Original project name as written in the import file.
     pub project: String,
-    /// Clean drawer id suggested for `kioku admin drawer add`.
-    pub suggested_id: String,
+    /// Clean drawer id suggested for `kioku admin drawer add`, or `None` for path-like or non-drawer names.
+    pub suggested_id: Option<String>,
     /// Number of memories in this project that would be imported.
     pub count: usize,
 }

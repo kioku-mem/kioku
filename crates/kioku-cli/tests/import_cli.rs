@@ -115,8 +115,8 @@ fn unmapped_projects_show_drawer_commands_and_refuse_yes_until_resolved() -> Tes
     let file = sandbox.outside().join("projects.jsonl");
     let content = concat!(
         "{\"kioku_import\":1,\"source\":\"custom\"}\n",
-        "{\"id\":\"1\",\"title\":\"Alpha note\",\"body\":\"Alpha body\",\"created_at\":\"2025-01-01\",\"project\":\"Alpha App\"}\n",
-        "{\"id\":\"2\",\"title\":\"Alpha two\",\"body\":\"Alpha body two\",\"created_at\":\"2025-01-02\",\"project\":\"Alpha App\"}\n",
+        "{\"id\":\"1\",\"title\":\"Alpha note\",\"body\":\"Alpha body\",\"created_at\":\"2025-01-01\",\"project\":\"Alpha-App\"}\n",
+        "{\"id\":\"2\",\"title\":\"Alpha two\",\"body\":\"Alpha body two\",\"created_at\":\"2025-01-02\",\"project\":\"Alpha-App\"}\n",
         "{\"id\":\"3\",\"title\":\"Beta note\",\"body\":\"Beta body\",\"created_at\":\"2025-01-03\",\"project\":\"beta_svc\"}\n",
     );
     write_file(&file, content.as_bytes())?;
@@ -488,5 +488,64 @@ fn home_drawer_named_casa_is_used_and_named_in_reports() -> TestResult {
         .run()?;
     assert_eq!(applied.code, 0, "{applied:?}");
     assert!(applied.stdout.contains("casa: 2"), "{applied:?}");
+    Ok(())
+}
+
+#[test]
+fn path_like_projects_never_match_drawers_and_colliding_suggestions_are_grouped() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &[])?;
+    sandbox.add_drawer("project", "projects/project")?;
+
+    let file = sandbox.outside().join("tricky_projects.jsonl");
+    write_file(
+        &file,
+        concat!(
+            "{\"kioku_import\":1,\"source\":\"notes\"}\n",
+            "{\"id\":\"p1\",\"kind\":\"knowledge\",\"title\":\"T1\",\"body\":\"B1\",\"project\":\"../home\"}\n",
+            "{\"id\":\"p2\",\"kind\":\"knowledge\",\"title\":\"T2\",\"body\":\"B2\",\"project\":\"../../\"}\n",
+            "{\"id\":\"p3\",\"kind\":\"knowledge\",\"title\":\"T3\",\"body\":\"B3\",\"project\":\"foo/bar\"}\n",
+            "{\"id\":\"p4\",\"kind\":\"knowledge\",\"title\":\"T4\",\"body\":\"B4\",\"project\":\"a\\\\b\"}\n",
+            "{\"id\":\"p5\",\"kind\":\"knowledge\",\"title\":\"T5\",\"body\":\"B5\",\"project\":\"My-Shop\"}\n",
+            "{\"id\":\"p6\",\"kind\":\"knowledge\",\"title\":\"T6\",\"body\":\"B6\",\"project\":\"my-shop\"}\n",
+            "{\"id\":\"p7\",\"kind\":\"knowledge\",\"title\":\"T7\",\"body\":\"B7\",\"project\":\"My Shop\"}\n",
+        )
+        .as_bytes(),
+    )?;
+    let path_str = file.display().to_string();
+
+    let dry = sandbox.kioku(&["import", &path_str]).run()?;
+    assert_eq!(dry.code, 0, "{dry:?}");
+    // None of ../home or ../../ may route silently into home or project.
+    assert!(!dry.stdout.contains("Target drawers:"), "{dry:?}");
+    assert!(
+        dry.stdout.contains("Projects without a Kioku drawer:"),
+        "{dry:?}"
+    );
+    assert!(dry.stdout.contains("../home"), "{dry:?}");
+    assert!(dry.stdout.contains("../../"), "{dry:?}");
+    assert!(dry.stdout.contains("foo/bar"), "{dry:?}");
+    assert!(dry.stdout.contains("a\\\\b"), "{dry:?}");
+    assert!(
+        dry.stdout
+            .contains("My Shop (1 memory) -> pass --drawer <id> or --to-home"),
+        "{dry:?}"
+    );
+    // Path-like projects ask for --drawer or --to-home rather than emitting drawer add commands.
+    assert!(!dry.stdout.contains("drawer add home"), "{dry:?}");
+    assert!(!dry.stdout.contains("drawer add project"), "{dry:?}");
+    assert!(!dry.stdout.contains("drawer add foo-bar"), "{dry:?}");
+    // Colliding suggestions (My-Shop and my-shop) emit a single drawer add command together.
+    assert_eq!(
+        dry.stdout
+            .matches("kioku admin drawer add my-shop --path my-shop")
+            .count(),
+        1,
+        "{dry:?}"
+    );
+    assert!(
+        dry.stdout.contains("My-Shop (1 memory), my-shop (1 memory) -> kioku admin drawer add my-shop --path my-shop"),
+        "{dry:?}"
+    );
     Ok(())
 }
