@@ -173,7 +173,8 @@ fallback): `session-start` and `pre-invocation` delivered the opening to the mod
 rewrote `run_command` so `KIOKU_AGENT` reached the terminal (`kioku health` answered `kioku ok`, while `KIOKU_SESSION`
 stayed unset in the terminal); the model saved a decision via MCP and retrieved it in a new session without being asked;
 and with the `kioku` binary missing or replaced by a program exiting with status 1 and no output, `agy` still ran the
-terminal command. Earlier runs with `agy`
+terminal command. On macOS, `kioku setup` writes `hooks.json` with the same hook format as Linux; tests run on GitHub
+macOS runners, and no live conversation has been observed on a Mac yet. Earlier runs with `agy`
 1.5.20 used the older hook format (with a `printf` fallback) and saw: an empty object `{}` in `pre-tool-use` denies the
 command (`tool call denied by pre-tool hook`), and in `pre-invocation` it changes nothing; a hook that `agy` kills at
 its `timeout` blocks the command, while a hook that hangs in `pre-invocation` or in

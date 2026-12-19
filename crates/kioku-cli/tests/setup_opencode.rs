@@ -41,7 +41,7 @@ fn check_v1_files(dir: &Path, version: &str) -> TestResult {
         !dir.join("plugins/kioku").exists(),
         "{version}: V2 plugin folder must not be written for OpenCode 1.x"
     );
-    if cfg!(target_os = "linux") {
+    if cfg!(any(target_os = "linux", target_os = "macos")) {
         let plugin_text = std::fs::read_to_string(dir.join("plugins/kioku.js"))?;
         assert!(
             plugin_text.contains("export const KiokuPlugin"),
@@ -87,12 +87,12 @@ fn check_v1_files(dir: &Path, version: &str) -> TestResult {
 // on its own), and round-trips cleanly through `--list`, a second run and `--undo`.
 #[test]
 fn opencode_v1_writes_v1_mcp_and_v1_plugin() -> TestResult {
-    let expected_line = if cfg!(target_os = "linux") {
+    let expected_line = if cfg!(any(target_os = "linux", target_os = "macos")) {
         "OpenCode: connected. The memory works on its own.\n"
     } else {
         "OpenCode: connected. The memory works when the agent asks for it.\n"
     };
-    let expected_list = if cfg!(target_os = "linux") {
+    let expected_list = if cfg!(any(target_os = "linux", target_os = "macos")) {
         "opencode | level 2, works on its own\n"
     } else {
         "opencode | level 1, works when asked\n"
@@ -115,7 +115,7 @@ fn opencode_v1_writes_v1_mcp_and_v1_plugin() -> TestResult {
         assert_eq!(list.code, 0, "{version}: {list:?}");
         assert!(list.stdout.contains(expected_list), "{version}: {list:?}");
         assert!(list.stdout.contains("key mcp.kioku"), "{version}: {list:?}");
-        if cfg!(target_os = "linux") {
+        if cfg!(any(target_os = "linux", target_os = "macos")) {
             assert!(
                 list.stdout.contains("plugins/kioku.js | created"),
                 "{version}: {list:?}"
@@ -227,7 +227,7 @@ fn opencode_v2_writes_v2_mcp_and_plugin() -> TestResult {
         "{config}"
     );
     assert!(config.pointer("/mcp/kioku").is_none(), "{config}");
-    if cfg!(target_os = "linux") {
+    if cfg!(any(target_os = "linux", target_os = "macos")) {
         assert!(
             out.stdout
                 .contains("OpenCode: connected. The memory works on its own.\n"),
@@ -340,7 +340,7 @@ fn opencode_v1_follows_moved_program_on_second_setup() -> TestResult {
     );
     assert!(config.pointer("/mcp/servers").is_none(), "{config}");
     assert!(!dir.join("plugins/kioku").exists());
-    if cfg!(target_os = "linux") {
+    if cfg!(any(target_os = "linux", target_os = "macos")) {
         let plugin_text = std::fs::read_to_string(dir.join("plugins/kioku.js"))?;
         assert!(
             plugin_text.contains(&moved.exe().display().to_string()),

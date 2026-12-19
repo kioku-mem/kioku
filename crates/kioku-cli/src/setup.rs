@@ -24,11 +24,15 @@ use std::path::Path;
 
 /// The tools and systems where `kioku setup` writes hooks so the memory opens sessions on its own; elsewhere the memory
 /// works when the agent asks for it. On Linux, Claude Code, Antigravity and `OpenCode` were all measured with the real
-/// tools using the current hooks. A system that is added later is one more line.
-const TRIED: [(&str, &str); 3] = [
+/// tools using the current hooks. On macOS, all three tools use the same hook format as on Linux and tests run on
+/// GitHub macOS runners, though no live conversation has been seen on a Mac yet.
+const TRIED: [(&str, &str); 6] = [
     ("claude-code", "linux"),
     ("antigravity", "linux"),
     ("opencode", "linux"),
+    ("claude-code", "macos"),
+    ("antigravity", "macos"),
+    ("opencode", "macos"),
 ];
 
 /// Whether `kioku setup` writes the hooks of a tool on a system.
@@ -304,14 +308,15 @@ mod tests {
         }
     }
 
-    // the hooks are written only for the three hook tools and only on Linux (macOS and Windows are not yet built).
+    // the hooks are written for the three hook tools on Linux and macOS; Windows and other tools stay on level 1.
     #[test]
     fn the_hooks_are_written_only_where_they_were_tried() {
         for tool in ["claude-code", "antigravity", "opencode"] {
             assert!(on_its_own(tool, "linux"), "{tool}");
-            assert!(!on_its_own(tool, "macos"), "{tool}");
+            assert!(on_its_own(tool, "macos"), "{tool}");
             assert!(!on_its_own(tool, "windows"), "{tool}");
         }
         assert!(!on_its_own("cursor", "linux"));
+        assert!(!on_its_own("cursor", "macos"));
     }
 }

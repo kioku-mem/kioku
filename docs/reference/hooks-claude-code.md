@@ -443,5 +443,6 @@ Kioku watch: <n> messages of the person and no write of yours in Kioku since thi
   the deadline of the moment and **writes only its mark**: no database row, no other file.
 - **What is not measured here.** A line of the record as Claude Code leaves it in a real session, with
   `queued_command` and `<pasted_content>` as the platform leaves them; the cost of reading the record in a very long
-  session; the cost of asking the house in a house with millions of entries; and which words of which language a house
-  puts in its file (the program has none).
+  session; the cost of asking the house in a house with millions of entries; which words of which language a house
+  puts in its file (the program has none); and any live conversation on a real Mac (on macOS the tests run on GitHub
+  macOS runners, the hooks are the same as on Linux, and no live conversation has been seen on a Mac yet).

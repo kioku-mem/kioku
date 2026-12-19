@@ -344,10 +344,10 @@ fn opencode_creates_json_and_leaves_commented_jsonc_untouched() -> TestResult {
     Ok(())
 }
 
-// Antigravity on Linux connects with hooks, MCP and rules: setup says the memory works on its own,
-// writes hooks.json, and lists it as level 2.
+// Antigravity on Linux and macOS connects with hooks, MCP and rules: setup says the memory works on its own, writes
+// hooks.json, and lists it as level 2.
 #[test]
-fn antigravity_connects_with_hooks_on_linux() -> TestResult {
+fn antigravity_connects_with_hooks_on_linux_and_macos() -> TestResult {
     let computer = Computer::new(&["agy"])?;
     let dir = computer.user().join(".gemini/config");
     let out = computer.run(&["setup"])?;

@@ -149,7 +149,7 @@ fn list_names_every_change() -> TestResult {
         home.display()
     );
     assert_eq!(lines.first().copied(), Some(first.as_str()), "{out:?}");
-    let claude = if cfg!(target_os = "linux") {
+    let claude = if cfg!(any(target_os = "linux", target_os = "macos")) {
         "claude-code | level 2, works on its own"
     } else {
         "claude-code | level 1, works when asked"
@@ -175,7 +175,7 @@ fn list_names_every_change() -> TestResult {
     assert!(found.contains(changes), "{found}");
     assert_eq!(
         found.contains(" | hooks +7 groups | "),
-        cfg!(target_os = "linux"),
+        cfg!(any(target_os = "linux", target_os = "macos")),
         "{found}"
     );
     Ok(())

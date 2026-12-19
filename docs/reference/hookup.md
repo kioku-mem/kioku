@@ -264,9 +264,9 @@ OpenCode 1.x reads local MCP servers under `mcp.<name>` and loads direct `.js` f
 that export a named plugin function returning `"experimental.chat.system.transform"` (pushing the opening into
 `output.system`) and `"shell.env"` (setting `KIOKU_AGENT` and `KIOKU_HOME` in `output.env`). Before writing OpenCode
 settings, `kioku setup` and `kioku admin install` (when `opencode` is found) run `opencode --version`: for 1.1.50 and
-newer in 1.x they write `mcp.kioku`, the rules file and (on Linux for `setup`, always for `admin install`) the V1 plugin
-at `plugins/kioku.js` (level 2, works on its own); for 1.x below 1.1.50 (which lacks `shell.env` in the binary) they
-write `mcp.kioku` and the rules file without a plugin (level 1, works when asked); for 2.x they write
+newer in 1.x they write `mcp.kioku`, the rules file and (on Linux and macOS for `setup`, always for `admin install`)
+the V1 plugin at `plugins/kioku.js` (level 2, works on its own); for 1.x below 1.1.50 (which lacks `shell.env` in the
+binary) they write `mcp.kioku` and the rules file without a plugin (level 1, works when asked); for 2.x they write
 `mcp.servers.kioku`, the rules file and the V2 plugin at `plugins/kioku/index.js`; when the version cannot be read or is
 outside 1.x and 2.x, `kioku setup` leaves OpenCode untouched, reports `not connected`, connects the other tools and
 exits with 1, while `kioku admin install` refuses before writing anything. `kioku admin hookup opencode` keeps the 2.x
@@ -359,6 +359,11 @@ platform and its version; what is said as not measured was not run.
   the `allow` of Kioku. Not measured with `agy 1.6.1`: `{}` with status 0 or a `timeout` kill with the current hook
   format, how two hooks of `pre-tool-use` are joined beyond a `deny` against an `allow`, `metadata.user_markdown`, how
   much text an injected step may carry, and Windows or macOS.
+
+- `macOS`: the workspace tests, universal package checks (`install.sh`, `kioku setup`, `kioku-mcp`) and real-tool setup
+  checks (Claude Code and OpenCode without accounts) run on GitHub macOS runners, and the hooks are the same as on
+  Linux. No live conversation has been observed on a Mac yet (including process-pointer parent PID matching with real
+  `claude` / `agy` and MCP `_meta["ai.opencode/sessionID"]` with real OpenCode on macOS).
 
 ## Who calls in the terminal of the agent
 

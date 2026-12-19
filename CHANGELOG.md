@@ -12,12 +12,16 @@ are its section.
 - Tasks with their whole cycle, the map of things and the search by words.
 - Closing a task as done with a commit proof requires 7 to 64 hexadecimal digits and checks that the commit exists
   unambiguously in the git repository of the task's drawer, whether or not the task has `--done-when`.
-- The installer for eleven AI tools on Linux (with hooks in Claude Code, Antigravity and OpenCode):
+- The installer for eleven AI tools on Linux and macOS (with hooks in Claude Code, Antigravity and OpenCode):
   `kioku admin install` shows what it would write, and writes it with `--yes`.
-- `install.sh` puts both programs on 64-bit Linux (x86_64 and aarch64) with one line, after it checks the sum of the
-  package; on macOS it stops before downloading anything because macOS has no package yet.
+- `install.sh` puts both programs on 64-bit Linux (x86_64 and aarch64) and macOS (universal arm64 and x86_64, ad-hoc
+  signed) with one line, after it checks the sum of the package; releases also carry the Homebrew formula `kioku.rb`.
 - Linux on 64-bit ARM has a static package of its own, `kioku-linux-aarch64.tar.gz`, which `install.sh` picks on that
-  processor.
+  processor; macOS has a universal package, `kioku-macos-universal.tar.gz`.
+- On macOS, the process-to-session pointer reads `/bin/ps` (no `/proc`, no `unsafe`), and the Claude Code compact-window
+  hook reads `/Library/Application Support/ClaudeCode/managed-settings.json` by default.
+- OpenCode detection, install and sync respect `OPENCODE_CONFIG_DIR` and absolute `XDG_CONFIG_HOME` paths, and
+  `kioku-mcp` reads `params._meta["ai.opencode/sessionID"]` when no explicit `session` argument is passed.
 - `kioku admin detect` also says, in `note:` lines, when the settings of a tool already have another memory set up,
   by a server, a hook or a plugin. It reads only the settings of the tools: it never opens, starts or changes the
   other memory.
@@ -29,8 +33,9 @@ are its section.
   answers by itself when the program is missing: run `kioku admin uninstall` before taking the program away.
 - `kioku setup` puts Kioku in every tool that it finds, with nothing asked: the memory in the home folder, the user of
   the system as its owner and one agent, `assistant`, in every tool. It says what it did in plain words. On Linux, hooks
-  are written in Claude Code, Antigravity and OpenCode, all measured with the real tools on Linux. The other tools reach
-  the memory when the agent asks for it. A tool whose settings
+  are written in Claude Code, Antigravity and OpenCode, all measured with the real tools on Linux. On macOS,
+  `kioku setup` writes the same hooks for all three tools (tests run on GitHub macOS runners; no live conversation has
+  been seen on a Mac yet). The other tools reach the memory when the agent asks for it. A tool whose settings
   have a problem that is seen before anything is written is left as it was and the others are connected; its line says
   why, and the command ends with status 1. `kioku setup --list` says where the memory is and each setting that changed,
   with its copy, or before setup the plan of what it would change; `kioku setup --undo` takes Kioku out of every tool,
@@ -44,13 +49,13 @@ are its section.
   them by hand.
 - `kioku setup` and `kioku admin install` (when `opencode` is found) check `opencode --version` before writing OpenCode
   settings. OpenCode 1.1.50+ in 1.x gets the server under `mcp.kioku`, the rules file and its V1 plugin at
-  `plugins/kioku.js` (on Linux for `setup`, level 2, works on its own; measured 4 of 4 on 1.19.6, and 1.1.50 is the
-  first 1.x release with both hooks, checked in the binary); OpenCode 1.x below 1.1.50 gets `mcp.kioku` and the rules
-  file without a plugin (level 1, works when asked); OpenCode 2.x gets `mcp.servers.kioku`, the rules file and its V2
-  plugin at `plugins/kioku/index.js`; an OpenCode whose version cannot be read or is outside 1.x and 2.x is left
-  untouched (`kioku setup` reports `not connected`, connects the other tools and ends with status 1;
-  `kioku admin install` refuses without writing anything). `kioku admin detect` and `kioku admin install` also look for
-  another memory under the 1.x keys `mcp` and `plugin`, and `kioku setup` and `kioku admin sync` update a 1.x setup
+  `plugins/kioku.js` (on Linux and macOS for `setup`, level 2, works on its own; measured 4 of 4 on 1.19.6 on Linux,
+  and 1.1.50 is the first 1.x release with both hooks, checked in the binary); OpenCode 1.x below 1.1.50 gets
+  `mcp.kioku` and the rules file without a plugin (level 1, works when asked); OpenCode 2.x gets `mcp.servers.kioku`,
+  the rules file and its V2 plugin at `plugins/kioku/index.js`; an OpenCode whose version cannot be read or is outside
+  1.x and 2.x is left untouched (`kioku setup` reports `not connected`, connects the other tools and ends with status
+  1; `kioku admin install` refuses without writing anything). `kioku admin detect` and `kioku admin install` also look
+  for another memory under the 1.x keys `mcp` and `plugin`, and `kioku setup` and `kioku admin sync` update a 1.x setup
   (with or without `plugins/kioku.js`) when the programs move.
 - `kioku admin detect` has a state `program-only`, for a tool of which only a program with a name that other programs
   have too was found (`grok` for Cursor, `pi` for Pi): without its folder of settings the tool is not taken as found, and
@@ -64,9 +69,10 @@ are its section.
   set to anything, keeps the line to the two programs, for a house that `kioku admin install` sets up.
 - After the install line, a new terminal knows `kioku`. When the folder of the programs is not in `PATH`, `install.sh`
   adds the line that puts it there to the profile of the shell that `SHELL` names, between `# kioku-managed begin` and
-  `# kioku-managed end`: `~/.zshrc`, `~/.bashrc`, or `~/.config/fish/conf.d/kioku.fish`. It does not write it twice, the
-  last line says to open a new terminal, and `KIOKU_NO_PATH`, set to anything, leaves the profile as it is. To take it
-  away, delete the three lines from the profile (or the fish file).
+  `# kioku-managed end`: `~/.zshrc`, `~/.bashrc` (Linux), `~/.bash_profile` / `~/.bash_login` / `~/.profile` (macOS), or
+  `~/.config/fish/conf.d/kioku.fish`. It does not write it twice, the last line says to open a new terminal, and
+  `KIOKU_NO_PATH`, set to anything, leaves the profile as it is. To take it away, delete the three lines from the
+  profile (or the fish file).
 - `kioku import <file>` previews and imports active memories from Engram (`0.1.0` and `0.2.0`), `claude-mem`,
   `@modelcontextprotocol/server-memory` (`memory.jsonl`), and Kioku's own `kioku-import.jsonl` format (version 1). It
   previews by default without touching the database, writes in a single transaction with `--yes`, preserves original

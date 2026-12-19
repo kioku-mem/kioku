@@ -1,7 +1,7 @@
 # Install
 
-Put Kioku on a 64-bit Linux of Intel, AMD or ARM, and in the AI tools of the computer, with one line. macOS and Windows
-are being built and have no release yet.
+Put Kioku on 64-bit Linux (Intel, AMD or ARM) or macOS (Apple Silicon or Intel), and in the AI tools of the computer,
+with one line. Windows is being built and has no release yet.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | sh
@@ -101,13 +101,22 @@ holds the SHA-256 sum of each package:
 |---|---|
 | Linux, 64-bit Intel or AMD | `kioku-linux-x86_64.tar.gz` |
 | Linux, 64-bit ARM | `kioku-linux-aarch64.tar.gz` |
+| macOS, Apple Silicon or Intel (universal) | `kioku-macos-universal.tar.gz` |
 
-`install.sh` picks the package by what `uname -m` says: `x86_64` or `amd64`, and `aarch64` or `arm64`.
+`install.sh` picks the package by what `uname -s` and `uname -m` say: Linux on `x86_64` / `amd64` or `aarch64` /
+`arm64`, and macOS on `arm64` or `x86_64`. Releases also carry `kioku.rb` for Homebrew.
+
+**macOS signing and what was measured.** The macOS universal binaries are ad-hoc signed (required on Apple Silicon) and
+not notarized with an Apple Developer ID certificate. Installing through `curl | sh` or Homebrew does not add the
+`com.apple.quarantine` attribute, so Gatekeeper lets them run. Downloading `kioku-macos-universal.tar.gz` in a web
+browser adds `com.apple.quarantine`, which Gatekeeper blocks until you remove that attribute or install via `curl | sh`
+or Homebrew. On macOS, the workspace tests, package verification and real-tool setup checks run on GitHub macOS runners,
+and the hooks are the same as on Linux; no live conversation has been seen on a Mac yet.
 
 ## By hand
 
-On Linux, download the package of the processor and `checksums.txt` from the newest release into one folder, check the
-sum, unpack the package and put both programs in a folder that is in `PATH`. On Intel or AMD:
+Download the package of the system and `checksums.txt` from the newest release into one folder, check the sum, unpack
+the package and put both programs in a folder that is in `PATH`. On Linux (Intel or AMD):
 
 ```sh
 sha256sum --check --ignore-missing checksums.txt
@@ -119,6 +128,11 @@ mv kioku kioku-mcp "$HOME/.local/bin/"
 ```text
 kioku-linux-x86_64.tar.gz: OK
 ```
+
+On macOS, check `kioku-macos-universal.tar.gz` with `shasum -a 256 -c --ignore-missing checksums.txt` (or compare
+`shasum -a 256 kioku-macos-universal.tar.gz` against `checksums.txt`) and unpack `kioku-macos-universal.tar.gz`. If you
+downloaded the archive with a web browser and Gatekeeper blocks the binaries, either download with `curl` / `install.sh`
+or clear the quarantine attribute on the unpacked `kioku` and `kioku-mcp` files (`xattr -d com.apple.quarantine`).
 
 ## Check it
 

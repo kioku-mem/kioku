@@ -17,7 +17,7 @@ goes to the network.
 <p align="center">
   <a href="CHANGELOG.md"><img alt="version: 0.1.0" src=".github/readme/badge-version.svg"></a>
   <a href="LICENSE"><img alt="license: Apache-2.0" src=".github/readme/badge-license.svg"></a>
-  <a href="docs/start/install.md#the-systems"><img alt="systems: Linux" src=".github/readme/badge-systems.svg"></a>
+  <a href="docs/start/install.md#the-systems"><img alt="systems: macOS, Linux" src=".github/readme/badge-systems.svg"></a>
   <a href="docs/guides/connect-tools.md"><img alt="connects: 11 AI tools" src=".github/readme/badge-tools.svg"></a>
 </p>
 
@@ -93,12 +93,12 @@ the memory goes in your home folder, every AI tool it finds is connected, and it
 the memory.
 
 When `~/.local/bin` is not in `PATH`, it adds three lines between `# kioku-managed begin` and `# kioku-managed end` to
-the profile of your shell (`~/.zshrc` for zsh, `~/.bashrc` for bash, a file of its own in `~/.config/fish/conf.d` for
-fish), so that a new terminal finds `kioku`. Delete those lines to take them away; `KIOKU_NO_PATH=1` leaves the
-profile as it is.
+the profile of your shell (`~/.zshrc` for zsh, `~/.bashrc` for bash on Linux, `~/.bash_profile` or `~/.bash_login` /
+`~/.profile` for bash on macOS, a file of its own in `~/.config/fish/conf.d` for fish), so that a new terminal finds
+`kioku`. Delete those lines to take them away; `KIOKU_NO_PATH=1` leaves the profile as it is.
 
-It runs on 64-bit Linux of Intel, AMD or ARM. macOS and Windows are being built and have no release yet. The other
-ways to install, and how to take Kioku away, are in [Install](docs/start/install.md).
+It runs on 64-bit Linux (Intel, AMD or ARM) and macOS (Apple Silicon or Intel). Windows is being built and has no
+release yet. The other ways to install, and how to take Kioku away, are in [Install](docs/start/install.md).
 
 ## Connect your agent
 
@@ -136,7 +136,9 @@ when a session starts. [Connect the AI tools](docs/guides/connect-tools.md) has 
 - Tasks run their whole cycle: open, take, park, leave notes, close with their proof, reopen.
 - A map of the things that memories talk about, and the cables that join them.
 - In Claude Code, the ladder and the notes of the session come back after a compact.
-- An installer for eleven AI tools on Linux (with hooks in Claude Code, Antigravity and OpenCode): `kioku setup` connects
+- An installer for eleven AI tools on Linux and macOS (with hooks in Claude Code, Antigravity and OpenCode; on Linux
+  all three were measured with the real tools, and on macOS the test suite and package checks run on GitHub macOS
+  runners using the same hook format while no live conversation has been observed on a Mac yet): `kioku setup` connects
   every tool it finds, and `kioku admin install` shows what it would write before writing with `--yes`.
 - `kioku-mcp`, a server of the Model Context Protocol, so that an assistant can use the memory without a terminal.
 
