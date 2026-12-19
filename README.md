@@ -154,7 +154,7 @@ when a session starts. [Connect the AI tools](docs/guides/connect-tools.md) has 
   | Tool        | Linux                      | macOS                       | Windows                            |
   | ----------- | -------------------------- | --------------------------- | ---------------------------------- |
   | Claude Code | hooks, seen in a real chat | hooks, not yet seen running | hooks, seen firing with no account |
-  | Antigravity | hooks, seen in a real chat | hooks, not yet seen running | no hooks: it works when asked      |
+  | Antigravity | hooks, seen in a real chat | hooks, not yet seen running | hooks, run by hand through cmd.exe |
   | OpenCode    | hooks, seen in a real chat | hooks, not yet seen running | hooks, seen in a real chat         |
 
   What was measured on each system, and what was not, is in [Hookup](docs/reference/hookup.md).

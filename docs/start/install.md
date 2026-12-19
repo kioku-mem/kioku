@@ -124,11 +124,11 @@ folder in `KIOKU_INSTALL_DIR` has to be under the user's folder (`USERPROFILE`),
 other folder is refused, and nothing is installed.
 
 On Windows `kioku setup` knows eight tools: Claude Code, Claude Desktop, Antigravity, OpenCode, Codex, Gemini CLI, VS
-Code and Devin. For OpenCode 2.x and Claude Code, `kioku setup` writes their hooks/plugin, rules and MCP server (level
-2, works on its own). For Antigravity, `kioku setup` connects it at level 1 (works when the agent asks for it) because
-`agy.exe` stops at Google sign-in before firing hooks, so its hook execution by `agy.exe` has not been measured on
-Windows; `kioku admin install --yes` writes Antigravity's hooks if you ask for them explicitly. Cursor, Kiro and Pi are
-not looked for on Windows yet: `kioku setup --other` shows the lines to paste in one of them. Every path that Kioku
+Code and Devin. For OpenCode 2.x, Claude Code and Antigravity, `kioku setup` writes their hooks or plugin, rules and
+MCP server (level 2, works on its own). The lines that Antigravity gets in `hooks.json` were run through `cmd.exe`, the
+interpreter its documentation names for Windows; `agy.exe` stops at Google sign-in before firing a hook, so none was
+seen fired by `agy.exe` itself, and which shell it gives the agent for its commands was not measured. Cursor, Kiro and
+Pi are not looked for on Windows yet: `kioku setup --other` shows the lines to paste in one of them. Every path that Kioku
 writes in a setting or shows has `/` where Windows writes `\`, and Windows reads it as the same path.
 
 **What was measured on Windows.** On Windows 11 (x86_64): `install.ps1` and `kioku setup` (first run, idempotent second

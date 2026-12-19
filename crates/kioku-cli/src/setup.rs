@@ -28,9 +28,10 @@ use std::path::Path;
 /// GitHub macOS runners, though no live conversation has been seen on a Mac yet. On Windows, `OpenCode` 2.x was
 /// measured in a live conversation on Windows 11 (`opencode v2.6.4`), and Claude Code's startup, prompt and
 /// session-end hooks were observed firing with `claude.exe 2.1.353` without an account (no live model conversation and
-/// no tool-turn, stop or compact hooks observed on Windows); Antigravity stays on level 1 because `agy.exe` stops at
-/// sign-in before firing hooks.
-const TRIED: [(&str, &str); 8] = [
+/// no tool-turn, stop or compact hooks observed on Windows); for Antigravity the lines of `hooks.json` were run through
+/// `cmd.exe`, the interpreter its documentation names for Windows, while `agy.exe` itself stops at sign-in before
+/// firing a hook.
+const TRIED: [(&str, &str); 9] = [
     ("claude-code", "linux"),
     ("antigravity", "linux"),
     ("opencode", "linux"),
@@ -38,6 +39,7 @@ const TRIED: [(&str, &str); 8] = [
     ("antigravity", "macos"),
     ("opencode", "macos"),
     ("claude-code", "windows"),
+    ("antigravity", "windows"),
     ("opencode", "windows"),
 ];
 
@@ -324,7 +326,7 @@ mod tests {
         }
         assert!(on_its_own("claude-code", "windows"));
         assert!(on_its_own("opencode", "windows"));
-        assert!(!on_its_own("antigravity", "windows"));
+        assert!(on_its_own("antigravity", "windows"));
         assert!(!on_its_own("cursor", "linux"));
         assert!(!on_its_own("cursor", "macos"));
         assert!(!on_its_own("cursor", "windows"));

@@ -125,9 +125,10 @@ fn assert_connected(machine: &Machine) -> TestResult {
             .exists(),
         "expected OpenCode plugin"
     );
+    let agy_hooks = std::fs::read_to_string(home.join(".gemini/config/hooks.json"))?;
     assert!(
-        !home.join(".gemini/config/hooks.json").exists(),
-        "Antigravity stays on level 1 in setup on Windows"
+        agy_hooks.contains("hook antigravity session-start"),
+        "{agy_hooks}"
     );
     Ok(())
 }
@@ -157,6 +158,11 @@ fn assert_undone(machine: &Machine) -> TestResult {
             assert!(!text.contains("kioku-mcp"), "{}: {text}", path.display());
         }
     }
+    let agy_hooks = home.join(".gemini/config/hooks.json");
+    if agy_hooks.exists() {
+        let text = std::fs::read_to_string(&agy_hooks)?;
+        assert!(!text.contains("hook antigravity"), "{text}");
+    }
     Ok(())
 }
 
@@ -180,7 +186,7 @@ fn setup_connects_lists_and_undoes_tools_on_windows() -> TestResult {
     assert!(first.stdout.starts_with("Kioku is set up.\n"), "{first:?}");
     for line in [
         "Claude Code: connected. The memory works on its own.",
-        "Antigravity: connected. The memory works when the agent asks for it.",
+        "Antigravity: connected. The memory works on its own.",
         "OpenCode: connected. The memory works on its own.",
         "Claude Desktop: connected. The memory works when the agent asks for it.",
     ] {
@@ -202,7 +208,7 @@ fn setup_connects_lists_and_undoes_tools_on_windows() -> TestResult {
     for row in [
         "claude-code | level 2, works on its own",
         "claude-desktop | level 1, works when asked",
-        "antigravity | level 1, works when asked",
+        "antigravity | level 2, works on its own",
         "opencode | level 2, works on its own",
     ] {
         assert!(list.stdout.contains(row), "missing {row}: {list:?}");
