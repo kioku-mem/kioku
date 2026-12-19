@@ -65,6 +65,13 @@ fn closing_asks_for_a_result_a_reason_and_for_done_a_proof() -> TestResult {
         "path".to_owned(),
         "path relative.txt".to_owned(),
         "path /".to_owned(),
+        "path C:".to_owned(),
+        r"path C:\".to_owned(),
+        "path C:/".to_owned(),
+        r"path 1:\foo.txt".to_owned(),
+        "path C:relative.txt".to_owned(),
+        r"path \".to_owned(),
+        r"path \\".to_owned(),
     ];
     for proof in bad {
         let proof = format!("'{proof}'");
@@ -72,14 +79,21 @@ fn closing_asks_for_a_result_a_reason_and_for_done_a_proof() -> TestResult {
         refused(&conn, &close_with("home-aaaa", "abandoned", &proof), needs);
     }
     assert_eq!(state(&conn, "home-aaaa")?, "active ana");
-    for proof in [
+    for (idx, proof) in [
         "commit abc1234".to_owned(),
         format!("commit {}", "f".repeat(64)),
         "memory #1".to_owned(),
         "memory #123456789012345678".to_owned(),
         "path /tmp/proof.txt".to_owned(),
-    ] {
-        let id = format!("home-{:04}", proof.len());
+        r"path C:\Users\ana\report.txt".to_owned(),
+        "path D:/work/proof.md".to_owned(),
+        r"path \\server\share\proof.txt".to_owned(),
+        r"path \\?\C:\tmp\proof.txt".to_owned(),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let id = format!("home-{idx:04}");
         conn.execute_batch(&task(&id, &format!("Proof {proof}"), "ana"))?;
         conn.execute_batch(&close_with(&id, "done", &format!("'{proof}'")))?;
         assert_eq!(

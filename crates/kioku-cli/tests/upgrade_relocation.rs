@@ -18,6 +18,8 @@ const NEW_TRIGGERS: [&str; 2] = ["task_id_has_a_form", "memory_imported_once"];
 const CHANGED_TRIGGERS: [&str; 3] = ["task_keep", "memory_keep", "jot_keep"];
 /// The triggers whose text the import migration changes and whose name and place it keeps.
 const CHANGED_IMPORT_TRIGGERS: [&str; 2] = ["memory_origin_is_valid", "memory_dated_by_database"];
+/// The triggers whose text the Windows proof path migration changes and whose name and place it keeps.
+const CHANGED_PROOF_TRIGGERS: [&str; 1] = ["task_step_close_needs_a_proof"];
 
 /// The triggers of task as they come after the migration: the new one first, then the old ones in their order.
 const TASK_TRIGGERS: [&str; 36] = [
@@ -170,7 +172,7 @@ fn a_house_at_schema_17_is_rebuilt_and_keeps_every_event_and_row() -> TestResult
         "the old house has its history: {events}"
     );
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 21\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 22\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     raw.pragma_update(None, "foreign_keys", true)?;
     let kept_events: String = raw.query_row(EVENTS, [], |row| row.get(0))?;
@@ -272,6 +274,12 @@ fn every_trigger_and_index_keeps_its_text_and_its_order() -> TestResult {
                 assert!(
                     after_row.3.contains("'import'"),
                     "{} handles import",
+                    before_row.1
+                );
+            } else if CHANGED_PROOF_TRIGGERS.contains(&before_row.1.as_str()) {
+                assert!(
+                    after_row.3.contains("path [A-Za-z]:\\?*"),
+                    "{} accepts Windows paths",
                     before_row.1
                 );
             } else {

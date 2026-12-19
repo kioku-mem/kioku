@@ -184,10 +184,9 @@ fn memories_and_files_are_proofs() -> TestResult {
         .dir(&folder)
         .run()?;
     assert_eq!(by_path.code, 0, "{by_path:?}");
-    assert_eq!(
-        row(&sandbox, &third, "proof")?,
-        format!("path {}", existing.display())
-    );
+    let expected = existing.display().to_string();
+    let expected = expected.strip_prefix(r"\\?\").unwrap_or(&expected);
+    assert_eq!(row(&sandbox, &third, "proof")?, format!("path {expected}"));
     Ok(())
 }
 

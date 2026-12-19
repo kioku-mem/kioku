@@ -94,7 +94,7 @@ fn migration_21_keeps_duplicate_engram_origins_and_all_triggers_and_indexes() ->
     assert_eq!(indexes_before.len(), 5, "{indexes_before:?}");
 
     migrate::upgrade(&mut conn)?;
-    assert_eq!(migrate::stored_version(&conn)?, 21);
+    assert_eq!(migrate::stored_version(&conn)?, 22);
 
     let fk: i64 = conn.pragma_query_value(None, "foreign_keys", |r| r.get(0))?;
     let legacy: i64 = conn.pragma_query_value(None, "legacy_alter_table", |r| r.get(0))?;
