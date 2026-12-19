@@ -18,8 +18,10 @@ pub(crate) const CLAUDE_VAR: &str = "CLAUDE_CODE_SESSION_ID";
 const POINTERS: &str = "process";
 const HEADER: &str = "kioku-pointer 1";
 /// How many processes up the search for the launcher goes.
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 const MOST_HOPS: usize = 8;
 /// The names of the shells that stand between a platform and the command it runs.
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 const SHELLS: [&str; 11] = [
     "sh", "bash", "dash", "zsh", "ksh", "mksh", "ash", "fish", "busybox", "csh", "tcsh",
 ];
