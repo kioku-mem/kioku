@@ -44,13 +44,14 @@ are its section.
   another folder than the one that set Kioku up, `kioku setup` brings the settings that it put to the programs that run
   now, as `kioku admin sync --yes` does, names the new folder and ends with 0; it no longer says that the person changed
   them by hand.
-- `kioku setup` checks `opencode --version` before writing OpenCode settings. OpenCode 1.x gets the server under
-  `mcp.kioku`, the rules file and, on Linux, its V1 plugin at `plugins/kioku.js`; OpenCode 2.x gets `mcp.servers.kioku`,
-  the rules file and, on Linux, its V2 plugin at `plugins/kioku/index.js`; an OpenCode whose version cannot be read or
-  is outside 1.x and 2.x is left untouched and reported as `not connected`, while the other tools are connected and the
-  command ends with status 1. `kioku admin detect` and `kioku admin install` also look for another memory under the 1.x
-  keys `mcp` and `plugin`, and `kioku setup` updates a 1.x setup (both `opencode.json` and `plugins/kioku.js`) when the
-  programs move.
+- `kioku setup` and `kioku admin install` (when `opencode` is found) check `opencode --version` before writing OpenCode
+  settings. OpenCode 1.x gets the server under `mcp.kioku`, the rules file and its V1 plugin at `plugins/kioku.js` (on
+  Linux for `setup`); OpenCode 2.x gets `mcp.servers.kioku`, the rules file and its V2 plugin at
+  `plugins/kioku/index.js`; an OpenCode whose version cannot be read or is outside 1.x and 2.x is left untouched
+  (`kioku setup` reports `not connected`, connects the other tools and ends with status 1; `kioku admin install` refuses
+  without writing anything). `kioku admin detect` and `kioku admin install` also look for another memory under the 1.x
+  keys `mcp` and `plugin`, and `kioku setup` and `kioku admin sync` update a 1.x setup (both `opencode.json` and
+  `plugins/kioku.js`) when the programs move.
 - `kioku admin detect` has a state `program-only`, for a tool of which only a program with a name that other programs
   have too was found (`grok` for Cursor, `pi` for Pi): without its folder of settings the tool is not taken as found, and
   `kioku setup` does not connect it.

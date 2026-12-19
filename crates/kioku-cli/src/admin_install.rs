@@ -1,14 +1,15 @@
 //! `kioku admin install`: shows what the installer would write in each platform that is on the machine, one verdict for each
-//! file. Without `--yes` it only reads: it writes nothing, starts no tool, opens no house and never prints a value of the
-//! user; the only commands that it runs are the checks of the requirements of a package. With `--yes` the requirements that are
-//! missing are put first, the plan is the same and `install_yes` writes it.
+//! file. Without `--yes` it writes nothing, opens no house and never prints a value of the user; the only commands that it
+//! runs are `opencode --version` when `opencode` is found (to pick the 1.x or 2.x form) and the checks of the requirements
+//! of a package. With `--yes` the requirements that are missing are put first, the plan is the same and `install_yes`
+//! writes it.
 
 use crate::admin::say;
 use crate::admin_detect::{Status, Surroundings};
 use crate::admin_hookup::{NO_MCP_NOTE, Setup, Shown, written_home};
 use crate::admin_modes::switch;
 use crate::failure::Failure;
-use crate::hookup_opencode::OpenCodeLine;
+use crate::hookup_opencode::{OpenCodeLine, probe_version};
 use crate::hookup_trust::{check_trusted, mcp_beside, path_text, running_executable, trust_notes};
 use crate::install_agents::hookup_of;
 use crate::install_check::who_runs;
@@ -172,13 +173,17 @@ fn plan_chosen(
     let manifest = open(&folder_of(user)).ok().flatten();
     let (mut planned, mut notes) = (Vec::new(), trust_notes());
     for row in rows.iter().filter(|row| row.chosen) {
+        let opencode = match &row.status {
+            Status::Found { program, .. } if row.name == "opencode" => probe_version(program),
+            _ => OpenCodeLine::V2,
+        };
         let setup = Setup {
             agent: wanted.of(row.name).unwrap_or_default(),
             home: written_home(texts.2, Some(user)),
             exe: texts.0,
             mcp: texts.1,
             hooks: true,
-            opencode: OpenCodeLine::V2,
+            opencode,
         };
         let hookup = hookup_of(row.name, &setup)?;
         if hookup.notes.iter().any(|note| note == NO_MCP_NOTE)

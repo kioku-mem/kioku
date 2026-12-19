@@ -67,7 +67,12 @@ impl Machine {
             &program.join("kioku-mcp"),
         )?;
         for tool in ["claude", "agy", "opencode"] {
-            put(&bin.join(tool), "#!/bin/sh\nexit 0\n")?;
+            let body = if tool == "opencode" {
+                "#!/bin/sh\n[ \"$1\" = --version ] && { echo 'opencode v2.4.4'; exit 0; }\nexit 0\n"
+            } else {
+                "#!/bin/sh\nexit 0\n"
+            };
+            put(&bin.join(tool), body)?;
             std::fs::set_permissions(bin.join(tool), std::fs::Permissions::from_mode(0o755))?;
         }
         Ok(Self {

@@ -10,7 +10,7 @@ case $1 in
   check) [ -x "$program" ] ;;
   put)
     mkdir -p "$(dirname "$program")"
-    printf '#!/bin/sh\necho started > "$HOME/started"\n' > "$program"
+    printf '#!/bin/sh\n[ "$1" = --version ] && { echo "opencode v2.4.4"; exit 0; }\necho started > "$HOME/started"\n' > "$program"
     chmod 755 "$program"
     echo "the made-up opencode is in $program"
     ;;

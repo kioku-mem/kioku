@@ -81,10 +81,11 @@ is, it goes on and does not open any house.
 ## Install
 
 `kioku admin install` shows the plan of the installer: what it would write in the settings of each platform that is on the
-machine. **Without `--yes` it only reads**: it writes no file, makes no folder and no lock, starts no tool (it only looks
-for them as `kioku admin detect` does), opens no house and prints no value that the user keeps in a file, and it ends with
-`nothing was changed: add --yes to do it`. With `--yes` it writes the plan (see "What `--yes` writes" below). It is the
-steps two and three of the installer described in `docs/INSTALL-DESIGN.md`.
+machine. **Without `--yes` it writes no file**: it makes no folder and no lock, opens no house and prints no value that
+the user keeps in a file (it only runs `opencode --version` when `opencode` is found, to pick the 1.x or 2.x form, and
+the checks of a package's requirements), and it ends with `nothing was changed: add --yes to do it`. With `--yes` it
+writes the plan (see "What `--yes` writes" below). It is the steps two and three of the installer described in
+`docs/INSTALL-DESIGN.md`.
 
 ```text
 install | mode simple | agent bo | 1 platforms
@@ -239,6 +240,9 @@ how to go on (`run again with --only <platforms> to leave the others out`, and t
 - the file or its folder cannot be written, the file is a folder, or it cannot be read;
 - `opencode.json` and `opencode.jsonc` both exist (OpenCode merges them and the owner says which one to edit); when only one
   exists it is that one, and when none exists the plan creates `opencode.json`;
+- `opencode` is found on the machine, and `opencode --version` fails, times out, prints unreadable output, or answers a
+  major version outside 1.x and 2.x (OpenCode 1.x gets `mcp.kioku` and `plugins/kioku.js`; 2.x gets `mcp.servers.kioku`
+  and `plugins/kioku/index.js`);
 - `claude` is not on the machine (only `config-only`) and the command `claude mcp add-json` would have to run.
 
 Each refusal keeps everything: no file is written whatever is found, and a plan that has one refusal in one platform is not

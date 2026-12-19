@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 pub const STARTS: &str = "#!/bin/sh\necho started > \"$HOME/started\"\n";
 /// What the `claude` of the test does: nothing, and it ends well.
 pub const QUIET: &str = "#!/bin/sh\nexit 0\n";
+/// What the `opencode` of the test does: answers a 2.x version to `--version` and leaves a mark on any other call.
+pub const OPENCODE_V2: &str = "#!/bin/sh\n[ \"$1\" = --version ] && { echo 'opencode v2.4.4'; exit 0; }\necho started > \"$HOME/started\"\n";
 /// The three tools, each one a program that the test makes.
 pub const ALL: &[&str] = &["claude", "agy", "opencode"];
 /// Where Claude Code keeps its settings, from the home of the user.
@@ -30,7 +32,12 @@ pub fn put(path: &Path, content: &[u8]) -> TestResult {
 }
 
 pub fn stub(path: &Path) -> TestResult {
-    put(path, STARTS.as_bytes())?;
+    let body = if path.file_name().is_some_and(|name| name == "opencode") {
+        OPENCODE_V2
+    } else {
+        STARTS
+    };
+    put(path, body.as_bytes())?;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))?;
     Ok(())
 }
