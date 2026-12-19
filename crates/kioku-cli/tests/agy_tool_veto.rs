@@ -22,9 +22,22 @@ fn is_vetoed(answer: &Value) -> bool {
     answer["decision"] == "deny" && keys.len() == 2 && answer["reason"].is_string()
 }
 
+fn session_line(session: &str, command: &str) -> String {
+    if cfg!(windows) {
+        format!("$env:KIOKU_SESSION = '{session}'\n{command}")
+    } else {
+        format!("export KIOKU_SESSION={session}\n{command}")
+    }
+}
+
 /// Whether the answer lets the order run: as it is, or, for an order of the session, with the session put in front.
 fn passes(answer: &Value, command: &str) -> bool {
     let plain = *answer == json!({"decision": "allow"});
+    let prefix = if cfg!(windows) {
+        "$env:KIOKU_SESSION = '"
+    } else {
+        "export KIOKU_SESSION="
+    };
     let carried = answer["decision"] == "allow"
         && answer
             .pointer("/overwrite/CommandLine")
@@ -32,7 +45,7 @@ fn passes(answer: &Value, command: &str) -> bool {
             .is_some_and(|line| {
                 command.contains("kioku session")
                     && line.ends_with(command)
-                    && line.starts_with("export KIOKU_SESSION=")
+                    && line.starts_with(prefix)
             });
     plain || carried
 }
@@ -200,7 +213,10 @@ fn the_veto_comes_before_the_rewrite() -> TestResult {
     )?;
     assert_eq!(
         answer["overwrite"]["CommandLine"],
-        "export KIOKU_SESSION=0efbad06-7d3e-4259-bdaf-301894b9056b\nkioku session agree breve 'cost $200'"
+        session_line(
+            "0efbad06-7d3e-4259-bdaf-301894b9056b",
+            "kioku session agree breve 'cost $200'"
+        )
     );
     Ok(())
 }

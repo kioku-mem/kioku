@@ -1,7 +1,6 @@
 //! Telling an order of Kioku from other words: which orders move the ladder of tasks, and which take a task.
 
 use super::words::Word;
-use std::path::Path;
 
 /// The orders of Kioku that move the ladder.
 pub(crate) const MOVING: [&str; 11] = [
@@ -40,17 +39,28 @@ pub(crate) fn classify(word: &str) -> Order {
     }
 }
 
-/// The last part of the path that a word names, when the word can be read.
+/// The last part of the path that a word names, when the word can be read. Splits on both `/` and `\`.
 pub(super) fn base_name(word: &Word) -> Option<String> {
     let text = word.text()?;
-    Path::new(&text)
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
+    let trimmed = text.trim_end_matches(['/', '\\']);
+    if trimmed.is_empty() {
+        return None;
+    }
+    trimmed
+        .rsplit(['/', '\\'])
+        .next()
+        .filter(|part| !part.is_empty())
+        .map(str::to_owned)
 }
 
-/// The order of Kioku whose word is at `at`: a word whose last part is `kioku`, and the word right after it.
+/// Whether `name` names the Kioku executable (`kioku`, or `kioku.exe` on Windows regardless of ASCII case).
+pub(super) fn is_kioku(name: &str) -> bool {
+    name == "kioku" || name.eq_ignore_ascii_case("kioku.exe")
+}
+
+/// The order of Kioku whose word is at `at`: a word whose last part is `kioku` (or `kioku.exe`), and the word right after it.
 pub(super) fn order_at(words: &[Word], at: usize) -> Option<Order> {
-    if base_name(words.get(at)?)? != "kioku" {
+    if !is_kioku(&base_name(words.get(at)?)?) {
         return None;
     }
     let next = words.get(at.saturating_add(1))?.text()?;

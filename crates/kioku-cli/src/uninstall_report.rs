@@ -31,13 +31,25 @@ pub(crate) const BY_HAND: &str = "to run by hand";
 /// What a line says in place of a command to take a folder away, when the path has a letter that a shell would read as its own.
 const NO_COMMAND: &str = "remove that folder yourself, no command is shown for a path like this";
 
-/// Whether `rm -r '<path>'` pasted in a terminal takes away that folder and no other: an absolute path made of nothing but
-/// letters, digits and `_ . / + -`, which a shell reads as it is.
-fn pastable(path: &str) -> bool {
-    path.starts_with('/')
-        && path
-            .chars()
-            .all(|letter| letter.is_ascii_alphanumeric() || "_./+-".contains(letter))
+/// Whether a folder path can be pasted safely in a delete command on Unix (`/a/b`) or Windows (`C:/a/b`, `C:\a\b`).
+fn pastable_for(path: &str, windows: bool) -> bool {
+    if windows {
+        let [drive, b':', sep, rest @ ..] = path.as_bytes() else {
+            return false;
+        };
+        drive.is_ascii_alphabetic()
+            && (*sep == b'/' || *sep == b'\\')
+            && !rest.is_empty()
+            && path.get(2..).is_some_and(|tail| {
+                tail.chars()
+                    .all(|letter| letter.is_ascii_alphanumeric() || "_./\\+-".contains(letter))
+            })
+    } else {
+        path.starts_with('/')
+            && path
+                .chars()
+                .all(|letter| letter.is_ascii_alphanumeric() || "_./+-".contains(letter))
+    }
 }
 
 fn file_line(plan: &Plan<'_>, preview: bool, copy: Option<&PathBuf>) -> Option<String> {
@@ -185,8 +197,16 @@ pub(crate) fn text(lines: &Lines<'_>) -> String {
 
 /// How the owner takes a folder away by hand: the command when it can be pasted as it is, and no command when it cannot.
 fn how(shown_as: &str, path: Option<&str>) -> String {
-    if path.is_some_and(pastable) {
-        format!("rm -r '{shown_as}'")
+    how_for(shown_as, path, cfg!(windows))
+}
+
+fn how_for(shown_as: &str, path: Option<&str>, windows: bool) -> String {
+    if path.is_some_and(|text| pastable_for(text, windows)) {
+        if windows {
+            format!("Remove-Item -Recurse -Force '{shown_as}'")
+        } else {
+            format!("rm -r '{shown_as}'")
+        }
     } else {
         NO_COMMAND.to_owned()
     }
@@ -214,4 +234,38 @@ fn stays(house: &str, state: &Path, manifest: &Path) -> String {
         how(&memory, Some(&format!("{house}/.kioku"))),
         how(&folder, on_disk.as_deref()),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{NO_COMMAND, how_for};
+
+    #[test]
+    fn manual_delete_command_matches_unix_and_windows_paths() {
+        assert_eq!(
+            how_for("/u/house/.kioku", Some("/u/house/.kioku"), false),
+            "rm -r '/u/house/.kioku'"
+        );
+        assert_eq!(
+            how_for("/u/a'b/.kioku", Some("/u/a'b/.kioku"), false),
+            NO_COMMAND
+        );
+        assert_eq!(
+            how_for("C:/Users/ana/.kioku", Some(r"C:\Users\ana\.kioku"), true),
+            "Remove-Item -Recurse -Force 'C:/Users/ana/.kioku'"
+        );
+        assert_eq!(
+            how_for("C:/Users/ana/.kioku", Some("C:/Users/ana/.kioku"), true),
+            "Remove-Item -Recurse -Force 'C:/Users/ana/.kioku'"
+        );
+        for bad in [
+            "C:",
+            "C:/",
+            "/unix/only",
+            "C:/Users/a b/.kioku",
+            "C:/Users/a'b/.kioku",
+        ] {
+            assert_eq!(how_for(bad, Some(bad), true), NO_COMMAND, "{bad}");
+        }
+    }
 }

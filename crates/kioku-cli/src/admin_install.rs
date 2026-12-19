@@ -214,9 +214,10 @@ pub(crate) fn run(request: &Request, out: &mut dyn std::io::Write) -> Result<(),
     }
     let around = Surroundings::read()?;
     let Some(user) = around.home.clone() else {
-        return Err(Failure::refused(
-            "HOME is not set to an absolute path, so the settings of the tools cannot be found",
-        ));
+        let var = kioku_core::platform::USER_HOME_VAR;
+        return Err(Failure::refused(format!(
+            "{var} is not set to an absolute path, so the settings of the tools cannot be found"
+        )));
     };
     let installed = before(&user, request.mode)?;
     let mode = request.mode.unwrap_or(Mode::Simple);

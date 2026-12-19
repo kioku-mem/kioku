@@ -4,7 +4,7 @@
 //! before a program got it. All of it comes from the one reading that `parse` makes.
 
 use super::commands::{Command, Redirect, RedirectOp};
-use super::kioku_orders::{base_name, shell_string};
+use super::kioku_orders::{base_name, is_kioku, shell_string};
 use super::prefix::command_index;
 use super::scope::Scope;
 use super::words::{Part, Word};
@@ -40,10 +40,10 @@ fn command_at(command: &Command) -> usize {
     command_index(&command.words, &mut Scope::new(None, &lookup), false)
 }
 
-/// The order of Kioku that the command holds, when its command word is `kioku` or a path that ends in `/kioku`.
+/// The order of Kioku that the command holds, when its command word is `kioku`, `kioku.exe`, or a path ending in one.
 pub(crate) fn call_of(command: &Command) -> Option<Call> {
     let at = command_at(command);
-    if base_name(command.words.get(at)?)? != "kioku" {
+    if !is_kioku(&base_name(command.words.get(at)?)?) {
         return None;
     }
     let text = |ahead: usize| {
@@ -235,4 +235,23 @@ pub(crate) fn feeds_an_expansion(command: &Command, before: &[&Command]) -> bool
                     .iter()
                     .any(|doc| !doc.delimiter_quoted && body_expands(&doc.body))
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recognizes_kioku_exe_with_unix_or_windows_paths() {
+        for line in [
+            "kioku.exe session show",
+            "KIOKU.EXE save --drawer home",
+            "C:/Users/ana/.local/bin/kioku.exe brief",
+            "'C:\\Users\\ana\\.local\\bin\\kioku.exe' take t1",
+        ] {
+            let parsed = parse(line, 0).expect("parse");
+            let first = parsed.first().expect("command");
+            assert!(call_of(first).is_some(), "{line}");
+        }
+    }
 }

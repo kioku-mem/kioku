@@ -24,7 +24,7 @@ function opening(cwd, sessionID) {
         stdio: ["pipe", "pipe", "ignore"],
       })
       timer = setTimeout(() => {
-        child.kill("SIGKILL")
+        child.kill(process.platform === "win32" ? undefined : "SIGKILL")
         finish(MISSING)
       }, WAIT_MS)
       child.on("error", () => finish(MISSING))

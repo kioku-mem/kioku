@@ -132,6 +132,13 @@ pub(crate) fn switch(
     sync(&request, (Some(changing), None), false, out).and_then(edited)
 }
 
+fn no_home() -> Failure {
+    let var = kioku_core::platform::USER_HOME_VAR;
+    Failure::refused(format!(
+        "{var} is not set to an absolute path, so the settings of the tools cannot be found"
+    ))
+}
+
 /// The run, for a change of mode when `changing` has one, and for the house `given` when the caller knows it.
 fn sync(
     request: &Request,
@@ -144,11 +151,7 @@ fn sync(
     }
     let only = named(request.only.as_deref())?;
     let around = Surroundings::read()?;
-    let Some(user) = around.home.clone() else {
-        return Err(Failure::refused(
-            "HOME is not set to an absolute path, so the settings of the tools cannot be found",
-        ));
-    };
+    let user = around.home.clone().ok_or_else(no_home)?;
     let dir = folder_of(&user);
     let Some(loaded) = open(&dir)? else {
         return Err(Failure::refused(

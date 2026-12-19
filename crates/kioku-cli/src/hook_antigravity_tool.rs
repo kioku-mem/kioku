@@ -95,8 +95,17 @@ fn decide(text: &str, session: Option<&str>) -> Value {
     }
     json!({
         "decision": "allow",
-        "overwrite": { LINE_FIELD: format!("export KIOKU_SESSION={session}\n{text}") },
+        "overwrite": { LINE_FIELD: format!("{}{text}", session_prefix(session, cfg!(windows))) },
     })
+}
+
+/// The shell line that sets `KIOKU_SESSION` ahead of `text`: POSIX `export` on Unix, PowerShell `$env:` on Windows.
+fn session_prefix(session: &str, windows: bool) -> String {
+    if windows {
+        format!("$env:KIOKU_SESSION = '{session}'\n")
+    } else {
+        format!("export KIOKU_SESSION={session}\n")
+    }
 }
 
 /// Whether the command is an order of the session.
@@ -207,7 +216,15 @@ mod tests {
         assert_eq!(decide("kioku jot 'cost $200'", Some(CHAT)), allowed());
         assert_eq!(
             decide("kioku session show", Some(CHAT)),
-            json!({"decision": "allow", "overwrite": {"CommandLine": "export KIOKU_SESSION=chat-1_b\nkioku session show"}})
+            json!({"decision": "allow", "overwrite": {"CommandLine": format!("{}kioku session show", session_prefix(CHAT, cfg!(windows)))}})
+        );
+        assert_eq!(
+            session_prefix(CHAT, false),
+            "export KIOKU_SESSION=chat-1_b\n"
+        );
+        assert_eq!(
+            session_prefix(CHAT, true),
+            "$env:KIOKU_SESSION = 'chat-1_b'\n"
         );
         assert_eq!(decide("kioku session show", None), allowed());
         let alone = decide("kioku session show | head -3", Some(CHAT));

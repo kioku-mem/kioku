@@ -117,12 +117,17 @@ fn the_terminal_of_antigravity_gets_the_agent_and_the_house_of_the_command_line(
         .pointer("/overwrite/CommandLine")
         .and_then(Value::as_str)
         .ok_or("the line was not rewritten")?;
-    assert_eq!(
-        rewritten,
+    let expected = if cfg!(windows) {
+        let escaped = house.replace('\'', "''");
+        format!(
+            "if (-not $env:KIOKU_AGENT) {{ $env:KIOKU_AGENT = 'bo' }}\nif (-not $env:KIOKU_HOME) {{ $env:KIOKU_HOME = '{escaped}' }}\nkioku brief"
+        )
+    } else {
         format!(
             "[ -n \"${{KIOKU_AGENT:-}}\" ] || export KIOKU_AGENT='bo'\n[ -n \"${{KIOKU_HOME:-}}\" ] || export KIOKU_HOME='{house}'\nkioku brief"
         )
-    );
+    };
+    assert_eq!(rewritten, expected);
     Ok(())
 }
 

@@ -55,10 +55,19 @@ fn is_agent(name: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
 }
 
-/// A line that exports `name` with `value` between single quotes when the shell has no value for it.
+/// A line that sets `name` to `value` when the shell has no value for it: POSIX on Unix, PowerShell on Windows.
 fn give(name: &str, value: &str) -> String {
-    let quoted = value.replace('\'', "'\\''");
-    format!("[ -n \"${{{name}:-}}\" ] || export {name}='{quoted}'\n")
+    give_for(name, value, cfg!(windows))
+}
+
+fn give_for(name: &str, value: &str, windows: bool) -> String {
+    if windows {
+        let quoted = value.replace('\'', "''");
+        format!("if (-not $env:{name}) {{ $env:{name} = '{quoted}' }}\n")
+    } else {
+        let quoted = value.replace('\'', "'\\''");
+        format!("[ -n \"${{{name}:-}}\" ] || export {name}='{quoted}'\n")
+    }
 }
 
 /// Whether a line of commands holds an order of Kioku, also inside `$( )`, backticks and `bash -c`.
@@ -87,4 +96,29 @@ pub(crate) fn told(answer: Value, text: &str, caller: Option<&Caller>) -> Value 
         "decision": "allow",
         "overwrite": { LINE_FIELD: format!("{}{line}", caller.lines()) },
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::give_for;
+
+    #[test]
+    fn caller_lines_use_posix_on_unix_and_powershell_on_windows() {
+        assert_eq!(
+            give_for("KIOKU_AGENT", "bo", false),
+            "[ -n \"${KIOKU_AGENT:-}\" ] || export KIOKU_AGENT='bo'\n"
+        );
+        assert_eq!(
+            give_for("KIOKU_HOME", "/it's/house", false),
+            "[ -n \"${KIOKU_HOME:-}\" ] || export KIOKU_HOME='/it'\\''s/house'\n"
+        );
+        assert_eq!(
+            give_for("KIOKU_AGENT", "bo", true),
+            "if (-not $env:KIOKU_AGENT) { $env:KIOKU_AGENT = 'bo' }\n"
+        );
+        assert_eq!(
+            give_for("KIOKU_HOME", "C:/it's/house", true),
+            "if (-not $env:KIOKU_HOME) { $env:KIOKU_HOME = 'C:/it''s/house' }\n"
+        );
+    }
 }

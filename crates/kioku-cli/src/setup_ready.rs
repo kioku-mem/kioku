@@ -50,9 +50,10 @@ pub(crate) fn no_server() -> Failure {
 }
 
 fn no_home() -> Failure {
-    Failure::refused(
-        "HOME is not set to the home folder of the user, so Kioku cannot find where the memory goes",
-    )
+    Failure::refused(format!(
+        "{} is not set to the home folder of the user, so Kioku cannot find where the memory goes",
+        kioku_core::platform::USER_HOME_VAR
+    ))
 }
 
 /// The house of `setup`: the one in the home folder of the user, there or to be opened with the user of the system as its

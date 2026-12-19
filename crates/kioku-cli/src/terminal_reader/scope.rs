@@ -6,7 +6,10 @@ use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 
 /// The characters a word may not have, after its variables are given their values, to be taken for a path.
+#[cfg(unix)]
 const NOT_IN_A_PATH: &str = " \t\n\"'`(){};<>|&*?[]$\\";
+#[cfg(not(unix))]
+const NOT_IN_A_PATH: &str = " \t\n\"'`(){};<>|&*?[]$";
 
 /// The folder and the variables of a command line, as the commands before one leave them.
 pub(super) struct Scope<'a> {
@@ -57,8 +60,12 @@ impl<'a> Scope<'a> {
 
     fn expand_open(&self, text: &str, tilde: bool, out: &mut String) -> Option<()> {
         let mut rest = text;
-        if tilde && (rest == "~" || rest.starts_with("~/")) {
-            out.push_str(&(self.lookup)("HOME")?);
+        if tilde
+            && (rest == "~" || rest.starts_with("~/") || (cfg!(windows) && rest.starts_with("~\\")))
+        {
+            let home = (self.lookup)(kioku_core::platform::USER_HOME_VAR)
+                .or_else(|| (self.lookup)("HOME"))?;
+            out.push_str(&home);
             rest = rest.strip_prefix('~')?;
         }
         while let Some(at) = rest.find('$') {
@@ -88,7 +95,13 @@ impl<'a> Scope<'a> {
         {
             return None;
         }
-        let path = if text.starts_with('/') {
+        let absolute = text.starts_with('/')
+            || (cfg!(windows)
+                && matches!(
+                    text.as_bytes(),
+                    [drive, b':', b'\\' | b'/', ..] if drive.is_ascii_alphabetic()
+                ));
+        let path = if absolute {
             clean(Path::new(&text))
         } else {
             clean(&base?.join(&text))

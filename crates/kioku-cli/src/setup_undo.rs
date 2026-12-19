@@ -62,9 +62,10 @@ fn undone(done: &Done) -> String {
 pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
     check_caller()?;
     let user = user_home().ok_or_else(|| {
-        Failure::refused(
-            "HOME is not set to the home folder of the user, so Kioku cannot find the settings of the tools",
-        )
+        Failure::refused(format!(
+            "{} is not set to the home folder of the user, so Kioku cannot find the settings of the tools",
+            kioku_core::platform::USER_HOME_VAR
+        ))
     })?;
     who_runs()?;
     let dir = folder_of(&user);
