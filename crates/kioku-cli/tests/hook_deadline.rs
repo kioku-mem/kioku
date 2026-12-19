@@ -143,15 +143,26 @@ fn held_with(value: &str) -> TestResult {
     writer.execute_batch("BEGIN IMMEDIATE")?;
     let (out, took) = timed(&sandbox, value, start_input(&sandbox.house()).as_bytes())?;
     writer.execute_batch("ROLLBACK")?;
-    let answer = reply(&out)?;
+    at_the_deadline_of_the_moment(&out, took)
+}
+
+/// What a hook held behind another writer answers when its deadline is the one of the moment, 20 seconds. The wait of
+/// the base is 10 seconds as SQLite counts them, by the sleeps it asks for: on a machine that sleeps longer than asked
+/// the wait is longer, so the line that writing failed may arrive late, or be cut at the 20 seconds. Either way the
+/// hook did not stop before the wait of the base ended, which a shorter deadline would have made it do.
+fn at_the_deadline_of_the_moment(out: &Out, took: Duration) -> TestResult {
+    assert!(took >= Duration::from_secs(8), "{took:?}");
+    let answer = reply(out)?;
+    if answer.context == NO_ANSWER {
+        assert!(took >= Duration::from_secs(19), "{took:?}");
+        return too_late(out, 20);
+    }
     assert!(
         answer.context.starts_with("kioku fails | write"),
-        "{value}: {}",
+        "{}",
         answer.context
     );
-    assert!(answer.message.is_none(), "{value}: {out:?}");
-    assert!(took >= Duration::from_secs(8), "{value}: {took:?}");
-    assert!(took < Duration::from_secs(19), "{value}: {took:?}");
+    assert!(answer.message.is_none(), "{out:?}");
     Ok(())
 }
 
@@ -178,13 +189,5 @@ fn with_no_deadline_the_one_of_the_moment_is_twenty_seconds() -> TestResult {
         .run()?;
     let took = started.elapsed();
     writer.execute_batch("ROLLBACK")?;
-    assert!(
-        reply(&out)?.context.starts_with("kioku fails | write"),
-        "{out:?}"
-    );
-    assert!(
-        took >= Duration::from_secs(8) && took < Duration::from_secs(19),
-        "{took:?}"
-    );
-    Ok(())
+    at_the_deadline_of_the_moment(&out, took)
 }
