@@ -5,7 +5,7 @@ use crate::drawer;
 use crate::error::Result;
 use crate::memory::check_may_write;
 use crate::names;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 
 /// Turns an arbitrary project name into a clean Kioku drawer id (1..=64 `[a-z0-9_-]`, no leading `-`).
 #[must_use]
@@ -71,10 +71,22 @@ pub(crate) fn lookup_project_drawer(
     Ok(None)
 }
 
+pub(crate) fn home_drawer_id(conn: &Connection) -> Result<String> {
+    conn.query_row(
+        "SELECT id FROM drawer WHERE class = 'home' LIMIT 1",
+        [],
+        |row| row.get(0),
+    )
+    .optional()?
+    .ok_or_else(|| drawer::unknown("home"))
+}
+
 pub(crate) fn resolve_home(conn: &Connection, agent: &AgentInfo) -> Result<String> {
-    let id = drawer::resolve_for(conn, agent, "home")?;
-    let class = crate::chain::class_of(conn, &id)?;
-    check_may_write(agent, &id, &class)?;
+    let id = home_drawer_id(conn)?;
+    if !agent.sees(&id) {
+        return Err(drawer::unknown_for(conn, agent, &id));
+    }
+    check_may_write(agent, &id, "home")?;
     Ok(id)
 }
 

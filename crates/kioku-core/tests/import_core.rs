@@ -388,3 +388,62 @@ fn zero_time_and_existing_cli_engram_origin_are_handled() -> TestResult {
 
     Ok(())
 }
+
+#[test]
+fn home_drawer_is_resolved_by_class_even_when_named_casa() -> TestResult {
+    let temp = Temp::new()?;
+    let mut created = kioku_core::Store::create(temp.path(), "pat")?;
+    created.add_agent("ana", AgentKind::Agent, false, &[])?;
+    drop(created);
+    let conn = temp.raw()?;
+    conn.pragma_update(None, "foreign_keys", false)?;
+    conn.execute_batch(
+        "DROP TRIGGER drawer_keep;
+         UPDATE drawer SET id = 'casa', name = 'Casa' WHERE class = 'home';",
+    )?;
+    conn.pragma_update(None, "foreign_keys", true)?;
+    drop(conn);
+
+    let mut store = kioku_core::Store::open(temp.path())?;
+    let items = vec![
+        item(
+            "notes:1",
+            "Loose note",
+            "Lands in the home-class drawer.",
+            Some("2025-05-01"),
+            None,
+        ),
+        item(
+            "notes:2",
+            "Unmapped project note",
+            "Routes to home-class drawer when to_home is set.",
+            Some("2025-05-02"),
+            Some("mystery"),
+        ),
+    ];
+
+    let plan = store.plan_import("ana", &items, &ImportOptions::default())?;
+    assert_eq!(plan.to_import, 2);
+    assert_eq!(plan.unmapped_projects.len(), 1);
+    assert_eq!(plan.by_drawer.len(), 1);
+    assert_eq!(plan.by_drawer[0].drawer, "casa");
+
+    let res = store.apply_import(
+        "ana",
+        &items,
+        &ImportOptions {
+            drawer: None,
+            to_home: true,
+        },
+    )?;
+    assert_eq!(res.imported, 2);
+    assert_eq!(
+        store.view("ana", res.first_id.expect("first"))?.drawer,
+        "casa"
+    );
+    assert_eq!(
+        store.view("ana", res.last_id.expect("last"))?.drawer,
+        "casa"
+    );
+    Ok(())
+}

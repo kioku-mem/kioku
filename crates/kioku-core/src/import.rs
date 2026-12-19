@@ -4,7 +4,7 @@ use crate::connection::Store;
 use crate::drawer;
 use crate::error::{Error, Result};
 use crate::import_date::{ParsedDate, parse_import_date};
-use crate::import_drawer::route_project;
+use crate::import_drawer::{home_drawer_id, route_project};
 use crate::kind::Kind;
 use crate::memory::{check_may_write, check_text};
 use crate::origin;
@@ -72,6 +72,8 @@ pub struct ImportPlan {
     pub unmapped_projects: Vec<UnmappedProject>,
     /// Number of memories to import that carry no date (or Go zero time) and will be dated today.
     pub dated_today: usize,
+    /// Id of the house's root (`class = 'home'`) drawer.
+    pub home_drawer: String,
 }
 
 /// Result of `apply_import` after committing the transaction.
@@ -206,12 +208,14 @@ fn build_plan<'a>(
     let unmapped_total: usize = unmapped_projects
         .iter()
         .fold(0_usize, |acc, item| acc.saturating_add(item.count));
+    let home_drawer = home_drawer_id(conn)?;
     let plan = ImportPlan {
         to_import: rows.len().saturating_add(unmapped_total),
         already_present: already_count,
         by_drawer,
         unmapped_projects,
         dated_today,
+        home_drawer,
     };
     Ok((plan, rows))
 }

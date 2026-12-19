@@ -447,3 +447,46 @@ fn dry_run_leaves_house_folder_untouched() -> TestResult {
     assert_eq!(db_before, db_after, "dry-run must not modify kioku.db");
     Ok(())
 }
+
+#[test]
+fn home_drawer_named_casa_is_used_and_named_in_reports() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &[])?;
+    let raw = sandbox.raw()?;
+    raw.pragma_update(None, "foreign_keys", false)?;
+    raw.execute_batch(
+        "DROP TRIGGER drawer_keep;
+         UPDATE drawer SET id = 'casa', name = 'Casa' WHERE class = 'home';",
+    )?;
+    raw.pragma_update(None, "foreign_keys", true)?;
+    drop(raw);
+
+    let file = sandbox.outside().join("casa.jsonl");
+    write_file(
+        &file,
+        concat!(
+            "{\"kioku_import\":1,\"source\":\"notes\"}\n",
+            "{\"id\":\"c1\",\"kind\":\"knowledge\",\"title\":\"Root note\",\"body\":\"No project\"}\n",
+            "{\"id\":\"c2\",\"kind\":\"knowledge\",\"title\":\"Other proj\",\"body\":\"Needs drawer\",\"project\":\"shop\"}\n",
+        )
+        .as_bytes(),
+    )?;
+    let path_str = file.display().to_string();
+
+    let dry = sandbox.kioku(&["import", &path_str]).run()?;
+    assert_eq!(dry.code, 0, "{dry:?}");
+    assert!(dry.stdout.contains("casa: 1"), "{dry:?}");
+    assert!(
+        dry.stdout.contains(
+            "or pass --to-home (or --drawer casa) to put unmapped projects in the casa drawer."
+        ),
+        "{dry:?}"
+    );
+
+    let applied = sandbox
+        .kioku(&["import", &path_str, "--to-home", "--yes"])
+        .run()?;
+    assert_eq!(applied.code, 0, "{applied:?}");
+    assert!(applied.stdout.contains("casa: 2"), "{applied:?}");
+    Ok(())
+}

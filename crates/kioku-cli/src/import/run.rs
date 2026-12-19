@@ -49,6 +49,7 @@ pub(crate) fn run(request: &Request, out: &mut dyn Write) -> Result<(), Failure>
     if !plan.unmapped_projects.is_empty() {
         return Err(Failure::refused(render_unmapped_refusal(
             &plan.unmapped_projects,
+            &plan.home_drawer,
         )));
     }
     drop(readonly);

@@ -32,7 +32,7 @@ fn push_drawers(lines: &mut Vec<String>, heading: &str, drawers: &[DrawerCount])
     }
 }
 
-fn push_unmapped(lines: &mut Vec<String>, unmapped: &[UnmappedProject]) {
+fn push_unmapped(lines: &mut Vec<String>, unmapped: &[UnmappedProject], home_drawer: &str) {
     if unmapped.is_empty() {
         return;
     }
@@ -55,10 +55,9 @@ fn push_unmapped(lines: &mut Vec<String>, unmapped: &[UnmappedProject]) {
         "Create those drawers and run this dry run again so each project lands in its own drawer,"
             .to_owned(),
     );
-    lines.push(
-        "or pass --to-home (or --drawer home) to put unmapped projects in the home drawer."
-            .to_owned(),
-    );
+    lines.push(format!(
+        "or pass --to-home (or --drawer {home_drawer}) to put unmapped projects in the {home_drawer} drawer."
+    ));
 }
 
 fn finish(lines: &[String]) -> String {
@@ -87,7 +86,7 @@ pub(crate) fn render_dry_run(file: &str, parsed: &ParsedImport, plan: &ImportPla
         lines.push(format!("Warning: {}", escape_line(warning)));
     }
     push_drawers(&mut lines, "Target drawers", &plan.by_drawer);
-    push_unmapped(&mut lines, &plan.unmapped_projects);
+    push_unmapped(&mut lines, &plan.unmapped_projects, &plan.home_drawer);
     if plan.unmapped_projects.is_empty() && plan.to_import > 0 {
         lines.push("Run again with --yes to import.".to_owned());
     }
@@ -95,12 +94,12 @@ pub(crate) fn render_dry_run(file: &str, parsed: &ParsedImport, plan: &ImportPla
 }
 
 /// Renders the refusal shown when `--yes` is run with unmapped projects and neither `--to-home` nor `--drawer`.
-pub(crate) fn render_unmapped_refusal(unmapped: &[UnmappedProject]) -> String {
+pub(crate) fn render_unmapped_refusal(unmapped: &[UnmappedProject], home_drawer: &str) -> String {
     let mut lines = vec![
         "cannot import: some projects do not match any Kioku drawer (nothing was written)."
             .to_owned(),
     ];
-    push_unmapped(&mut lines, unmapped);
+    push_unmapped(&mut lines, unmapped, home_drawer);
     lines.join("\n")
 }
 
