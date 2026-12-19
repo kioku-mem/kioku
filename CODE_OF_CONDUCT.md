@@ -20,7 +20,8 @@ How people treat each other in the issues, pull requests and discussions of Kiok
 ## What happens
 
 The maintainers can edit or remove a comment, an issue or a pull request that breaks this code, and can block whoever
-breaks it again. To report a behavior in private, write to the maintainers at CONTACT. A report is read by the
-maintainers alone, and whoever reports is not named without consent.
+breaks it again. To report a comment, an issue or a pull request, use GitHub's **Report content** menu on that item
+and choose **Report abuse to GitHub Support**, or submit a report through GitHub's abuse form at
+<https://support.github.com/contact/report-abuse>.
 
 This code holds in every space of the project, and wherever somebody speaks in its name.
