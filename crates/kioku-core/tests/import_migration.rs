@@ -353,6 +353,7 @@ fn readonly_plan_import_works_on_schema_20_without_upgrading_or_writing_files() 
             body: "Matches pre-21 engram:42".to_owned(),
             created_at: Some("2025-01-01".to_owned()),
             project: None,
+            source_line: None,
         },
         kioku_core::ImportItem {
             origin: "engram:500".to_owned(),
@@ -361,6 +362,7 @@ fn readonly_plan_import_works_on_schema_20_without_upgrading_or_writing_files() 
             body: "Not yet in house".to_owned(),
             created_at: Some("2025-01-02".to_owned()),
             project: None,
+            source_line: None,
         },
     ];
     let plan = store.plan_import("ana", &items, &kioku_core::ImportOptions::default())?;

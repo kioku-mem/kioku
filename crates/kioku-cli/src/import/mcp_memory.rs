@@ -12,6 +12,7 @@ struct EntityRow {
     name: String,
     entity_type: String,
     observations: Vec<String>,
+    line_no: usize,
 }
 
 struct RelationRow {
@@ -92,6 +93,7 @@ fn parse_line(
                     name,
                     entity_type,
                     observations: obs,
+                    line_no,
                 });
             }
             Ok(())
@@ -200,6 +202,7 @@ pub(crate) fn parse(text: &str, max_records: usize) -> Result<ParsedImport, Fail
             body: entity_body(entity, &relations),
             created_at: None,
             project: None,
+            source_line: Some(entity.line_no),
         });
     }
 

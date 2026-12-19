@@ -4,11 +4,13 @@ use crate::connection::Store;
 use crate::drawer;
 use crate::error::{Error, Result};
 use crate::import_date::{ParsedDate, parse_import_date};
-use crate::import_drawer::{home_drawer_id, route_project};
+use crate::import_drawer::{
+    already_present, database_now, home_drawer_id, item_label, route_project, with_item_context,
+};
 use crate::kind::Kind;
 use crate::memory::{check_may_write, check_text};
 use crate::origin;
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
+use rusqlite::{Connection, TransactionBehavior};
 use std::collections::{BTreeMap, HashSet};
 
 pub use crate::import_drawer::suggest_drawer_id;
@@ -28,6 +30,8 @@ pub struct ImportItem {
     pub created_at: Option<String>,
     /// Source project name used to match an existing drawer, or `None` for the `home` drawer.
     pub project: Option<String>,
+    /// 1-based line number in line-oriented formats, used to report validation errors precisely.
+    pub source_line: Option<usize>,
 }
 
 /// Options controlling where imported memories go.
@@ -99,28 +103,6 @@ struct PlannedRow<'a> {
     created_at: String,
 }
 
-fn database_now(conn: &Connection) -> Result<String> {
-    Ok(
-        conn.query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [], |row| {
-            row.get(0)
-        })?,
-    )
-}
-
-fn already_present(conn: &Connection, origin: &str) -> Result<bool> {
-    let found: Option<i64> = conn
-        .query_row(
-            "SELECT id FROM memory
-             WHERE origin = ?1
-               AND (via = 'import' OR origin GLOB 'engram:*')
-             LIMIT 1",
-            [origin],
-            |row| row.get(0),
-        )
-        .optional()?;
-    Ok(found.is_some())
-}
-
 fn build_plan<'a>(
     conn: &Connection,
     caller: &str,
@@ -150,21 +132,23 @@ fn build_plan<'a>(
 
     for (index, item) in items.iter().enumerate() {
         let pos = index.saturating_add(1);
-        origin::check_imported(&item.origin)?;
+        origin::check_imported(&item.origin).map_err(|e| with_item_context(item, pos, e))?;
         if !seen_origins.insert(item.origin.as_str()) {
             return Err(Error::Usage(format!(
-                "duplicate origin '{}' in import input (record #{pos}); every record must have a unique id",
-                crate::render::escape_line(&item.origin)
+                "{}: duplicate origin in import input; every record must have a unique id",
+                item_label(item, pos)
             )));
         }
-        check_text(&item.title, &item.body)?;
+        check_text(&item.title, &item.body).map_err(|e| with_item_context(item, pos, e))?;
 
         let (created_at, is_today) = match item.created_at.as_deref() {
             None => (now.clone(), true),
-            Some(raw) => match parse_import_date(raw, &now)? {
-                ParsedDate::Utc(ts) => (ts, false),
-                ParsedDate::ZeroTime => (now.clone(), true),
-            },
+            Some(raw) => {
+                match parse_import_date(raw, &now).map_err(|e| with_item_context(item, pos, e))? {
+                    ParsedDate::Utc(ts) => (ts, false),
+                    ParsedDate::ZeroTime => (now.clone(), true),
+                }
+            }
         };
 
         if already_present(conn, &item.origin)? {

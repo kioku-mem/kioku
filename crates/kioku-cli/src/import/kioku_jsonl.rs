@@ -163,6 +163,7 @@ pub(crate) fn parse(text: &str, max_records: usize) -> Result<ParsedImport, Fail
             body,
             created_at,
             project,
+            source_line: Some(line_no),
         });
     }
 

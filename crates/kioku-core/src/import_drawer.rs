@@ -2,10 +2,29 @@
 
 use crate::agent::AgentInfo;
 use crate::drawer;
-use crate::error::Result;
+use crate::error::{Error, Result};
+use crate::import::ImportItem;
 use crate::memory::check_may_write;
 use crate::names;
+use crate::render::escape_line;
 use rusqlite::{Connection, OptionalExtension};
+
+pub(crate) fn item_label(item: &ImportItem, pos: usize) -> String {
+    let origin = escape_line(&item.origin);
+    match item.source_line {
+        Some(line) => format!("line {line} (record #{pos}, origin '{origin}')"),
+        None => format!("record #{pos} (origin '{origin}')"),
+    }
+}
+
+pub(crate) fn with_item_context(item: &ImportItem, pos: usize, error: Error) -> Error {
+    let label = item_label(item, pos);
+    match error {
+        Error::Usage(msg) => Error::Usage(format!("{label}: {msg}")),
+        Error::Refused(msg) => Error::Refused(format!("{label}: {msg}")),
+        other => other,
+    }
+}
 
 fn has_path_syntax(project: &str) -> bool {
     project.contains("..") || project.contains('/') || project.contains('\\')
@@ -52,6 +71,28 @@ pub(crate) fn lookup_project_drawer(
         }
     }
     Ok(None)
+}
+
+pub(crate) fn database_now(conn: &Connection) -> Result<String> {
+    Ok(
+        conn.query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [], |row| {
+            row.get(0)
+        })?,
+    )
+}
+
+pub(crate) fn already_present(conn: &Connection, origin: &str) -> Result<bool> {
+    let found: Option<i64> = conn
+        .query_row(
+            "SELECT id FROM memory
+             WHERE origin = ?1
+               AND (via = 'import' OR origin GLOB 'engram:*')
+             LIMIT 1",
+            [origin],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(found.is_some())
 }
 
 pub(crate) fn home_drawer_id(conn: &Connection) -> Result<String> {

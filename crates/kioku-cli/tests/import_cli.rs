@@ -649,3 +649,47 @@ fn state_deleted_from_agent_guide_is_skipped_and_applied_reports_memory_ids() ->
     );
     Ok(())
 }
+
+#[test]
+fn validation_errors_name_the_line_and_record() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &[])?;
+
+    let mut content = String::from("{\"kioku_import\":1,\"source\":\"notes\"}\n");
+    for i in 1..=4_u32 {
+        writeln!(
+            content,
+            "{{\"id\":\"r-{i}\",\"kind\":\"knowledge\",\"title\":\"T{i}\",\"body\":\"B{i}\",\"created_at\":\"2025-01-01T00:00:00Z\"}}"
+        )?;
+    }
+    content.push_str(
+        "{\"id\":\"r-5\",\"kind\":\"knowledge\",\"title\":\"Bad date\",\"body\":\"B5\",\"created_at\":\"12/10/2025\"}\n",
+    );
+    let bad_date_file = sandbox.outside().join("bad-date-line6.jsonl");
+    write_file(&bad_date_file, content.as_bytes())?;
+
+    let out = sandbox
+        .kioku(&["import", &bad_date_file.display().to_string(), "--yes"])
+        .run()?;
+    assert_ne!(out.code, 0, "{out:?}");
+    let err = out.all();
+    assert!(err.contains("line 6"), "{out:?}");
+    assert!(err.contains("record #5"), "{out:?}");
+    assert!(err.contains("notes:r-5"), "{out:?}");
+
+    let huge_body_file = sandbox.outside().join("huge-body-line2.jsonl");
+    let big = format!(
+        "{{\"kioku_import\":1,\"source\":\"notes\"}}\n{{\"id\":\"big-1\",\"kind\":\"knowledge\",\"title\":\"Big\",\"body\":\"{}\"}}\n",
+        "x".repeat(500_001)
+    );
+    write_file(&huge_body_file, big.as_bytes())?;
+    let out2 = sandbox
+        .kioku(&["import", &huge_body_file.display().to_string(), "--yes"])
+        .run()?;
+    assert_ne!(out2.code, 0, "{out2:?}");
+    let err2 = out2.all();
+    assert!(err2.contains("line 2"), "{out2:?}");
+    assert!(err2.contains("notes:big-1"), "{out2:?}");
+    assert_eq!(count_memories(&sandbox)?, 0);
+    Ok(())
+}

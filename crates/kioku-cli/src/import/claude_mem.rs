@@ -170,6 +170,7 @@ fn parse_observation(value: &Value, pos: usize) -> Result<ImportItem, Failure> {
         body,
         created_at,
         project,
+        source_line: None,
     })
 }
 

@@ -329,3 +329,41 @@ fn engram_accepts_0_1_0_refuses_unknown_version_and_supports_to_home() -> TestRe
 
     Ok(())
 }
+
+#[test]
+fn engram_empty_title_falls_back_to_first_content_line() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &[])?;
+
+    let file = sandbox.outside().join("engram-empty-title.json");
+    std::fs::write(
+        &file,
+        r#"{
+  "version": "0.2.0",
+  "exported_at": "2026-12-18 21:00:00",
+  "sessions": [],
+  "observations": [
+    {
+      "id": 10,
+      "type": "note",
+      "title": "",
+      "content": "Fallback title line\nMore details on line two.",
+      "created_at": "2025-06-01 10:00:00"
+    }
+  ],
+  "prompts": []
+}"#,
+    )?;
+
+    let out = sandbox
+        .kioku(&["import", &file.display().to_string(), "--yes"])
+        .run()?;
+    assert_eq!(out.code, 0, "{out:?}");
+    let shown = sandbox.kioku(&["show", "1"]).agent("pat").run()?;
+    assert_eq!(shown.code, 0, "{shown:?}");
+    assert!(
+        shown.stdout.contains("title: Fallback title line"),
+        "{shown:?}"
+    );
+    Ok(())
+}

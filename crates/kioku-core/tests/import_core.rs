@@ -22,6 +22,7 @@ fn item(
         body: body.to_owned(),
         created_at: created_at.map(str::to_owned),
         project: project.map(str::to_owned),
+        source_line: None,
     }
 }
 

@@ -102,15 +102,6 @@ pub(crate) fn parse(text: &str, max_records: usize) -> Result<ParsedImport, Fail
         }
 
         let origin = observation_origin(obs, pos)?;
-        let title = obs
-            .get("title")
-            .and_then(Value::as_str)
-            .ok_or_else(|| {
-                Failure::usage(format!(
-                    "invalid Engram export: observation #{pos} is missing a 'title' string"
-                ))
-            })?
-            .to_owned();
         let body = obs
             .get("content")
             .and_then(Value::as_str)
@@ -120,6 +111,19 @@ pub(crate) fn parse(text: &str, max_records: usize) -> Result<ParsedImport, Fail
                 ))
             })?
             .to_owned();
+        let raw_title = obs.get("title").and_then(Value::as_str).ok_or_else(|| {
+            Failure::usage(format!(
+                "invalid Engram export: observation #{pos} is missing a 'title' string"
+            ))
+        })?;
+        let title = if raw_title.trim().is_empty() {
+            body.lines()
+                .map(str::trim)
+                .find(|line| !line.is_empty())
+                .map_or_else(String::new, |line| line.chars().take(120).collect())
+        } else {
+            raw_title.to_owned()
+        };
         let kind = non_empty_str(obs, "type").map_or(Kind::Knowledge, map_kind);
         let created_at = non_empty_str(obs, "created_at").map(str::to_owned);
         let project = non_empty_str(obs, "project").map(str::to_owned);
@@ -131,6 +135,7 @@ pub(crate) fn parse(text: &str, max_records: usize) -> Result<ParsedImport, Fail
             body,
             created_at,
             project,
+            source_line: None,
         });
     }
 
