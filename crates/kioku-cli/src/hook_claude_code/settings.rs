@@ -1,7 +1,7 @@
 //! The settings files of Claude Code that the threshold of the compact reads: four files, from the one that binds most to
 //! the one that binds least. A file that is not there, cannot be read, is not JSON or is not an object is skipped.
 
-use super::figures::MANAGED_SETTINGS;
+use super::figures::{MANAGED_SETTINGS_LINUX, MANAGED_SETTINGS_MACOS, MANAGED_SETTINGS_WINDOWS};
 use kioku_core::platform::USER_HOME_VAR;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
@@ -23,12 +23,22 @@ fn non_empty(env: Env<'_>, name: &str) -> Option<String> {
     env(name).filter(|value| !value.is_empty())
 }
 
+/// The default path of the managed settings of Claude Code for `os` (`std::env::consts::OS`).
+pub(super) fn managed_settings_path(os: &str) -> &'static str {
+    match os {
+        "macos" => MANAGED_SETTINGS_MACOS,
+        "windows" => MANAGED_SETTINGS_WINDOWS,
+        _ => MANAGED_SETTINGS_LINUX,
+    }
+}
+
 /// The places of the settings: managed, local, project and user. The project is the folder the variable says or the folder
 /// of the call; the user is the folder the variable says or the folder `.claude` of the home of the process.
 pub(super) fn places(env: Env<'_>, call_dir: Option<&Path>) -> Vec<PathBuf> {
-    let mut found = vec![
-        non_empty(env, MANAGED_VAR).map_or_else(|| PathBuf::from(MANAGED_SETTINGS), PathBuf::from),
-    ];
+    let mut found = vec![non_empty(env, MANAGED_VAR).map_or_else(
+        || PathBuf::from(managed_settings_path(std::env::consts::OS)),
+        PathBuf::from,
+    )];
     let project = non_empty(env, PROJECT_VAR)
         .map(PathBuf::from)
         .or_else(|| call_dir.map(Path::to_path_buf));
@@ -95,7 +105,7 @@ mod tests {
         let bare = [(USER_HOME_VAR, "/h")];
         let places = super::places(&with(&bare), Some(Path::new("/call")));
         let want = [
-            MANAGED_SETTINGS,
+            managed_settings_path(std::env::consts::OS),
             "/call/.claude/settings.local.json",
             "/call/.claude/settings.json",
             "/h/.claude/settings.json",
@@ -108,7 +118,42 @@ mod tests {
             (USER_HOME_VAR, ""),
         ];
         let places = super::places(&with(&empty), None);
-        assert_eq!(places, [PathBuf::from(MANAGED_SETTINGS)]);
+        assert_eq!(
+            places,
+            [PathBuf::from(managed_settings_path(std::env::consts::OS))]
+        );
+    }
+
+    // each operating system maps to its documented Claude Code managed-settings path, and KIOKU_MANAGED_SETTINGS loads
+    // a real file before project and user settings.
+    #[test]
+    fn managed_settings_path_matches_each_operating_system() {
+        assert_eq!(
+            managed_settings_path("linux"),
+            "/etc/claude-code/managed-settings.json"
+        );
+        assert_eq!(
+            managed_settings_path("macos"),
+            "/Library/Application Support/ClaudeCode/managed-settings.json"
+        );
+        assert_eq!(
+            managed_settings_path("windows"),
+            r"C:\Program Files\ClaudeCode\managed-settings.json"
+        );
+
+        let dir = std::env::temp_dir().join(format!("kioku-managed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a folder");
+        let managed = dir.join("managed-settings.json");
+        std::fs::write(&managed, r#"{"autoCompactEnabled": false}"#).expect("a file");
+        let managed_text = managed.to_string_lossy().into_owned();
+        let pairs = [(MANAGED_VAR, managed_text.as_str())];
+        let loaded = load(&with(&pairs), None);
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(
+            loaded.first().and_then(|map| map.get("autoCompactEnabled")),
+            Some(&Value::Bool(false))
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     // a file that is a folder, missing, broken or not an object is skipped; an object is read.

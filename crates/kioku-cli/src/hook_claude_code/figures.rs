@@ -31,8 +31,14 @@ pub(super) const INPUT_CAP: usize = 33_554_432;
 pub(super) const DEADLINE_SECONDS: u64 = 5;
 /// The seconds that the platform waits for the hook of the moments that warn, as the hookup sets them.
 pub(super) const HOOK_TIMEOUT_SECONDS: u64 = 10;
-/// Where the platform keeps the settings that are managed for a machine.
-pub(super) const MANAGED_SETTINGS: &str = "/etc/claude-code/managed-settings.json";
+/// Where the platform keeps the settings that are managed for a machine on Linux.
+pub(super) const MANAGED_SETTINGS_LINUX: &str = "/etc/claude-code/managed-settings.json";
+/// Where the platform keeps the settings that are managed for a machine on macOS.
+pub(super) const MANAGED_SETTINGS_MACOS: &str =
+    "/Library/Application Support/ClaudeCode/managed-settings.json";
+/// Where the platform keeps the settings that are managed for a machine on Windows.
+pub(super) const MANAGED_SETTINGS_WINDOWS: &str =
+    r"C:\Program Files\ClaudeCode\managed-settings.json";
 /// The kinds of attachment of a line of the record that reach the model.
 pub(super) const ATTACHMENT_KINDS: [&str; 7] = [
     "hook_additional_context",

@@ -255,13 +255,16 @@ agent `KIOKU_SESSION` equal to the `session_id` of the hooks; without it `kioku 
     `CLAUDE_CODE_MAX_CONTEXT_TOKENS` helps there.
   - **The settings files**, from the one that binds most to the one that binds least, and the first one that gives a value that
     holds wins; a file that does not exist, cannot be read, is not JSON or is not an object is skipped: managed (the path in
-    `KIOKU_MANAGED_SETTINGS` when it is set and not empty, and the managed file of the platform for Linux, in the folder
-    `/etc/claude-code`, when not), local (`<project>/.claude/settings.local.json`), project
+    `KIOKU_MANAGED_SETTINGS` when it is set and not empty, and otherwise the managed file of the platform for the running
+    operating system: `/etc/claude-code/managed-settings.json` on Linux,
+    `/Library/Application Support/ClaudeCode/managed-settings.json` on macOS, or
+    `C:\Program Files\ClaudeCode\managed-settings.json` on Windows), local (`<project>/.claude/settings.local.json`), project
     (`<project>/.claude/settings.json`) and user (`<user>/settings.json`). The project is `CLAUDE_PROJECT_DIR` when set and
     not empty and, when not, the folder of the call; the user is `CLAUDE_CONFIG_DIR` when set and not empty and, when not,
-    the folder `.claude` of the `HOME` of the process. `KIOKU_MANAGED_SETTINGS` exists so that tests do not read the managed
-    file of the machine. The settings of the command line, the folder `managed-settings.d` and the block `env` of the
-    settings are not seen by the hook and are not read.
+    the folder `.claude` of the user home variable of the process (`HOME` on Linux and macOS, `USERPROFILE` on Windows).
+    `KIOKU_MANAGED_SETTINGS` exists so that tests do not read the managed file of the machine. The settings of the command
+    line, the folder `managed-settings.d`, the macOS configuration profile (`com.anthropic.claudecode`), and the block `env`
+    of the settings are not seen by the hook and are not read.
 - **What is used** comes from the record of the conversation (`transcript_path`), read from its end in blocks of 256 KiB and
   up to 16 MiB from the end; a line that crosses blocks is read whole. A line that is not JSON, is not an object or nests more
   than 100 levels is skipped whole. What is used is the sum of `input_tokens`, `cache_creation_input_tokens`,
