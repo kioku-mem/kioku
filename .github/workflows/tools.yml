@@ -144,7 +144,7 @@ jobs:
           echo "$install_out"
 
           echo "$install_out" | grep -F -q "Claude Code: connected. The memory works on its own."
-          echo "$install_out" | grep -F -q "Antigravity: connected. The memory works on its own."
+          echo "$install_out" | grep -F -q "Antigravity: connected. The memory works when the agent asks for it."
           echo "$install_out" | grep -F -q "OpenCode: connected. The memory works on its own."
 
           kioku_bin="$home/.local/bin/kioku"
@@ -162,9 +162,9 @@ jobs:
           jq -e '.mcpServers.kioku.command | endswith("/kioku-mcp")' "$home/.claude.json" > /dev/null
           clean_run "$home/.local/bin/claude" mcp get kioku
 
-          # Antigravity: hooks, MCP server and rules.
+          # Antigravity: MCP server and rules only (kioku setup skips hooks until measured in a live conversation).
           test -f "$home/.gemini/config/rules/kioku.md"
-          jq -e '.kioku | type == "object" and length > 0' "$home/.gemini/config/hooks.json" > /dev/null
+          test ! -e "$home/.gemini/config/hooks.json"
           jq -e '.mcpServers.kioku.command | endswith("/kioku-mcp")' \
             "$home/.gemini/config/mcp_config.json" > /dev/null
 
@@ -185,7 +185,7 @@ jobs:
           echo "$list_out"
           echo "$list_out" | grep -F -q "manifest install.json"
           echo "$list_out" | grep -F -q "claude-code | level 2, works on its own"
-          echo "$list_out" | grep -F -q "antigravity | level 2, works on its own"
+          echo "$list_out" | grep -F -q "antigravity | level 1, works when asked"
           echo "$list_out" | grep -F -q "opencode | level 2, works on its own"
 
           undo_out=$(clean_run "$kioku_bin" setup --undo)

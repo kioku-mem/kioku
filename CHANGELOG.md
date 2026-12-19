@@ -29,9 +29,10 @@ are its section.
   answers by itself when the program is missing: run `kioku admin uninstall` before taking the program away.
 - `kioku setup` puts Kioku in every tool that it finds, with nothing asked: the memory in the home folder, the user of
   the system as its owner and one agent, `assistant`, in every tool. It says what it did in plain words. On Linux, hooks
-  are written in Claude Code, Antigravity and OpenCode: Claude Code and OpenCode were measured with the real tools on
-  Linux, while in Antigravity the files are written as its documentation requires and the hook has not been seen running
-  in a conversation. The other tools reach the memory when the agent asks for it. A tool whose settings
+  are written in Claude Code and OpenCode, where they were measured with the real tools. Antigravity is connected
+  through the MCP server and rules without hooks (the memory works when the agent asks for it), because the current hook
+  format has not been seen running in a conversation (`kioku admin install` still writes Antigravity hooks). The other
+  tools also reach the memory when the agent asks for it. A tool whose settings
   have a problem that is seen before anything is written is left as it was and the others are connected; its line says
   why, and the command ends with status 1. `kioku setup --list` says where the memory is and each setting that changed,
   with its copy, or before setup the plan of what it would change; `kioku setup --undo` takes Kioku out of every tool,

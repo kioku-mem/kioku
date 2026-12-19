@@ -168,8 +168,10 @@ moment above its deadline (30, 10 and 10 s) and the matcher `run_command` for `p
 the program answers within its deadline whatever the house does, and a missing program is a failed hook, which the
 documentation of Antigravity says is logged and ignored (not measured).
 
-With the current hooks written by `kioku setup` (shell-free arguments and no `printf` fallback), the files are written as
-Antigravity's documentation requires, and the hooks have not been seen running in a conversation. Earlier runs with `agy`
+With the current hooks written by `kioku admin install` (shell-free arguments and no `printf` fallback), the files are
+written as Antigravity's documentation requires, and the hooks have not been seen running in a conversation. Because
+they have not been seen running in a conversation with the current version, `kioku setup` connects Antigravity through
+the MCP server and rules without writing `hooks.json` ("The memory works when the agent asks for it"). Earlier runs with `agy`
 1.5.20 used the older hook format (with a `printf` fallback) and saw: an empty object `{}` in `pre-tool-use` denies the
 command (`tool call denied by pre-tool hook`), and in `pre-invocation` it changes nothing; with the program missing or a
 moment written wrong, the command ran when the line still had a fallback of `printf` (without it, that case is not

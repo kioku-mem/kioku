@@ -342,3 +342,29 @@ fn opencode_creates_json_and_leaves_commented_jsonc_untouched() -> TestResult {
     assert!(!dir2.join("opencode.json").exists(), "{out2:?}");
     Ok(())
 }
+
+// Antigravity connects through MCP and rules without hooks until the current hook format is measured in a live
+// conversation: setup says the memory works when asked, writes no hooks.json, and lists it as level 1.
+#[test]
+fn antigravity_connects_without_hooks_until_measured() -> TestResult {
+    let computer = Computer::new(&["agy"])?;
+    let dir = computer.user().join(".gemini/config");
+    let out = computer.run(&["setup"])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    assert!(
+        out.stdout
+            .contains("Antigravity: connected. The memory works when the agent asks for it."),
+        "{out:?}"
+    );
+    assert!(!dir.join("hooks.json").exists(), "{out:?}");
+    assert!(dir.join("mcp_config.json").is_file(), "{out:?}");
+    assert!(dir.join("rules/kioku.md").is_file(), "{out:?}");
+    let list = computer.run(&["setup", "--list"])?;
+    assert_eq!(list.code, 0, "{list:?}");
+    assert!(
+        list.stdout
+            .contains("antigravity | level 1, works when asked"),
+        "{list:?}"
+    );
+    Ok(())
+}

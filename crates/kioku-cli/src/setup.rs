@@ -23,14 +23,10 @@ use std::io::Write;
 use std::path::Path;
 
 /// The tools and systems where `kioku setup` writes hooks so the memory opens sessions on its own; elsewhere the memory
-/// works when the agent asks for it. On Linux, Claude Code and `OpenCode` were measured with the real tools, while in
-/// Antigravity the files are written as its documentation requires and the hook has not been seen running in a
-/// conversation. A system that is added later is one more line.
-const TRIED: [(&str, &str); 3] = [
-    ("claude-code", "linux"),
-    ("antigravity", "linux"),
-    ("opencode", "linux"),
-];
+/// works when the agent asks for it. Only tools whose hooks were measured with the real tool on that system go here:
+/// Claude Code and `OpenCode` on Linux. Antigravity is left out until its current hook format is seen running in a
+/// live conversation (`kioku admin install` still writes its hooks). A system or tool added later is one more line.
+const TRIED: [(&str, &str); 2] = [("claude-code", "linux"), ("opencode", "linux")];
 
 /// Whether `kioku setup` writes the hooks of a tool on a system.
 pub(crate) fn on_its_own(tool: &str, system: &str) -> bool {
@@ -293,14 +289,19 @@ mod tests {
         }
     }
 
-    // the hooks are written only for the three hook tools and only on Linux (macOS and Windows are not yet built).
+    // the hooks are written only where they were measured with the real tool: Claude Code and OpenCode on Linux
+    // (Antigravity hooks have not been seen running in a conversation with the current format; macOS and Windows are
+    // not yet built).
     #[test]
     fn the_hooks_are_written_only_where_they_were_tried() {
-        for tool in ["claude-code", "antigravity", "opencode"] {
+        for tool in ["claude-code", "opencode"] {
             assert!(on_its_own(tool, "linux"), "{tool}");
             assert!(!on_its_own(tool, "macos"), "{tool}");
             assert!(!on_its_own(tool, "windows"), "{tool}");
         }
+        assert!(!on_its_own("antigravity", "linux"));
+        assert!(!on_its_own("antigravity", "macos"));
+        assert!(!on_its_own("antigravity", "windows"));
         assert!(!on_its_own("cursor", "linux"));
     }
 }

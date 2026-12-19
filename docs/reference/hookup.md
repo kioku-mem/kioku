@@ -318,8 +318,10 @@ platform and its version; what is said as not measured was not run.
   multi-call block when one server call returned an error. Not measured: a session with a screen (TUI), a session through
   the shared service (without `--standalone`), coexistence with another plugin, and `KIOKU_SESSION` in its terminal
   (OpenCode's shell hook does not receive the session).
-- `antigravity`, with the current hooks written by `kioku setup` (shell-free arguments and no `|| printf` fallback): the
-  files are written as Antigravity's documentation requires, and the hooks have not been seen running in a conversation.
+- `antigravity`, with the current hooks written by `kioku admin install` (shell-free arguments and no `|| printf`
+  fallback): the files are written as Antigravity's documentation requires, and the hooks have not been seen running in
+  a conversation. For that reason, `kioku setup` connects Antigravity through the MCP server and rules without hooks
+  ("The memory works when the agent asks for it").
   Earlier runs with `agy` 1.5.20 used the older hook format (with a `printf` fallback) and saw that `{}` in `pre-tool-use`
   denies the command, `{}` in `pre-invocation` changes nothing, a hook killed at `timeout` blocks the command while Kioku
   ends before it and allows, `allow` leaves the decision to the permission policy, and a `deny` of another hook wins over
@@ -354,8 +356,9 @@ What was run: the answer of the hook of Antigravity to sample lines, and the lin
 program (`kioku health` answers `kioku ok` where it was refused); the text of the plugin of OpenCode run with `node` and
 a stand-in `ctx`; the keys of `env` of Claude Code, written and refused; `sync` over a plugin of before; and real Linux
 sessions after `kioku setup` in Claude Code 2.1.337 and OpenCode 2.4.4 (`--standalone`), where both ran `kioku health`
-in their terminal and saw `kioku ok`. What is not measured with the real tool: Antigravity with the current hooks (the
-files are written as its documentation requires and the hook has not been seen running in a conversation), whether `env`
+in their terminal and saw `kioku ok`. What is not measured with the real tool: Antigravity with the current hooks
+(`kioku admin install` writes them as its documentation requires, while `kioku setup` leaves them out because the hook
+has not been seen running in a conversation), whether `env`
 of Claude Code reaches a subagent, whether the terminal of an OpenCode session started through its shared service
 (without `--standalone`) sees what the plugin hook sets, and which shell Antigravity uses on Windows. If a tool does not
 give the variables, its terminal is refused with `KIOKU_AGENT is not set` and does not act as someone else.
