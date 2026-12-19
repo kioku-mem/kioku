@@ -77,10 +77,11 @@ fn an_opening_that_does_not_arrive_is_cut_at_the_deadline() -> TestResult {
 #[test]
 fn an_input_that_never_ends_spends_the_deadline() -> TestResult {
     let (sandbox, _) = ready()?;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_kioku"))
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_kioku"));
+    harness::emptied(&mut cmd);
+    let mut child = cmd
         .args(START)
-        .env_clear()
-        .env("HOME", sandbox.user_home())
+        .env(kioku_core::platform::USER_HOME_VAR, sandbox.user_home())
         .env("KIOKU_HOME", sandbox.house())
         .env("KIOKU_AGENT", "bo")
         .env("KIOKU_HOOK_DEADLINE", "2")

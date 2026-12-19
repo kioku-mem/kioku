@@ -189,10 +189,12 @@ mod tests {
     #[test]
     fn the_record_is_an_absolute_path_or_one_that_begins_with_a_tilde() {
         let path = |value: Value| record_path(&value);
-        assert_eq!(
-            path(Value::from("/a/b.jsonl")),
-            Some(PathBuf::from("/a/b.jsonl"))
-        );
+        let abs = if cfg!(windows) {
+            r"C:\a\b.jsonl"
+        } else {
+            "/a/b.jsonl"
+        };
+        assert_eq!(path(Value::from(abs)), Some(PathBuf::from(abs)));
         for bad in [
             Value::from("rel.jsonl"),
             Value::from("./rel.jsonl"),

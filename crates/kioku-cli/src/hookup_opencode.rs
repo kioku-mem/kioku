@@ -298,8 +298,7 @@ pub(crate) fn plan(shown: &Shown, setup: &Setup<'_>, folders: &Folders) -> Resul
 #[cfg(test)]
 mod tests {
     use super::{
-        OpenCodeLine, UNKNOWN_VERSION_STOP, UNSUPPORTED_VERSION_STOP, parse_version, plan,
-        probe_version, show,
+        OpenCodeLine, UNKNOWN_VERSION_STOP, UNSUPPORTED_VERSION_STOP, parse_version, plan, show,
     };
     use crate::admin_hookup::Setup;
     use crate::install_file::{Body, Want};
@@ -330,6 +329,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn probe_version_reads_fake_opencode_scripts() {
+        use super::probe_version;
         use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("kioku-oc-probe-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("temp dir");

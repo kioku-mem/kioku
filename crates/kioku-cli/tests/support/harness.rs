@@ -132,6 +132,7 @@ impl Sandbox {
             .args(args)
             .current_dir(dir)
             .env("HOME", self.user_home())
+            .env(USER_HOME_VAR, self.user_home())
             .output()?;
         assert!(done.status.success(), "git {args:?} failed");
         Ok(String::from_utf8_lossy(&done.stdout).trim().to_owned())

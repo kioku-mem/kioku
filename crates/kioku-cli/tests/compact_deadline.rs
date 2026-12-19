@@ -33,10 +33,10 @@ fn stuck(
     dir: &Path,
 ) -> Result<(Out, Duration), Box<dyn std::error::Error>> {
     let mut command = Command::new(env!("CARGO_BIN_EXE_kioku"));
+    harness::emptied(&mut command);
     command
         .args(words)
-        .env_clear()
-        .env("HOME", sandbox.user_home())
+        .env(kioku_core::platform::USER_HOME_VAR, sandbox.user_home())
         .env("KIOKU_HOME", sandbox.house())
         .env("KIOKU_AGENT", "bo")
         .current_dir(dir)

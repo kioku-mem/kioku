@@ -1,9 +1,26 @@
 //! Tests that run the `kioku` executable from the outside.
 
+use kioku_core::platform::USER_HOME_VAR;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU32, Ordering};
+
+const KEPT: &[&str] = if cfg!(windows) {
+    &["SystemRoot", "TEMP", "TMP"]
+} else {
+    &[]
+};
+
+fn emptied(command: &mut Command) -> &mut Command {
+    command.env_clear();
+    for name in KEPT {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
+    }
+    command
+}
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -31,10 +48,10 @@ impl Drop for Blank {
 }
 
 fn kioku(args: &[&str], home: &Path) -> Result<Output, Box<dyn Error>> {
-    let output = Command::new(env!("CARGO_BIN_EXE_kioku"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_kioku"));
+    let output = emptied(&mut command)
         .args(args)
-        .env_clear()
-        .env("HOME", home)
+        .env(USER_HOME_VAR, home)
         .current_dir(home)
         .output()?;
     Ok(output)
@@ -99,16 +116,16 @@ fn runs_in_a_blank_home_with_an_empty_environment_and_leaves_no_files() -> TestR
 fn another_user_and_home_give_the_same_answer() -> TestResult {
     let first = Blank::new()?;
     let second = Blank::new()?;
-    let a = Command::new(env!("CARGO_BIN_EXE_kioku"))
+    let mut first_cmd = Command::new(env!("CARGO_BIN_EXE_kioku"));
+    let a = emptied(&mut first_cmd)
         .arg("--version")
-        .env_clear()
-        .env("HOME", first.path())
+        .env(USER_HOME_VAR, first.path())
         .env("USER", "alice")
         .output()?;
-    let b = Command::new(env!("CARGO_BIN_EXE_kioku"))
+    let mut second_cmd = Command::new(env!("CARGO_BIN_EXE_kioku"));
+    let b = emptied(&mut second_cmd)
         .arg("--version")
-        .env_clear()
-        .env("HOME", second.path())
+        .env(USER_HOME_VAR, second.path())
         .env("USER", "bob")
         .output()?;
     assert!(a.status.success());

@@ -166,11 +166,16 @@ fn redirections_tee_and_heredocs_write_their_files() -> TestResult {
     )
 }
 
+fn shell_path(path: &std::path::Path) -> String {
+    let raw = path.display().to_string();
+    raw.strip_prefix(r"\\?\").unwrap_or(&raw).replace('\\', "/")
+}
+
 // folders, variables, wrappers, blocks and comments around the command that writes.
 #[test]
 fn folders_variables_and_wrappers_do_not_hide_a_write() -> TestResult {
     let world = World::new()?;
-    let house = world.house().display().to_string();
+    let house = shell_path(&world.house());
     let by_path = format!(
         "echo a > {house}/projects/forge/one.rs; echo b > $KIOKU_HOME/projects/forge/two.rs"
     );
@@ -351,10 +356,7 @@ fn what_nests_deeper_than_a_hundred_levels_counts_for_nothing() -> TestResult {
 #[test]
 fn a_commit_is_a_commit_in_all_its_forms() -> TestResult {
     let world = World::new()?;
-    let (forge, quarry) = (
-        world.forge.display().to_string(),
-        world.quarry.display().to_string(),
-    );
+    let (forge, quarry) = (shell_path(&world.forge), shell_path(&world.quarry));
     let yes: Vec<(String, &str)> = vec![
         ("git commit -m x".into(), "forge"),
         ("git add -A && git commit -m x".into(), "forge"),

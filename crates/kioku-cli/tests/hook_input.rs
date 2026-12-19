@@ -12,7 +12,7 @@ mod hooks;
 mod tasks;
 
 use harness::{Out, Sandbox, TestResult};
-use hooks::{START, brief_of, hook, reply};
+use hooks::{brief_of, hook, reply};
 use std::path::{Path, PathBuf};
 use tasks::ready;
 
@@ -57,7 +57,8 @@ fn run(place: &Place, input: &[u8]) -> Result<Out, Box<dyn std::error::Error>> {
 
 /// A JSON object whose folder is `dir`, followed by `rest` inside the object.
 fn object(dir: &Path, rest: &str) -> String {
-    format!("{{\"cwd\":\"{}\"{rest}}}", dir.display())
+    let quoted = serde_json::to_string(&dir.display().to_string()).unwrap_or_default();
+    format!("{{\"cwd\":{quoted}{rest}}}")
 }
 
 // every kind of broken input is an input with no fields: the answer is the opening of the folder where the hook runs.
@@ -113,15 +114,17 @@ fn a_broken_input_is_an_input_with_no_fields() -> TestResult {
 }
 
 // an input that is a folder cannot be read: it has no fields either.
+// On Windows `File::open` on a directory fails before the process starts.
+#[cfg(unix)]
 #[test]
 fn an_input_that_cannot_be_read_is_an_input_with_no_fields() -> TestResult {
     let place = place()?;
     let sandbox = &place.sandbox;
     let mut folder_input = std::process::Command::new(env!("CARGO_BIN_EXE_kioku"));
+    harness::emptied(&mut folder_input);
     folder_input
-        .args(START)
-        .env_clear()
-        .env("HOME", sandbox.user_home())
+        .args(hooks::START)
+        .env(kioku_core::platform::USER_HOME_VAR, sandbox.user_home())
         .env("KIOKU_HOME", sandbox.house())
         .env("KIOKU_AGENT", "bo")
         .current_dir(&place.here)
@@ -214,7 +217,10 @@ fn a_big_input_inside_the_limit_and_blanks_around_it_still_count() -> TestResult
         reply(&run(&place, blanks.as_bytes())?)?.context,
         place.there_brief
     );
-    let escaped = format!("{{\"c\\u0077d\":\"{}\"}}", place.there.display());
+    let escaped = format!(
+        "{{\"c\\u0077d\":{}}}",
+        serde_json::to_string(&place.there.display().to_string())?
+    );
     assert_eq!(
         reply(&run(&place, escaped.as_bytes())?)?.context,
         place.there_brief

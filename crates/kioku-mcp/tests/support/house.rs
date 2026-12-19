@@ -261,10 +261,19 @@ impl Run {
 
     pub fn run(self) -> Result<Out, Box<dyn Error>> {
         let mut command = Command::new(terminal_program()?);
+        command.env_clear();
+        if cfg!(windows) {
+            for name in ["SystemRoot", "TEMP", "TMP"] {
+                if let Some(value) = std::env::var_os(name) {
+                    command.env(name, value);
+                }
+            }
+            command.env("TEMP", &self.tmp).env("TMP", &self.tmp);
+        }
+        let home_var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
         command
             .args(&self.args)
-            .env_clear()
-            .env("HOME", &self.user_home)
+            .env(home_var, &self.user_home)
             .env("TMPDIR", &self.tmp)
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .current_dir(&self.dir)

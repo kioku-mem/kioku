@@ -13,11 +13,10 @@ use stops::{World, notice, said_nothing};
 
 /// The text of an input that is good, with `extra` before the closing brace (a comma and fields, or nothing).
 fn input_text(world: &World, extra: &str) -> String {
-    format!(
-        "{{\"transcript_path\":\"{}\",\"cwd\":\"{}\"{extra}}}",
-        world.record_path().display(),
-        world.forge.display()
-    )
+    let record =
+        serde_json::to_string(&world.record_path().display().to_string()).unwrap_or_default();
+    let cwd = serde_json::to_string(&world.forge.display().to_string()).unwrap_or_default();
+    format!("{{\"transcript_path\":{record},\"cwd\":{cwd}{extra}}}")
 }
 
 fn with_record(world: &World) -> TestResult {
@@ -99,14 +98,20 @@ fn a_good_input_is_read_in_all_its_good_forms() -> TestResult {
         (
             "folder not a text",
             input_text(&world, "").replace(
-                &format!("\"cwd\":\"{}\"", world.forge.display()),
+                &format!(
+                    "\"cwd\":{}",
+                    serde_json::to_string(&world.forge.display().to_string())?
+                ),
                 "\"cwd\":5",
             ),
         ),
         (
             "folder not absolute",
             input_text(&world, "").replace(
-                &format!("\"cwd\":\"{}\"", world.forge.display()),
+                &format!(
+                    "\"cwd\":{}",
+                    serde_json::to_string(&world.forge.display().to_string())?
+                ),
                 "\"cwd\":\"../quarry\"",
             ),
         ),

@@ -135,10 +135,9 @@ fn held(
     hold: u64,
 ) -> Result<(Duration, String), Box<dyn std::error::Error>> {
     let mut command = Command::new(env!("CARGO_BIN_EXE_kioku"));
-    command
+    harness::emptied(&mut command)
         .args(stops::STOP)
-        .env_clear()
-        .env("HOME", world.sb.user_home())
+        .env(kioku_core::platform::USER_HOME_VAR, world.sb.user_home())
         .env("KIOKU_HOME", world.house())
         .env("KIOKU_AGENT", "bo")
         .current_dir(world.house())

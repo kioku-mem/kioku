@@ -138,9 +138,9 @@ mod tests {
     // the limit is a parameter: the same good input of 3 MiB counts with a limit of 4 MiB and is an empty one with 1 MiB.
     #[test]
     fn the_limit_is_a_parameter() {
+        let quoted = serde_json::to_string(&dir_text()).unwrap_or_default();
         let text = format!(
-            "{{\"cwd\":\"{}\",\"pad\":\"{}\"}}",
-            dir_text(),
+            "{{\"cwd\":{quoted},\"pad\":\"{}\"}}",
             "x".repeat(3 * 1_048_576)
         );
         let big = read(&text, 4 * 1_048_576, CLAUDE);
@@ -157,9 +157,9 @@ mod tests {
     // the names of the fields are the table's: two tables with other names give what each one says.
     #[test]
     fn the_names_of_the_fields_come_from_the_table() {
+        let quoted = serde_json::to_string(&dir_text()).unwrap_or_default();
         let text = format!(
-            "{{\"cwd\":\"/nowhere\",\"session_id\":\"one\",\"workdir\":\"{}\",\"conversationId\":\"two-2\"}}",
-            dir_text()
+            "{{\"cwd\":\"/nowhere\",\"session_id\":\"one\",\"workdir\":{quoted},\"conversationId\":\"two-2\"}}"
         );
         let claude = read(&text, 1_000_000, CLAUDE);
         assert_eq!((claude.dir, claude.session), (None, Some("one".to_owned())));
@@ -195,8 +195,9 @@ mod tests {
         assert_eq!(deepest(b"{}"), 1);
         assert_eq!(deepest(format!("{{\"x\":{}}}", nested(98)).as_bytes()), 99);
         assert_eq!(deepest(b"{\"x\":\"[[[[\\\"[[\"}"), 1);
+        let quoted = serde_json::to_string(&dir_text()).unwrap_or_default();
         for (levels, counts) in [(98_usize, true), (99, true), (100, false), (127, false)] {
-            let text = format!("{{\"cwd\":\"{}\",\"x\":{}}}", dir_text(), nested(levels));
+            let text = format!("{{\"cwd\":{quoted},\"x\":{}}}", nested(levels));
             let found = read(&text, 1_000_000, CLAUDE).dir.is_some();
             assert_eq!(found, counts, "{levels} levels");
         }

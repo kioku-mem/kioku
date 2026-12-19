@@ -73,10 +73,11 @@ fn an_input_that_does_not_end_is_cut() -> Res<()> {
     for (moment, event) in [(PROMPT, "UserPromptSubmit"), (BATCH, "PostToolBatch")] {
         let call = win.call(moment, &path);
         let session = call.session.clone().ok_or("s")?;
-        let mut child = Command::new(env!("CARGO_BIN_EXE_kioku"))
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_kioku"));
+        harness::emptied(&mut cmd);
+        let mut child = cmd
             .args(["hook", "claude-code", moment])
-            .env_clear()
-            .env("HOME", win.sandbox.user_home())
+            .env(kioku_core::platform::USER_HOME_VAR, win.sandbox.user_home())
             .env("KIOKU_HOME", win.sandbox.house())
             .env("KIOKU_AGENT", "bo")
             .env("KIOKU_HOOK_DEADLINE", "2")

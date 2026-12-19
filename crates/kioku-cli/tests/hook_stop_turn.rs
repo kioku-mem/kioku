@@ -177,7 +177,12 @@ fn a_commit_bounces_once_in_a_step() -> TestResult {
         world.close(Some("bo"), &rec)?,
         "a second commit in the same step",
     )?;
-    rec.bash(&format!("git -C {} commit -m z", world.quarry.display()));
+    let quarry = world.quarry.display().to_string();
+    let quarry = quarry
+        .strip_prefix(r"\\?\")
+        .unwrap_or(&quarry)
+        .replace('\\', "/");
+    rec.bash(&format!("git -C {quarry} commit -m z"));
     let text = notice(world.close(Some("bo"), &rec)?)?;
     assert!(
         text.contains("a commit in drawer quarry") && !text.contains("drawer forge"),

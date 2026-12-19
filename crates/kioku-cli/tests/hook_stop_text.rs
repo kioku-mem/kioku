@@ -56,10 +56,12 @@ fn a_name_is_cut_escaped_and_between_quotes() -> TestResult {
             text.contains("\\\"hi\\\"") || !pair.contains(&"say \"hi\".rs"),
             "{text}"
         );
-        assert!(
-            text.contains("back\\\\slash") || !pair.contains(&"back\\slash.rs"),
-            "{text}"
-        );
+        if cfg!(unix) {
+            assert!(
+                text.contains("back\\\\slash") || !pair.contains(&"back\\slash.rs"),
+                "{text}"
+            );
+        }
         assert!(
             text.contains("del\\u{7f}") || !pair.contains(&"del\u{7f}.rs"),
             "{text}"

@@ -97,9 +97,16 @@ fn the_session_comes_from_kioku_session_then_the_pointer_then_claude_code() -> T
             format!("session {session} | 0 of 8 | rung none")
         );
     }
-    let through_a_shell = std::process::Command::new("/bin/sh")
-        .args(["-c", "kioku session show; true"])
-        .env_clear()
+    let mut shell = if cfg!(windows) {
+        let mut c = std::process::Command::new("cmd.exe");
+        c.args(["/C", "kioku.exe session show"]);
+        c
+    } else {
+        let mut c = std::process::Command::new("/bin/sh");
+        c.args(["-c", "kioku session show; true"]);
+        c
+    };
+    let through_a_shell = harness::emptied(&mut shell)
         .env(
             "PATH",
             Path::new(env!("CARGO_BIN_EXE_kioku"))

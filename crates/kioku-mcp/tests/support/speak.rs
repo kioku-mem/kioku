@@ -70,9 +70,18 @@ impl Launch {
 
     fn command(&self) -> Command {
         let mut command = Command::new(Self::program());
+        command.env_clear();
+        if cfg!(windows) {
+            for name in ["SystemRoot", "TEMP", "TMP"] {
+                if let Some(value) = std::env::var_os(name) {
+                    command.env(name, value);
+                }
+            }
+            command.env("TEMP", &self.tmp).env("TMP", &self.tmp);
+        }
+        let home_var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
         command
-            .env_clear()
-            .env("HOME", &self.user_home)
+            .env(home_var, &self.user_home)
             .env("TMPDIR", &self.tmp)
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .current_dir(&self.dir)

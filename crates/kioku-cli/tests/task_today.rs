@@ -63,10 +63,10 @@ fn run_in_zone(
     zone: &str,
     args: &[&str],
 ) -> Result<Out, Box<dyn std::error::Error>> {
-    let done = Command::new(env!("CARGO_BIN_EXE_kioku"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_kioku"));
+    let done = harness::emptied(&mut command)
         .args(args)
-        .env_clear()
-        .env("HOME", sandbox.user_home())
+        .env(kioku_core::platform::USER_HOME_VAR, sandbox.user_home())
         .env("TZ", zone)
         .env("KIOKU_HOME", sandbox.house())
         .env("KIOKU_AGENT", agent)

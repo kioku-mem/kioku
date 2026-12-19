@@ -1,5 +1,6 @@
 //! `packaging/homebrew/formula.sh` writes the Homebrew formula of one version from its template: each package of the
 //! version has its address and the sum that checksums.txt gives it, and a package with no sum writes nothing.
+#![cfg(unix)]
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};

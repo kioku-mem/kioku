@@ -20,7 +20,8 @@ fn eight_writers_save_every_memory_and_the_database_stays_healthy() -> TestResul
         children.push(std::thread::spawn(move || {
             let mut failed = 0_usize;
             for n in 0..SAVES {
-                let status = Command::new(env!("CARGO_BIN_EXE_kioku"))
+                let mut command = Command::new(env!("CARGO_BIN_EXE_kioku"));
+                let status = harness::emptied(&mut command)
                     .args([
                         "save",
                         "--kind",
@@ -30,8 +31,7 @@ fn eight_writers_save_every_memory_and_the_database_stays_healthy() -> TestResul
                             "Body w{writer}n{n}a w{writer}n{n}b w{writer}n{n}c w{writer}n{n}d"
                         ),
                     ])
-                    .env_clear()
-                    .env("HOME", &user)
+                    .env(kioku_core::platform::USER_HOME_VAR, &user)
                     .env("KIOKU_HOME", &house)
                     .env("KIOKU_AGENT", "ana")
                     .current_dir(&house)

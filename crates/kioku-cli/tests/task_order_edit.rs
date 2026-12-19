@@ -419,10 +419,10 @@ fn spawn(
     agent: &str,
     args: &[&str],
 ) -> std::io::Result<std::process::Child> {
-    Command::new(env!("CARGO_BIN_EXE_kioku"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_kioku"));
+    harness::emptied(&mut command)
         .args(args)
-        .env_clear()
-        .env("HOME", sandbox.user_home())
+        .env(kioku_core::platform::USER_HOME_VAR, sandbox.user_home())
         .env("KIOKU_HOME", sandbox.house())
         .env("KIOKU_AGENT", agent)
         .current_dir(sandbox.house())

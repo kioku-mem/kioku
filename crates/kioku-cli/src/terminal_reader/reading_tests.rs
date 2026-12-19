@@ -22,7 +22,7 @@ mod tests {
         go(text)
             .writes
             .iter()
-            .map(|path| path.display().to_string())
+            .map(|path| path.display().to_string().replace('\\', "/"))
             .collect()
     }
 
@@ -30,7 +30,7 @@ mod tests {
         go(text)
             .commits
             .iter()
-            .map(|path| path.display().to_string())
+            .map(|path| path.display().to_string().replace('\\', "/"))
             .collect()
     }
 

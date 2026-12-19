@@ -194,10 +194,11 @@ fn a_warning_that_cannot_be_written_leaves_no_mark() -> Res<()> {
         return Ok(());
     }
     let full_output = std::fs::OpenOptions::new().write(true).open("/dev/full")?;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_kioku"))
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_kioku"));
+    harness::emptied(&mut cmd);
+    let mut child = cmd
         .args(["hook", "claude-code", PROMPT])
-        .env_clear()
-        .env("HOME", win.sandbox.user_home())
+        .env(kioku_core::platform::USER_HOME_VAR, win.sandbox.user_home())
         .env("KIOKU_HOME", win.sandbox.house())
         .env("KIOKU_AGENT", "bo")
         .env("CLAUDE_CONFIG_DIR", &win.config)

@@ -17,10 +17,10 @@ fn dispute(
 ) -> std::thread::JoinHandle<(bool, String)> {
     let (house, user) = (sandbox.house(), sandbox.user_home());
     std::thread::spawn(move || {
-        let done = Command::new(env!("CARGO_BIN_EXE_kioku"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_kioku"));
+        let done = harness::emptied(&mut command)
             .args(["dispute", &first, "--against", &second])
-            .env_clear()
-            .env("HOME", &user)
+            .env(kioku_core::platform::USER_HOME_VAR, &user)
             .env("KIOKU_HOME", &house)
             .env("KIOKU_AGENT", agent)
             .current_dir(&house)

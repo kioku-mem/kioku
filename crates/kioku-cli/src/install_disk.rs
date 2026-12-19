@@ -2,22 +2,21 @@
 
 use std::path::Path;
 
+#[cfg(unix)]
+fn owner_can_write(meta: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    meta.permissions().mode() & 0o200 != 0
+}
+
+#[cfg(not(unix))]
+fn owner_can_write(_meta: &std::fs::Metadata) -> bool {
+    true
+}
+
 /// Whether a folder can be written to by its owner.
 fn folder_writable(dir: &Path) -> bool {
-    std::fs::metadata(dir).is_ok_and(|meta| {
-        if !meta.is_dir() || meta.permissions().readonly() {
-            return false;
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            meta.permissions().mode() & 0o200 != 0
-        }
-        #[cfg(not(unix))]
-        {
-            true
-        }
-    })
+    std::fs::metadata(dir)
+        .is_ok_and(|meta| meta.is_dir() && !meta.permissions().readonly() && owner_can_write(&meta))
 }
 
 /// Whether a person could write the file: it is not read-only, the system opens it for writing and the folder that holds

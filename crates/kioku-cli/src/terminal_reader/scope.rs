@@ -90,7 +90,12 @@ impl<'a> Scope<'a> {
 
     /// The path a word names, from `base` when it is not absolute.
     pub(super) fn path_from(&self, base: Option<&Path>, word: &Word) -> Option<PathBuf> {
-        let text = self.expand(word)?;
+        let expanded = self.expand(word)?;
+        let text = if cfg!(windows) {
+            expanded.strip_prefix(r"\\?\").unwrap_or(&expanded)
+        } else {
+            expanded.as_str()
+        };
         if text.is_empty() || text.starts_with('=') || text.contains(|c| NOT_IN_A_PATH.contains(c))
         {
             return None;
@@ -102,9 +107,9 @@ impl<'a> Scope<'a> {
                     [drive, b':', b'\\' | b'/', ..] if drive.is_ascii_alphabetic()
                 ));
         let path = if absolute {
-            clean(Path::new(&text))
+            clean(Path::new(text))
         } else {
-            clean(&base?.join(&text))
+            clean(&base?.join(text))
         };
         (!path.starts_with("/dev")).then_some(path)
     }

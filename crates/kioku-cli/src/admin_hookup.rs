@@ -321,6 +321,7 @@ mod tests {
     /// The platform and the moment that a command of a setting starts, when it starts `kioku hook`, with the program in
     /// double quotes (a line of shell) or without them (a program and its words).
     fn moment_of(command: &str) -> Option<(String, String)> {
+        let command = command.strip_prefix("call ").unwrap_or(command);
         let after = command
             .strip_prefix("\"/x/kioku\" hook ")
             .or_else(|| command.strip_prefix("/x/kioku hook "))?;

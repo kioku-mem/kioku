@@ -214,10 +214,9 @@ pub fn hook_with_open_input(
 ) -> Result<(Out, u128), Box<dyn Error>> {
     use std::process::{Command, Stdio};
     let mut command = Command::new(env!("CARGO_BIN_EXE_kioku"));
-    command
+    crate::harness::emptied(&mut command)
         .args(["hook", "antigravity", moment])
-        .env_clear()
-        .env("HOME", sandbox.user_home())
+        .env(kioku_core::platform::USER_HOME_VAR, sandbox.user_home())
         .env("PATH", "")
         .env("KIOKU_HOME", sandbox.house())
         .env("KIOKU_AGENT", agent)
