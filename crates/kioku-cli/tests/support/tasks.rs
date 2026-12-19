@@ -154,10 +154,10 @@ pub fn take(sandbox: &Sandbox, agent: &str, id: &str) -> Result<(), Box<dyn Erro
     Ok(())
 }
 
-/// Initializes a git repository in the house folder with one empty commit and returns its 7-character hash.
+/// Initializes a git repository in the house folder with one empty commit and returns its 40-character hash.
 pub fn home_commit(sandbox: &Sandbox) -> Result<String, Box<dyn Error>> {
     let house = sandbox.house();
     sandbox.git(&house, &["init", "-q"])?;
     sandbox.git(&house, &["commit", "-q", "--allow-empty", "-m", "work"])?;
-    sandbox.git(&house, &["rev-parse", "--short=7", "HEAD"])
+    sandbox.git(&house, &["rev-parse", "HEAD"])
 }

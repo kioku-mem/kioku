@@ -8,7 +8,7 @@ mod tasks;
 
 use harness::{Sandbox, TestResult};
 use std::path::Path;
-use tasks::{opened_id, ready, refused, said, state};
+use tasks::{home_commit, opened_id, ready, refused, said, state};
 
 /// A repository in `folder` with two commits; returns their hashes and the hash of the tree of the last one.
 fn make_repo(
@@ -490,5 +490,61 @@ fn a_missing_git_refuses_the_closing() -> TestResult {
     assert_eq!(out.code, 1, "{out:?}");
     assert!(out.stderr.contains("git"), "{out:?}");
     assert_eq!(state(&sandbox, &id)?, "open -");
+    Ok(())
+}
+
+// a short commit hash that happens to be digits only is read as a memory number; the refusal tells the person to pass
+// a longer hash with a letter (a-f) or the full 40-character hash, and never suggests a broken `commit <hash>` form.
+// The test helper `home_commit` returns the full 40-character hash so tests never flake on an all-digit short hash.
+#[test]
+fn an_all_digit_short_commit_hash_tells_how_to_give_the_commit() -> TestResult {
+    let (sandbox, app) = ready()?;
+    let (full, _, _) = make_repo(&sandbox, &app)?;
+    let id = step(&sandbox, "Close with an all-digit short hash")?;
+
+    let digits = refused(
+        &sandbox,
+        "ana",
+        1,
+        &[
+            "close",
+            &id,
+            "--done",
+            "--proof",
+            "5166813",
+            "--reason",
+            "Short all-digit hash",
+        ],
+    )?;
+    assert!(
+        digits.stderr.contains("there is no memory #5166813"),
+        "{digits:?}"
+    );
+    assert!(
+        digits.stderr.contains("longer hash") && digits.stderr.contains("40"),
+        "{digits:?}"
+    );
+    assert!(!digits.stderr.contains("as in commit <hash>"), "{digits:?}");
+    assert_eq!(state(&sandbox, &id)?, "open -");
+
+    // Passing the full 40-character hash of the real commit closes the task.
+    let closed = said(
+        &sandbox,
+        "ana",
+        0,
+        &[
+            "close",
+            &id,
+            "--done",
+            "--proof",
+            &full,
+            "--reason",
+            "Full 40-char hash",
+        ],
+    )?;
+    assert_eq!(closed.stdout, format!("closed {id} (done)\n"));
+
+    let helper_hash = home_commit(&sandbox)?;
+    assert_eq!(helper_hash.len(), 40, "expected full hash: {helper_hash}");
     Ok(())
 }

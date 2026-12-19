@@ -18,7 +18,12 @@ fn not_a_proof(raw: &str) -> Error {
     ))
 }
 
-fn memory_proof(conn: &Connection, agent: &AgentInfo, digits: &str) -> Result<String> {
+fn memory_proof(
+    conn: &Connection,
+    agent: &AgentInfo,
+    digits: &str,
+    prefixed: bool,
+) -> Result<String> {
     if digits.len() > MOST_DIGITS {
         return Err(Error::Usage(format!(
             "a memory number in --proof has at most {MOST_DIGITS} digits; a commit hash has hexadecimal digits"
@@ -34,8 +39,11 @@ fn memory_proof(conn: &Connection, agent: &AgentInfo, digits: &str) -> Result<St
         .optional()?;
     match drawer {
         Some(drawer) if agent.sees(&drawer) => Ok(format!("memory #{number}")),
+        _ if !prefixed && digits.len() >= *HASH_LETTERS.start() => Err(Error::Refused(format!(
+            "there is no memory #{number} that you can see to use as a proof; digits only are read as a memory number, so if you meant a commit, give a longer hash that includes a letter (a-f) or the full 40-character hash"
+        ))),
         _ => Err(Error::Refused(format!(
-            "there is no memory #{number} that you can see to use as a proof; if you meant a short commit hash, give 7 or more hexadecimal digits, as in commit <hash>"
+            "there is no memory #{number} that you can see to use as a proof; if you meant a commit, give 7 or more hexadecimal digits including a letter (a-f), or the full 40-character hash"
         ))),
     }
 }
@@ -61,9 +69,12 @@ pub(crate) fn classify(
     dir: &Path,
 ) -> Result<String> {
     let raw = raw.trim();
-    let digits = raw.strip_prefix('#').unwrap_or(raw);
+    let (digits, prefixed) = match raw.strip_prefix('#') {
+        Some(rest) => (rest, true),
+        None => (raw, false),
+    };
     if !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()) {
-        return memory_proof(conn, agent, digits);
+        return memory_proof(conn, agent, digits, prefixed);
     }
     if HASH_LETTERS.contains(&raw.len()) && raw.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Ok(format!("commit {raw}"));
