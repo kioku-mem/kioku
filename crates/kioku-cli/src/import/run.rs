@@ -34,14 +34,14 @@ pub(crate) fn run(request: &Request, out: &mut dyn Write) -> Result<(), Failure>
     let parsed = parse_content(format, &text, request.max_records)?;
 
     let home = locate_home()?;
-    let mut store = Store::open(&home)?;
-    let caller = resolve_caller(&store)?;
     let options = ImportOptions {
         drawer: request.drawer.clone(),
         to_home: request.to_home,
     };
 
-    let plan = store.plan_import(&caller, &parsed.items, &options)?;
+    let readonly = Store::open_readonly(&home)?;
+    let caller = resolve_caller(&readonly)?;
+    let plan = readonly.plan_import(&caller, &parsed.items, &options)?;
     if !request.yes {
         let text = render_dry_run(&request.file, &parsed, &plan);
         return say(out, &text);
@@ -51,6 +51,9 @@ pub(crate) fn run(request: &Request, out: &mut dyn Write) -> Result<(), Failure>
             &plan.unmapped_projects,
         )));
     }
+    drop(readonly);
+
+    let mut store = Store::open(&home)?;
     let result = store.apply_import(&caller, &parsed.items, &options)?;
     let text = render_applied(&request.file, &parsed, &result);
     say(out, &text)

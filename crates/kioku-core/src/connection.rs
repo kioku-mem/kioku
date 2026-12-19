@@ -72,7 +72,7 @@ pub fn check_sqlite_version(number: i32, text: &str) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn configure(conn: &Connection, options: &Options) -> Result<()> {
+fn configure_base(conn: &Connection, options: &Options) -> Result<()> {
     conn.busy_timeout(options.busy_timeout)?;
     for (limit, value) in LIMITS {
         conn.set_limit(limit, value)?;
@@ -83,6 +83,11 @@ pub(crate) fn configure(conn: &Connection, options: &Options) -> Result<()> {
     conn.pragma_update(None, "cell_size_check", true)?;
     conn.pragma_update(None, "mmap_size", 0)?;
     conn.pragma_update(None, "hard_heap_limit", HEAP_LIMIT)?;
+    Ok(())
+}
+
+pub(crate) fn configure(conn: &Connection, options: &Options) -> Result<()> {
+    configure_base(conn, options)?;
     conn.pragma_update(None, "synchronous", "FULL")?;
     let mode: String = conn.pragma_query_value(None, "journal_mode", |row| row.get(0))?;
     if !mode.eq_ignore_ascii_case("wal") {
@@ -98,6 +103,17 @@ fn open_connection(path: &Path, options: &Options) -> Result<Connection> {
         | OpenFlags::SQLITE_OPEN_NOFOLLOW;
     let conn = Connection::open_with_flags(path, flags)?;
     configure(&conn, options)?;
+    Ok(conn)
+}
+
+fn open_readonly_connection(path: &Path, options: &Options) -> Result<Connection> {
+    check_sqlite_version(rusqlite::version_number(), rusqlite::version())?;
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
+        | OpenFlags::SQLITE_OPEN_NO_MUTEX
+        | OpenFlags::SQLITE_OPEN_NOFOLLOW;
+    let conn = Connection::open_with_flags(path, flags)?;
+    configure_base(&conn, options)?;
+    conn.pragma_update(None, "query_only", true)?;
     Ok(conn)
 }
 
@@ -129,6 +145,32 @@ impl Store {
     /// Returns an error when there is no database, it is unsafe or damaged, or it is newer than this program.
     pub fn open(home: &Path) -> Result<Self> {
         Self::open_with(home, Options::default())
+    }
+
+    /// Opens the database of an existing house in read-only mode without upgrading the schema or writing side files.
+    ///
+    /// # Errors
+    /// Returns an error when there is no database, it is unsafe or not a Kioku database, or it is newer than this program.
+    pub fn open_readonly(home: &Path) -> Result<Self> {
+        let options = Options::default();
+        let path = database_path(home);
+        if std::fs::symlink_metadata(&path).is_err() {
+            return Err(Error::NoHome(format!(
+                "there is no house at {}: it has no {MARK_DIR}/{DB_FILE}; set KIOKU_HOME to a house or open one with `kioku admin init`",
+                home.display()
+            )));
+        }
+        fscheck::check_file(&path)?;
+        let mut conn = open_readonly_connection(&path, &options)?;
+        check_health(&conn, false)?;
+        let stored = migrate::stored_version(&conn)?;
+        migrate::refuse_newer(stored)?;
+        guard::install(&mut conn, options.query_timeout)?;
+        Ok(Self {
+            conn,
+            home: home.to_path_buf(),
+            options,
+        })
     }
 
     /// Opens the database of an existing house and always runs the check of the whole file, whatever the record says.

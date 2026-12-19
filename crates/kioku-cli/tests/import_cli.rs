@@ -416,3 +416,34 @@ fn ten_thousand_memories_import_in_one_transaction_and_stay_idempotent() -> Test
 
     Ok(())
 }
+
+#[test]
+fn dry_run_leaves_house_folder_untouched() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &[])?;
+    let kioku_dir = sandbox.root().join("house").join(".kioku");
+    let last_check = kioku_dir.join("last-check");
+    if last_check.exists() {
+        std::fs::remove_file(&last_check)?;
+    }
+
+    let file = sandbox.outside().join("one.jsonl");
+    write_file(
+        &file,
+        b"{\"kioku_import\":1,\"source\":\"notes\"}\n{\"id\":\"n1\",\"kind\":\"knowledge\",\"title\":\"T\",\"body\":\"B\"}\n",
+    )?;
+    let db_before = std::fs::read(kioku_dir.join("kioku.db"))?;
+
+    let dry = sandbox
+        .kioku(&["import", &file.display().to_string()])
+        .run()?;
+    assert_eq!(dry.code, 0, "{dry:?}");
+    assert!(dry.stdout.contains("Ready to import: 1"), "{dry:?}");
+    assert!(
+        !last_check.exists(),
+        "dry-run must not write .kioku/last-check"
+    );
+    let db_after = std::fs::read(kioku_dir.join("kioku.db"))?;
+    assert_eq!(db_before, db_after, "dry-run must not modify kioku.db");
+    Ok(())
+}

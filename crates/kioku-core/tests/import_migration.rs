@@ -335,3 +335,43 @@ fn migration_21_does_not_regress_memory_sequence_when_seq_exceeds_max_id() -> Te
     assert_eq!(saved.id, 501);
     Ok(())
 }
+
+#[test]
+fn readonly_plan_import_works_on_schema_20_without_upgrading_or_writing_files() -> TestResult {
+    let temp = Temp::new()?;
+    let conn = make_house_at_20(&temp)?;
+    drop(conn);
+    let db_before = std::fs::read(temp.database())?;
+    let last_check = temp.path().join(".kioku").join("last-check");
+
+    let store = Store::open_readonly(temp.path())?;
+    let items = vec![
+        kioku_core::ImportItem {
+            origin: "engram:42".to_owned(),
+            kind: Kind::Knowledge,
+            title: "Already there".to_owned(),
+            body: "Matches pre-21 engram:42".to_owned(),
+            created_at: Some("2025-01-01".to_owned()),
+            project: None,
+        },
+        kioku_core::ImportItem {
+            origin: "engram:500".to_owned(),
+            kind: Kind::Decision,
+            title: "New import".to_owned(),
+            body: "Not yet in house".to_owned(),
+            created_at: Some("2025-01-02".to_owned()),
+            project: None,
+        },
+    ];
+    let plan = store.plan_import("ana", &items, &kioku_core::ImportOptions::default())?;
+    assert_eq!(plan.already_present, 1);
+    assert_eq!(plan.to_import, 1);
+    drop(store);
+
+    assert!(!last_check.exists());
+    let conn = Connection::open(temp.database())?;
+    assert_eq!(migrate::stored_version(&conn)?, 20);
+    drop(conn);
+    assert_eq!(std::fs::read(temp.database())?, db_before);
+    Ok(())
+}
