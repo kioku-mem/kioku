@@ -67,3 +67,10 @@ are its section.
   `# kioku-managed end`: `~/.zshrc`, `~/.bashrc`, or `~/.config/fish/conf.d/kioku.fish`. It does not write it twice, the
   last line says to open a new terminal, and `KIOKU_NO_PATH`, set to anything, leaves the profile as it is. To take it
   away, delete the three lines from the profile (or the fish file).
+- `kioku import <file>` previews and imports active memories from Engram (`0.1.0` and `0.2.0`), `claude-mem`,
+  `@modelcontextprotocol/server-memory` (`memory.jsonl`), and Kioku's own `kioku-import.jsonl` format (version 1). It
+  previews by default without touching the database, writes in a single transaction with `--yes`, preserves original
+  timestamps, skips superseded, deleted, and summary records with exact counts, stays idempotent across re-runs (even
+  after superseding an imported memory or renaming a project), and lists exact `kioku admin drawer add` commands for
+  unmapped projects instead of creating drawers behind the person's back. `kioku setup` also detects `beads`,
+  `basic-memory`, and `supermemory` alongside earlier tools and prints one deduplicated import hint per detected memory.

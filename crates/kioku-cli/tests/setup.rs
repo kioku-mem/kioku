@@ -56,6 +56,7 @@ Claude Code: connected. The memory works on its own.
 Cursor: connected. The memory works when the agent asks for it.
 
 Claude Code already has another memory, engram. Kioku did not touch it, and the two will work side by side.
+To bring your Engram memories into Kioku: run engram export --all engram.json, then kioku import engram.json.
 The memory of Claude Code itself is now off, so the two do not get mixed.
 A copy of every setting that changed is kept.
 To see what changed: kioku setup --list

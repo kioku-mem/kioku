@@ -117,6 +117,41 @@ fn beside(tool: &Tool) -> String {
     }
 }
 
+/// One plain-language import hint for another memory found in tool settings (no file paths or `@`).
+fn import_hint_for(raw: &str) -> String {
+    let lower = raw.to_ascii_lowercase();
+    if lower.contains("engram") {
+        "To bring your Engram memories into Kioku: run engram export --all engram.json, then kioku import engram.json.\n".to_owned()
+    } else if lower.contains("claude-mem") {
+        "To bring your claude-mem memories into Kioku: export them to JSON with claude-mem's export script, then run kioku import <file.json>.\n".to_owned()
+    } else if lower.contains("memory")
+        && !lower.contains("basic-memory")
+        && !lower.contains("supermemory")
+    {
+        "To bring your MCP Memory file into Kioku: run kioku import <memory.jsonl>.\n".to_owned()
+    } else {
+        format!(
+            "To bring memories from {raw} into Kioku, see the import guide or run kioku import --help.\n"
+        )
+    }
+}
+
+/// Deduplicated import hints for all other memories across `tools`, in discovery order.
+fn import_hints(tools: &[&&Tool]) -> String {
+    let mut seen: Vec<String> = Vec::new();
+    let mut out = String::new();
+    for tool in tools {
+        for other in &tool.others {
+            let hint = import_hint_for(other);
+            if !seen.contains(&hint) {
+                out.push_str(&hint);
+                seen.push(hint);
+            }
+        }
+    }
+    out
+}
+
 /// What a run that set Kioku up says: what changed, or that nothing did.
 pub(crate) fn set_up(tools: &[Tool], moved: Option<&str>) -> String {
     let mut tools: Vec<&Tool> = tools.iter().collect();
@@ -146,6 +181,7 @@ pub(crate) fn set_up(tools: &[Tool], moved: Option<&str>) -> String {
     for tool in wrote.iter().filter(|tool| !tool.others.is_empty()) {
         text.push_str(&beside(tool));
     }
+    text.push_str(&import_hints(&wrote));
     let off: Vec<&str> = (wrote.iter())
         .filter(|tool| tool.off)
         .map(|tool| title(tool.name))
@@ -273,5 +309,61 @@ mod tests {
             ro.contains("Cursor: its settings could not be written, because they are read-only.\n"),
             "{ro}"
         );
+    }
+
+    #[test]
+    fn set_up_prints_deduplicated_import_hints_without_paths() {
+        use super::{Done, Tool, set_up};
+        let tools = vec![
+            Tool {
+                name: "claude-code",
+                done: Done::Wrote,
+                alone: true,
+                off: true,
+                others: vec![
+                    "engram".to_owned(),
+                    "claude-mem".to_owned(),
+                    "memory".to_owned(),
+                    "beads".to_owned(),
+                    "basic-memory".to_owned(),
+                    "supermemory".to_owned(),
+                ],
+                left: None,
+            },
+            Tool {
+                name: "opencode",
+                done: Done::Wrote,
+                alone: true,
+                off: false,
+                others: vec!["engram.js".to_owned()],
+                left: None,
+            },
+        ];
+        let text = set_up(&tools, None);
+        let engram_hint = "To bring your Engram memories into Kioku: run engram export --all engram.json, then kioku import engram.json.";
+        assert_eq!(text.matches(engram_hint).count(), 1, "{text}");
+        assert!(
+            text.contains("export them to JSON with claude-mem's export script"),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "To bring your MCP Memory file into Kioku: run kioku import <memory.jsonl>."
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains("To bring memories from beads into Kioku"),
+            "{text}"
+        );
+        assert!(
+            text.contains("To bring memories from basic-memory into Kioku"),
+            "{text}"
+        );
+        assert!(
+            text.contains("To bring memories from supermemory into Kioku"),
+            "{text}"
+        );
+        assert!(!text.contains('/') && !text.contains('@'), "{text}");
     }
 }

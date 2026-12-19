@@ -10,7 +10,16 @@ use serde_json::Value;
 use std::path::Path;
 
 /// The words that say that an entry or a hook belongs to another memory. This list is the only place of it.
-const WORDS: [&str; 4] = ["engram", "memory", "mem0", "claude-mem"];
+/// Longer compound names (`basic-memory`, `supermemory`) precede `memory` so they match their own name.
+const WORDS: [&str; 7] = [
+    "engram",
+    "claude-mem",
+    "basic-memory",
+    "supermemory",
+    "mem0",
+    "beads",
+    "memory",
+];
 /// The name that Kioku gives to its own entry of server.
 const OWN_SERVER: &str = "kioku";
 
@@ -259,4 +268,24 @@ pub(crate) fn dedupe_notes(notes: Vec<String>) -> Vec<String> {
         out.push(format!("{LEAD}{prefix}: {clean}"));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::word_in;
+
+    #[test]
+    fn word_in_matches_all_supported_memory_names_without_shadowing() {
+        assert_eq!(word_in("engram-mcp"), Some("engram"));
+        assert_eq!(word_in("claude-mem@market.test"), Some("claude-mem"));
+        assert_eq!(word_in("basic-memory"), Some("basic-memory"));
+        assert_eq!(word_in("supermemory-mcp"), Some("supermemory"));
+        assert_eq!(word_in("mem0"), Some("mem0"));
+        assert_eq!(word_in("beads"), Some("beads"));
+        assert_eq!(
+            word_in("@modelcontextprotocol/server-memory"),
+            Some("memory")
+        );
+        assert_eq!(word_in("formatter"), None);
+    }
 }
