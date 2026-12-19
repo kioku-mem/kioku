@@ -3,10 +3,11 @@
 use crate::connection::Store;
 use crate::context;
 use crate::drawer;
+use crate::drawer_folder_windows::{is_windows_abs, strip_windows_prefix, windows_parts};
 use crate::error::{Error, Result};
 use crate::names;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
-use std::path::Path;
+use std::path::{Component, Path};
 
 /// A folder of a drawer.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -35,30 +36,51 @@ fn invalid(given: &str) -> Error {
     ))
 }
 
+fn slash_join(rest: &Path) -> Option<String> {
+    let mut parts = Vec::new();
+    for component in rest.components() {
+        match component {
+            Component::Normal(part) => parts.push(part.to_str()?),
+            _ => return None,
+        }
+    }
+    Some(parts.join("/"))
+}
+
 fn relative(rest: &Path, given: &str) -> Result<Given> {
     if rest.as_os_str().is_empty() {
         return Ok(Given::Root);
     }
-    let text = rest.to_str().ok_or_else(|| invalid(given))?;
-    names::check_path(text).map_err(|_| invalid(given))?;
-    Ok(Given::Below(text.to_owned()))
+    let text = slash_join(rest).ok_or_else(|| invalid(given))?;
+    names::check_path(&text).map_err(|_| invalid(given))?;
+    Ok(Given::Below(text))
 }
 
 /// Reads a folder typed by a person: relative to the house or absolute.
 pub(crate) fn parse(home: &Path, given: &str) -> Result<Given> {
+    parse_style(home, given, cfg!(windows))
+}
+
+fn parse_style(home: &Path, given: &str, windows: bool) -> Result<Given> {
     if given == "." {
         return Ok(Given::Root);
     }
-    let Some(rest) = given.strip_prefix('/') else {
+    let win_abs = windows && is_windows_abs(given);
+    if win_abs {
+        if windows_parts(given).is_none() {
+            return Err(invalid(given));
+        }
+    } else if let Some(rest) = given.strip_prefix('/') {
+        if rest.chars().any(|c| c.is_control() || c == '\\')
+            || rest
+                .split('/')
+                .any(|part| part.is_empty() || part == "." || part == "..")
+        {
+            return Err(invalid(given));
+        }
+    } else {
         names::check_path(given).map_err(|_| invalid(given))?;
         return Ok(Given::Below(given.to_owned()));
-    };
-    if rest.chars().any(|c| c.is_control() || c == '\\')
-        || rest
-            .split('/')
-            .any(|part| part.is_empty() || part == "." || part == "..")
-    {
-        return Err(invalid(given));
     }
     let path = Path::new(given);
     let real_home = std::fs::canonicalize(home).unwrap_or_else(|_| home.to_path_buf());
@@ -68,6 +90,14 @@ pub(crate) fn parse(home: &Path, given: &str) -> Result<Given> {
         (real_home.as_path(), Some(path)),
         (real_home.as_path(), real_path.as_deref()),
     ] {
+        if win_abs && let Some(text) = candidate.and_then(|found| strip_windows_prefix(base, found))
+        {
+            if text.is_empty() {
+                return Ok(Given::Root);
+            }
+            names::check_path(&text).map_err(|_| invalid(given))?;
+            return Ok(Given::Below(text));
+        }
         if let Some(rest) = candidate.and_then(|found| found.strip_prefix(base).ok()) {
             return relative(rest, given);
         }
@@ -140,7 +170,9 @@ impl Store {
         {
             let shown = root
                 .strip_prefix(home)
-                .map_or_else(|_| root.display().to_string(), |r| r.display().to_string());
+                .ok()
+                .and_then(slash_join)
+                .unwrap_or_else(|| root.display().to_string());
             return Err(Error::Refused(format!(
                 "the folder '{path}' is inside the repository '{shown}': a drawer comes from the root of its repository, so give '{shown}' instead"
             )));
@@ -231,6 +263,76 @@ mod tests {
             "/a\\b",
         ] {
             assert!(parse(home, text).is_err(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_windows_absolute_folder_is_read_and_normalized() {
+        let home = Path::new(r"C:\nowhere\house");
+        let below = Some(Given::Below("misc/x".to_owned()));
+        for good in [
+            r"C:\nowhere\house\misc\x",
+            "C:/nowhere/house/misc/x",
+            r"C:\nowhere\house/misc/x",
+            r"\\?\C:\nowhere\house\misc\x",
+            r"c:\nowhere\house\misc\x",
+        ] {
+            assert_eq!(parse_style(home, good, true).ok(), below, "{good:?}");
+        }
+        assert_eq!(
+            parse_style(home, r"C:\nowhere\house", true).ok(),
+            Some(Given::Root)
+        );
+        for outside in [
+            r"C:\nowhere\elsewhere",
+            r"C:\nowhere\housed\x",
+            r"D:\nowhere\house\misc\x",
+            "/nowhere/else",
+        ] {
+            assert_eq!(
+                parse_style(home, outside, true).ok(),
+                Some(Given::Outside),
+                "{outside:?}"
+            );
+        }
+        let unc_home = Path::new(r"\\srv\share\house");
+        assert_eq!(
+            parse_style(unc_home, r"\\srv\share\house\misc\x", true).ok(),
+            below
+        );
+        assert_eq!(
+            parse_style(unc_home, r"\\?\UNC\srv\share\house\misc\x", true).ok(),
+            below
+        );
+        assert_eq!(
+            parse_style(unc_home, r"\\srv\share\house", true).ok(),
+            Some(Given::Root)
+        );
+        assert_eq!(
+            parse_style(unc_home, r"\\other\share\house\misc\x", true).ok(),
+            Some(Given::Outside)
+        );
+        for bad in [
+            r"C:\",
+            "C:/",
+            "C:",
+            "C:rel",
+            r"C:\a\\b",
+            "C:/a//b",
+            r"C:\a/\b",
+            r"C:\a\/b",
+            r"C:\a\",
+            "C:/a/",
+            r"C:\a\.\b",
+            r"C:\a\..\b",
+            r"\\srv",
+            r"\\srv\",
+            r"\\srv\share\",
+            r"\\?\C:\",
+            r"a\b",
+            "C:\\a\nb",
+        ] {
+            assert!(parse_style(home, bad, true).is_err(), "{bad:?}");
         }
     }
 }

@@ -27,6 +27,7 @@ mod doctor;
 pub mod drawer;
 mod drawer_describe;
 mod drawer_folder;
+mod drawer_folder_windows;
 mod drawer_name;
 mod drawer_work;
 mod duplicates;
