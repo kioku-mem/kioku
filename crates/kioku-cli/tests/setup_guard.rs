@@ -34,8 +34,19 @@ To undo all of it: kioku setup --undo
 Restart your tools and say hello.
 ";
 
-const LOCKED: &str =
-    "Cursor: not connected. Its settings cannot be written, so they were left as they were.";
+fn locked_writable(path: &std::path::Path) -> String {
+    let shown = path.display();
+    format!(
+        "Cursor: not connected. Its settings cannot be written ({shown}), so they were left as they were. Make {shown} writable and run kioku setup again, or run kioku setup --other for the lines to paste by hand."
+    )
+}
+
+fn locked_link(path: &std::path::Path) -> String {
+    let shown = path.display();
+    format!(
+        "Cursor: not connected. Its settings cannot be written ({shown}), so they were left as they were. Fix or remove the broken link at {shown} and run kioku setup again, or run kioku setup --other for the lines to paste by hand."
+    )
+}
 
 const TWO_LEFT: &str = "Claude Code: disconnected, except 2 settings you changed by hand; they were left as they are. kioku setup --list says which.";
 
@@ -107,7 +118,12 @@ fn a_file_that_cannot_be_written_is_left() -> TestResult {
     let out = computer.run(&["setup"])?;
     std::fs::set_permissions(&servers, std::fs::Permissions::from_mode(0o644))?;
     assert_eq!(out.code, 1, "{out:?}");
-    assert!(out.stdout.lines().any(|line| line == LOCKED), "{out:?}");
+    assert!(
+        out.stdout
+            .lines()
+            .any(|line| line == locked_writable(&servers)),
+        "{out:?}"
+    );
     assert!(out.stdout.starts_with("Kioku is set up.\n"), "{out:?}");
     assert_eq!(std::fs::read(&servers)?, b"{}\n");
     Ok(())
@@ -143,7 +159,10 @@ fn a_broken_symlink_leaves_only_that_tool_aside() -> TestResult {
     let out = computer.run(&["setup"])?;
     assert_eq!(out.code, 1, "{out:?}");
     assert!(out.stdout.starts_with("Kioku is set up.\n"), "{out:?}");
-    assert!(out.stdout.lines().any(|line| line == LOCKED), "{out:?}");
+    assert!(
+        out.stdout.lines().any(|line| line == locked_link(&servers)),
+        "{out:?}"
+    );
     assert!(computer.user().join(SETTINGS).is_file());
     assert!(std::fs::symlink_metadata(&servers)?.is_symlink());
     assert_eq!(std::fs::read_link(&servers)?, missing);
@@ -164,7 +183,12 @@ fn a_file_in_a_read_only_folder_is_left() -> TestResult {
     let out = out?;
     assert_eq!(out.code, 1, "{out:?}");
     assert!(out.stdout.starts_with("Kioku is set up.\n"), "{out:?}");
-    assert!(out.stdout.lines().any(|line| line == LOCKED), "{out:?}");
+    assert!(
+        out.stdout
+            .lines()
+            .any(|line| line == locked_writable(&servers)),
+        "{out:?}"
+    );
     assert!(computer.user().join(SETTINGS).is_file());
     assert_eq!(std::fs::read(&servers)?, b"{}\n");
     Ok(())

@@ -102,3 +102,7 @@ are its section.
   agents without that permission and workers are refused on every CLI and `kioku-mcp` read path (`show`, `search`,
   `thing`, `brief`, `list`, `history`, `ladder`, `describe`, `duplicates`, `review`, `idle`, `common`, and `dispute`)
   with a message naming the cause and remedy, and plain searches no longer show a personal-drawer count hint to them.
+- When `kioku setup` leaves a tool untouched because its settings path cannot be written, its line now names the locked
+  path and tells the person what to do: fix the path and run `kioku setup` again, or run `kioku admin hookup <tool>
+  --agent assistant` (for Claude Code, Antigravity, and OpenCode) or `kioku setup --other` (for the rest) to paste the
+  settings by hand.

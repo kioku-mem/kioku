@@ -1,5 +1,5 @@
 //! What `kioku setup` says, in plain words: the names of the tools and sentences, never a path or the name of a file, except
-//! the folder of the program when the tools follow it there and a user instruction file that mentions another memory.
+//! the folder of the program when the tools follow it there, a locked settings file, or a user instruction file that mentions another memory.
 
 use crate::install_house::DEFAULT_AGENT;
 use crate::install_instructions::{Mention, warnings};
@@ -92,7 +92,7 @@ fn listed(names: &[&str]) -> String {
 
 /// The line of a tool: how it is connected, or why it was left.
 fn line(tool: &Tool) -> String {
-    if let Some(left) = tool.left {
+    if let Some(left) = &tool.left {
         return format!("{}: {}\n", title(tool.name), left.said);
     }
     let now = if tool.done == Done::Added { " now" } else { "" };
@@ -169,7 +169,7 @@ pub(crate) fn set_up(tools: &[Tool], moved: Option<&str>) -> String {
     let wrote: Vec<&&Tool> = (tools.iter())
         .filter(|tool| tool.done != Done::Nothing)
         .collect();
-    let connected = (tools.iter()).any(|tool| tool.left.is_none_or(|left| left.connected));
+    let connected = (tools.iter()).any(|tool| tool.left.as_ref().is_none_or(|left| left.connected));
     if !connected {
         return format!(
             "Kioku could not connect any tool.\n\nYour memory is in its place, and no setting of any tool was changed.\n\n{lines}\nkioku setup --list shows each setting Kioku would change.\n"
