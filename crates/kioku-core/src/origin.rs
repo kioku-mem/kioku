@@ -47,7 +47,9 @@ pub const MAX_SOURCE_BYTES: usize = 32;
 /// The most bytes in the external id part of an imported origin.
 pub const MAX_IMPORT_ID_BYTES: usize = 128;
 
-fn import_source_ok(source: &str) -> bool {
+/// Whether `source` is a valid imported origin source name (1..=32 `[a-z0-9-]`, starting with `[a-z0-9]`, not `adopted`).
+#[must_use]
+pub fn import_source_ok(source: &str) -> bool {
     let Some(first) = source.as_bytes().first() else {
         return false;
     };
@@ -59,7 +61,9 @@ fn import_source_ok(source: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-fn import_id_ok(id: &str) -> bool {
+/// Whether `id` is a valid external id part of an imported origin (1..=128 ASCII `[A-Za-z0-9._:/#-]`).
+#[must_use]
+pub fn import_id_ok(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= MAX_IMPORT_ID_BYTES
         && id.bytes().all(|b| {

@@ -2,6 +2,7 @@
 
 use crate::failure::Failure;
 use crate::import::format::ParsedImport;
+use kioku_core::origin::{MAX_IMPORT_ID_BYTES, MAX_SOURCE_BYTES, import_id_ok, import_source_ok};
 use kioku_core::render::escape_line;
 use kioku_core::{ImportItem, Kind};
 use serde_json::{Map, Value};
@@ -35,6 +36,12 @@ fn header_source(line_no: usize, map: &Map<String, Value>) -> Result<String, Fai
                 "line {line_no}: header is missing a non-empty 'source' string"
             ))
         })?;
+    if !import_source_ok(source) {
+        return Err(Failure::usage(format!(
+            "line {line_no}: invalid header 'source' '{}'; expected 1..={MAX_SOURCE_BYTES} lowercase ASCII letters, digits, or '-' (not 'adopted')",
+            escape_line(source)
+        )));
+    }
     Ok(source.to_owned())
 }
 
@@ -55,10 +62,25 @@ fn required_string(
 
 fn id_string(map: &Map<String, Value>, line_no: usize) -> Result<String, Failure> {
     match map.get("id") {
-        Some(Value::String(s)) if !s.trim().is_empty() => Ok(s.trim().to_owned()),
-        Some(Value::Number(n)) => Ok(n.to_string()),
+        Some(Value::String(s)) => {
+            let trimmed = s.trim();
+            if import_id_ok(trimmed) {
+                Ok(trimmed.to_owned())
+            } else {
+                Err(Failure::usage(format!(
+                    "line {line_no}: invalid 'id' '{}'; expected 1..={MAX_IMPORT_ID_BYTES} ASCII characters in [A-Za-z0-9._:/#-]",
+                    escape_line(trimmed)
+                )))
+            }
+        }
+        Some(Value::Number(n)) => match n.as_u64().filter(|v| *v > 0) {
+            Some(v) => Ok(v.to_string()),
+            None => Err(Failure::usage(format!(
+                "line {line_no}: numeric 'id' must be a positive whole number (got '{n}')"
+            ))),
+        },
         _ => Err(Failure::usage(format!(
-            "line {line_no}: missing or invalid 'id' field (expected non-empty string or number)"
+            "line {line_no}: missing or invalid 'id' field (expected non-empty string or positive integer)"
         ))),
     }
 }
@@ -79,7 +101,10 @@ fn optional_string(
 
 fn parse_kind(map: &Map<String, Value>, line_no: usize) -> Result<Kind, Failure> {
     match map.get("kind") {
-        None | Some(Value::Null) => Ok(Kind::Knowledge),
+        None | Some(Value::Null) => Err(Failure::usage(format!(
+            "line {line_no}: missing required field 'kind'; allowed kinds are: {}",
+            Kind::list()
+        ))),
         Some(Value::String(s)) => Kind::parse(s).ok_or_else(|| {
             Failure::usage(format!(
                 "line {line_no}: unknown kind '{}'; allowed kinds are: {}",

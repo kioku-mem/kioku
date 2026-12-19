@@ -115,9 +115,9 @@ fn unmapped_projects_show_drawer_commands_and_refuse_yes_until_resolved() -> Tes
     let file = sandbox.outside().join("projects.jsonl");
     let content = concat!(
         "{\"kioku_import\":1,\"source\":\"custom\"}\n",
-        "{\"id\":\"1\",\"title\":\"Alpha note\",\"body\":\"Alpha body\",\"created_at\":\"2025-01-01\",\"project\":\"Alpha-App\"}\n",
-        "{\"id\":\"2\",\"title\":\"Alpha two\",\"body\":\"Alpha body two\",\"created_at\":\"2025-01-02\",\"project\":\"Alpha-App\"}\n",
-        "{\"id\":\"3\",\"title\":\"Beta note\",\"body\":\"Beta body\",\"created_at\":\"2025-01-03\",\"project\":\"beta_svc\"}\n",
+        "{\"id\":\"1\",\"kind\":\"knowledge\",\"title\":\"Alpha note\",\"body\":\"Alpha body\",\"created_at\":\"2025-01-01\",\"project\":\"Alpha-App\"}\n",
+        "{\"id\":\"2\",\"kind\":\"knowledge\",\"title\":\"Alpha two\",\"body\":\"Alpha body two\",\"created_at\":\"2025-01-02\",\"project\":\"Alpha-App\"}\n",
+        "{\"id\":\"3\",\"kind\":\"knowledge\",\"title\":\"Beta note\",\"body\":\"Beta body\",\"created_at\":\"2025-01-03\",\"project\":\"beta_svc\"}\n",
     );
     write_file(&file, content.as_bytes())?;
     let path_str = file.display().to_string();
@@ -256,7 +256,7 @@ fn invalid_files_and_bad_records_write_zero_rows() -> TestResult {
         &mid,
         concat!(
             "{\"kioku_import\":1,\"source\":\"x\"}\n",
-            "{\"id\":\"1\",\"title\":\"Good\",\"body\":\"Body\"}\n",
+            "{\"id\":\"1\",\"kind\":\"knowledge\",\"title\":\"Good\",\"body\":\"Body\"}\n",
             "{not valid json}\n",
         )
         .as_bytes(),
@@ -293,11 +293,11 @@ fn invalid_records_caps_and_zero_time_are_handled_safely() -> TestResult {
     let long_title = "t".repeat(1_001);
     let long_body = "b".repeat(500_001);
     let bad_cases = [
-        ("ambig", "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"1\",\"title\":\"A\",\"body\":\"B\",\"created_at\":\"12/10/2025\"}\n".to_owned()),
-        ("future", "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"1\",\"title\":\"A\",\"body\":\"B\",\"created_at\":\"2099-01-01T00:00:00Z\"}\n".to_owned()),
-        ("title", format!("{{\"kioku_import\":1,\"source\":\"x\"}}\n{{\"id\":\"1\",\"title\":\"{long_title}\",\"body\":\"B\"}}\n")),
-        ("body", format!("{{\"kioku_import\":1,\"source\":\"x\"}}\n{{\"id\":\"1\",\"title\":\"A\",\"body\":\"{long_body}\"}}\n")),
-        ("dup", "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"1\",\"title\":\"A\",\"body\":\"B\"}\n{\"id\":\"1\",\"title\":\"C\",\"body\":\"D\"}\n".to_owned()),
+        ("ambig", "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"1\",\"kind\":\"knowledge\",\"title\":\"A\",\"body\":\"B\",\"created_at\":\"12/10/2025\"}\n".to_owned()),
+        ("future", "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"1\",\"kind\":\"knowledge\",\"title\":\"A\",\"body\":\"B\",\"created_at\":\"2099-01-01T00:00:00Z\"}\n".to_owned()),
+        ("title", format!("{{\"kioku_import\":1,\"source\":\"x\"}}\n{{\"id\":\"1\",\"kind\":\"knowledge\",\"title\":\"{long_title}\",\"body\":\"B\"}}\n")),
+        ("body", format!("{{\"kioku_import\":1,\"source\":\"x\"}}\n{{\"id\":\"1\",\"kind\":\"knowledge\",\"title\":\"A\",\"body\":\"{long_body}\"}}\n")),
+        ("dup", "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"1\",\"kind\":\"knowledge\",\"title\":\"A\",\"body\":\"B\"}\n{\"id\":\"1\",\"kind\":\"knowledge\",\"title\":\"C\",\"body\":\"D\"}\n".to_owned()),
     ];
     for (name, text) in bad_cases {
         let p = dir.join(format!("{name}.jsonl"));
@@ -312,7 +312,7 @@ fn invalid_records_caps_and_zero_time_are_handled_safely() -> TestResult {
     let ok_file = dir.join("ok.jsonl");
     write_file(
         &ok_file,
-        "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"1\",\"title\":\"A\",\"body\":\"B\"}\n{\"id\":\"2\",\"title\":\"C\",\"body\":\"D\"}\n".as_bytes(),
+        "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"1\",\"kind\":\"knowledge\",\"title\":\"A\",\"body\":\"B\"}\n{\"id\":\"2\",\"kind\":\"knowledge\",\"title\":\"C\",\"body\":\"D\"}\n".as_bytes(),
     )?;
     assert_ne!(
         sandbox
@@ -363,7 +363,7 @@ fn invalid_records_caps_and_zero_time_are_handled_safely() -> TestResult {
     let zero_file = dir.join("zero.jsonl");
     write_file(
         &zero_file,
-        "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"z1\",\"title\":\"Zero date\",\"body\":\"Dated today\",\"created_at\":\"0001-01-01T00:00:00Z\"}\n".as_bytes(),
+        "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"z1\",\"kind\":\"knowledge\",\"title\":\"Zero date\",\"body\":\"Dated today\",\"created_at\":\"0001-01-01T00:00:00Z\"}\n".as_bytes(),
     )?;
     let zero_out = sandbox
         .kioku(&["import", &zero_file.display().to_string(), "--yes"])
@@ -690,6 +690,48 @@ fn validation_errors_name_the_line_and_record() -> TestResult {
     let err2 = out2.all();
     assert!(err2.contains("line 2"), "{out2:?}");
     assert!(err2.contains("notes:big-1"), "{out2:?}");
+    assert_eq!(count_memories(&sandbox)?, 0);
+    Ok(())
+}
+
+#[test]
+fn jsonl_validates_header_source_numeric_id_and_required_kind() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &[])?;
+
+    for (name, content, expected) in [
+        (
+            "colon-source.jsonl",
+            "{\"kioku_import\":1,\"source\":\"a:b\"}\n{\"id\":\"1\",\"kind\":\"knowledge\",\"title\":\"T\",\"body\":\"B\"}\n",
+            "line 1",
+        ),
+        (
+            "neg-id.jsonl",
+            "{\"kioku_import\":1,\"source\":\"notes\"}\n{\"id\":-5,\"kind\":\"knowledge\",\"title\":\"T\",\"body\":\"B\"}\n",
+            "line 2",
+        ),
+        (
+            "float-id.jsonl",
+            "{\"kioku_import\":1,\"source\":\"notes\"}\n{\"id\":1.5,\"kind\":\"knowledge\",\"title\":\"T\",\"body\":\"B\"}\n",
+            "line 2",
+        ),
+        (
+            "missing-kind.jsonl",
+            "{\"kioku_import\":1,\"source\":\"notes\"}\n{\"id\":\"1\",\"title\":\"T\",\"body\":\"B\"}\n",
+            "line 2",
+        ),
+    ] {
+        let file = sandbox.outside().join(name);
+        write_file(&file, content.as_bytes())?;
+        let out = sandbox
+            .kioku(&["import", &file.display().to_string(), "--yes"])
+            .run()?;
+        assert_ne!(out.code, 0, "{name} should fail: {out:?}");
+        assert!(
+            out.all().contains(expected),
+            "{name} should name {expected}: {out:?}"
+        );
+    }
     assert_eq!(count_memories(&sandbox)?, 0);
     Ok(())
 }
