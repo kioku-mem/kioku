@@ -248,7 +248,7 @@ fn the_profile_of_the_shell_puts_the_folder_in_path_once() -> TestResult {
             assert_eq!(last(ran), expected, "{shell}");
         }
         if shell != "fish" {
-            let read = Command::new("sh")
+            let read = Command::new("/bin/sh")
                 .args(["-c", ". \"$1\"; printf %s \"$PATH\"", "sh"])
                 .arg(&written)
                 .env("HOME", &first.home)
@@ -375,10 +375,10 @@ fn a_relative_install_dir_runs_setup_and_writes_an_absolute_path() -> TestResult
     let expected_bin = sandbox.outside().join("mybin");
     assert!(expected_bin.join("kioku").is_file(), "{}", ran.said);
     assert!(ran.log.is_some(), "setup did not run: {}", ran.said);
-    let bashrc = std::fs::read_to_string(ran.home.join(".bashrc"))?;
+    let bash_profile = std::fs::read_to_string(profile(&ran.home, "bash"))?;
     let line = format!("export PATH=\"{}:$PATH\"", expected_bin.display());
-    assert!(bashrc.contains(&line), "{bashrc}");
-    assert!(!bashrc.contains("./mybin"), "{bashrc}");
+    assert!(bash_profile.contains(&line), "{bash_profile}");
+    assert!(!bash_profile.contains("./mybin"), "{bash_profile}");
     Ok(())
 }
 
@@ -402,7 +402,7 @@ fn a_trailing_slash_in_install_dir_or_home_is_stripped() -> TestResult {
         ],
     )?;
     assert_eq!(ran.code, Some(0), "{}", ran.said);
-    assert!(!ran.home.join(".bashrc").exists(), "{}", ran.said);
+    assert!(!profile(&ran.home, "bash").exists(), "{}", ran.said);
     assert!(!ran.said.contains("PATH"), "{}", ran.said);
     assert!(!ran.said.contains("/bin//"), "{}", ran.said);
 
@@ -419,11 +419,11 @@ fn a_trailing_slash_in_install_dir_or_home_is_stripped() -> TestResult {
     )?;
     assert_eq!(ran2.code, Some(0), "{}", ran2.said);
     assert!(!ran2.said.contains("//.local/bin"), "{}", ran2.said);
-    assert!(!ran2.said.contains("//.bashrc"), "{}", ran2.said);
-    let bashrc = std::fs::read_to_string(ran2.home.join(".bashrc"))?;
+    assert!(!ran2.said.contains("//.bash"), "{}", ran2.said);
+    let bash_profile = std::fs::read_to_string(profile(&ran2.home, "bash"))?;
     assert!(
-        bashrc.contains("export PATH=\"$HOME/.local/bin:$PATH\""),
-        "{bashrc}"
+        bash_profile.contains("export PATH=\"$HOME/.local/bin:$PATH\""),
+        "{bash_profile}"
     );
     Ok(())
 }
@@ -472,7 +472,7 @@ fn a_newline_in_install_dir_is_not_written_to_the_profile() -> TestResult {
         ],
     )?;
     assert_eq!(ran.code, Some(0), "{}", ran.said);
-    assert!(!ran.home.join(".bashrc").exists(), "{}", ran.said);
+    assert!(!profile(&ran.home, "bash").exists(), "{}", ran.said);
     assert!(ran.said.contains("is not in PATH"), "{}", ran.said);
     Ok(())
 }
