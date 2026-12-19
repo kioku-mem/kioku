@@ -142,5 +142,12 @@ pub(crate) fn render_applied(file: &str, parsed: &ParsedImport, result: &ImportR
         lines.push(format!("Warning: {}", escape_line(warning)));
     }
     push_drawers(&mut lines, "Drawers", &result.by_drawer);
+    if let (Some(first), Some(last)) = (result.first_id, result.last_id) {
+        if first == last {
+            lines.push(format!("Memory ID: #{first}"));
+        } else {
+            lines.push(format!("Memory IDs: #{first}..#{last}"));
+        }
+    }
     finish(&lines)
 }

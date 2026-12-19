@@ -104,11 +104,11 @@ Running `--yes` while unmapped projects remain (without `--to-home` or `--drawer
 kioku import export.json --yes
 ```
 
-4. Check the result with real queries:
+4. Check the result with real queries (in a terminal, pass `KIOKU_AGENT=<your-name>` with your owner or agent name; when working through an AI tool, call `memory_search` and `memory_show` instead):
 
 ```sh
-kioku search --all <word>
-kioku show 1
+KIOKU_AGENT=<your-name> kioku search --all <word>
+KIOKU_AGENT=<your-name> kioku show <number>
 ```
 
 Running the same `kioku import ... --yes` command again is safe: already-imported memories (even if later superseded inside Kioku) are skipped and counted.

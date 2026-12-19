@@ -138,8 +138,12 @@ pub(crate) fn parse(text: &str, max_records: usize) -> Result<ParsedImport, Fail
                 parsed.skipped_superseded = parsed.skipped_superseded.saturating_add(1);
                 continue;
             }
+            if state == "deleted" {
+                parsed.skipped_deleted = parsed.skipped_deleted.saturating_add(1);
+                continue;
+            }
             return Err(Failure::usage(format!(
-                "line {line_no}: unknown state '{}'; expected 'current', 'superseded', or 'archived'",
+                "line {line_no}: unknown state '{}'; expected 'current', 'superseded', 'archived', or 'deleted'",
                 escape_line(&state)
             )));
         }

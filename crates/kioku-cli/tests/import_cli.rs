@@ -607,3 +607,45 @@ fn oversized_and_non_regular_files_are_refused_while_symlinks_are_followed() -> 
     }
     Ok(())
 }
+
+#[test]
+fn state_deleted_from_agent_guide_is_skipped_and_applied_reports_memory_ids() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &[])?;
+
+    let file = sandbox.outside().join("guide.jsonl");
+    write_file(
+        &file,
+        concat!(
+            "{\"kioku_import\":1,\"source\":\"mem0\",\"exported_at\":\"2026-11-20T12:00:00Z\"}\n",
+            "{\"id\":\"m-901\",\"kind\":\"decision\",\"title\":\"Service uses port 4417\",\"body\":\"Port 4417 avoids 8080.\",\"created_at\":\"2026-11-12T09:15:00Z\"}\n",
+            "{\"id\":\"m-902\",\"kind\":\"knowledge\",\"title\":\"Deleted record\",\"body\":\"Should skip.\",\"state\":\"deleted\"}\n",
+        )
+        .as_bytes(),
+    )?;
+    let path_str = file.display().to_string();
+
+    let dry = sandbox.kioku(&["import", &path_str]).run()?;
+    assert_eq!(dry.code, 0, "{dry:?}");
+    assert!(dry.stdout.contains("Ready to import: 1"), "{dry:?}");
+    assert!(dry.stdout.contains("Skipped (deleted): 1"), "{dry:?}");
+
+    let applied = sandbox.kioku(&["import", &path_str, "--yes"]).run()?;
+    assert_eq!(applied.code, 0, "{applied:?}");
+    assert!(applied.stdout.contains("#1"), "{applied:?}");
+
+    let found = sandbox
+        .kioku(&["search", "--all", "4417"])
+        .agent("pat")
+        .run()?;
+    assert_eq!(found.code, 0, "{found:?}");
+    assert!(found.stdout.contains("Service uses port 4417"), "{found:?}");
+
+    let shown = sandbox.kioku(&["show", "1"]).agent("pat").run()?;
+    assert_eq!(shown.code, 0, "{shown:?}");
+    assert!(
+        shown.stdout.contains("2026-11-12T09:15:00.000Z"),
+        "{shown:?}"
+    );
+    Ok(())
+}
