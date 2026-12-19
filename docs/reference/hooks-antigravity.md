@@ -165,23 +165,24 @@ then the rewrite with the session, then who calls.
 The hookup (see Hookup) sets the line `"<executable>" hook antigravity <moment> --agent <agent> --home "<house>"`
 (without `--home` when the house is the home folder of the user), with the exact name of the moment, a `timeout` of each
 moment above its deadline (30, 10 and 10 s) and the matcher `run_command` for `pre-tool-use`. The line has no fallback:
-the program answers within its deadline whatever the house does, and a missing program is a failed hook, which the
-documentation of Antigravity says is logged and ignored (not measured).
+the program answers within its deadline whatever the house does, and a missing or failing program is a failed hook, which
+was measured with `agy 1.6.1` on Linux to be ignored so the terminal command still runs.
 
-With the current hooks written by `kioku admin install` (shell-free arguments and no `printf` fallback), the files are
-written as Antigravity's documentation requires, and the hooks have not been seen running in a conversation. Because
-they have not been seen running in a conversation with the current version, `kioku setup` connects Antigravity through
-the MCP server and rules without writing `hooks.json` ("The memory works when the agent asks for it"). Earlier runs with `agy`
+Measured on Linux with `agy 1.6.1` using the current shell-free hooks written by `kioku setup` (and no `printf`
+fallback): `session-start` and `pre-invocation` delivered the opening to the model without tool calls; `pre-tool-use`
+rewrote `run_command` so `KIOKU_AGENT` reached the terminal (`kioku health` answered `kioku ok`, while `KIOKU_SESSION`
+stayed unset in the terminal); the model saved a decision via MCP and retrieved it in a new session without being asked;
+and with the `kioku` binary missing or replaced by a program exiting with status 1 and no output, `agy` still ran the
+terminal command. Earlier runs with `agy`
 1.5.20 used the older hook format (with a `printf` fallback) and saw: an empty object `{}` in `pre-tool-use` denies the
-command (`tool call denied by pre-tool hook`), and in `pre-invocation` it changes nothing; with the program missing or a
-moment written wrong, the command ran when the line still had a fallback of `printf` (without it, that case is not
-measured); a hook that `agy` kills at its `timeout` blocks the command, while a hook that hangs in `pre-invocation` or in
+command (`tool call denied by pre-tool hook`), and in `pre-invocation` it changes nothing; a hook that `agy` kills at
+its `timeout` blocks the command, while a hook that hangs in `pre-invocation` or in
 `session-start` and is killed at its `timeout` only delays (10 s for each call to the model, 30 s at the start); the real
 program, held on an input that does not end, cuts itself at 5 s, before the `timeout` of 10 s, answers `allow` and the
 command runs; with the policy of permissions set to `Request Review`, `allow` leaves the decision to the policy of
 permissions, and a policy that asks still asks; against another hook that denies a command, that `deny` wins, and the
 command does not run with the hooks of Kioku in place (which answer `allow`) as it does not run without them.
 
-Not measured with `agy`: the current hooks in a real conversation; a missing program or exit 127 in `pre-tool-use`
-without a `printf` fallback; how two hooks of `pre-tool-use` are joined (only a `deny` against an `allow` was seen); the
-key `metadata.user_markdown`; and how much text an injected step may carry.
+Not measured with `agy 1.6.1`: a hook that exits 0 with `{}` or hangs past its `timeout` with the current format (seen
+with `agy 1.5.20`); how two hooks of `pre-tool-use` are joined beyond a `deny` against an `allow`; the key
+`metadata.user_markdown`; how much text an injected step may carry; and Windows or macOS.

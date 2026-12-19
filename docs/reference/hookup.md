@@ -345,16 +345,18 @@ platform and its version; what is said as not measured was not run.
   and `experimental.chat.system.transform` injected the opening, while `shell.env` is absent from the binary),
   coexistence with another plugin, and `KIOKU_SESSION` in its terminal (OpenCode's shell hook does not receive the
   session).
-- `antigravity`, with the current hooks written by `kioku admin install` (shell-free arguments and no `|| printf`
-  fallback): the files are written as Antigravity's documentation requires, and the hooks have not been seen running in
-  a conversation. For that reason, `kioku setup` connects Antigravity through the MCP server and rules without hooks
-  ("The memory works when the agent asks for it").
+- `antigravity`, measured on Linux with `agy 1.6.1` using the current shell-free hooks written by `kioku setup` (and no
+  `|| printf` fallback): `session-start` and `pre-invocation` ran and delivered the opening to the model without tool
+  calls; `pre-tool-use` rewrote `run_command` so `KIOKU_AGENT` reached the terminal (`kioku health` answered `kioku ok`,
+  while `KIOKU_SESSION` stayed unset in the terminal); the model saved a decision via MCP and retrieved it in a new
+  session without being asked; and with the `kioku` binary missing or exiting with status 1 and no output, `agy` still
+  let the terminal command run.
   Earlier runs with `agy` 1.5.20 used the older hook format (with a `printf` fallback) and saw that `{}` in `pre-tool-use`
   denies the command, `{}` in `pre-invocation` changes nothing, a hook killed at `timeout` blocks the command while Kioku
   ends before it and allows, `allow` leaves the decision to the permission policy, and a `deny` of another hook wins over
-  the `allow` of Kioku. Not measured: the current hooks in a real conversation, a missing program or exit 127 in
-  `pre-tool-use` without a `printf` fallback, how two hooks of `pre-tool-use` are joined beyond a `deny` against an
-  `allow`, `metadata.user_markdown`, and how much text an injected step may carry.
+  the `allow` of Kioku. Not measured with `agy 1.6.1`: `{}` with status 0 or a `timeout` kill with the current hook
+  format, how two hooks of `pre-tool-use` are joined beyond a `deny` against an `allow`, `metadata.user_markdown`, how
+  much text an injected step may carry, and Windows or macOS.
 
 ## Who calls in the terminal of the agent
 
@@ -382,10 +384,9 @@ Antigravity and the plugin of OpenCode. `kioku admin uninstall` leaves nothing o
 What was run: the answer of the hook of Antigravity to sample lines, and the line it gives run by `sh` with the real
 program (`kioku health` answers `kioku ok` where it was refused); the text of the plugin of OpenCode run with `node` and
 a stand-in `ctx`; the keys of `env` of Claude Code, written and refused; `sync` over a plugin of before; and real Linux
-sessions after `kioku setup` in Claude Code 2.1.337 and OpenCode 2.4.4 (`--standalone`), where both ran `kioku health`
-in their terminal and saw `kioku ok`. What is not measured with the real tool: Antigravity with the current hooks
-(`kioku admin install` writes them as its documentation requires, while `kioku setup` leaves them out because the hook
-has not been seen running in a conversation), whether `env`
+sessions after `kioku setup` in Claude Code 2.1.337, Antigravity 1.6.1 and OpenCode 2.4.4 (`--standalone`), where all
+three ran `kioku health` in their terminal and saw `kioku ok`. What is not measured with the real tool: whether `env`
 of Claude Code reaches a subagent, whether the terminal of an OpenCode session started through its shared service
-(without `--standalone`) sees what the plugin hook sets, and which shell Antigravity uses on Windows. If a tool does not
+(without `--standalone`) sees what the plugin hook sets, `KIOKU_SESSION` in the terminal of Antigravity (`run_command`
+saw it unset), and which shell Antigravity uses on Windows. If a tool does not
 give the variables, its terminal is refused with `KIOKU_AGENT is not set` and does not act as someone else.

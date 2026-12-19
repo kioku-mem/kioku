@@ -539,10 +539,11 @@ Measured on Linux after `kioku setup` with the current shell-free hooks:
   model saved and retrieved memories without being asked. OpenCode runs a shared service, and whether the terminal of a
   session started through the shared service (without `--standalone`) or a TUI session sees what the plugin hook sets is
   `[not verified]`.
-- Antigravity: `kioku admin install` writes the hook files as its documentation requires, and the current hooks have not
-  been seen running in a conversation (`[not verified]`; on the Linux test machine `agy 1.5.24` required signing in).
-  Because of that, `kioku setup` leaves Antigravity out of `TRIED` and connects it through MCP and rules without hooks
-  ("The memory works when the agent asks for it"). On Windows, hook
+- Antigravity: measured on Linux with `agy 1.6.1` using the current shell-free hooks (and no `printf` fallback):
+  `SessionStart` and `PreInvocation` delivered the opening to the model without tool calls; `PreToolUse` passed
+  `KIOKU_AGENT` to `run_command` (`kioku health` answered `kioku ok`, while `KIOKU_SESSION` stayed unset in the
+  terminal); the model saved a decision and recalled it in a new session without being asked; and when the `kioku`
+  binary was missing or exited with status 1 and no output, `agy` still let the terminal command run. On Windows, hook
   commands run with `cmd.exe` (as `docs/reference/hookup.md` notes), while `run_command` shell behavior on Windows
   remains `[not verified]`. Its `statusLine` and `title` commands run through `cmd /c` on Windows `[doc:
   https://antigravity.google/docs/settings/]`.
