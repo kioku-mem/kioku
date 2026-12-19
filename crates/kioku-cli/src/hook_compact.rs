@@ -423,9 +423,15 @@ mod tests {
     }
 
     // the deadline is looked at before each command: when it is over after the ladder, the notes are not asked for, and when
-    // it is over from the start nothing is asked.
+    // it is over from the start nothing is asked. Runs in a clean child so `end_work` never reads KIOKU_HOME.
     #[test]
     fn the_deadline_cuts_before_the_notes_are_asked() {
+        let name = "hook_compact::tests::the_deadline_cuts_before_the_notes_are_asked";
+        if !is_child() {
+            let done = rerun(name, &[]);
+            assert!(done.status.success(), "{done:?}");
+            return;
+        }
         let fields = Fields::default();
         let soon = Instant::now() + Duration::from_millis(50);
         let work = work_with(moment("session-start-compact"), &fields, slow, soon);
@@ -451,8 +457,15 @@ mod tests {
     }
 
     // the end files the notes away by itself, never by the command `session close`, and its answer is always `{}`.
+    // Runs in a clean child so `end_work` never reads KIOKU_HOME or closes a real session.
     #[test]
     fn the_end_closes_the_session_and_says_nothing() {
+        let name = "hook_compact::tests::the_end_closes_the_session_and_says_nothing";
+        if !is_child() {
+            let done = rerun(name, &[]);
+            assert!(done.status.success(), "{done:?}");
+            return;
+        }
         let fields = Fields::default();
         let moment = moment("session-end");
         let work = work_with(moment, &fields, pretend, in_a_year());
@@ -586,9 +599,16 @@ mod tests {
     }
 
     // a command inside that falls is the hook itself failing: the model and the person read their fixed texts, and the
-    // answer is one whole object.
+    // answer is one whole object. Runs in a clean child so `compact_work` never reads KIOKU_AGENT or opens the
+    // developer's house.
     #[test]
     fn the_hook_itself_failing_has_its_texts() {
+        let name = "hook_compact::tests::the_hook_itself_failing_has_its_texts";
+        if !is_child() {
+            let done = rerun(name, &[]);
+            assert!(done.status.success(), "{done:?}");
+            return;
+        }
         let input = "{\"source\":\"compact\",\"session_id\":\"abc\"}".to_owned();
         let mut out = Vec::new();
         serve(

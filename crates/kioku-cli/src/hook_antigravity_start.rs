@@ -262,6 +262,7 @@ mod tests {
     use crate::hook::Stage;
     use crate::hook_antigravity::PLATFORM;
     use crate::hook_input::Fields;
+    use crate::test_child::{is_child, rerun};
     use serde_json::json;
 
     fn inner(code: u8, out: &str, err: &str) -> Inner {
@@ -634,9 +635,16 @@ mod tests {
         assert!(past);
     }
 
-    // a start with no summary in the record is `{}` and runs nothing.
+    // a start with no summary in the record is `{}` and runs nothing. Runs in a clean child so the watch thread never
+    // reads KIOKU_AGENT or opens the developer's house.
     #[test]
     fn without_a_summary_the_invocation_is_empty_and_runs_nothing() {
+        let name = "hook_antigravity_start::tests::without_a_summary_the_invocation_is_empty_and_runs_nothing";
+        if !is_child() {
+            let done = rerun(name, &[]);
+            assert!(done.status.success(), "{done:?}");
+            return;
+        }
         let outcome = with_work(5, never, invocation_work);
         assert_eq!(outcome, Outcome::Made(json!({})));
     }
