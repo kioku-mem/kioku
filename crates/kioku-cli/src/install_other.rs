@@ -211,7 +211,12 @@ pub(crate) fn others_named(dir: &Path) -> Vec<String> {
 
 /// Other memories in places of `platform` that the plan does not write directly (such as `.claude.json`,
 /// `enabledPlugins` of Claude Code, and the plugins list and folder of `OpenCode`), matching `admin_detect::others`.
-pub(crate) fn extra_for(platform: &str, user: &Path, claude_given: Option<&Path>) -> Vec<String> {
+pub(crate) fn extra_for(
+    platform: &str,
+    user: &Path,
+    claude_given: Option<&Path>,
+    opencode_dir: &Path,
+) -> Vec<String> {
     let mut found = Vec::new();
     match platform {
         "claude-code" => {
@@ -223,15 +228,14 @@ pub(crate) fn extra_for(platform: &str, user: &Path, claude_given: Option<&Path>
             found.extend(others_in(&state, &servers));
         }
         "opencode" if !cfg!(windows) => {
-            let opencode = user.join(".config").join("opencode");
             let listed_v2 = Watch::Listed(vec!["plugins".to_owned()]);
             let listed_v1 = Watch::Listed(vec!["plugin".to_owned()]);
             for name in ["opencode.json", "opencode.jsonc"] {
-                let file = opencode.join(name);
+                let file = opencode_dir.join(name);
                 found.extend(others_in(&file, &listed_v2));
                 found.extend(others_in(&file, &listed_v1));
             }
-            found.extend(others_named(&opencode.join("plugins")));
+            found.extend(others_named(&opencode_dir.join("plugins")));
         }
         _ => {}
     }

@@ -2,7 +2,23 @@
 
 use crate::admin_detect::given_folder;
 use crate::install_agents::{Platform, Under};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+/// The configuration folder of `OpenCode`: `OPENCODE_CONFIG_DIR` when set and not empty (resolved from `cwd`), else
+/// `$XDG_CONFIG_HOME/opencode` when `XDG_CONFIG_HOME` is an absolute path on Unix, else `<home>/.config/opencode`.
+pub(crate) fn opencode_dir(home: Option<&Path>, cwd: &Path) -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("OPENCODE_CONFIG_DIR").filter(|value| !value.is_empty()) {
+        return Some(cwd.join(dir));
+    }
+    if !cfg!(windows)
+        && let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|dir| dir.is_absolute())
+    {
+        return Some(xdg.join("opencode"));
+    }
+    home.map(|dir| dir.join(".config").join("opencode"))
+}
 
 /// The folders where the platforms keep their settings.
 pub(crate) struct Folders {

@@ -74,6 +74,7 @@ fn folders_of(records: &[&Record], user: &Path) -> Result<Folders, Failure> {
             })
             .map_or(usual, Path::to_path_buf)
     };
+    let cwd = current_dir()?;
     let opencode = of("opencode")
         .and_then(
             |path| match path.file_name().and_then(|name| name.to_str()) {
@@ -82,7 +83,9 @@ fn folders_of(records: &[&Record], user: &Path) -> Result<Folders, Failure> {
                 _ => path.parent(),
             },
         )
-        .map_or_else(|| user.join(".config").join("opencode"), Path::to_path_buf);
+        .map(Path::to_path_buf)
+        .or_else(|| crate::install_folders::opencode_dir(Some(user), &cwd))
+        .unwrap_or_else(|| user.join(".config").join("opencode"));
     Ok(Folders {
         claude: folder("claude-code", user.join(".claude")),
         claude_given: None,
@@ -90,7 +93,7 @@ fn folders_of(records: &[&Record], user: &Path) -> Result<Folders, Failure> {
         opencode,
         user: user.to_path_buf(),
         app_data: app_data(),
-        cwd: current_dir()?,
+        cwd,
     })
 }
 

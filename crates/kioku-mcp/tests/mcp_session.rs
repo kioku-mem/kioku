@@ -85,3 +85,71 @@ fn the_server_has_a_session_with_a_client_that_gives_none() -> TestResult {
     given.finish()?;
     Ok(())
 }
+
+// OpenCode passes its active session id in `params._meta["ai.opencode/sessionID"]`: the server uses it when the tool
+// arguments give no session, lets an explicit `session` argument win, and ignores an invalid session name in `_meta`.
+#[test]
+fn opencode_meta_session_id_sets_the_call_session() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.full_house()?;
+    let mut server = started(&sandbox)?;
+
+    let call_with_meta =
+        |server: &mut Server, id: i64, arguments: &serde_json::Value, meta: &serde_json::Value| {
+            let response = server.request(
+                id,
+                "tools/call",
+                &json!({
+                    "name": "memory_session",
+                    "arguments": arguments,
+                    "_meta": meta,
+                }),
+            )?;
+            speak::Reply::parse(&response)
+        };
+
+    let noted = call_with_meta(
+        &mut server,
+        2,
+        &json!({"do": "pending", "key": "oc", "text": "From OpenCode"}),
+        &json!({"ai.opencode/sessionID": "ses_abc123"}),
+    )?;
+    assert_eq!(noted.status(), Some(0), "{noted:?}");
+    assert_eq!(
+        noted.text().lines().next(),
+        Some("noted oc | pending | 1 of 8 | session ses_abc123"),
+        "{noted:?}"
+    );
+
+    let shown = call_with_meta(
+        &mut server,
+        3,
+        &json!({"do": "show"}),
+        &json!({"ai.opencode/sessionID": "ses_abc123"}),
+    )?;
+    assert_eq!(named(shown.text()), "ses_abc123", "{shown:?}");
+    assert!(shown.text().contains("From OpenCode"), "{shown:?}");
+
+    let overridden = call_with_meta(
+        &mut server,
+        4,
+        &json!({"do": "show", "session": "explicit-1"}),
+        &json!({"ai.opencode/sessionID": "ses_abc123"}),
+    )?;
+    assert_eq!(named(overridden.text()), "explicit-1", "{overridden:?}");
+
+    let invalid = call_with_meta(
+        &mut server,
+        5,
+        &json!({"do": "show"}),
+        &json!({"ai.opencode/sessionID": "no such/session"}),
+    )?;
+    assert_eq!(invalid.status(), Some(0), "{invalid:?}");
+    assert!(
+        named(invalid.text()).starts_with("mcp-"),
+        "invalid _meta session id must not be used: {invalid:?}"
+    );
+
+    server.finish()?;
+    Ok(())
+}

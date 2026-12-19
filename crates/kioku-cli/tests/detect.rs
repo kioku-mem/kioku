@@ -412,3 +412,73 @@ fn a_program_of_a_common_name_needs_the_folder_of_its_tool() -> TestResult {
     }
     Ok(())
 }
+
+// OPENCODE_CONFIG_DIR (winning over XDG_CONFIG_HOME) and XDG_CONFIG_HOME move where OpenCode's settings and other
+// memories are looked for; a relative XDG_CONFIG_HOME is ignored as XDG specifies.
+#[test]
+fn opencode_config_dir_and_xdg_config_home_move_the_opencode_folder() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let user = sandbox.user_home();
+    let bin = sandbox.root().join("bin");
+    let custom = sandbox.root().join("custom-opencode");
+    let xdg = sandbox.root().join("xdg-config");
+    let xdg_oc = xdg.join("opencode");
+    stub(&bin.join("opencode"))?;
+    folder(&user.join(".config/opencode"))?;
+    folder(&custom)?;
+    folder(&xdg_oc)?;
+    put_text(&custom.join("plugins/engram.js"))?;
+    put_text(&xdg_oc.join("plugins/mem0.js"))?;
+
+    let out = detect(&sandbox, &text(&bin))
+        .env("OPENCODE_CONFIG_DIR", &text(&custom))
+        .env("XDG_CONFIG_HOME", &text(&xdg))
+        .run()?;
+    assert_eq!(
+        line_of(&out, "opencode"),
+        format!(
+            "opencode | found | program {} | config {}",
+            text(&bin.join("opencode")),
+            text(&custom)
+        )
+    );
+    assert!(
+        out.stdout.contains(&format!(
+            "note: another memory is set up in {}: engram.js",
+            text(&custom.join("plugins"))
+        )),
+        "{out:?}"
+    );
+
+    let out = detect(&sandbox, &text(&bin))
+        .env("XDG_CONFIG_HOME", &text(&xdg))
+        .run()?;
+    assert_eq!(
+        line_of(&out, "opencode"),
+        format!(
+            "opencode | found | program {} | config {}",
+            text(&bin.join("opencode")),
+            text(&xdg_oc)
+        )
+    );
+    assert!(
+        out.stdout.contains(&format!(
+            "note: another memory is set up in {}: mem0.js",
+            text(&xdg_oc.join("plugins"))
+        )),
+        "{out:?}"
+    );
+
+    let out = detect(&sandbox, &text(&bin))
+        .env("XDG_CONFIG_HOME", "relative-xdg")
+        .run()?;
+    assert_eq!(
+        line_of(&out, "opencode"),
+        format!(
+            "opencode | found | program {} | config {}",
+            text(&bin.join("opencode")),
+            text(&user.join(".config/opencode"))
+        )
+    );
+    Ok(())
+}

@@ -43,13 +43,14 @@ Programs are files with a permission to run (links are followed) in a folder of 
 platform (`~/.local/bin/claude`, `~/.local/bin/agy`, and `~/.opencode/bin/opencode`, where the installer of OpenCode
 leaves it and which it adds to `PATH` only in the start files of the terminal). The order is `PATH`, then the default
 place, then the configuration folder; the first program found is the one shown. A folder of `PATH` that is not an
-absolute path is skipped. When a tool has an environment variable for its folder (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
-`COPILOT_HOME`, `KIRO_HOME`, `PI_CODING_AGENT_DIR`) and it is set and not empty, a relative path is taken from the folder
-where the command runs and the default folder is not looked at; otherwise the default folder under the home folder is
-used (`~/.claude`, `~/.gemini/config` or `~/.gemini/antigravity-cli`, `~/.config/opencode`, `~/.config/Claude` on Linux
-or `~/Library/Application Support/Claude` on macOS, `~/.codex`, `~/.gemini` when it holds `settings.json`, `~/.cursor`,
-`~/.copilot`, `~/.config/devin`, `~/.kiro`, `~/.pi/agent`). A wrapper that sets a variable only for the tool cannot be
-seen from here.
+absolute path is skipped. When a tool has an environment variable for its folder (`CLAUDE_CONFIG_DIR`,
+`OPENCODE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME`, `KIRO_HOME`, `PI_CODING_AGENT_DIR`) and it is set and not empty, a
+relative path is taken from the folder where the command runs and the default folder is not looked at; for OpenCode,
+when `OPENCODE_CONFIG_DIR` is not set and `XDG_CONFIG_HOME` is an absolute path on Linux or macOS, `$XDG_CONFIG_HOME/opencode`
+is used; otherwise the default folder under the home folder is used (`~/.claude`, `~/.gemini/config` or
+`~/.gemini/antigravity-cli`, `~/.config/opencode`, `~/.config/Claude` on Linux or `~/Library/Application Support/Claude`
+on macOS, `~/.codex`, `~/.gemini` when it holds `settings.json`, `~/.cursor`, `~/.copilot`, `~/.config/devin`, `~/.kiro`,
+`~/.pi/agent`). A wrapper that sets a variable only for the tool cannot be seen from here.
 
 After the lines of the platforms come the lines `note: another memory is set up in <file>: <name>`, one for each file and
 name, when the settings of a tool already have another memory. The words and the rule are the ones of the note of the
@@ -63,8 +64,8 @@ change:
 | Claude Code | `.claude.json` in `CLAUDE_CONFIG_DIR` when it is set, else in the home folder | the servers of `mcpServers` |
 | Antigravity | `~/.gemini/config/hooks.json` | the hook commands |
 | Antigravity | `~/.gemini/config/mcp_config.json` | the servers of `mcpServers` |
-| OpenCode | `~/.config/opencode/opencode.json` and `opencode.jsonc` | the servers of `mcp.servers` and `mcp`, and the names in `plugins` and `plugin` |
-| OpenCode | `~/.config/opencode/plugins` | the names of what is in the folder |
+| OpenCode | `opencode.json` and `opencode.jsonc` in its folder (`OPENCODE_CONFIG_DIR`, `$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`) | the servers of `mcp.servers` and `mcp`, and the names in `plugins` and `plugin` |
+| OpenCode | `plugins` in that folder | the names of what is in the folder |
 
 The entries of Kioku give no note. A file that is not there, or is not strict JSON, gives none either. `detect` reads only
 those files and the names in that folder: it never opens a file of the other memory, starts it or changes it.

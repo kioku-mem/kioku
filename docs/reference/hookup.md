@@ -283,11 +283,13 @@ note: KIOKU_SESSION is not set in the terminal of OpenCode, because the hook of 
 
 The block `mcp` of each platform starts `kioku-mcp` by its whole path with `KIOKU_AGENT` and `KIOKU_HOME` in its environment,
 and the server is named `kioku`. A server started with only what the block says runs a command (`list`) as the agent of the
-setting. None of the three platforms is documented as giving the session of the chat to the server, except OpenCode, which
-sends it in each call in `params._meta["ai.opencode/sessionID"]` and says it may be missing; the server does not read it, so
-the commands that need a session say what the terminal says without one. Measured with OpenCode 2.4.2: it runs the calls to
-the server inside a block of code of its own, and when one call comes back marked as an error it cuts the block, so a model
-that asked for two calls together sees only the one that failed. That is the conduct of OpenCode and not of the server.
+setting. Claude Code sets `CLAUDE_CODE_SESSION_ID` in the environment of stdio MCP servers (the process pointer follows
+`/clear`), and OpenCode sends the active session id in each call under `params._meta["ai.opencode/sessionID"]`; `kioku-mcp`
+reads that metadata key when the tool call gives no explicit `session` argument and the value is a valid session name
+(invalid values are ignored and the server falls back to its own `mcp-...` session). Measured with OpenCode 2.4.2: it runs
+the calls to the server inside a block of code of its own, and when one call comes back marked as an error it cuts the
+block, so a model that asked for two calls together sees only the one that failed. That is the conduct of OpenCode and not
+of the server.
 
 ## What the setting says, from the table
 

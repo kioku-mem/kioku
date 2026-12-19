@@ -90,7 +90,7 @@ const OPENCODE: Platform = Platform {
     name: "opencode",
     programs: &["opencode"],
     default_programs: &[".opencode/bin/opencode"],
-    config_var: None,
+    config_var: Some("OPENCODE_CONFIG_DIR"),
     config_under: Under::Home,
     config_dirs: &[".config/opencode"],
     config_mark: None,

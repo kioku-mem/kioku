@@ -6,6 +6,7 @@ use crate::admin::say;
 use crate::failure::Failure;
 use crate::hookup_trust::seen;
 use crate::install_agents::{Platform, Under, platforms};
+use crate::install_folders::opencode_dir;
 use crate::install_other::{Watch, others_in, others_named};
 use crate::session::{current_dir, declared_agent, locate_home};
 use kioku_core::Store;
@@ -45,10 +46,7 @@ impl Surroundings {
             Under::Home => self.home.as_ref(),
             Under::AppData => self.app_data.as_ref(),
         };
-        match root {
-            Some(root) => relative.iter().map(|name| root.join(name)).collect(),
-            None => Vec::new(),
-        }
+        root.map_or_else(Vec::new, |r| relative.iter().map(|n| r.join(n)).collect())
     }
 }
 
@@ -141,6 +139,10 @@ pub(crate) fn app_data() -> Option<PathBuf> {
 }
 
 fn config_of(platform: &Platform, around: &Surroundings) -> Option<PathBuf> {
+    if platform.name == "opencode" {
+        return opencode_dir(around.home.as_deref(), &around.cwd)
+            .filter(|dir| holds_config(platform, dir));
+    }
     if let Some(dir) = given_folder(platform, &around.cwd) {
         return holds_config(platform, &dir).then_some(dir);
     }
@@ -224,13 +226,14 @@ fn looks(around: &Surroundings) -> Vec<(PathBuf, Watch)> {
         gemini.join("mcp_config.json"),
         Watch::Servers(places(&["mcpServers"])),
     ));
-    let opencode = home.join(".config").join("opencode");
-    for name in ["opencode.json", "opencode.jsonc"] {
-        let file = opencode.join(name);
-        looks.push((file.clone(), Watch::Servers(places(&["mcp", "servers"]))));
-        looks.push((file.clone(), Watch::Servers(places(&["mcp"]))));
-        looks.push((file.clone(), Watch::Listed(places(&["plugins"]))));
-        looks.push((file, Watch::Listed(places(&["plugin"]))));
+    if let Some(opencode) = opencode_dir(around.home.as_deref(), &around.cwd) {
+        for name in ["opencode.json", "opencode.jsonc"] {
+            let file = opencode.join(name);
+            looks.push((file.clone(), Watch::Servers(places(&["mcp", "servers"]))));
+            looks.push((file.clone(), Watch::Servers(places(&["mcp"]))));
+            looks.push((file.clone(), Watch::Listed(places(&["plugins"]))));
+            looks.push((file, Watch::Listed(places(&["plugin"]))));
+        }
     }
     looks
 }
@@ -238,22 +241,22 @@ fn looks(around: &Surroundings) -> Vec<(PathBuf, Watch)> {
 /// The notes of the other memories that the settings of the tools have, one for each file and name.
 pub(crate) fn others(around: &Surroundings) -> Vec<String> {
     let mut notes = Vec::new();
+    let notes_for = |path: &Path, names: Vec<String>, notes: &mut Vec<String>| {
+        for name in names {
+            notes.push(format!(
+                "note: another memory is set up in {}: {name}",
+                escaped(path)
+            ));
+        }
+    };
     for (path, watch) in looks(around) {
-        for name in others_in(&path, &watch) {
-            notes.push(format!(
-                "note: another memory is set up in {}: {name}",
-                escaped(&path)
-            ));
-        }
+        notes_for(&path, others_in(&path, &watch), &mut notes);
     }
-    if let Some(home) = around.home.as_ref().filter(|_| !cfg!(windows)) {
-        let plugins = home.join(".config").join("opencode").join("plugins");
-        for name in others_named(&plugins) {
-            notes.push(format!(
-                "note: another memory is set up in {}: {name}",
-                escaped(&plugins)
-            ));
-        }
+    if !cfg!(windows)
+        && let Some(opencode) = opencode_dir(around.home.as_deref(), &around.cwd)
+    {
+        let plugins = opencode.join("plugins");
+        notes_for(&plugins, others_named(&plugins), &mut notes);
     }
     notes
 }

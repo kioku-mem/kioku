@@ -102,6 +102,7 @@ fn tools_of(
     before: Option<&Loaded>,
     user: &Path,
     claude_given: Option<&Path>,
+    opencode_dir: &Path,
 ) -> Vec<Tool> {
     let had = before.map_or_else(Vec::new, Loaded::platforms);
     planned
@@ -126,7 +127,7 @@ fn tools_of(
             let wrote = writes.count() > 0
                 || (platform.command.as_ref()).is_some_and(|server| !server.added);
             let mut found: Vec<String> = Vec::new();
-            let extra = extra_for(platform.name, user, claude_given);
+            let extra = extra_for(platform.name, user, claude_given, opencode_dir);
             for name in platform
                 .files
                 .iter()
@@ -204,7 +205,15 @@ pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
     let claude_given = std::env::var_os("CLAUDE_CONFIG_DIR")
         .filter(|value| !value.is_empty())
         .map(|value| around.cwd.join(value));
-    let tools = tools_of(&planned, before.as_ref(), &user, claude_given.as_deref());
+    let opencode_dir = crate::install_folders::opencode_dir(Some(&user), &around.cwd)
+        .unwrap_or_else(|| user.join(".config").join("opencode"));
+    let tools = tools_of(
+        &planned,
+        before.as_ref(),
+        &user,
+        claude_given.as_deref(),
+        &opencode_dir,
+    );
     let left: Vec<&str> = (tools.iter())
         .filter(|tool| tool.left.is_some())
         .map(|tool| tool.name)

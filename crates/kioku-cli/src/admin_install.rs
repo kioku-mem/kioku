@@ -137,11 +137,13 @@ pub(crate) fn folders_of(claude_dir: Option<&str>, around: &Surroundings, home: 
         .map(std::ffi::OsString::from)
         .or_else(|| std::env::var_os("CLAUDE_CONFIG_DIR").filter(|value| !value.is_empty()));
     let given = given.map(|dir| around.cwd.join(dir));
+    let opencode = crate::install_folders::opencode_dir(Some(home), &around.cwd)
+        .unwrap_or_else(|| home.join(".config").join("opencode"));
     Folders {
         claude: given.clone().unwrap_or_else(|| home.join(".claude")),
         claude_given: given,
         gemini: home.join(".gemini").join("config"),
-        opencode: home.join(".config").join("opencode"),
+        opencode,
         user: home.to_path_buf(),
         app_data: around.app_data.clone(),
         cwd: around.cwd.clone(),
