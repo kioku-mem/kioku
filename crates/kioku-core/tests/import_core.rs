@@ -350,5 +350,41 @@ fn zero_time_and_existing_cli_engram_origin_are_handled() -> TestResult {
     assert_eq!(res2.imported, 0);
     assert_eq!(res2.skipped_existing, 1);
 
+    // Pre-existing cli engram:78 that was superseded must also be skipped, never resurrected.
+    let old_78 = store.save(
+        "ana",
+        &NewMemory {
+            drawer: DrawerChoice::Named("home"),
+            kind: Kind::Knowledge,
+            title: "Cache rule v1",
+            body: "Old cache ttl was 60 seconds.",
+            commit: None,
+            origin: Some("engram:78"),
+            task: None,
+            allow_alike: true,
+        },
+    )?;
+    store.supersede(
+        "ana",
+        &Replacement {
+            numbers: &[old_78.id],
+            reason: "ttl increased",
+            kind: Some(Kind::Knowledge),
+            title: "Cache rule v2",
+            body: "New cache ttl is 600 seconds.",
+            commit: None,
+        },
+    )?;
+    let superseded_cli = item(
+        "engram:78",
+        "Cache rule v1",
+        "Old cache ttl was 60 seconds.",
+        Some("2025-01-01"),
+        None,
+    );
+    let res3 = store.apply_import("ana", &[superseded_cli], &ImportOptions::default())?;
+    assert_eq!(res3.imported, 0);
+    assert_eq!(res3.skipped_existing, 1);
+
     Ok(())
 }

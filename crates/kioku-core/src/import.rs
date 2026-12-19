@@ -110,7 +110,7 @@ fn already_present(conn: &Connection, origin: &str) -> Result<bool> {
         .query_row(
             "SELECT id FROM memory
              WHERE origin = ?1
-               AND (via = 'import' OR (origin GLOB 'engram:*' AND state = 'current'))
+               AND (via = 'import' OR origin GLOB 'engram:*')
              LIMIT 1",
             [origin],
             |row| row.get(0),
