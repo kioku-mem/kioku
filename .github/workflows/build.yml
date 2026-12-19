@@ -477,6 +477,8 @@ jobs:
           $installer = Join-Path $env:GITHUB_WORKSPACE 'install.ps1'
           try {
             foreach ($shell in @('pwsh.exe', 'powershell.exe')) {
+              # The PATH below holds only the folders of Windows, so the shell is found before it is cut.
+              $shellExe = (Get-Command $shell -ErrorAction Stop).Source
               $homeDir = Join-Path $work ($shell -replace '\.exe$', '')
               $appData = Join-Path $homeDir 'AppData\Roaming'
               $localAppData = Join-Path $homeDir 'AppData\Local'
@@ -496,7 +498,7 @@ jobs:
                 $env:KIOKU_NO_PATH = '1'
                 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
 
-                & $shell -NoProfile -Command "Get-Content -LiteralPath '$installer' -Raw | Invoke-Expression"
+                & $shellExe -NoProfile -Command "Get-Content -LiteralPath '$installer' -Raw | Invoke-Expression"
                 if ($LASTEXITCODE -ne 0) { throw "$shell install.ps1 failed with $LASTEXITCODE" }
 
                 $kiokuBin = Join-Path $homeDir '.local\bin\kioku.exe'
