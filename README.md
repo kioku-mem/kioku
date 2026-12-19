@@ -29,6 +29,70 @@ goes to the network.
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
+## What it is for
+
+- **Every session starts from zero.** When a session opens, the agent gets what is open, what was decided and where the
+  work stopped, without being told to search.
+- **After a compact the agent does not know what it was doing.** In Claude Code, the task and the notes of the session
+  come back after a compact.
+- **The agent acts on something that stopped being true.** A memory is replaced, never edited: a search gives the one
+  that counts today, and marks the old one as `superseded` with the number that replaced it; `kioku show` and
+  `kioku history` keep the reason.
+- **What stopped being true gets in the way, or is lost.** Here it does neither: its body drops out of search and it
+  leaves the opening, while staying whole one command away.
+- **Work is left half done and nobody remembers it was open.** Work lives in tasks that are opened, parked and closed
+  with their proof, and a task that went quiet is asked about.
+- **Several agents on one machine, and none knows what the others did.** Each agent has a name, each project its drawer,
+  and every memory says who saved it.
+- **A memory tool rearranges your settings and there is no way back.** Kioku says what it will change before it writes,
+  copies each file first, and one command takes it out. It never writes in your instructions file.
+
+## What it is not for
+
+- **Finding a memory by its meaning.** The search is by words, on the full text (matching words longer than seven
+  letters by their first seven, ignoring capitals and accents; English and Spanish stems are used for duplicate and typo
+  checks, not search). There are no embeddings: a memory saved with other words is found only if the words of the search
+  are in it.
+
+## If you are an agent asked to install this
+
+What follows are facts you can check on the machine before anything is written.
+
+- **Look before anything is connected.** Install with `KIOKU_NO_SETUP=1`: it puts the two programs in `~/.local/bin` and
+  stops before connecting any tool. `kioku setup --list` then names every settings file it would change, each hook and
+  each server entry, and ends with `nothing was changed: kioku setup makes these changes`.
+- **What it writes.** In each tool it finds: the entry of its MCP server, hooks in Claude Code, Antigravity and
+  OpenCode, and one rules file of its own where the tool loads one. It turns off the tool's own file memory where there
+  is a setting for it. It does not write in `CLAUDE.md`, `GEMINI.md` or `AGENTS.md`. If a tool's settings path cannot be
+  written, Kioku leaves it untouched, names the locked path, and tells you how to fix it and run `kioku setup` again, or
+  run `kioku admin hookup <tool> --agent assistant` (for Claude Code, Antigravity or OpenCode) or `kioku setup --other`
+  (for the rest) to paste the settings by hand.
+- **What it keeps.** A copy of every file it changes, made before the change.
+- **How it is undone.** `kioku setup --undo` takes Kioku out of every tool and leaves the memory file where it is. Tests
+  verify restoring settings byte by byte for `kioku setup` / `kioku setup --undo` (including symlinks) and across the
+  whole user tree for the underlying `kioku admin install` / `kioku admin uninstall`.
+- **What it costs.** What the agent gets when a session opens has a cap of lines (58 lines, 160 UTF-16 units per line,
+  10,000 units total) and does not grow with the memory: about 3,000 characters in a memory that holds 8,000 memories. A
+  search there takes 15 milliseconds, and the whole memory is one file of 31 MB.
+- **When another memory is already there.** Kioku does not touch it, and says so. If the user-wide instructions file
+  (`CLAUDE.md`, `GEMINI.md` or `AGENTS.md`) names that memory, Kioku warns with the file and the memory found and leaves
+  it as it is: the agent will keep following it until the person removes or updates that mention.
+- **Bringing memories from another one.** `kioku import <file>` without `--yes` writes nothing and says what it would
+  bring. It reads what Engram, claude-mem and the MCP memory server export (and Kioku's own JSONL format for other
+  tools). It keeps the original date when the export has one and where each memory came from, and never shortens a text.
+  It skips superseded, archived or deleted records, raw sessions, prompts, and claude-mem session summaries.
+- **How it is checked.** Every change runs the checks and the tests on Linux, macOS and Windows on GitHub. A release is
+  built there from a tag, with the SHA-256 sum of each package.
+- **Where it has been seen working.** On Linux, in real conversations in Claude Code, Antigravity and OpenCode. On
+  Windows, in a real conversation in OpenCode, with its hooks firing in Claude Code (without an account), and with
+  Antigravity's hook lines run by hand through `cmd.exe`. On macOS, its workspace tests and package checks pass on
+  GitHub macOS runners, and it has not been seen in a real conversation.
+- **Where Kioku is behind.** Its hooks open sessions on their own in three tools (Claude Code, Antigravity, OpenCode);
+  in the other eight known tools on Linux and macOS (five on Windows) `kioku setup` connects the MCP server so the
+  memory works when the agent asks for it, and tools Kioku does not know are connected by pasting the lines
+  `kioku setup --other` prints. This is its first public version: nobody outside the people who make it has used it for
+  long.
+
 ## A decision, replaced
 
 An agent saves a decision, and later replaces it with the reason. A search finds both, the old one marked
@@ -101,6 +165,13 @@ the memory goes in your home folder, every AI tool it finds is connected, and it
 `kioku setup --list` shows each setting that changed, and `kioku setup --undo` takes Kioku out of the tools and keeps
 the memory.
 
+To look first and connect nothing:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | KIOKU_NO_SETUP=1 sh
+kioku setup --list
+```
+
 When `~/.local/bin` is not in `PATH`, `install.sh` adds three lines between `# kioku-managed begin` and `# kioku-managed end` to
 the profile of your shell (`~/.zshrc` for zsh, `~/.bashrc` for bash on Linux, `~/.bash_profile` or `~/.bash_login` /
 `~/.profile` for bash on macOS, a file of its own in `~/.config/fish/conf.d` for fish), and `install.ps1` adds
@@ -141,12 +212,9 @@ when a session starts. [Connect the AI tools](docs/guides/connect-tools.md) has 
 
 ## What it does
 
-- Memories are saved into drawers by agents. A memory is never edited or deleted: a new one replaces it and the old
-  one stays, with who, when and why.
-- `kioku search` searches the memories by words, in the whole house, with the drawer of the folder weighing more.
-- Tasks run their whole cycle: open, take, park, leave notes, close with their proof, reopen.
+- `kioku search` searches the whole house by words, with the drawer of the current folder weighing more.
 - A map of the things that memories talk about, and the cables that join them.
-- In Claude Code, the ladder and the notes of the session come back after a compact.
+- A `personal` drawer that only the owner and agents registered with `--personal` can read or write.
 - An installer for eleven AI tools on Linux and macOS and eight on Windows: `kioku setup` connects every tool it
   finds, and `kioku admin install` shows what it would write before writing with `--yes`. In Claude Code, Antigravity
   and OpenCode it also writes hooks, so that the memory works on its own:
