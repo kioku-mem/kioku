@@ -97,8 +97,9 @@ the profile of your shell (`~/.zshrc` for zsh, `~/.bashrc` for bash on Linux, `~
 `~/.profile` for bash on macOS, a file of its own in `~/.config/fish/conf.d` for fish), so that a new terminal finds
 `kioku`. Delete those lines to take them away; `KIOKU_NO_PATH=1` leaves the profile as it is.
 
-It runs on 64-bit Linux (Intel, AMD or ARM) and macOS (Apple Silicon or Intel). Windows is being built and has no
-release yet. The other ways to install, and how to take Kioku away, are in [Install](docs/start/install.md).
+It runs on 64-bit Linux (Intel, AMD or ARM, including inside Windows WSL2 with the same `install.sh` line) and macOS
+(Apple Silicon or Intel). Windows is being built and has no release yet. The other ways to install, and how to take
+Kioku away, are in [Install](docs/start/install.md).
 
 ## Connect your agent
 

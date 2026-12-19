@@ -92,6 +92,18 @@ the shell is another one, when the profile is there but is not a file that can b
 Kioku put another folder in `PATH` (an install before this one, to another folder), when the folder has a `"`, a `$`, a
 backslash or a backquote, and when `KIOKU_NO_PATH` is set.
 
+## Windows with WSL2
+
+Inside a WSL2 Linux distribution, install Kioku with the Linux line (`install.sh`), not `install.ps1`. Kioku runs
+there as a native Linux binary, uses the Linux settings paths (`~/.claude`, `~/.gemini/config`, `~/.config/opencode`),
+and connects the tools installed inside WSL2.
+
+Keep the Kioku binaries, the house (`.kioku`), and your repositories inside the WSL2 Linux filesystem (for example
+under `~/`), not under `/mnt/c/`: crossing into `/mnt/c/` goes through a network filesystem that is slower and breaks
+file watching. When Claude Code Desktop on Windows runs a session inside WSL2, the Claude Code process and its hooks
+execute inside the distribution, so Kioku must be installed inside WSL2. OpenCode V2 and Antigravity CLI do not have
+separate WSL2 documentation; when installed as Linux binaries inside WSL2, they follow the same Linux setup.
+
 ## The systems
 
 Each release has one package for each system it is built for, with both programs inside, and `checksums.txt`, which
