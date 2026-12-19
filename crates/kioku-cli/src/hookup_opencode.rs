@@ -39,18 +39,32 @@ pub(crate) const UNKNOWN_VERSION_STOP: &str =
 pub(crate) const UNSUPPORTED_VERSION_STOP: &str =
     "cannot be written because this version of OpenCode is not supported";
 
-/// The major release line of `OpenCode` that a setting is built for.
+/// First 1.x minor/patch with both `experimental.chat.system.transform` and `shell.env` (checked in the binary).
+const V1_PLUGIN_MIN: (u64, u64) = (1, 50);
+
+/// The release line of `OpenCode` that a setting is built for.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum OpenCodeLine {
-    /// `OpenCode` 1.x: MCP servers live under `mcp.<name>` and the V1 plugin lives at `plugins/kioku.js`.
+    /// `OpenCode` 1.x below 1.1.50: `mcp.<name>` and rules only (no `shell.env` hook in the binary).
+    V1Early,
+    /// `OpenCode` 1.1.50+: `mcp.<name>`, rules, and V1 plugin at `plugins/kioku.js`.
     V1,
-    /// `OpenCode` 2.x: MCP servers live under `mcp.servers.<name>` and the V2 plugin loads.
+    /// `OpenCode` 2.x: `mcp.servers.<name>`, rules, and V2 plugin at `plugins/kioku/index.js`.
     #[default]
     V2,
     /// A readable version outside 1.x and 2.x (such as 0.x or 3.x), whose settings shape Kioku does not know.
     Unsupported,
     /// The version could not be read (the command failed, timed out, or printed unreadable output).
     Unknown,
+}
+
+impl OpenCodeLine {
+    pub(crate) const fn is_v1(self) -> bool {
+        matches!(self, Self::V1Early | Self::V1)
+    }
+    pub(crate) const fn supports_plugin(self) -> bool {
+        matches!(self, Self::V1 | Self::V2)
+    }
 }
 
 /// Parses the output of `opencode --version` (`1.19.6`, `opencode v2.4.4`, `v2.6.4`, ...).
@@ -62,27 +76,24 @@ fn parse_parts(output: &str) -> Option<OpenCodeLine> {
     let token = output
         .lines()
         .map(str::trim)
-        .find(|line| !line.is_empty())?
+        .find(|l| !l.is_empty())?
         .split_whitespace()
         .last()?;
-    let raw = token
-        .strip_prefix('v')
-        .or_else(|| token.strip_prefix('V'))
-        .unwrap_or(token);
+    let raw = token.strip_prefix(['v', 'V']).unwrap_or(token);
     let mut parts = raw.split('.');
-    let major = parts.next()?.parse::<u64>().ok()?;
-    let minor = parts.next()?;
-    if minor.is_empty() || !minor.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    if let Some(patch) = parts.next() {
-        let digits = patch.split(['-', '+']).next().unwrap_or_default();
-        if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
-            return None;
-        }
-    }
+    let (major, minor) = (
+        parts.next()?.parse::<u64>().ok()?,
+        parts.next()?.parse::<u64>().ok()?,
+    );
+    let patch = parts
+        .next()
+        .map_or(Ok(0), |p| {
+            p.split(['-', '+']).next().unwrap_or_default().parse()
+        })
+        .ok()?;
     Some(match major {
-        1 => OpenCodeLine::V1,
+        1 if (minor, patch) >= V1_PLUGIN_MIN => OpenCodeLine::V1,
+        1 => OpenCodeLine::V1Early,
         2 => OpenCodeLine::V2,
         _ => OpenCodeLine::Unsupported,
     })
@@ -113,18 +124,13 @@ pub(crate) fn probe_version(program: &Path) -> OpenCodeLine {
             }
         }
     };
-    if !status.success() {
-        return OpenCodeLine::Unknown;
-    }
-    let Some(stdout) = child.stdout.take() else {
-        return OpenCodeLine::Unknown;
-    };
     let mut bytes = Vec::new();
-    if stdout
-        .take(MAX_VERSION_BYTES)
-        .read_to_end(&mut bytes)
-        .is_err()
-    {
+    let read_ok = status.success()
+        && child
+            .stdout
+            .take()
+            .is_some_and(|s| s.take(MAX_VERSION_BYTES).read_to_end(&mut bytes).is_ok());
+    if !read_ok {
         return OpenCodeLine::Unknown;
     }
     std::str::from_utf8(&bytes).map_or(OpenCodeLine::Unknown, parse_version)
@@ -145,7 +151,7 @@ pub(crate) fn plugin(setup: &Setup<'_>) -> Result<String, Failure> {
         .first()
         .ok_or_else(|| Failure::refused("the table of 'opencode' has no moment"))?;
     let wait = timeout(NAME, moment.name)?.saturating_mul(1000);
-    let template = if setup.opencode == OpenCodeLine::V1 {
+    let template = if setup.opencode.is_v1() {
         TEMPLATE_V1
     } else {
         TEMPLATE
@@ -160,7 +166,7 @@ pub(crate) fn plugin(setup: &Setup<'_>) -> Result<String, Failure> {
 
 /// What `OpenCode` needs: the block `plugin`, the block `mcp` when the program for assistants is there, and the notes.
 pub(crate) fn show(setup: &Setup<'_>) -> Result<Shown, Failure> {
-    let plugin_place = if setup.opencode == OpenCodeLine::V1 {
+    let plugin_place = if setup.opencode.is_v1() {
         "kioku.js in .opencode/plugins/ of a project or in ~/.config/opencode/plugins/ for every project"
     } else {
         "kioku/index.js, a folder named kioku with this file inside, in .opencode/plugins/ of a project or in ~/.config/opencode/plugins/ for every project"
@@ -186,7 +192,7 @@ pub(crate) fn show(setup: &Setup<'_>) -> Result<Shown, Failure> {
                 "command": [command],
                 "environment": setup.environment(),
             });
-            let value = if setup.opencode == OpenCodeLine::V1 {
+            let value = if setup.opencode.is_v1() {
                 json!({ "mcp": { "kioku": entry } })
             } else {
                 json!({ "mcp": { "servers": { "kioku": entry } } })
@@ -213,15 +219,11 @@ fn config_file(dir: &Path) -> (std::path::PathBuf, bool) {
 pub(crate) fn plan(shown: &Shown, setup: &Setup<'_>, folders: &Folders) -> Result<Built, Failure> {
     let dir = &folders.opencode;
     let (path, both) = config_file(dir);
-    if matches!(
-        setup.opencode,
-        OpenCodeLine::Unknown | OpenCodeLine::Unsupported
-    ) {
-        let stop = if setup.opencode == OpenCodeLine::Unknown {
-            UNKNOWN_VERSION_STOP
-        } else {
-            UNSUPPORTED_VERSION_STOP
-        };
+    if let Some(cause) = match setup.opencode {
+        OpenCodeLine::Unknown => Some(UNKNOWN_VERSION_STOP),
+        OpenCodeLine::Unsupported => Some(UNSUPPORTED_VERSION_STOP),
+        _ => None,
+    } {
         let mut file = target(
             path,
             Body::Json(Vec::new()),
@@ -229,15 +231,15 @@ pub(crate) fn plan(shown: &Shown, setup: &Setup<'_>, folders: &Folders) -> Resul
             Vec::new(),
             Watch::Nothing,
         );
-        file.stop = Some(stop.to_owned());
+        file.stop = Some(cause.to_owned());
         return Ok(Built {
             files: vec![file],
             server: None,
         });
     }
-    let is_v1 = setup.opencode == OpenCodeLine::V1;
+    let is_v1 = setup.opencode.is_v1();
     let mut files: Vec<Target> = Vec::new();
-    if setup.hooks {
+    if setup.hooks && setup.opencode.supports_plugin() {
         let plugin = shown
             .blocks
             .iter()
@@ -306,8 +308,12 @@ mod tests {
     #[test]
     fn parse_version_distinguishes_v1_v2_unsupported_and_unknown() {
         assert_eq!(parse_version("1.19.6\n"), OpenCodeLine::V1);
-        assert_eq!(parse_version("1.1.4\n"), OpenCodeLine::V1);
+        assert_eq!(parse_version("1.1.50\n"), OpenCodeLine::V1);
+        assert_eq!(parse_version("1.2.0\n"), OpenCodeLine::V1);
         assert_eq!(parse_version("v1.18.28\n"), OpenCodeLine::V1);
+        assert_eq!(parse_version("1.1.49\n"), OpenCodeLine::V1Early);
+        assert_eq!(parse_version("1.1.4\n"), OpenCodeLine::V1Early);
+        assert_eq!(parse_version("1.0.154\n"), OpenCodeLine::V1Early);
         assert_eq!(parse_version("opencode v2.4.4\n"), OpenCodeLine::V2);
         assert_eq!(parse_version("2.6.4\n"), OpenCodeLine::V2);
         assert_eq!(parse_version("v2.0.0-beta.1\n"), OpenCodeLine::V2);
@@ -390,6 +396,14 @@ mod tests {
         ));
         let v1_no_hooks = make(OpenCodeLine::V1, false);
         assert!(!v1_no_hooks.files.iter().any(|t| t.path.ends_with(".js")));
+        let v1_early = make(OpenCodeLine::V1Early, true);
+        assert!(!v1_early.files.iter().any(|t| t.path.ends_with(".js")));
+        assert!(
+            v1_early
+                .files
+                .iter()
+                .any(|t| t.path.ends_with("opencode.json"))
+        );
         let v1_cfg = v1
             .files
             .iter()

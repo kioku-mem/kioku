@@ -168,18 +168,24 @@ fn refusal(problems: &[String]) -> Option<Failure> {
     Some(Failure::refused(message))
 }
 
-/// Which `OpenCode` release line the manifest holds: V1 when it recorded `mcp.kioku`, otherwise V2.
+/// Which `OpenCode` release line the manifest holds: V1 when it recorded `plugins/kioku.js`, `V1Early` when it recorded
+/// `mcp.kioku` without a plugin, otherwise V2.
 fn opencode_line(chosen: &[&Record]) -> OpenCodeLine {
-    let v1 = chosen.iter().any(|record| {
+    let has_v1_plugin = chosen
+        .iter()
+        .any(|record| record.platform == "opencode" && record.path.ends_with("kioku.js"));
+    if has_v1_plugin {
+        return OpenCodeLine::V1;
+    }
+    let has_v1_mcp = chosen.iter().any(|record| {
         record.platform == "opencode"
-            && (record.path.ends_with("kioku.js")
-                || record
-                    .entries
-                    .iter()
-                    .any(|entry| entry.kind == Kind::Key && entry.place == "mcp.kioku"))
+            && record
+                .entries
+                .iter()
+                .any(|entry| entry.kind == Kind::Key && entry.place == "mcp.kioku")
     });
-    if v1 {
-        OpenCodeLine::V1
+    if has_v1_mcp {
+        OpenCodeLine::V1Early
     } else {
         OpenCodeLine::V2
     }

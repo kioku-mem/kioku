@@ -1,8 +1,9 @@
-//! `kioku setup` asks `opencode --version` before writing `OpenCode` settings: `OpenCode` 1.x gets its `mcp.<name>` server
-//! and on Linux its V1 plugin at `plugins/kioku.js` (level 2, works on its own), `OpenCode` 2.x gets `mcp.servers.<name>`
-//! and on Linux its V2 plugin at `plugins/kioku/index.js` (level 2, works on its own), and an `OpenCode` whose version
-//! cannot be read or is outside 1.x and 2.x is left untouched and reported as not connected. Each test uses a fake
-//! `opencode` program that answers its version.
+//! `kioku setup` asks `opencode --version` before writing `OpenCode` settings: `OpenCode` 1.1.50+ gets its `mcp.<name>`
+//! server and on Linux its V1 plugin at `plugins/kioku.js` (level 2, works on its own), older `OpenCode` 1.x (below
+//! 1.1.50) gets `mcp.<name>` and rules without a plugin (level 1, works when asked), `OpenCode` 2.x gets
+//! `mcp.servers.<name>` and on Linux its V2 plugin at `plugins/kioku/index.js` (level 2, works on its own), and an
+//! `OpenCode` whose version cannot be read or is outside 1.x and 2.x is left untouched and reported as not connected. Each
+//! test uses a fake `opencode` program that answers its version.
 #![cfg(unix)]
 
 #[path = "support/harness.rs"]
@@ -82,8 +83,8 @@ fn check_v1_files(dir: &Path, version: &str) -> TestResult {
     Ok(())
 }
 
-// OpenCode 1.x receives `mcp.kioku`, `instructions`, and on Linux its V1 plugin at `plugins/kioku.js` (level 2, works on
-// its own), and round-trips cleanly through `--list`, a second run and `--undo`.
+// OpenCode 1.1.50+ receives `mcp.kioku`, `instructions`, and on Linux its V1 plugin at `plugins/kioku.js` (level 2, works
+// on its own), and round-trips cleanly through `--list`, a second run and `--undo`.
 #[test]
 fn opencode_v1_writes_v1_mcp_and_v1_plugin() -> TestResult {
     let expected_line = if cfg!(target_os = "linux") {
@@ -96,7 +97,7 @@ fn opencode_v1_writes_v1_mcp_and_v1_plugin() -> TestResult {
     } else {
         "opencode | level 1, works when asked\n"
     };
-    for version in ["1.19.6", "1.1.4"] {
+    for version in ["1.19.6", "1.1.50"] {
         let computer = Computer::new(&["opencode"])?;
         fake_opencode(
             &computer.bin,
@@ -141,6 +142,70 @@ fn opencode_v1_writes_v1_mcp_and_v1_plugin() -> TestResult {
         assert!(!dir.join("kioku-rules.md").exists(), "{version}");
         assert!(!dir.join("plugins/kioku.js").exists(), "{version}");
         assert!(!dir.join("plugins").exists(), "{version}");
+    }
+    Ok(())
+}
+
+// OpenCode 1.x before 1.1.50 lacks the `shell.env` plugin hook, so `kioku setup` writes `mcp.kioku` and `kioku-rules.md`
+// without a plugin (level 1, works when asked), follows moved binaries without adding a plugin, and undoes cleanly.
+#[test]
+fn opencode_v1_before_1_1_50_stays_level_1_without_plugin() -> TestResult {
+    let expected_line = "OpenCode: connected. The memory works when the agent asks for it.\n";
+    for version in ["1.1.4", "1.1.49", "1.0.153"] {
+        let computer = Computer::new(&["opencode"])?;
+        fake_opencode(
+            &computer.bin,
+            &format!(
+                "#!/bin/sh\n[ \"$1\" = --version ] && {{ echo '{version}'; exit 0; }}\nexit 1\n"
+            ),
+        )?;
+        let out = computer.run(&["setup"])?;
+        assert_eq!(out.code, 0, "{version}: {out:?}");
+        assert!(out.stdout.contains(expected_line), "{version}: {out:?}");
+        let dir = computer.user().join(".config/opencode");
+        assert!(!dir.join("plugins").exists(), "{version}: no plugin");
+        assert!(dir.join("kioku-rules.md").is_file(), "{version}");
+        let config = read_json(&dir.join("opencode.json"))?;
+        assert!(config.pointer("/mcp/kioku/command").is_some(), "{version}");
+        assert!(config.pointer("/mcp/servers").is_none(), "{version}");
+
+        let list = computer.run(&["setup", "--list"])?;
+        assert_eq!(list.code, 0, "{version}: {list:?}");
+        assert!(
+            list.stdout
+                .contains("opencode | level 1, works when asked\n"),
+            "{version}: {list:?}"
+        );
+        assert!(!list.stdout.contains("plugins/"), "{version}: {list:?}");
+
+        let moved = Installed::new(true)?;
+        let follow = hookup::Call::new(&computer.sandbox, &moved.exe(), &["setup"])
+            .no_home()
+            .dir(&computer.sandbox.outside())
+            .path(&machine::text(&computer.bin))
+            .var("USER", setup::USER)
+            .run()?;
+        assert_eq!(follow.code, 0, "{version}: {follow:?}");
+        assert!(
+            !dir.join("plugins").exists(),
+            "{version}: no plugin on move"
+        );
+        let after = read_json(&dir.join("opencode.json"))?;
+        assert_eq!(
+            after.pointer("/mcp/kioku/command/0"),
+            Some(&Value::String(moved.mcp().display().to_string())),
+            "{version}: {after}"
+        );
+
+        let undo = hookup::Call::new(&computer.sandbox, &moved.exe(), &["setup", "--undo"])
+            .no_home()
+            .dir(&computer.sandbox.outside())
+            .path(&machine::text(&computer.bin))
+            .var("USER", setup::USER)
+            .run()?;
+        assert_eq!(undo.code, 0, "{version}: {undo:?}");
+        assert!(!dir.join("opencode.json").exists(), "{version}");
+        assert!(!dir.join("kioku-rules.md").exists(), "{version}");
     }
     Ok(())
 }

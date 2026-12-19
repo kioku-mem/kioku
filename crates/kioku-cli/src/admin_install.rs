@@ -182,7 +182,7 @@ fn plan_chosen(
             home: written_home(texts.2, Some(user)),
             exe: texts.0,
             mcp: texts.1,
-            hooks: true,
+            hooks: row.name != "opencode" || opencode.supports_plugin(),
             opencode,
         };
         let hookup = hookup_of(row.name, &setup)?;

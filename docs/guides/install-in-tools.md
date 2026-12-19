@@ -241,8 +241,9 @@ how to go on (`run again with --only <platforms> to leave the others out`, and t
 - `opencode.json` and `opencode.jsonc` both exist (OpenCode merges them and the owner says which one to edit); when only one
   exists it is that one, and when none exists the plan creates `opencode.json`;
 - `opencode` is found on the machine, and `opencode --version` fails, times out, prints unreadable output, or answers a
-  major version outside 1.x and 2.x (OpenCode 1.x gets `mcp.kioku` and `plugins/kioku.js`; 2.x gets `mcp.servers.kioku`
-  and `plugins/kioku/index.js`);
+  major version outside 1.x and 2.x (OpenCode 1.1.50+ gets `mcp.kioku` and `plugins/kioku.js`, checked in the binary as
+  the first 1.x release with both hooks and measured 4 of 4 on 1.19.6; OpenCode 1.x below 1.1.50 gets `mcp.kioku` and
+  rules without a plugin; 2.x gets `mcp.servers.kioku` and `plugins/kioku/index.js`);
 - `claude` is not on the machine (only `config-only`) and the command `claude mcp add-json` would have to run.
 
 Each refusal keeps everything: no file is written whatever is found, and a plan that has one refusal in one platform is not

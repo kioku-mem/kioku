@@ -263,12 +263,14 @@ project: `{"mcp": {"servers": {"kioku": {"type": "local", "command": ["<kioku-mc
 OpenCode 1.x reads local MCP servers under `mcp.<name>` and loads direct `.js` files from `~/.config/opencode/plugins/`
 that export a named plugin function returning `"experimental.chat.system.transform"` (pushing the opening into
 `output.system`) and `"shell.env"` (setting `KIOKU_AGENT` and `KIOKU_HOME` in `output.env`). Before writing OpenCode
-settings, `kioku setup` and `kioku admin install` (when `opencode` is found) run `opencode --version`: for 1.x they
-write `mcp.kioku`, the rules file and (on Linux for `setup`, always for `admin install`) the V1 plugin at
-`plugins/kioku.js`; for 2.x they write `mcp.servers.kioku`, the rules file and the V2 plugin at
-`plugins/kioku/index.js`; when the version cannot be read or is outside 1.x and 2.x, `kioku setup` leaves OpenCode
-untouched, reports `not connected`, connects the other tools and exits with 1, while `kioku admin install` refuses
-before writing anything. `kioku admin hookup opencode` keeps the 2.x form.
+settings, `kioku setup` and `kioku admin install` (when `opencode` is found) run `opencode --version`: for 1.1.50 and
+newer in 1.x they write `mcp.kioku`, the rules file and (on Linux for `setup`, always for `admin install`) the V1 plugin
+at `plugins/kioku.js` (level 2, works on its own); for 1.x below 1.1.50 (which lacks `shell.env` in the binary) they
+write `mcp.kioku` and the rules file without a plugin (level 1, works when asked); for 2.x they write
+`mcp.servers.kioku`, the rules file and the V2 plugin at `plugins/kioku/index.js`; when the version cannot be read or is
+outside 1.x and 2.x, `kioku setup` leaves OpenCode untouched, reports `not connected`, connects the other tools and
+exits with 1, while `kioku admin install` refuses before writing anything. `kioku admin hookup opencode` keeps the 2.x
+form.
 
 ```text
 note: add the mcp block to the key mcp of opencode.jsonc and keep the plugin in its own folder kioku; do not replace the file
@@ -334,10 +336,15 @@ platform and its version; what is said as not measured was not run.
   connects `kioku` in `opencode mcp list` on both 1.1.4 and 1.19.6; the V1 plugin at `plugins/kioku.js` loads cleanly
   in both 1.1.4 and 1.19.6, and in four `opencode run --model opencode/big-pickle` sessions on 1.19.6 delivered the
   opening without tool calls, passed `KIOKU_AGENT` to `bash` (`kioku health` answered `kioku ok`), saved a decision
-  without being asked and recalled it in a new session. Not measured: a session with a screen (TUI), a session through
-  the shared service (without `--standalone`) on 2.x, a live model session on 1.1.4 (`shell.env` was added after
-  1.1.4), coexistence with another plugin, and `KIOKU_SESSION` in its terminal (OpenCode's shell hook does not receive
-  the session).
+  without being asked and recalled it in a new session. Checked in the published `@opencode-ai/plugin` types and
+  `opencode-linux-x64` binaries: 1.1.50 is the first 1.x release with both hooks
+  (`experimental.chat.system.transform` and `shell.env`), while 1.1.49 and 1.1.4 have no `shell.env`, so Kioku writes
+  the V1 plugin and reports level 2 only from 1.1.50 onward (below 1.1.50 it writes `mcp.kioku` and rules only, level
+  1). Not measured: a session with a screen (TUI), a session through the shared service (without `--standalone`) on
+  2.x, live model sessions on 1.1.50 or 1.1.4 (free-tier HTTP 429; the 1.1.4 log confirmed `plugins/kioku.js` loaded
+  and `experimental.chat.system.transform` injected the opening, while `shell.env` is absent from the binary),
+  coexistence with another plugin, and `KIOKU_SESSION` in its terminal (OpenCode's shell hook does not receive the
+  session).
 - `antigravity`, with the current hooks written by `kioku admin install` (shell-free arguments and no `|| printf`
   fallback): the files are written as Antigravity's documentation requires, and the hooks have not been seen running in
   a conversation. For that reason, `kioku setup` connects Antigravity through the MCP server and rules without hooks

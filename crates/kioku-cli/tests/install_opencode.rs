@@ -1,6 +1,7 @@
-//! `kioku admin install` probes `opencode --version` when the `opencode` program is present: 1.x gets `mcp.kioku` and
-//! `plugins/kioku.js`, 2.x gets `mcp.servers.kioku` and `plugins/kioku/index.js`, and an unreadable or unsupported
-//! version is refused before anything is written.
+//! `kioku admin install` probes `opencode --version` when the `opencode` program is present: 1.1.50+ gets `mcp.kioku`
+//! and `plugins/kioku.js`, older 1.x (below 1.1.50) gets `mcp.kioku` and rules without a plugin, 2.x gets
+//! `mcp.servers.kioku` and `plugins/kioku/index.js`, and an unreadable or unsupported version is refused before anything
+//! is written.
 #![cfg(unix)]
 
 #[path = "support/harness.rs"]
@@ -27,11 +28,11 @@ fn read_json(path: &Path) -> Result<Value, Box<dyn std::error::Error>> {
     Ok(serde_json::from_slice(&std::fs::read(path)?)?)
 }
 
-// `kioku admin install` on OpenCode 1.x previews and writes `mcp.kioku`, `kioku-rules.md`, and `plugins/kioku.js`,
+// `kioku admin install` on OpenCode 1.1.50+ previews and writes `mcp.kioku`, `kioku-rules.md`, and `plugins/kioku.js`,
 // and `kioku admin uninstall --yes` removes them cleanly.
 #[test]
 fn admin_install_writes_v1_shape_for_opencode_1x() -> TestResult {
-    for version in ["1.19.6", "1.1.4"] {
+    for version in ["1.19.6", "1.1.50"] {
         let machine = Machine::new(&["opencode"])?;
         fake_opencode(
             &machine.bin,
@@ -71,6 +72,52 @@ fn admin_install_writes_v1_shape_for_opencode_1x() -> TestResult {
         let uninstall = machine.uninstall(&["--yes"])?;
         assert_eq!(uninstall.code, 0, "{version}: {uninstall:?}");
         assert!(!dir.join("plugins/kioku.js").exists(), "{version}");
+        assert!(!dir.join("opencode.json").exists(), "{version}");
+        assert!(!dir.join("kioku-rules.md").exists(), "{version}");
+    }
+    Ok(())
+}
+
+// `kioku admin install` on OpenCode 1.x before 1.1.50 writes `mcp.kioku` and `kioku-rules.md` without a plugin, and
+// `kioku admin uninstall --yes` removes them cleanly.
+#[test]
+fn admin_install_skips_plugin_for_opencode_before_1_1_50() -> TestResult {
+    for version in ["1.1.4", "1.1.49"] {
+        let machine = Machine::new(&["opencode"])?;
+        fake_opencode(
+            &machine.bin,
+            &format!(
+                "#!/bin/sh\n[ \"$1\" = --version ] && {{ echo '{version}'; exit 0; }}\necho started > \"$HOME/started\"\n"
+            ),
+        )?;
+        let preview = machine.install(&["--agent", "bo"])?;
+        assert_eq!(preview.code, 0, "{version}: {preview:?}");
+        assert!(
+            !preview.stdout.contains("plugins/"),
+            "{version}: {preview:?}"
+        );
+        assert!(
+            preview.stdout.contains("opencode.json | would create"),
+            "{version}: {preview:?}"
+        );
+
+        let write = machine.install(&["--agent", "bo", "--yes"])?;
+        assert_eq!(write.code, 0, "{version}: {write:?}");
+        let dir = machine.user().join(".config/opencode");
+        assert!(!dir.join("plugins").exists(), "{version}");
+        assert!(dir.join("kioku-rules.md").is_file(), "{version}");
+        let config = read_json(&dir.join("opencode.json"))?;
+        assert!(
+            config.pointer("/mcp/kioku/command").is_some(),
+            "{version}: {config}"
+        );
+        assert!(
+            config.pointer("/mcp/servers").is_none(),
+            "{version}: {config}"
+        );
+
+        let uninstall = machine.uninstall(&["--yes"])?;
+        assert_eq!(uninstall.code, 0, "{version}: {uninstall:?}");
         assert!(!dir.join("opencode.json").exists(), "{version}");
         assert!(!dir.join("kioku-rules.md").exists(), "{version}");
     }
