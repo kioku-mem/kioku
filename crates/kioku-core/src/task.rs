@@ -139,8 +139,9 @@ pub(crate) fn check_may_write(conn: &Connection, agent: &AgentInfo, task: &TaskR
     let class = chain::class_of(conn, &task.drawer)?;
     if class == "personal" && !agent.personal {
         return Err(Error::Refused(format!(
-            "task {} is in the personal drawer, where only the owner and the agents the owner allowed write",
-            task.id
+            "task {} is in the personal drawer, where only the owner and the agents the owner allowed write; {}",
+            task.id,
+            crate::drawer::personal_remedy(agent)
         )));
     }
     if !agent.sees(&task.drawer) {

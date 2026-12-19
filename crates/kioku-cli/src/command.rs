@@ -23,6 +23,8 @@ pub enum Command {
         personal: bool,
         drawers: Vec<String>,
     },
+    /// Allow or revoke an existing agent's permission in the personal drawer.
+    AgentPersonal { name: String, allowed: bool },
     /// List the agents.
     AgentList,
     /// Add a drawer.

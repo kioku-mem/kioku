@@ -214,7 +214,8 @@ when a session starts. [Connect the AI tools](docs/guides/connect-tools.md) has 
 
 - `kioku search` searches the whole house by words, with the drawer of the current folder weighing more.
 - A map of the things that memories talk about, and the cables that join them.
-- A `personal` drawer that only the owner and agents registered with `--personal` can read or write.
+- A `personal` drawer that only the owner and agents allowed with `--personal` (at registration or with
+  `kioku admin agent allow <name> --personal`) can read or write.
 - An installer for eleven AI tools on Linux and macOS and eight on Windows: `kioku setup` connects every tool it
   finds, and `kioku admin install` shows what it would write before writing with `--yes`. In Claude Code, Antigravity
   and OpenCode it also writes hooks, so that the memory works on its own:

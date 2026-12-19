@@ -215,10 +215,10 @@ impl Store {
                 .map(|id| crate::chain::class_of(&self.conn, id))
                 .transpose()?;
             if class.as_deref() == Some("personal") {
-                return Err(Error::Refused(
-                    "only the owner and the agents the owner allowed ask about tasks of the personal drawer; look without asking with --no-mark"
-                        .to_owned(),
-                ));
+                return Err(Error::Refused(format!(
+                    "only the owner and the agents the owner allowed ask about tasks of the personal drawer; look without asking with --no-mark, or {}",
+                    crate::drawer::personal_remedy(&agent)
+                )));
             }
         }
         let behavior = if request.mark {

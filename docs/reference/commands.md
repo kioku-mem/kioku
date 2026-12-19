@@ -331,6 +331,22 @@ Registers an agent.
 kioku admin agent add <name> [--kind agent|worker] [--personal] [--drawer <id>]...
 ```
 
+### `admin agent allow`
+
+Allows an existing agent in the personal drawer.
+
+```text
+kioku admin agent allow <name> --personal
+```
+
+### `admin agent revoke`
+
+Revokes an agent's permission in the personal drawer.
+
+```text
+kioku admin agent revoke <name> --personal
+```
+
 ### `admin agent list`
 
 Lists the agents.

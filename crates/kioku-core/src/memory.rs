@@ -129,10 +129,15 @@ pub(crate) fn choose_drawer(
 
 pub(crate) fn check_may_write(agent: &AgentInfo, drawer: &str, class: &str) -> Result<()> {
     if class == "personal" && !agent.personal {
-        return Err(Error::Refused(
-            "only the owner and the agents the owner allowed write in the personal drawer; choose another drawer with --drawer <id>"
-                .to_owned(),
-        ));
+        let join = if agent.kind == crate::agent::AgentKind::Worker {
+            "; "
+        } else {
+            ", or "
+        };
+        return Err(Error::Refused(format!(
+            "only the owner and the agents the owner allowed write in the personal drawer; choose another drawer with --drawer <id>{join}{}",
+            drawer::personal_remedy(agent)
+        )));
     }
     if !agent.sees(drawer) {
         return Err(Error::Refused(format!(

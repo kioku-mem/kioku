@@ -1,5 +1,6 @@
 //! `kioku thing` for a worker: it sees a thing, its aliases and its memories as an agent does, with the same answer byte for byte, and the
-//! same refusal in each case; reading leaves no mark; a worker tied to a drawer sees what a tied agent sees.
+//! same refusal in each case (except the personal drawer, where a worker is not offered `admin agent allow`); reading leaves no mark;
+//! a worker tied to a drawer sees what a tied agent sees.
 
 #[path = "support/harness.rs"]
 mod harness;
@@ -64,13 +65,37 @@ fn a_worker_sees_a_thing_as_an_agent_does() -> TestResult {
         ("app", vec!["Pottery Kiln"]),
         ("app", vec!["the big oven"]),
         ("app", vec!["Shared Printer"]),
-        ("app", vec!["Shared Printer", "--drawer", "personal"]),
         ("app", vec!["Dock Crane", "--drawer", "yard"]),
         ("app", vec!["Dock Crane", "--all"]),
         ("yard", vec!["Kiln Scale"]),
-        ("app", vec!["Vault", "--drawer", "personal"]),
     ] {
         same(&house, folder, &args)?;
+    }
+    // On `--drawer personal`, both an unpermitted agent and a worker are refused with status 1 and no output;
+    // the agent is given `admin agent allow`, while the worker is told a worker cannot be allowed there.
+    for args in [
+        ["Shared Printer", "--drawer", "personal"],
+        ["Vault", "--drawer", "personal"],
+    ] {
+        let agent = house.run("bo", "app", &args)?;
+        let worker = house.run("wil", "app", &args)?;
+        assert_eq!(agent.code, 1, "{args:?}: {agent:?}");
+        assert_eq!(worker.code, 1, "{args:?}: {worker:?}");
+        assert_eq!(agent.stdout, "", "{args:?}: {agent:?}");
+        assert_eq!(worker.stdout, "", "{args:?}: {worker:?}");
+        assert!(
+            agent
+                .stderr
+                .contains("ask the owner to run 'kioku admin agent allow bo --personal'"),
+            "{args:?}: {agent:?}"
+        );
+        assert!(
+            worker
+                .stderr
+                .contains("a worker cannot be allowed in the personal drawer")
+                && !worker.stderr.contains("admin agent allow"),
+            "{args:?}: {worker:?}"
+        );
     }
     Ok(())
 }

@@ -2,11 +2,17 @@
 
 Who reads the personal drawer, who writes in it, and where it never comes out.
 
-- Only the owner and the agents the owner allowed with `kioku admin agent add <name> --personal` read it and write in
-  it (by showing, searching, listing, describing, saving, replacing, adopting, linking and jotting). Anybody else is
-  refused with status 1; the message says it is the personal drawer, tells how to ask the owner or grant `--personal`,
-  and when saving says that `--drawer` picks another one. Nothing is shown and nothing is left saved.
-- A worker is never given that permission: adding one is refused, and the database refuses it too.
+- Only the owner and the agents the owner allowed with `kioku admin agent add <name> --personal` or
+  `kioku admin agent allow <name> --personal` read it and write in it (by showing, searching, listing, describing,
+  saving, replacing, adopting, linking and jotting). Anybody else is refused with status 1; the message says it is the
+  personal drawer, tells a regular agent `ask the owner to run 'kioku admin agent allow <name> --personal'` (never
+  offered to a worker), and when saving says that `--drawer` picks another one. Nothing is shown and nothing is left
+  saved.
+- The owner can grant or revoke permission for an existing agent at any time with
+  `kioku admin agent allow <name> --personal` and `kioku admin agent revoke <name> --personal`. Revoking does not delete
+  or move anything the agent saved in the personal drawer: the owner still reads it. The owner cannot be revoked, and
+  repeating either command when the agent is already in that state succeeds with status 0.
+- A worker is never given that permission: adding or allowing one is refused, and the database refuses it too.
 - It never comes out with what is common. A search that does not ask for it with `--drawer personal` shows nothing
   of it: not a memory, not a jot, and not the title or the number of what a common memory is linked to there.
 - When a search by the owner or an allowed agent finds nothing and the personal drawer has something for the same

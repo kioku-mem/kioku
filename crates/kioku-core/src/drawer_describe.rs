@@ -106,10 +106,10 @@ impl Store {
         }
         let id = reach(&tx, &agent, choice)?;
         if id == "personal" && !agent.personal {
-            return Err(Error::Refused(
-                "only the owner and the agents the owner allowed describe the personal drawer"
-                    .to_owned(),
-            ));
+            return Err(Error::Refused(format!(
+                "only the owner and the agents the owner allowed describe the personal drawer; {}",
+                crate::drawer::personal_remedy(&agent)
+            )));
         }
         tx.execute(
             "UPDATE drawer SET description = ?1, description_by = ?2, \

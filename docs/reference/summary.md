@@ -10,6 +10,8 @@ quoted, with control characters escaped. Each form of a command with all its opt
 |---|---|
 | `kioku admin init` | Opens a house in `KIOKU_HOME` or in the current folder. |
 | `kioku admin agent add` | Registers an agent. |
+| `kioku admin agent allow` | Allows an existing agent in the personal drawer (`--personal`). |
+| `kioku admin agent revoke` | Revokes an agent's permission in the personal drawer (`--personal`). |
 | `kioku admin agent list` | Lists the agents. |
 | `kioku admin drawer add` | Adds a drawer for a folder of the house. |
 | `kioku admin drawer alias` | Gives a drawer another name. |

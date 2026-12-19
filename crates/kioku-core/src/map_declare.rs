@@ -99,7 +99,8 @@ fn memory_drawer(
     }
     if class == "personal" && !agent.personal {
         return Err(Error::Refused(format!(
-            "memory #{number} is in the personal drawer: only the owner and the agents the owner allowed there declare what it says"
+            "memory #{number} is in the personal drawer: only the owner and the agents the owner allowed there declare what it says; {}",
+            crate::drawer::personal_remedy(agent)
         )));
     }
     memory::check_may_write(agent, &row.drawer, &class)?;

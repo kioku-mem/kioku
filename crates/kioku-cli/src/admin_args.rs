@@ -33,6 +33,8 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
             Ok(Command::AgentList)
         }
         (Some("agent"), Some("add")) => agent_add(parsed),
+        (Some("agent"), Some("allow")) => agent_personal(parsed, true),
+        (Some("agent"), Some("revoke")) => agent_personal(parsed, false),
         (Some("drawer"), Some("list")) => {
             parsed.allow(&[], "admin drawer list")?;
             parsed.exactly::<0>("admin drawer list")?;
@@ -69,7 +71,7 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
 }
 
 /// The usage line of `kioku admin` alone: the first word of every command of admin.
-const USAGE: &str = "usage: kioku admin init | doctor | agent add|list | drawer add|alias|name|list|folder | relocate | thing merge|move | search tokenizer | language | common | detect | install | uninstall | sync | hookup";
+const USAGE: &str = "usage: kioku admin init | doctor | agent add|allow|revoke|list | drawer add|alias|name|list|folder | relocate | thing merge|move | search tokenizer | language | common | detect | install | uninstall | sync | hookup";
 
 /// The refusal of `kioku admin <word>` when no command of admin is `<word>` followed by what came after it: the usage
 /// of the commands that start with `<word>`, or that there is no such command and the usage line of admin.
@@ -220,6 +222,23 @@ fn agent_add(parsed: &Parsed) -> Result<Command, Failure> {
         kind,
         personal: parsed.flag("personal"),
         drawers: parsed.values("drawer"),
+    })
+}
+
+fn agent_personal(parsed: &Parsed, allowed: bool) -> Result<Command, Failure> {
+    let command = if allowed {
+        "admin agent allow"
+    } else {
+        "admin agent revoke"
+    };
+    parsed.allow(&["personal"], command)?;
+    let [name] = parsed.exactly::<1>(command)?;
+    if !parsed.flag("personal") {
+        return Err(Failure::usage(usage(command)));
+    }
+    Ok(Command::AgentPersonal {
+        name: name.clone(),
+        allowed,
     })
 }
 

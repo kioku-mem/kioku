@@ -28,6 +28,16 @@ pub(crate) const ADMIN: &[Entry] = &[
         &["admin agent add <name> [--kind agent|worker] [--personal] [--drawer <id>]..."],
     ),
     entry(
+        "admin agent allow",
+        "Allows an existing agent in the personal drawer.",
+        &["admin agent allow <name> --personal"],
+    ),
+    entry(
+        "admin agent revoke",
+        "Revokes an agent's permission in the personal drawer.",
+        &["admin agent revoke <name> --personal"],
+    ),
+    entry(
         "admin agent list",
         "Lists the agents.",
         &["admin agent list"],

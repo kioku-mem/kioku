@@ -37,6 +37,15 @@ impl AgentKind {
     }
 }
 
+/// Whether changing an agent's personal-drawer permission changed the stored state.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PersonalChange {
+    /// The permission changed to the requested state.
+    Changed,
+    /// The agent was already in the requested state.
+    Already,
+}
+
 /// An agent as stored.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AgentInfo {
@@ -180,5 +189,40 @@ impl Store {
         }
         tx.commit()?;
         Ok(())
+    }
+
+    /// Gives or revokes permission in the personal drawer for an existing agent.
+    ///
+    /// # Errors
+    /// Returns an error when the agent does not exist, when allowing a worker, or when revoking the owner.
+    pub fn set_agent_personal(&mut self, name: &str, allowed: bool) -> Result<PersonalChange> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let Some(info) = load(&tx, name)? else {
+            return Err(Error::Refused(format!(
+                "agent '{}' does not exist; list agents with `kioku admin agent list`",
+                crate::render::escape_line(name)
+            )));
+        };
+        if info.kind == AgentKind::Worker && allowed {
+            return Err(Error::Refused(
+                "a worker cannot be allowed in the personal drawer".to_owned(),
+            ));
+        }
+        if info.kind == AgentKind::Owner && !allowed {
+            return Err(Error::Refused(
+                "the owner is always allowed in the personal drawer".to_owned(),
+            ));
+        }
+        if info.personal == allowed {
+            return Ok(PersonalChange::Already);
+        }
+        tx.execute(
+            "UPDATE agent SET personal = ?1 WHERE name = ?2",
+            (allowed, name),
+        )?;
+        tx.commit()?;
+        Ok(PersonalChange::Changed)
     }
 }

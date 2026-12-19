@@ -11,7 +11,9 @@ use crate::args::Command;
 use crate::failure::Failure;
 use crate::session::{current_dir, declared_agent, locate_home, open_store};
 use kioku_core::render::escape_line;
-use kioku_core::{AgentInfo, AgentKind, DrawerInfo, Language, Store, Tokenizer, home};
+use kioku_core::{
+    AgentInfo, AgentKind, DrawerInfo, Language, PersonalChange, Store, Tokenizer, home,
+};
 use std::io::Write;
 
 pub(crate) fn say(out: &mut dyn Write, text: &str) -> Result<(), Failure> {
@@ -107,6 +109,25 @@ fn language(value: Option<&str>, store: &mut Store, out: &mut dyn Write) -> Resu
     say(out, &format!("language {} | was {was}\n", wanted.as_str()))
 }
 
+fn agent_personal(
+    name: &str,
+    allowed: bool,
+    store: &mut Store,
+    out: &mut dyn Write,
+) -> Result<(), Failure> {
+    let line = match (store.set_agent_personal(name, allowed)?, allowed) {
+        (PersonalChange::Changed, true) => format!("allowed agent {name} | personal\n"),
+        (PersonalChange::Changed, false) => format!("revoked agent {name} | personal\n"),
+        (PersonalChange::Already, true) => {
+            format!("agent {name} is already allowed in the personal drawer\n")
+        }
+        (PersonalChange::Already, false) => {
+            format!("agent {name} is already not allowed in the personal drawer\n")
+        }
+    };
+    say(out, &line)
+}
+
 fn owned(command: &Command, store: &mut Store, out: &mut dyn Write) -> Result<(), Failure> {
     match command {
         Command::AgentAdd {
@@ -118,6 +139,7 @@ fn owned(command: &Command, store: &mut Store, out: &mut dyn Write) -> Result<()
             store.add_agent(name, *kind, *personal, drawers)?;
             say(out, &format!("added agent {name} | {}\n", kind.as_str()))
         }
+        Command::AgentPersonal { name, allowed } => agent_personal(name, *allowed, store, out),
         Command::AgentList => {
             for agent in store.agents()? {
                 say(out, &agent_line(&agent))?;

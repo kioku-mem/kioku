@@ -192,7 +192,7 @@ mod task_took;
 pub mod task_words;
 pub mod tokenizer;
 
-pub use agent::{AgentInfo, AgentKind};
+pub use agent::{AgentInfo, AgentKind, PersonalChange};
 pub use brief::{Brief, BriefRow, Commit, DrawerCard, Place, Rows};
 pub use brief_extra::{AreaLine, Areas, Extra, Last, Pick, Picks, Quiet, Tail};
 pub use common_area::{CommonMark, CommonPlace, CommonTarget, MarkedArea};

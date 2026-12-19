@@ -106,3 +106,8 @@ are its section.
   path and tells the person what to do: fix the path and run `kioku setup` again, or run `kioku admin hookup <tool>
   --agent assistant` (for Claude Code, Antigravity, and OpenCode) or `kioku setup --other` (for the rest) to paste the
   settings by hand.
+- `kioku admin agent allow <name> --personal` and `kioku admin agent revoke <name> --personal` grant and revoke
+  personal-drawer permission on an existing agent without re-registering it or removing what it saved (migration `0023`
+  keeps every other `agent` column immutable and enforces at the database level that workers cannot gain `--personal`
+  and the owner cannot lose it). Personal-drawer read and write refusals now give regular agents the exact command
+  `ask the owner to run 'kioku admin agent allow <name> --personal'`, and never offer it to a worker.

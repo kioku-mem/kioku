@@ -46,13 +46,26 @@ pub(crate) fn resolve_for(conn: &Connection, agent: &AgentInfo, token: &str) -> 
     }
 }
 
+/// The remedy part of a personal-drawer refusal: regular agents receive the exact owner command with their name,
+/// while workers are never offered it because a worker cannot be allowed in the personal drawer.
+pub(crate) fn personal_remedy(agent: &AgentInfo) -> String {
+    if agent.kind == crate::agent::AgentKind::Worker {
+        "a worker cannot be allowed in the personal drawer".to_owned()
+    } else {
+        format!(
+            "ask the owner to run 'kioku admin agent allow {} --personal'",
+            agent.name
+        )
+    }
+}
+
 /// Refuses an agent that does not have permission to read the personal drawer.
 pub(crate) fn check_may_read(agent: &AgentInfo, class: &str) -> Result<()> {
     if class == "personal" && !agent.personal {
-        return Err(Error::Refused(
-            "only the owner and agents allowed in the personal drawer can read it; ask the owner, or register an agent with `kioku admin agent add <name> --personal`"
-                .to_owned(),
-        ));
+        return Err(Error::Refused(format!(
+            "only the owner and agents allowed in the personal drawer can read it; {}",
+            personal_remedy(agent)
+        )));
     }
     Ok(())
 }
