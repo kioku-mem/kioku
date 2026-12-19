@@ -42,10 +42,13 @@ pub(crate) fn repository_of(
 }
 
 /// Runs git in `dir` with a clean environment and the usual time limit; `None` when git is missing, fails or is
-/// too slow.
+/// too slow. Long paths are allowed, because on Windows git refuses a path past 260 letters unless it is told so.
 pub(crate) fn git(dir: &Path, args: &[&str]) -> Option<String> {
     let mut child = Command::new("git")
         .args(args)
+        .env("GIT_CONFIG_COUNT", "1")
+        .env("GIT_CONFIG_KEY_0", "core.longpaths")
+        .env("GIT_CONFIG_VALUE_0", "true")
         .current_dir(dir)
         .env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE")

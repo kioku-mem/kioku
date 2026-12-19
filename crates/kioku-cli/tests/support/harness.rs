@@ -125,10 +125,12 @@ impl Sandbox {
         Ok(())
     }
 
-    /// Runs `git` in `dir` with a fixed identity and returns what it printed.
+    /// Runs `git` in `dir` with a fixed identity and returns what it printed. Long paths are allowed: on Windows git
+    /// refuses a path past 260 letters, and a test may put a repository in a folder with a long name.
     pub fn git(&self, dir: &Path, args: &[&str]) -> Result<String, Box<dyn Error>> {
         let done = Command::new("git")
             .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
+            .args(["-c", "core.longpaths=true"])
             .args(args)
             .current_dir(dir)
             .env("HOME", self.user_home())

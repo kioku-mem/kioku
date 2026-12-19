@@ -62,7 +62,8 @@ fn is_hash(text: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-/// Asks git for the commit at the head of the repository in `dir`. Any failure gives `None`.
+/// Asks git for the commit at the head of the repository in `dir`. Any failure gives `None`. Long paths are allowed,
+/// because on Windows git refuses a path past 260 letters unless it is told so.
 fn head_commit(dir: &Path) -> Option<String> {
     let mut child = Command::new("git")
         .args(["rev-parse", "--verify", "--quiet", "HEAD"])
@@ -71,6 +72,9 @@ fn head_commit(dir: &Path) -> Option<String> {
         .env_remove("GIT_WORK_TREE")
         .env_remove("GIT_INDEX_FILE")
         .env("GIT_OPTIONAL_LOCKS", "0")
+        .env("GIT_CONFIG_COUNT", "1")
+        .env("GIT_CONFIG_KEY_0", "core.longpaths")
+        .env("GIT_CONFIG_VALUE_0", "true")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
