@@ -326,9 +326,18 @@ platform and its version; what is said as not measured was not run.
   shell (`kioku health` answered `kioku ok`); the MCP server connected; and the model saved and retrieved memories without
   being asked. In earlier runs with OpenCode 2.4.2 (older plugin format), the plugin also loaded as `kioku/index.js`,
   `kioku.js` and from the global folder without `Plugin.define`, ran one instance per project, and OpenCode cut a
-  multi-call block when one server call returned an error. Not measured: a session with a screen (TUI), a session through
-  the shared service (without `--standalone`), coexistence with another plugin, and `KIOKU_SESSION` in its terminal
-  (OpenCode's shell hook does not receive the session).
+  multi-call block when one server call returned an error. Also measured with OpenCode 2.4.4: `opencode plugin list`
+  lists `kioku`, and `opencode mcp list` against the running service connects `kioku` once the service finishes booting
+  MCP servers for the directory (the very first `opencode mcp list` in a fresh directory, or
+  `opencode mcp list --standalone`, can answer `No MCP servers configured` before startup finishes). Measured with
+  OpenCode 1.19.6 and 1.1.4: `opencode-ai` 1.1.4 rejects `mcp.servers` as invalid configuration, while `mcp.kioku`
+  connects `kioku` in `opencode mcp list` on both 1.1.4 and 1.19.6; the V1 plugin at `plugins/kioku.js` loads cleanly
+  in both 1.1.4 and 1.19.6, and in four `opencode run --model opencode/big-pickle` sessions on 1.19.6 delivered the
+  opening without tool calls, passed `KIOKU_AGENT` to `bash` (`kioku health` answered `kioku ok`), saved a decision
+  without being asked and recalled it in a new session. Not measured: a session with a screen (TUI), a session through
+  the shared service (without `--standalone`) on 2.x, a live model session on 1.1.4 (`shell.env` was added after
+  1.1.4), coexistence with another plugin, and `KIOKU_SESSION` in its terminal (OpenCode's shell hook does not receive
+  the session).
 - `antigravity`, with the current hooks written by `kioku admin install` (shell-free arguments and no `|| printf`
   fallback): the files are written as Antigravity's documentation requires, and the hooks have not been seen running in
   a conversation. For that reason, `kioku setup` connects Antigravity through the MCP server and rules without hooks
