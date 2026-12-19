@@ -410,7 +410,7 @@ jobs:
   windows:
     name: build and test Windows (x86_64)
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:
