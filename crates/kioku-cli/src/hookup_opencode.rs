@@ -274,7 +274,7 @@ pub(crate) fn plan(shown: &Shown, setup: &Setup<'_>, folders: &Folders) -> Resul
     }
     wants.push(Want::Items {
         place: strings(&["instructions"]),
-        items: vec![Value::String(rules.to_string_lossy().into_owned())],
+        items: vec![Value::String(crate::hookup_trust::seen(&rules))],
     });
     let mut file = target(path, Body::Json(wants), false, lines, Watch::Servers(place));
     if both {

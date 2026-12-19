@@ -229,9 +229,7 @@ fn looks(around: &Surroundings) -> Vec<(PathBuf, Watch)> {
         gemini.join("mcp_config.json"),
         Watch::Servers(places(&["mcpServers"])),
     ));
-    if !cfg!(windows)
-        && let Some(opencode) = opencode_dir(around.home.as_deref(), &around.cwd)
-    {
+    if let Some(opencode) = opencode_dir(around.home.as_deref(), &around.cwd) {
         for name in ["opencode.json", "opencode.jsonc"] {
             let file = opencode.join(name);
             looks.push((file.clone(), Watch::Servers(places(&["mcp", "servers"]))));
@@ -257,9 +255,7 @@ pub(crate) fn others(around: &Surroundings) -> Vec<String> {
     for (path, watch) in looks(around) {
         notes_for(&path, others_in(&path, &watch), &mut notes);
     }
-    if !cfg!(windows)
-        && let Some(opencode) = opencode_dir(around.home.as_deref(), &around.cwd)
-    {
+    if let Some(opencode) = opencode_dir(around.home.as_deref(), &around.cwd) {
         let plugins = opencode.join("plugins");
         notes_for(&plugins, others_named(&plugins), &mut notes);
     }

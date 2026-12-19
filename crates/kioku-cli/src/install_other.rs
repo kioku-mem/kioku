@@ -228,7 +228,7 @@ pub(crate) fn extra_for(
             let servers = Watch::Servers(vec!["mcpServers".to_owned()]);
             found.extend(others_in(&state, &servers));
         }
-        "opencode" if !cfg!(windows) => {
+        "opencode" => {
             let listed_v2 = Watch::Listed(vec!["plugins".to_owned()]);
             let listed_v1 = Watch::Listed(vec!["plugin".to_owned()]);
             for name in ["opencode.json", "opencode.jsonc"] {

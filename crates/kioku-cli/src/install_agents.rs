@@ -223,7 +223,7 @@ static UNIX: [Platform; 11] = [
 /// The tools on Windows whose settings places are documented or measured. The documentation of Cursor, Kiro and Pi does
 /// not say where they keep them on Windows; the one of Devin does not say where it loads its rules there, so Devin gets
 /// no paper.
-static WINDOWS: [Platform; 7] = [
+static WINDOWS: [Platform; 8] = [
     Platform {
         default_programs: &[".local/bin/claude.exe"],
         ..CLAUDE_CODE
@@ -232,6 +232,10 @@ static WINDOWS: [Platform; 7] = [
         default_programs_under: Under::LocalAppData,
         default_programs: &["agy/bin/agy.exe"],
         ..ANTIGRAVITY
+    },
+    Platform {
+        default_programs: &[".opencode/bin/opencode.exe"],
+        ..OPENCODE
     },
     Platform {
         config_under: Under::AppData,
@@ -314,5 +318,11 @@ mod tests {
             .expect("antigravity on Windows");
         assert_eq!(agy.default_programs_under, super::Under::LocalAppData);
         assert_eq!(agy.default_programs, &["agy/bin/agy.exe"]);
+        let oc = WINDOWS
+            .iter()
+            .find(|row| row.name == "opencode")
+            .expect("opencode on Windows");
+        assert_eq!(oc.config_under, super::Under::Home);
+        assert_eq!(oc.config_dirs, &[".config/opencode"]);
     }
 }

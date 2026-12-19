@@ -57,7 +57,7 @@ fn the_home_of_the_user_is_userprofile() -> TestResult {
     assert_eq!(
         answer(&out),
         format!(
-            "detect | 7 platforms | 0 found\nclaude-code | config-only | config {}\n{OTHERS_ABSENT}",
+            "detect | 8 platforms | 0 found\nclaude-code | config-only | config {}\n{OTHERS_ABSENT}",
             printed(&user.join(".claude"))
         )
     );
@@ -73,14 +73,14 @@ fn claude_code_is_found_by_the_endings_of_pathext() -> TestResult {
     let out = detect(&sandbox, &text(&bin)).run()?;
     assert_eq!(
         answer(&out),
-        format!("detect | 7 platforms | 0 found\nclaude-code | absent\n{OTHERS_ABSENT}")
+        format!("detect | 8 platforms | 0 found\nclaude-code | absent\n{OTHERS_ABSENT}")
     );
     put(&bin.join("claude.cmd"))?;
     let out = detect(&sandbox, &text(&bin)).run()?;
     assert_eq!(
         answer(&out),
         format!(
-            "detect | 7 platforms | 1 found\nclaude-code | found | program {}\n{OTHERS_ABSENT}",
+            "detect | 8 platforms | 1 found\nclaude-code | found | program {}\n{OTHERS_ABSENT}",
             printed(&bin.join("claude.cmd"))
         )
     );
@@ -90,7 +90,7 @@ fn claude_code_is_found_by_the_endings_of_pathext() -> TestResult {
     assert_eq!(
         answer(&out),
         format!(
-            "detect | 7 platforms | 1 found\nclaude-code | found | program {}\n{OTHERS_ABSENT}",
+            "detect | 8 platforms | 1 found\nclaude-code | found | program {}\n{OTHERS_ABSENT}",
             printed(&installed)
         )
     );
@@ -120,22 +120,45 @@ fn antigravity_is_found_under_localappdata() -> TestResult {
     Ok(())
 }
 
-// another memory is noted from Claude Code and Antigravity on Windows.
+// OpenCode is found in PATH (for example opencode.cmd from npm) with its config under USERPROFILE\.config\opencode.
 #[test]
-fn another_memory_is_noted_from_claude_code_and_antigravity() -> TestResult {
+fn opencode_is_found_in_path_and_userprofile_config() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let bin = sandbox.root().join("npm");
+    let oc = bin.join("opencode.cmd");
+    put(&oc)?;
+    let cfg = sandbox.user_home().join(".config").join("opencode");
+    std::fs::create_dir_all(&cfg)?;
+    let out = detect(&sandbox, &text(&bin)).run()?;
+    assert!(
+        answer(&out).contains(&format!(
+            "opencode | found | program {} | config {}\n",
+            printed(&oc),
+            printed(&cfg)
+        )),
+        "{out:?}"
+    );
+    Ok(())
+}
+
+// another memory is noted from Claude Code, Antigravity and OpenCode on Windows.
+#[test]
+fn another_memory_is_noted_from_claude_code_antigravity_and_opencode() -> TestResult {
     let sandbox = Sandbox::new()?;
     let user = sandbox.user_home();
     let other = r#"{"mcpServers": {"recall": {"command": "mem0"}}}"#;
+    let oc_other = r#"{"mcp": {"servers": {"recall": {"command": ["mem0"]}}}}"#;
     let claude = user.join(".claude.json");
     let gemini = user.join(".gemini/config/mcp_config.json");
-    for file in [
-        claude.clone(),
-        gemini.clone(),
-        user.join(".config/opencode/opencode.json"),
-    ] {
-        put(&file)?;
-        std::fs::write(&file, other)?;
-    }
+    let opencode = user.join(".config/opencode/opencode.json");
+    let oc_plugins = user.join(".config/opencode/plugins");
+    put(&claude)?;
+    std::fs::write(&claude, other)?;
+    put(&gemini)?;
+    std::fs::write(&gemini, other)?;
+    put(&opencode)?;
+    std::fs::write(&opencode, oc_other)?;
+    put(&oc_plugins.join("engram.js"))?;
     let out = detect(&sandbox, "").run()?;
     let notes: Vec<&str> = answer(&out)
         .lines()
@@ -152,13 +175,21 @@ fn another_memory_is_noted_from_claude_code_and_antigravity() -> TestResult {
                 "note: another memory is set up in {}: recall",
                 printed(&gemini)
             ),
+            format!(
+                "note: another memory is set up in {}: recall",
+                printed(&opencode)
+            ),
+            format!(
+                "note: another memory is set up in {}: engram.js",
+                printed(&oc_plugins)
+            ),
         ]
     );
     Ok(())
 }
 
 /// The lines of the tools other than Claude Code when none of them is on the machine.
-const OTHERS_ABSENT: &str = "antigravity | absent\nclaude-desktop | absent\ncodex | absent\ngemini-cli | absent\nvscode | absent\ndevin | absent\n";
+const OTHERS_ABSENT: &str = "antigravity | absent\nopencode | absent\nclaude-desktop | absent\ncodex | absent\ngemini-cli | absent\nvscode | absent\ndevin | absent\n";
 
 // Claude Desktop and Devin keep their settings under APPDATA, and the folder alone says the tool is there; the other tools
 // keep them under USERPROFILE.
@@ -175,7 +206,7 @@ fn claude_desktop_and_devin_are_found_under_appdata() -> TestResult {
     assert_eq!(
         answer(&out),
         format!(
-            "detect | 7 platforms | 3 found\nclaude-code | absent\nantigravity | absent\nclaude-desktop | found | config {}\ncodex | found | config {}\ngemini-cli | absent\nvscode | absent\ndevin | found | config {}\n",
+            "detect | 8 platforms | 3 found\nclaude-code | absent\nantigravity | absent\nopencode | absent\nclaude-desktop | found | config {}\ncodex | found | config {}\ngemini-cli | absent\nvscode | absent\ndevin | found | config {}\n",
             printed(&app_data.join("Claude")),
             printed(&sandbox.user_home().join(".codex")),
             printed(&app_data.join("devin"))
