@@ -3,7 +3,11 @@
 use crate::failure::Failure;
 use kioku_core::ImportItem;
 use kioku_core::render::escape_line;
+use std::io::Read;
 use std::path::Path;
+
+/// Maximum input file size accepted by `kioku import` (100 MiB).
+const MAX_IMPORT_BYTES: u64 = 100 * 1024 * 1024;
 
 /// Export formats recognized by `kioku import`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -55,38 +59,57 @@ pub(crate) struct ParsedImport {
     pub(crate) warnings: Vec<String>,
 }
 
-/// Reads an import file as UTF-8, stripping a leading UTF-8 BOM if present, and refusing empty or binary files.
+/// Reads a regular import file as UTF-8 up to `MAX_IMPORT_BYTES`, following symlinks, stripping a leading UTF-8 BOM,
+/// and refusing non-regular, oversized, empty, or binary files.
 pub(crate) fn read_utf8_file(path: &Path) -> Result<String, Failure> {
-    let bytes = std::fs::read(path).map_err(|error| {
-        Failure::usage(format!(
-            "cannot read import file '{}': {error}",
-            escape_line(&path.display().to_string())
-        ))
-    })?;
-    if bytes.is_empty() {
+    let display = escape_line(&path.display().to_string());
+    let pre_meta = std::fs::metadata(path)
+        .map_err(|error| Failure::usage(format!("cannot read import file '{display}': {error}")))?;
+    if !pre_meta.is_file() {
         return Err(Failure::usage(format!(
-            "import file '{}' is empty",
-            escape_line(&path.display().to_string())
+            "import file '{display}' is not a regular file"
         )));
+    }
+    let file = std::fs::File::open(path)
+        .map_err(|error| Failure::usage(format!("cannot read import file '{display}': {error}")))?;
+    let meta = file
+        .metadata()
+        .map_err(|error| Failure::usage(format!("cannot read import file '{display}': {error}")))?;
+    if !meta.is_file() {
+        return Err(Failure::usage(format!(
+            "import file '{display}' is not a regular file"
+        )));
+    }
+    if meta.len() > MAX_IMPORT_BYTES {
+        return Err(Failure::refused(format!(
+            "import file '{display}' exceeds the 100 MiB size limit; split it before importing"
+        )));
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_IMPORT_BYTES.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|error| Failure::usage(format!("cannot read import file '{display}': {error}")))?;
+    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_IMPORT_BYTES {
+        return Err(Failure::refused(format!(
+            "import file '{display}' exceeds the 100 MiB size limit; split it before importing"
+        )));
+    }
+    if bytes.is_empty() {
+        return Err(Failure::usage(format!("import file '{display}' is empty")));
     }
     if bytes.contains(&0) {
         return Err(Failure::usage(format!(
-            "import file '{}' appears to be binary (contains NUL bytes); expected UTF-8 JSON or JSONL",
-            escape_line(&path.display().to_string())
+            "import file '{display}' appears to be binary (contains NUL bytes); expected UTF-8 JSON or JSONL"
         )));
     }
     let text = String::from_utf8(bytes).map_err(|_| {
         Failure::usage(format!(
-            "import file '{}' is not valid UTF-8; expected UTF-8 JSON or JSONL",
-            escape_line(&path.display().to_string())
+            "import file '{display}' is not valid UTF-8; expected UTF-8 JSON or JSONL"
         ))
     })?;
     let stripped = text.strip_prefix('\u{feff}').unwrap_or(&text);
     if stripped.trim().is_empty() {
-        return Err(Failure::usage(format!(
-            "import file '{}' is empty",
-            escape_line(&path.display().to_string())
-        )));
+        return Err(Failure::usage(format!("import file '{display}' is empty")));
     }
     Ok(stripped.to_owned())
 }

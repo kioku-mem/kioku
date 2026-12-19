@@ -158,10 +158,18 @@ pub(crate) fn parse(text: &str, max_records: usize) -> Result<ParsedImport, Fail
     let mut entity_index: HashMap<String, usize> = HashMap::new();
     let mut relations: Vec<RelationRow> = Vec::new();
 
+    let mut records_read: usize = 0;
+
     for (idx, raw_line) in text.lines().enumerate() {
         let trimmed = raw_line.trim();
         if trimmed.is_empty() {
             continue;
+        }
+        records_read = records_read.saturating_add(1);
+        if records_read > max_records {
+            return Err(Failure::refused(format!(
+                "MCP Memory file exceeds the limit of {max_records} records; pass --max-records <n> to raise the limit"
+            )));
         }
         parse_line(
             trimmed,
@@ -170,13 +178,6 @@ pub(crate) fn parse(text: &str, max_records: usize) -> Result<ParsedImport, Fail
             &mut entity_index,
             &mut relations,
         )?;
-    }
-
-    if entities.len() > max_records {
-        return Err(Failure::refused(format!(
-            "MCP Memory graph has {} entities, over the limit of {max_records}; pass --max-records <n> to raise the limit",
-            entities.len()
-        )));
     }
 
     let orphan_relations = relations

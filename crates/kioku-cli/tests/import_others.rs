@@ -263,3 +263,32 @@ fn mcp_memory_malformed_line_fails_with_line_number_and_writes_zero_rows() -> Te
     assert_eq!(count_memories(&sandbox)?, 0);
     Ok(())
 }
+
+#[test]
+fn mcp_memory_max_records_counts_relations_too() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &[])?;
+
+    let content = concat!(
+        "{\"type\":\"entity\",\"name\":\"Solo\",\"entityType\":\"service\",\"observations\":[\"Runs on 4417\"]}\n",
+        "{\"type\":\"relation\",\"from\":\"Solo\",\"to\":\"A\",\"relationType\":\"calls\"}\n",
+        "{\"type\":\"relation\",\"from\":\"Solo\",\"to\":\"B\",\"relationType\":\"calls\"}\n",
+        "{\"type\":\"relation\",\"from\":\"Solo\",\"to\":\"C\",\"relationType\":\"calls\"}\n",
+    );
+    let file = sandbox.outside().join("many-rels.jsonl");
+    std::fs::write(&file, content)?;
+
+    let out = sandbox
+        .kioku(&[
+            "import",
+            &file.display().to_string(),
+            "--max-records",
+            "2",
+            "--yes",
+        ])
+        .run()?;
+    assert_ne!(out.code, 0, "{out:?}");
+    assert!(out.all().contains("limit"), "{out:?}");
+    assert_eq!(count_memories(&sandbox)?, 0);
+    Ok(())
+}

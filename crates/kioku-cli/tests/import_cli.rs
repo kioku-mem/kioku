@@ -549,3 +549,61 @@ fn path_like_projects_never_match_drawers_and_colliding_suggestions_are_grouped(
     );
     Ok(())
 }
+
+#[test]
+fn oversized_and_non_regular_files_are_refused_while_symlinks_are_followed() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &[])?;
+
+    // File over 100 MiB is refused by size limit before reading its contents.
+    let huge = sandbox.outside().join("over-100mib.jsonl");
+    let f = std::fs::File::create(&huge)?;
+    f.set_len(
+        100_u64
+            .saturating_mul(1024)
+            .saturating_mul(1024)
+            .saturating_add(1),
+    )?;
+    drop(f);
+    let huge_out = sandbox
+        .kioku(&["import", &huge.display().to_string()])
+        .run()?;
+    assert_ne!(huge_out.code, 0, "{huge_out:?}");
+    assert!(
+        huge_out.all().contains("100 MiB"),
+        "expected 100 MiB size refusal, got: {huge_out:?}"
+    );
+
+    // Directory is refused as non-regular file.
+    let dir_out = sandbox
+        .kioku(&["import", &sandbox.outside().display().to_string()])
+        .run()?;
+    assert_ne!(dir_out.code, 0, "{dir_out:?}");
+    assert!(dir_out.all().contains("regular file"), "{dir_out:?}");
+
+    #[cfg(unix)]
+    {
+        // Character device (/dev/zero) is refused immediately without blocking or reading.
+        let dev_out = sandbox.kioku(&["import", "/dev/zero"]).run()?;
+        assert_ne!(dev_out.code, 0, "{dev_out:?}");
+        assert!(dev_out.all().contains("regular file"), "{dev_out:?}");
+
+        // Valid symlink to a regular file is followed cleanly.
+        let target = sandbox.outside().join("real.jsonl");
+        write_file(
+            &target,
+            b"{\"kioku_import\":1,\"source\":\"notes\"}\n{\"id\":\"s1\",\"kind\":\"knowledge\",\"title\":\"T\",\"body\":\"B\"}\n",
+        )?;
+        let link = sandbox.outside().join("link.jsonl");
+        std::os::unix::fs::symlink(&target, &link)?;
+        let link_out = sandbox
+            .kioku(&["import", &link.display().to_string()])
+            .run()?;
+        assert_eq!(link_out.code, 0, "{link_out:?}");
+        assert!(
+            link_out.stdout.contains("Ready to import: 1"),
+            "{link_out:?}"
+        );
+    }
+    Ok(())
+}
