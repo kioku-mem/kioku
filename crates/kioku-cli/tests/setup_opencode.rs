@@ -1,7 +1,8 @@
 //! `kioku setup` asks `opencode --version` before writing `OpenCode` settings: `OpenCode` 1.x gets its `mcp.<name>` server
-//! without the V2 plugin (level 1, works when asked), `OpenCode` 2.x gets `mcp.servers.<name>` and its V2 plugin on Linux
-//! (level 2, works on its own), and an `OpenCode` whose version cannot be read or is outside 1.x and 2.x is left untouched
-//! and reported as not connected. Each test uses a fake `opencode` program that answers its version.
+//! and on Linux its V1 plugin at `plugins/kioku.js` (level 2, works on its own), `OpenCode` 2.x gets `mcp.servers.<name>`
+//! and on Linux its V2 plugin at `plugins/kioku/index.js` (level 2, works on its own), and an `OpenCode` whose version
+//! cannot be read or is outside 1.x and 2.x is left untouched and reported as not connected. Each test uses a fake
+//! `opencode` program that answers its version.
 #![cfg(unix)]
 
 #[path = "support/harness.rs"]
@@ -34,10 +35,67 @@ fn read_json(path: &Path) -> Result<Value, Box<dyn std::error::Error>> {
     Ok(serde_json::from_slice(&std::fs::read(path)?)?)
 }
 
-// OpenCode 1.x receives `mcp.kioku` and `instructions`, no V2 plugin, is reported as working when asked, and round-trips
-// cleanly through a second run, `--list` and `--undo`.
+fn check_v1_files(dir: &Path, version: &str) -> TestResult {
+    assert!(
+        !dir.join("plugins/kioku").exists(),
+        "{version}: V2 plugin folder must not be written for OpenCode 1.x"
+    );
+    if cfg!(target_os = "linux") {
+        let plugin_text = std::fs::read_to_string(dir.join("plugins/kioku.js"))?;
+        assert!(
+            plugin_text.contains("export const KiokuPlugin"),
+            "{version}: {plugin_text}"
+        );
+        assert!(
+            plugin_text.contains("experimental.chat.system.transform"),
+            "{version}: {plugin_text}"
+        );
+        assert!(
+            plugin_text.contains("shell.env"),
+            "{version}: {plugin_text}"
+        );
+    } else {
+        assert!(!dir.join("plugins").exists(), "{version}");
+    }
+    assert!(dir.join("kioku-rules.md").is_file(), "{version}");
+    let config = read_json(&dir.join("opencode.json"))?;
+    assert!(
+        config.pointer("/mcp/kioku/command").is_some(),
+        "{version}: {config}"
+    );
+    assert!(
+        config.pointer("/mcp/servers").is_none(),
+        "{version}: {config}"
+    );
+    assert_eq!(
+        config.pointer("/mcp/kioku/type"),
+        Some(&Value::String("local".to_owned())),
+        "{version}: {config}"
+    );
+    assert!(
+        config
+            .pointer("/instructions/0")
+            .and_then(Value::as_str)
+            .is_some_and(|path| path.ends_with("kioku-rules.md")),
+        "{version}: {config}"
+    );
+    Ok(())
+}
+
+// OpenCode 1.x receives `mcp.kioku`, `instructions`, and on Linux its V1 plugin at `plugins/kioku.js` (level 2, works on
+// its own), and round-trips cleanly through `--list`, a second run and `--undo`.
 #[test]
-fn opencode_v1_writes_v1_mcp_without_v2_plugin_and_reports_level_1() -> TestResult {
+fn opencode_v1_writes_v1_mcp_and_v1_plugin() -> TestResult {
+    let expected_line = if cfg!(target_os = "linux") {
+        "OpenCode: connected. The memory works on its own.\n"
+    } else {
+        "OpenCode: connected. The memory works when the agent asks for it.\n"
+    };
+    let expected_list = if cfg!(target_os = "linux") {
+        "opencode | level 2, works on its own\n"
+    } else {
+        "opencode | level 1, works when asked\n"
+    };
     for version in ["1.19.6", "1.1.4"] {
         let computer = Computer::new(&["opencode"])?;
         fake_opencode(
@@ -48,51 +106,20 @@ fn opencode_v1_writes_v1_mcp_without_v2_plugin_and_reports_level_1() -> TestResu
         )?;
         let out = computer.run(&["setup"])?;
         assert_eq!(out.code, 0, "{version}: {out:?}");
-        assert!(
-            out.stdout
-                .contains("OpenCode: connected. The memory works when the agent asks for it.\n"),
-            "{version}: {out:?}"
-        );
-        assert!(
-            !out.stdout.contains("works on its own"),
-            "{version}: {out:?}"
-        );
+        assert!(out.stdout.contains(expected_line), "{version}: {out:?}");
         let dir = computer.user().join(".config/opencode");
-        assert!(
-            !dir.join("plugins").exists(),
-            "{version}: V2 plugin must not be written for OpenCode 1.x"
-        );
-        assert!(dir.join("kioku-rules.md").is_file(), "{version}");
-        let config = read_json(&dir.join("opencode.json"))?;
-        assert!(
-            config.pointer("/mcp/kioku/command").is_some(),
-            "{version}: {config}"
-        );
-        assert!(
-            config.pointer("/mcp/servers").is_none(),
-            "{version}: {config}"
-        );
-        assert_eq!(
-            config.pointer("/mcp/kioku/type"),
-            Some(&Value::String("local".to_owned())),
-            "{version}: {config}"
-        );
-        assert!(
-            config
-                .pointer("/instructions/0")
-                .and_then(Value::as_str)
-                .is_some_and(|path| path.ends_with("kioku-rules.md")),
-            "{version}: {config}"
-        );
+        check_v1_files(&dir, version)?;
 
         let list = computer.run(&["setup", "--list"])?;
         assert_eq!(list.code, 0, "{version}: {list:?}");
-        assert!(
-            list.stdout
-                .contains("opencode | level 1, works when asked\n"),
-            "{version}: {list:?}"
-        );
+        assert!(list.stdout.contains(expected_list), "{version}: {list:?}");
         assert!(list.stdout.contains("key mcp.kioku"), "{version}: {list:?}");
+        if cfg!(target_os = "linux") {
+            assert!(
+                list.stdout.contains("plugins/kioku.js | created"),
+                "{version}: {list:?}"
+            );
+        }
 
         let again = computer.run(&["setup"])?;
         assert_eq!(again.code, 0, "{version}: {again:?}");
@@ -102,12 +129,7 @@ fn opencode_v1_writes_v1_mcp_without_v2_plugin_and_reports_level_1() -> TestResu
                 .starts_with("Kioku is already set up. Nothing changed.\n"),
             "{version}: {again:?}"
         );
-        assert!(
-            again
-                .stdout
-                .contains("OpenCode: connected. The memory works when the agent asks for it.\n"),
-            "{version}: {again:?}"
-        );
+        assert!(again.stdout.contains(expected_line), "{version}: {again:?}");
 
         let undo = computer.run(&["setup", "--undo"])?;
         assert_eq!(undo.code, 0, "{version}: {undo:?}");
@@ -117,6 +139,8 @@ fn opencode_v1_writes_v1_mcp_without_v2_plugin_and_reports_level_1() -> TestResu
         );
         assert!(!dir.join("opencode.json").exists(), "{version}");
         assert!(!dir.join("kioku-rules.md").exists(), "{version}");
+        assert!(!dir.join("plugins/kioku.js").exists(), "{version}");
+        assert!(!dir.join("plugins").exists(), "{version}");
     }
     Ok(())
 }
@@ -223,8 +247,8 @@ fn unknown_opencode_alone_reports_no_tool_connected() -> TestResult {
     Ok(())
 }
 
-// Moving Kioku to another folder and running `kioku setup` again updates `mcp.kioku` for OpenCode 1.x without writing
-// `mcp.servers` or a V2 plugin.
+// Moving Kioku to another folder and running `kioku setup` again updates `mcp.kioku` and `plugins/kioku.js` for OpenCode
+// 1.x without writing `mcp.servers` or a V2 plugin folder.
 #[test]
 fn opencode_v1_follows_moved_program_on_second_setup() -> TestResult {
     let computer = Computer::new(&["opencode"])?;
@@ -250,7 +274,14 @@ fn opencode_v1_follows_moved_program_on_second_setup() -> TestResult {
         "{config}"
     );
     assert!(config.pointer("/mcp/servers").is_none(), "{config}");
-    assert!(!dir.join("plugins").exists());
+    assert!(!dir.join("plugins/kioku").exists());
+    if cfg!(target_os = "linux") {
+        let plugin_text = std::fs::read_to_string(dir.join("plugins/kioku.js"))?;
+        assert!(
+            plugin_text.contains(&moved.exe().display().to_string()),
+            "V1 plugin must point to moved kioku: {plugin_text}"
+        );
+    }
     Ok(())
 }
 

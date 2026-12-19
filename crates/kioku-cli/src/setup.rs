@@ -253,7 +253,9 @@ mod tests {
     /// Whether a file of a plan holds hooks: the file of the hooks of Antigravity, the plugin of `OpenCode`, or a list under
     /// `hooks` in the settings of Claude Code.
     fn holds_hooks(target: &Target) -> bool {
-        let named = target.path.ends_with("hooks.json") || target.path.ends_with("index.js");
+        let named = target.path.ends_with("hooks.json")
+            || target.path.ends_with("index.js")
+            || target.path.ends_with("kioku.js");
         let listed = matches!(&target.body, Body::Json(wants) if wants.iter().any(|want| {
             matches!(want, Want::Items { place, .. } if place.first().is_some_and(|name| name == "hooks"))
         }));

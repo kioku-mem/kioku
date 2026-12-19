@@ -78,6 +78,7 @@ fn folders_of(records: &[&Record], user: &Path) -> Result<Folders, Failure> {
         .and_then(
             |path| match path.file_name().and_then(|name| name.to_str()) {
                 Some("index.js") => path.ancestors().nth(3),
+                Some("kioku.js") => path.ancestors().nth(2),
                 _ => path.parent(),
             },
         )
@@ -171,10 +172,11 @@ fn refusal(problems: &[String]) -> Option<Failure> {
 fn opencode_line(chosen: &[&Record]) -> OpenCodeLine {
     let v1 = chosen.iter().any(|record| {
         record.platform == "opencode"
-            && record
-                .entries
-                .iter()
-                .any(|entry| entry.kind == Kind::Key && entry.place == "mcp.kioku")
+            && (record.path.ends_with("kioku.js")
+                || record
+                    .entries
+                    .iter()
+                    .any(|entry| entry.kind == Kind::Key && entry.place == "mcp.kioku"))
     });
     if v1 {
         OpenCodeLine::V1
@@ -217,7 +219,7 @@ pub(crate) fn make<'a>(
             home: written_home(program.home, Some(program.user)),
             exe: program.exe,
             mcp: program.mcp,
-            hooks: opencode == OpenCodeLine::V2,
+            hooks: true,
             opencode,
         };
         let shown_by_hookup = hookup_of(name, &setup)?;

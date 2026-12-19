@@ -142,7 +142,7 @@ pub(crate) fn plans(ready: &Ready) -> Result<Plans, Failure> {
             _ => OpenCodeLine::V2,
         };
         let hooks = on_its_own(row.name, std::env::consts::OS)
-            && (row.name != "opencode" || opencode == OpenCodeLine::V2);
+            && (row.name != "opencode" || matches!(opencode, OpenCodeLine::V1 | OpenCodeLine::V2));
         let setup = Setup {
             agent: DEFAULT_AGENT,
             home: written_home(&home, Some(&ready.user)),

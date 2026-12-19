@@ -2,8 +2,8 @@
 //! one file that runs `kioku hook opencode session-start` once for each session and puts the opening in the context of
 //! every call to the model. The wait of the plugin is the `timeout` of the row of its moment.
 //!
-//! `OpenCode` 1.x reads MCP servers directly under `mcp.<name>` and does not load the V2 plugin at `plugins/kioku/index.js`.
-//! `OpenCode` 2.x reads MCP servers under `mcp.servers.<name>` and loads the V2 plugin.
+//! `OpenCode` 1.x reads MCP servers under `mcp.<name>` and loads direct plugin files at `plugins/kioku.js`.
+//! `OpenCode` 2.x reads MCP servers under `mcp.servers.<name>` and loads plugin folders at `plugins/kioku/index.js`.
 
 use crate::admin_hookup::{
     Block, NO_MCP_NOTE, Setup, Shown, add_note, ascii_escaped, json_block, timeout,
@@ -23,8 +23,10 @@ use std::time::{Duration, Instant};
 
 /// The platform in the words of the command line.
 const NAME: &str = "opencode";
-/// The text of the plugin, with a mark where each constant goes.
+/// The text of the V2 plugin, with a mark where each constant goes.
 const TEMPLATE: &str = include_str!("hookup_opencode_plugin.js");
+/// The text of the V1 plugin, with a mark where each constant goes.
+const TEMPLATE_V1: &str = include_str!("hookup_opencode_plugin_v1.js");
 /// How long `opencode --version` may take before Kioku stops waiting.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 /// Maximum bytes read from `opencode --version`.
@@ -40,7 +42,7 @@ pub(crate) const UNSUPPORTED_VERSION_STOP: &str =
 /// The major release line of `OpenCode` that a setting is built for.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum OpenCodeLine {
-    /// `OpenCode` 1.x: MCP servers live under `mcp.<name>`; the V2 plugin is not written.
+    /// `OpenCode` 1.x: MCP servers live under `mcp.<name>` and the V1 plugin lives at `plugins/kioku.js`.
     V1,
     /// `OpenCode` 2.x: MCP servers live under `mcp.servers.<name>` and the V2 plugin loads.
     #[default]
@@ -53,40 +55,37 @@ pub(crate) enum OpenCodeLine {
 
 /// Parses the output of `opencode --version` (`1.19.6`, `opencode v2.4.4`, `v2.6.4`, ...).
 pub(crate) fn parse_version(output: &str) -> OpenCodeLine {
-    let Some(first_line) = output.lines().map(str::trim).find(|line| !line.is_empty()) else {
-        return OpenCodeLine::Unknown;
-    };
-    let Some(token) = first_line.split_whitespace().last() else {
-        return OpenCodeLine::Unknown;
-    };
+    parse_parts(output).unwrap_or(OpenCodeLine::Unknown)
+}
+
+fn parse_parts(output: &str) -> Option<OpenCodeLine> {
+    let token = output
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())?
+        .split_whitespace()
+        .last()?;
     let raw = token
         .strip_prefix('v')
         .or_else(|| token.strip_prefix('V'))
         .unwrap_or(token);
     let mut parts = raw.split('.');
-    let Some(major_str) = parts.next() else {
-        return OpenCodeLine::Unknown;
-    };
-    let Some(minor_str) = parts.next() else {
-        return OpenCodeLine::Unknown;
-    };
-    let Ok(major) = major_str.parse::<u64>() else {
-        return OpenCodeLine::Unknown;
-    };
-    if minor_str.is_empty() || !minor_str.bytes().all(|byte| byte.is_ascii_digit()) {
-        return OpenCodeLine::Unknown;
+    let major = parts.next()?.parse::<u64>().ok()?;
+    let minor = parts.next()?;
+    if minor.is_empty() || !minor.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
     }
-    if let Some(patch_str) = parts.next() {
-        let digits = patch_str.split(['-', '+']).next().unwrap_or_default();
+    if let Some(patch) = parts.next() {
+        let digits = patch.split(['-', '+']).next().unwrap_or_default();
         if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
-            return OpenCodeLine::Unknown;
+            return None;
         }
     }
-    match major {
+    Some(match major {
         1 => OpenCodeLine::V1,
         2 => OpenCodeLine::V2,
         _ => OpenCodeLine::Unsupported,
-    }
+    })
 }
 
 /// Runs `program --version` with a short timeout and returns its `OpenCode` release line.
@@ -104,13 +103,10 @@ pub(crate) fn probe_version(program: &Path) -> OpenCodeLine {
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
-            Ok(None) if started.elapsed() >= PROBE_TIMEOUT => {
-                child.kill().ok();
-                child.wait().ok();
-                return OpenCodeLine::Unknown;
+            Ok(None) if started.elapsed() < PROBE_TIMEOUT => {
+                std::thread::sleep(Duration::from_millis(20));
             }
-            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
-            Err(_) => {
+            _ => {
                 child.kill().ok();
                 child.wait().ok();
                 return OpenCodeLine::Unknown;
@@ -131,10 +127,7 @@ pub(crate) fn probe_version(program: &Path) -> OpenCodeLine {
     {
         return OpenCodeLine::Unknown;
     }
-    let Ok(text) = std::str::from_utf8(&bytes) else {
-        return OpenCodeLine::Unknown;
-    };
-    parse_version(text)
+    std::str::from_utf8(&bytes).map_or(OpenCodeLine::Unknown, parse_version)
 }
 
 /// A text as a literal of JavaScript, which is also one of JSON, in ASCII; `null` for none.
@@ -152,7 +145,12 @@ pub(crate) fn plugin(setup: &Setup<'_>) -> Result<String, Failure> {
         .first()
         .ok_or_else(|| Failure::refused("the table of 'opencode' has no moment"))?;
     let wait = timeout(NAME, moment.name)?.saturating_mul(1000);
-    Ok(TEMPLATE
+    let template = if setup.opencode == OpenCodeLine::V1 {
+        TEMPLATE_V1
+    } else {
+        TEMPLATE
+    };
+    Ok(template
         .replace("@EXE@", &literal(Some(setup.exe))?)
         .replace("@AGENT@", &literal(Some(setup.agent))?)
         .replace("@HOME@", &literal(setup.home)?)
@@ -162,10 +160,15 @@ pub(crate) fn plugin(setup: &Setup<'_>) -> Result<String, Failure> {
 
 /// What `OpenCode` needs: the block `plugin`, the block `mcp` when the program for assistants is there, and the notes.
 pub(crate) fn show(setup: &Setup<'_>) -> Result<Shown, Failure> {
+    let plugin_place = if setup.opencode == OpenCodeLine::V1 {
+        "kioku.js in .opencode/plugins/ of a project or in ~/.config/opencode/plugins/ for every project"
+    } else {
+        "kioku/index.js, a folder named kioku with this file inside, in .opencode/plugins/ of a project or in ~/.config/opencode/plugins/ for every project"
+    };
     let mut shown = Shown {
         blocks: vec![Block {
             name: "plugin",
-            place: "kioku/index.js, a folder named kioku with this file inside, in .opencode/plugins/ of a project or in ~/.config/opencode/plugins/ for every project",
+            place: plugin_place,
             body: plugin(setup)?,
         }],
         notes: vec![
@@ -234,13 +237,17 @@ pub(crate) fn plan(shown: &Shown, setup: &Setup<'_>, folders: &Folders) -> Resul
     }
     let is_v1 = setup.opencode == OpenCodeLine::V1;
     let mut files: Vec<Target> = Vec::new();
-    if !is_v1 && setup.hooks {
+    if setup.hooks {
         let plugin = shown
             .blocks
             .iter()
             .find(|block| block.name == "plugin")
             .ok_or_else(|| odd("plugin"))?;
-        let place = dir.join("plugins").join("kioku").join("index.js");
+        let place = if is_v1 {
+            dir.join("plugins").join("kioku.js")
+        } else {
+            dir.join("plugins").join("kioku").join("index.js")
+        };
         files.push(target(
             place,
             Body::text(plugin.body.clone()),
@@ -251,15 +258,10 @@ pub(crate) fn plan(shown: &Shown, setup: &Setup<'_>, folders: &Folders) -> Resul
     }
     let rules = dir.join("kioku-rules.md");
     let (mut wants, mut lines) = (Vec::new(), Vec::new());
-    let server_path: &[&str] = if is_v1 {
-        &["mcp", "kioku"]
+    let (server_path, place): (&[&str], Vec<String>) = if is_v1 {
+        (&["mcp", "kioku"], strings(&["mcp"]))
     } else {
-        &["mcp", "servers", "kioku"]
-    };
-    let place = if is_v1 {
-        strings(&["mcp"])
-    } else {
-        strings(&["mcp", "servers"])
+        (&["mcp", "servers", "kioku"], strings(&["mcp", "servers"]))
     };
     if let Some(server) = server_of(shown, server_path)? {
         lines.push(server_line(&server));
@@ -375,8 +377,19 @@ mod tests {
         let v1 = make(OpenCodeLine::V1, true);
         assert!(
             !v1.files.iter().any(|t| t.path.ends_with("index.js")),
-            "V1 must not write V2 plugin"
+            "V1 must not write V2 plugin folder"
         );
+        let v1_plugin = v1
+            .files
+            .iter()
+            .find(|t| t.path.ends_with("kioku.js"))
+            .expect("V1 plugin kioku.js");
+        assert!(matches!(
+            &v1_plugin.body,
+            Body::File { bytes, .. } if bytes.windows(b"KiokuPlugin".len()).any(|w| w == b"KiokuPlugin")
+        ));
+        let v1_no_hooks = make(OpenCodeLine::V1, false);
+        assert!(!v1_no_hooks.files.iter().any(|t| t.path.ends_with(".js")));
         let v1_cfg = v1
             .files
             .iter()

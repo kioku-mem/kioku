@@ -78,6 +78,7 @@ fn has_hooks(records: &[&Record]) -> bool {
     records.iter().any(|record| {
         record.path.ends_with("hooks.json")
             || record.path.ends_with("index.js")
+            || record.path.ends_with("kioku.js")
             || (record.entries.iter())
                 .any(|entry| entry.kind == Kind::Item && entry.place.starts_with("hooks."))
     })
