@@ -15,8 +15,9 @@ gives one:
    command that is not a shell (`sh`, `bash`, `dash`, `zsh` and the like), so a hook, a command of the terminal of the
    agent and the server of the tools all name the process of Claude Code. A pointer counts only while a process with
    that number and that start time is alive, and writing one takes away the pointers of processes that are gone. This
-   way the server, which keeps the environment it started with, follows the session after a `/clear`. Where the system
-   has no `/proc`, nothing is written and nothing is read. The moments `session-start` and `pre-invocation` of
+   way the server, which keeps the environment it started with, follows the session after a `/clear`. On Linux the process
+   table is read from `/proc`; on macOS it is read from `/bin/ps` (UTC `lstart`, parent PID and command name); on other
+   systems (such as Windows), nothing is written and nothing is read. The moments `session-start` and `pre-invocation` of
    Antigravity leave the same pointer, from the process of the chat to its `conversationId` (see The platform
    `antigravity`).
 4. `CLAUDE_CODE_SESSION_ID`, which Claude Code gives to its hooks, to the commands of its terminal and to the server of

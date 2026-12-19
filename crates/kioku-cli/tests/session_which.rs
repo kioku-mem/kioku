@@ -48,9 +48,9 @@ fn a_dead_process() -> Result<u32, Box<dyn std::error::Error>> {
 // the id of Claude Code is the session when nothing else is given; the hook of a start of any kind leaves a pointer for
 // the process that launched it, which a command launched by the same process reads before that id; a pointer whose
 // process is not the one alive with that number is not read, and the stale pointers go when one is written; a shell
-// between the launcher and the command is skipped; KIOKU_SESSION wins over both. A system that is not Linux has no
-// `/proc` and neither writes nor reads the pointer: there only what does not need it is looked at. The system is the one
-// the test was built for, so that a Linux that lost its `/proc` fails the test.
+// between the launcher and the command is skipped; KIOKU_SESSION wins over both. A system that is neither Linux nor macOS
+// neither writes nor reads the pointer: there only what does not need it is looked at. The system is the one the test was
+// built for, so that Linux or macOS losing its process lookup fails the test.
 #[test]
 fn the_session_comes_from_kioku_session_then_the_pointer_then_claude_code() -> TestResult {
     let (sandbox, app) = ready()?;
@@ -61,11 +61,11 @@ fn the_session_comes_from_kioku_session_then_the_pointer_then_claude_code() -> T
         first_line(&out),
         format!("session {CLAUDE} | 0 of 8 | rung none")
     );
-    if !cfg!(target_os = "linux") {
+    if !cfg!(any(target_os = "linux", target_os = "macos")) {
         let wins = show(&sandbox, &app, &[id[0], ("KIOKU_SESSION", "k-wins")])?;
         assert_eq!(first_line(&wins), "session k-wins | 0 of 8 | rung none");
         eprintln!(
-            "SKIPPED the pointer of the_session_comes_from_kioku_session_then_the_pointer_then_claude_code: this system is not Linux, and the pointer needs /proc"
+            "SKIPPED the pointer of the_session_comes_from_kioku_session_then_the_pointer_then_claude_code: this system is neither Linux nor macOS"
         );
         return Ok(());
     }
