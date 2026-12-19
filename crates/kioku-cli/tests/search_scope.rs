@@ -86,13 +86,20 @@ fn all_crosses_every_drawer_but_never_brings_the_personal_one() -> TestResult {
     Ok(())
 }
 
-// the personal drawer comes out only when it is asked for by name; the internal one never.
+// the personal drawer comes out only when asked for by name by a permitted reader; the internal one never.
 #[test]
 fn the_personal_drawer_comes_out_only_when_asked_for_and_the_internal_one_never() -> TestResult {
     let (sandbox, _app) = ready()?;
-    let asked = sandbox
+    let denied = sandbox
         .kioku(&["search", "--drawer", "personal", "gamma"])
         .agent("ana")
+        .run()?;
+    assert_eq!(denied.code, 1, "{denied:?}");
+    assert!(denied.stderr.contains("personal"), "{denied:?}");
+    assert!(numbers(&denied).is_empty(), "{denied:?}");
+    let asked = sandbox
+        .kioku(&["search", "--drawer", "personal", "gamma"])
+        .agent("pat")
         .run()?;
     assert_eq!(numbers(&asked), [3], "{asked:?}");
     assert!(asked.stdout.contains("drawer personal"), "{asked:?}");

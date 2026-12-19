@@ -29,19 +29,30 @@ fn ready() -> Result<Sandbox, Box<dyn std::error::Error>> {
     Ok(sandbox)
 }
 
-// a worker reads the same as an agent, the personal drawer too.
+// a worker reads common drawers like an agent, and is refused in the personal drawer.
 #[test]
 fn a_worker_reads_what_an_agent_reads() -> TestResult {
     let sandbox = ready()?;
     for (args, wanted) in [
         (vec!["show", "1"], "upsilon body"),
-        (vec!["show", "2"], "upsilon private body"),
         (vec!["history", "1"], "no replacements"),
-        (vec!["search", "--drawer", "personal", "upsilon"], "Private"),
     ] {
         let out = sandbox.kioku(&args).agent("wil").run()?;
         assert_eq!(out.code, 0, "{args:?} {out:?}");
         assert!(out.stdout.contains(wanted), "{args:?} {out:?}");
+    }
+    for args in [
+        vec!["show", "2"],
+        vec!["search", "--drawer", "personal", "upsilon"],
+    ] {
+        let out = sandbox.kioku(&args).agent("wil").run()?;
+        assert_eq!(out.code, 1, "{args:?} {out:?}");
+        assert!(
+            out.stderr.contains("personal")
+                && !out.all().contains("upsilon private body")
+                && !out.all().contains("Private"),
+            "{args:?} {out:?}"
+        );
     }
     let found = sandbox.kioku(&["search", "upsilon"]).agent("wil").run()?;
     assert_eq!(numbers(&found), [1], "{found:?}");

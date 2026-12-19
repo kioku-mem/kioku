@@ -21,8 +21,11 @@ struct Ids {
 
 fn world() -> Result<(Seeing, Ids), Box<dyn std::error::Error>> {
     let house = Seeing::new()?;
-    house.agent("pia", &["--drawer", "app", "--drawer", "personal"])?;
-    house.agent("zen", &["--drawer", "personal"])?;
+    house.agent(
+        "pia",
+        &["--personal", "--drawer", "app", "--drawer", "personal"],
+    )?;
+    house.agent("zen", &["--personal", "--drawer", "personal"])?;
     let app_note = house.save("bo", "app", "Kiln schedule")?;
     let home_note = house.save("bo", &house.home, "House gear")?;
     let ledger_note = house.save("ana", "personal", "Private ledger")?;
@@ -81,18 +84,35 @@ fn a_personal_memory_does_not_show_on_a_thing_of_outside() -> TestResult {
     Ok(())
 }
 
-// the same on a thing of `home`, with and without asking for the personal drawer, for the owner of it, an agent and a worker: the
-// personal memory neither shows nor counts, and the answer is the same whoever asks and however.
+// the same on a thing of `home`, with and without asking for the personal drawer, for the owner of it, an allowed
+// agent, a plain agent and a worker: the personal memory neither shows nor counts, and who has no personal permission
+// is refused when asking for the personal drawer.
 #[test]
 fn asking_for_the_personal_drawer_does_not_bring_it_to_a_thing_of_home() -> TestResult {
     let (house, ids) = world()?;
-    for options in [
-        vec![],
-        vec!["--all"],
-        vec!["--drawer", "personal"],
-        vec!["--drawer", "app"],
+    for (who, sets) in [
+        (
+            "ana",
+            vec![
+                vec![],
+                vec!["--all"],
+                vec!["--drawer", "personal"],
+                vec!["--drawer", "app"],
+            ],
+        ),
+        (
+            "pat",
+            vec![
+                vec![],
+                vec!["--all"],
+                vec!["--drawer", "personal"],
+                vec!["--drawer", "app"],
+            ],
+        ),
+        ("bo", vec![vec![], vec!["--all"], vec!["--drawer", "app"]]),
+        ("wil", vec![vec![], vec!["--all"], vec!["--drawer", "app"]]),
     ] {
-        for who in ["bo", "ana", "wil"] {
+        for options in sets {
             let mut args = vec!["Shared Printer"];
             args.extend(options.iter().copied());
             let out = house.shows(who, "app", &args)?;
@@ -116,6 +136,13 @@ fn asking_for_the_personal_drawer_does_not_bring_it_to_a_thing_of_home() -> Test
             );
             assert!(!out.stdout.contains("Private ledger"), "{who} {options:?}");
         }
+    }
+    for who in ["bo", "wil"] {
+        let denied = house.refuses(who, "app", &["Shared Printer", "--drawer", "personal"], 1)?;
+        assert!(
+            denied.stderr.contains("personal") && !denied.all().contains("Private ledger"),
+            "{who}: {denied:?}"
+        );
     }
     Ok(())
 }
@@ -218,12 +245,12 @@ fn an_agent_tied_only_to_the_personal_drawer_sees_the_list_none() -> TestResult 
     Ok(())
 }
 
-// with `--drawer personal` whoever sees it is shown the thing, its alias and the memory of its drawer; a personal memory that does
-// not speak of it does not show.
+// with `--drawer personal` the owner and agents with the personal permission are shown the thing, its alias and the
+// memory of its drawer; a personal memory that does not speak of it does not show; everyone else is refused.
 #[test]
 fn with_drawer_personal_the_thing_its_alias_and_its_memory_show() -> TestResult {
     let (house, ids) = world()?;
-    for who in ["bo", "ana", "wil"] {
+    for who in ["ana", "pat"] {
         let out = house.shows(who, "app", &["Vault", "--drawer", "personal"])?;
         assert_eq!(head(&out), "thing Vault | paper | drawer personal", "{who}");
         assert!(
@@ -242,9 +269,16 @@ fn with_drawer_personal_the_thing_its_alias_and_its_memory_show() -> TestResult 
         );
         assert!(!out.stdout.contains("Private ledger"), "{who}: {out:?}");
     }
-    let by_alias = house.shows("bo", "outside", &["vault alias", "--drawer", "personal"])?;
+    for who in ["bo", "wil"] {
+        let denied = house.refuses(who, "app", &["Vault", "--drawer", "personal"], 1)?;
+        assert!(
+            denied.stderr.contains("personal") && !denied.all().contains("Vault codes"),
+            "{who}: {denied:?}"
+        );
+    }
+    let by_alias = house.shows("ana", "outside", &["vault alias", "--drawer", "personal"])?;
     assert_eq!(head(&by_alias), "thing Vault | paper | drawer personal");
-    let ledger = house.shows("bo", "app", &["Ledger", "--drawer", "personal"])?;
+    let ledger = house.shows("ana", "app", &["Ledger", "--drawer", "personal"])?;
     assert_eq!(head(&ledger), "thing Ledger | paper | drawer personal");
     Ok(())
 }
@@ -253,7 +287,7 @@ fn with_drawer_personal_the_thing_its_alias_and_its_memory_show() -> TestResult 
 #[test]
 fn a_thing_of_outside_asked_from_the_personal_drawer_says_where_it_is() -> TestResult {
     let (house, _) = world()?;
-    let out = house.refuses("bo", "app", &["Kiln", "--drawer", "personal"], 1)?;
+    let out = house.refuses("ana", "app", &["Kiln", "--drawer", "personal"], 1)?;
     assert!(out.stderr.contains("drawer app"), "{out:?}");
     assert!(out.stderr.contains("--drawer app"), "{out:?}");
     Ok(())

@@ -125,9 +125,16 @@ fn drawers_the_personal_one_and_the_limit() -> TestResult {
     for left_out in [&other, &p1, &p2] {
         assert!(!all.stdout.contains(left_out.as_str()), "{all:?}");
     }
-    let personal = read(
+    let denied = read(
         &sandbox,
         "bo",
+        1,
+        &["duplicates", "--tasks", "--drawer", "personal"],
+    )?;
+    assert!(denied.stderr.contains("personal"), "{denied:?}");
+    let personal = read(
+        &sandbox,
+        "kai",
         0,
         &["duplicates", "--tasks", "--drawer", "personal"],
     )?;

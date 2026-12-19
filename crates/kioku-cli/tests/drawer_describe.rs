@@ -163,7 +163,7 @@ fn a_blank_text_is_badly_written_and_a_dash_reads_the_input() -> TestResult {
     Ok(())
 }
 
-// the personal drawer is described by the owner and the agents allowed in it, and read by everybody.
+// the personal drawer is described and read only by the owner and the agents allowed in it.
 #[test]
 fn the_personal_drawer_is_described_by_who_may_write_in_it() -> TestResult {
     let sandbox = Sandbox::new()?;
@@ -193,13 +193,21 @@ fn the_personal_drawer_is_described_by_who_may_write_in_it() -> TestResult {
         by_pat.stdout.starts_with("described personal"),
         "{by_pat:?}"
     );
-    for reader in ["bo", "wil", "ana"] {
+    for reader in ["pat", "ana"] {
         let shown = agent(&sandbox, reader, &["describe", "--drawer", "personal"])?;
         assert!(
             shown
                 .stdout
                 .starts_with("drawer personal | described by pat | "),
             "{reader} {shown:?}"
+        );
+    }
+    for reader in ["bo", "wil"] {
+        let refused = agent(&sandbox, reader, &["describe", "--drawer", "personal"])?;
+        assert_eq!(refused.code, 1, "{reader} {refused:?}");
+        assert!(
+            refused.stderr.contains("personal") && !refused.all().contains("The owner may too"),
+            "{reader} {refused:?}"
         );
     }
     let worker = agent(

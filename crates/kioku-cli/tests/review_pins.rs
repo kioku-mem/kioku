@@ -243,7 +243,9 @@ fn a_mended_paper_leaves_the_list_and_the_limit_and_the_personal_drawer_work_as_
         "{all:?}"
     );
     assert!(!all.stdout.contains("docs/mine.md"), "{all:?}");
-    let personal = read(&sandbox, "bo", 0, &["review", "--drawer", "personal"])?;
+    let denied = read(&sandbox, "bo", 1, &["review", "--drawer", "personal"])?;
+    assert!(denied.stderr.contains("personal"), "{denied:?}");
+    let personal = read(&sandbox, "kai", 0, &["review", "--drawer", "personal"])?;
     assert_eq!(
         section(&personal, "pinned"),
         [format!(

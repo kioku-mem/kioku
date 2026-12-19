@@ -24,7 +24,7 @@ impl Store {
         match scope {
             Scope::All => Ok(Searched::Everywhere),
             Scope::Drawer(token) => {
-                let id = drawer::resolve_for(&self.conn, agent, token)?;
+                let id = drawer::resolve_for_read(&self.conn, agent, token)?;
                 Ok(Searched::Drawer { id })
             }
             Scope::Here(path) => {

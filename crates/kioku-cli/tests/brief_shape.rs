@@ -283,7 +283,7 @@ fn the_personal_drawer_is_never_opened_in_the_brief() -> TestResult {
     said(&sandbox, "kai", 0, &["take", &task])?;
     said(&sandbox, "kai", 0, &["note", &task, "Hidden note"])?;
     let before = trace(&sandbox)?;
-    for agent in ["kai", "bo", "pat", "wil"] {
+    for agent in ["kai", "pat"] {
         let out = brief(&sandbox, agent, &["--drawer", "personal"])?;
         let first = lines(&out).first().copied().unwrap_or_default();
         assert_eq!(
@@ -294,6 +294,13 @@ fn the_personal_drawer_is_never_opened_in_the_brief() -> TestResult {
         assert!(first.starts_with("kioku ok"), "{agent}: {out:?}");
         for secret in ["secret", "Hidden", "tax"] {
             assert!(!out.stdout.contains(secret), "{agent}: {out:?}");
+        }
+    }
+    for agent in ["bo", "wil"] {
+        let refused = said(&sandbox, agent, 1, &["brief", "--drawer", "personal"])?;
+        assert!(refused.stderr.contains("personal"), "{agent}: {refused:?}");
+        for secret in ["secret", "Hidden", "tax"] {
+            assert!(!refused.all().contains(secret), "{agent}: {refused:?}");
         }
     }
     assert_eq!(trace(&sandbox)?, before);

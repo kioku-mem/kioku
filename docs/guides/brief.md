@@ -23,9 +23,10 @@ without writing or waiting for the turn.
 - `active:` (3 rows, the one that moved last first, with its day and who holds it), `parked, with where it was left:`
   (3 rows, with the note that parked each) and `open:` (2 rows, newest first). Ideas and the parent that holds them
   never come, and `--all` leaves out the personal drawer and puts the drawer in brackets in front of each row. The
-  personal drawer never comes into the brief, whoever asks and even by its name: `--drawer personal` gives status 0, the
-  health line, `personal drawer | not opened in the brief | search it with kioku search --drawer personal <words>`, the
-  notice and the foot, and nothing of the drawer. What
+  personal drawer never comes into the brief, whoever asks and even by its name: for the owner and the agents allowed
+  in it, `--drawer personal` gives status 0, the health line, `personal drawer | not opened in the brief | search it
+  with kioku search --drawer personal <words>`, the notice and the foot, and nothing of the drawer; an agent without
+  personal permission is refused with status 1. What
   does not fit is counted in `and <n> more | kioku list --<state>`, with `--drawer <id>` when it was given or `--all`.
   With none of the three the line is `nothing alive`.
 - The day of an active task is the last of its events that is not a question, its notes and its memories.

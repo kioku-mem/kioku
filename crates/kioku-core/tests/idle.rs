@@ -240,8 +240,12 @@ fn who_looks_and_who_asks() -> TestResult {
         .err()
         .map_or_default(|e| e.to_string());
     assert!(denied.contains("personal"), "{denied}");
+    let denied_read = look(&temp, "bo", "personal", (14, false, 10), &now)
+        .err()
+        .map_or_default(|e| e.to_string());
+    assert!(denied_read.contains("personal"), "{denied_read}");
     assert_eq!(
-        ids(&look(&temp, "bo", "personal", (14, false, 10), &now)?),
+        ids(&look(&temp, "kai", "personal", (14, false, 10), &now)?),
         "personal-aaaa"
     );
     assert_eq!(

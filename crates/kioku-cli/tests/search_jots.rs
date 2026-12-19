@@ -175,9 +175,15 @@ fn the_jots_are_bounded_by_drawer_like_the_memories() -> TestResult {
     seen.sort_unstable();
     assert_eq!(seen, [1, 2], "{all:?}");
     assert!(!all.all().contains("chi private"), "{all:?}");
-    let personal = sandbox
+    let denied = sandbox
         .kioku(&["search", "--drawer", "personal", "chi"])
         .agent("bo")
+        .run()?;
+    assert_eq!(denied.code, 1, "{denied:?}");
+    assert!(denied.stderr.contains("personal"), "{denied:?}");
+    let personal = sandbox
+        .kioku(&["search", "--drawer", "personal", "chi"])
+        .agent("pat")
         .run()?;
     assert_eq!(jot_numbers(&personal), [3], "{personal:?}");
     assert!(personal.stdout.contains("jot #3 | kai | "), "{personal:?}");

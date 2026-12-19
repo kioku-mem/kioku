@@ -155,8 +155,7 @@ impl Store {
         }
         if kind == AgentKind::Worker && personal {
             return Err(Error::Refused(
-                "a worker cannot be allowed in the personal drawer; it may read it and nothing more"
-                    .to_owned(),
+                "a worker cannot be allowed in the personal drawer".to_owned(),
             ));
         }
         let tx = self

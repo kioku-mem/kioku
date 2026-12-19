@@ -275,6 +275,7 @@ impl Store {
                     "there is no memory #{number}; use `kioku search` to find what you need"
                 ))
             })?;
+        drawer::check_may_read(&info, &crate::chain::class_of(&self.conn, &memory.drawer)?)?;
         relations::fill(&self.conn, &info, &mut memory)?;
         memory.pinned = crate::pin::paper_of(&self.conn, memory.id)?;
         let (tasks, more) =

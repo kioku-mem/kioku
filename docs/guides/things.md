@@ -67,7 +67,7 @@ memories (7; newest 5):
   `kioku thing ` and can be typed as it is, from any folder: with `--drawer` or `--all` each line carries its drawer.
   When their kinds differ the answer asks for the kind and each line is `<name>:<kind>`; when they have the same kind it
   does not.
-- The personal drawer is looked at only with `--drawer personal`, by whoever sees it: `--all` never brings it, no refusal
+- The personal drawer is looked at only with `--drawer personal`, by the owner and the agents allowed in it: `--all` never brings it, no refusal
   names it and no list of drawers has it. A personal memory or alias never shows on a thing that is not personal, even
   when the personal drawer was asked for. An agent tied to some drawers sees only those: what is in another drawer is for
   it a thing that does not exist, and a drawer it does not see is answered as a drawer that does not exist. Every count is

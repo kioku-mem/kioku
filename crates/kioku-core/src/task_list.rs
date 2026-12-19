@@ -130,7 +130,7 @@ pub(crate) fn resolve_scope(
 ) -> Result<Option<String>> {
     Ok(match scope {
         Scope::All => None,
-        Scope::Drawer(token) => Some(drawer::resolve_for(conn, agent, token)?),
+        Scope::Drawer(token) => Some(drawer::resolve_for_read(conn, agent, token)?),
         Scope::Here(path) => {
             let id = path
                 .map(|path| drawer::by_path(conn, path))

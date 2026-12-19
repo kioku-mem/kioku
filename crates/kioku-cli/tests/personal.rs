@@ -1,5 +1,5 @@
-//! The personal drawer: everybody reads it, only the owner and the allowed agents write in it, and it comes out
-//! of no search that does not ask for it.
+//! The personal drawer: only the owner and the allowed agents read or write in it, and it comes out of no search
+//! that does not ask for it.
 
 #[path = "support/harness.rs"]
 mod harness;
@@ -35,12 +35,12 @@ fn memories(sandbox: &Sandbox) -> Result<i64, Box<dyn std::error::Error>> {
         .query_row("SELECT count(*) FROM memory", [], |row| row.get(0))?)
 }
 
-// every agent and every worker reads the personal drawer, whoever wrote in it.
+// only the owner and agents with the personal permission read the personal drawer; everyone else is refused.
 #[test]
-fn everybody_reads_the_personal_drawer() -> TestResult {
+fn only_who_has_the_permission_reads_the_personal_drawer() -> TestResult {
     let sandbox = ready()?;
     private(&sandbox, "pat", "Private plan", "zeta private body")?;
-    for reader in ["ana", "bo", "wil", "kai", "pat"] {
+    for reader in ["kai", "pat"] {
         let shown = sandbox.kioku(&["show", "1"]).agent(reader).run()?;
         assert_eq!(shown.code, 0, "{reader} {shown:?}");
         assert!(
@@ -54,6 +54,20 @@ fn everybody_reads_the_personal_drawer() -> TestResult {
             .agent(reader)
             .run()?;
         assert_eq!(numbers(&found), [1], "{reader} {found:?}");
+    }
+    for reader in ["ana", "bo", "wil"] {
+        for args in [
+            vec!["show", "1"],
+            vec!["history", "1"],
+            vec!["search", "--drawer", "personal", "zeta"],
+        ] {
+            let refused = sandbox.kioku(&args).agent(reader).run()?;
+            assert_eq!(refused.code, 1, "{reader} {args:?} {refused:?}");
+            assert!(
+                refused.stderr.contains("personal") && !refused.all().contains("zeta private body"),
+                "{reader} {args:?} {refused:?}"
+            );
+        }
     }
     Ok(())
 }
@@ -173,9 +187,15 @@ fn what_is_one_hop_from_a_common_memory_never_brings_the_personal_drawer() -> Te
             );
         }
     }
-    let personal = sandbox
+    let denied = sandbox
         .kioku(&["search", "--drawer", "personal", "zeta"])
         .agent("bo")
+        .run()?;
+    assert_eq!(denied.code, 1, "{denied:?}");
+    assert!(denied.stderr.contains("personal"), "{denied:?}");
+    let personal = sandbox
+        .kioku(&["search", "--drawer", "personal", "zeta"])
+        .agent("kai")
         .run()?;
     assert_eq!(numbers(&personal), [1], "{personal:?}");
     assert!(

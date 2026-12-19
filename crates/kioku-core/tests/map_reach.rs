@@ -26,36 +26,38 @@ const SYSTEM: DrawerPlace = DrawerPlace {
     class: DrawerClass::System,
 };
 
-fn agent(kind: AgentKind, drawers: &[&str]) -> AgentInfo {
+fn agent(kind: AgentKind, personal: bool, drawers: &[&str]) -> AgentInfo {
     AgentInfo {
         name: "ana".to_owned(),
         kind,
-        personal: false,
+        personal,
         drawers: drawers.iter().map(|drawer| (*drawer).to_owned()).collect(),
     }
 }
 
-/// The six viewers, in the order of the columns of the table: not tied and not asking for the personal drawer, not tied and
-/// asking, tied to work, tied to work and asking, tied to work and personal and asking, tied to home and work.
+/// The six viewers, in the order of the columns of the table: not tied and not asking for the personal drawer, not tied
+/// with personal permission and asking, tied to work, tied to work and asking, tied to work and personal with personal
+/// permission and asking, tied to home and work.
 const VIEWERS: [&str; 6] = [
     "not tied",
-    "not tied, asks personal",
+    "not tied, allowed personal, asks personal",
     "tied to work",
     "tied to work, asks personal",
-    "tied to work and personal, asks personal",
+    "tied to work and personal, allowed personal, asks personal",
     "tied to home and work",
 ];
 
 fn viewers_see(row: &MapRow<'_>) -> [bool; 6] {
-    let (free, work, work_and_personal, home_and_work) = (
-        agent(AgentKind::Agent, &[]),
-        agent(AgentKind::Agent, &["work"]),
-        agent(AgentKind::Agent, &["work", "personal"]),
-        agent(AgentKind::Agent, &["home", "work"]),
+    let (free, free_personal, work, work_and_personal, home_and_work) = (
+        agent(AgentKind::Agent, false, &[]),
+        agent(AgentKind::Agent, true, &[]),
+        agent(AgentKind::Agent, false, &["work"]),
+        agent(AgentKind::Agent, true, &["work", "personal"]),
+        agent(AgentKind::Agent, false, &["home", "work"]),
     );
     [
         map_reach(&MapViewer::new(&free, false), row),
-        map_reach(&MapViewer::new(&free, true), row),
+        map_reach(&MapViewer::new(&free_personal, true), row),
         map_reach(&MapViewer::new(&work, false), row),
         map_reach(&MapViewer::new(&work, true), row),
         map_reach(&MapViewer::new(&work_and_personal, true), row),
@@ -193,27 +195,37 @@ fn each_row_is_seen_by_who_the_table_says_and_by_nobody_else() {
     assert!(complaints.is_empty(), "{}", complaints.join("\n"));
 }
 
-// a worker reads the map as an agent does, and so does the owner: the kind of the agent changes nothing.
+// a worker and an agent without personal permission see the same rows, and never personal rows even when asked.
 #[test]
 fn a_worker_and_the_owner_see_what_an_agent_sees() {
     for (what, row, _) in table() {
         for drawers in [&[][..], &["work"][..], &["work", "personal"][..]] {
             for asked in [false, true] {
                 let agent_sees = map_reach(
-                    &MapViewer::new(&agent(AgentKind::Agent, drawers), asked),
+                    &MapViewer::new(&agent(AgentKind::Agent, false, drawers), asked),
                     &row,
                 );
-                for kind in [AgentKind::Worker, AgentKind::Owner] {
-                    let other = agent(kind, drawers);
-                    assert_eq!(
-                        map_reach(&MapViewer::new(&other, asked), &row),
-                        agent_sees,
-                        "{what}"
-                    );
-                }
+                let worker_sees = map_reach(
+                    &MapViewer::new(&agent(AgentKind::Worker, false, drawers), asked),
+                    &row,
+                );
+                assert_eq!(worker_sees, agent_sees, "{what}");
+                let allowed_sees = map_reach(
+                    &MapViewer::new(&agent(AgentKind::Agent, true, drawers), asked),
+                    &row,
+                );
+                let owner_sees = map_reach(
+                    &MapViewer::new(&agent(AgentKind::Owner, true, drawers), asked),
+                    &row,
+                );
+                assert_eq!(owner_sees, allowed_sees, "{what}");
             }
         }
     }
+    // Without personal permission, asking for personal still hides personal rows.
+    let plain = agent(AgentKind::Agent, false, &[]);
+    let unpermitted = MapViewer::new(&plain, true);
+    assert!(!map_reach(&unpermitted, &MapRow::Thing { place: PERSONAL }));
 }
 
 // what is counted is counted after the filter: the number is the one of the rows that the viewer sees, and the rows that it
@@ -221,13 +233,14 @@ fn a_worker_and_the_owner_see_what_an_agent_sees() {
 #[test]
 fn the_count_is_made_on_what_the_viewer_sees() {
     let rows: Vec<MapRow<'_>> = table().into_iter().map(|(_, row, _)| row).collect();
-    let (free, work) = (
-        agent(AgentKind::Agent, &[]),
-        agent(AgentKind::Agent, &["work"]),
+    let (free, free_personal, work) = (
+        agent(AgentKind::Agent, false, &[]),
+        agent(AgentKind::Agent, true, &[]),
+        agent(AgentKind::Agent, false, &["work"]),
     );
     for (viewer, column) in [
         (MapViewer::new(&free, false), 0),
-        (MapViewer::new(&free, true), 1),
+        (MapViewer::new(&free_personal, true), 1),
         (MapViewer::new(&work, false), 2),
     ] {
         let wanted = table()

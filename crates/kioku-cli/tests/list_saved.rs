@@ -234,8 +234,16 @@ fn the_personal_drawer_comes_out_only_when_asked_for() -> Res<()> {
     assert_eq!(numbers(&own), [s.personal]);
     let all = s.list("kai", None, &["--all"])?;
     assert!(!numbers(&all).contains(&s.personal), "{all:?}");
-    let worker = s.list("wil", None, &["--drawer", "personal"])?;
-    assert_eq!(numbers(&worker), [s.personal]);
+    let worker = s.refused("wil", 1, &["list", "--saved", "--drawer", "personal"])?;
+    assert!(
+        worker.stderr.contains("personal") && !worker.all().contains("Private note"),
+        "{worker:?}"
+    );
+    let plain = s.refused("bo", 1, &["list", "--saved", "--drawer", "personal"])?;
+    assert!(
+        plain.stderr.contains("personal") && !plain.all().contains("Private note"),
+        "{plain:?}"
+    );
     let tied = s.refused("tim", 1, &["list", "--saved", "--drawer", "personal"])?;
     assert!(!tied.all().contains("Private note"), "{tied:?}");
     Ok(())
@@ -578,11 +586,12 @@ fn a_worker_may_run_it_and_it_writes_nothing() -> Res<()> {
             "--since",
             "2031-02-07",
         ],
-        vec!["list", "--saved", "--drawer", "personal"],
     ] {
         let out = go(&s.world.sandbox, Some("wil"), None, 0, &args)?;
         assert!(!numbers(&out).is_empty(), "{args:?}: {out:?}");
     }
+    let own = s.list("kai", None, &["--drawer", "personal"])?;
+    assert!(!numbers(&own).is_empty(), "{own:?}");
     for who in ["ana", "tim"] {
         s.list(who, Some(&s.world.motos), &[])?;
     }

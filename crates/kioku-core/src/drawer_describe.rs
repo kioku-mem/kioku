@@ -123,7 +123,8 @@ impl Store {
     /// Reads the description of a drawer the caller reaches.
     ///
     /// # Errors
-    /// Returns a refusal for a drawer that does not exist or that the caller does not reach.
+    /// Returns a refusal for a drawer that does not exist, that the caller does not reach, or the personal drawer when
+    /// the caller does not have personal permission.
     pub fn drawer_description(
         &self,
         caller: &str,
@@ -131,6 +132,8 @@ impl Store {
     ) -> Result<Description> {
         let agent = self.agent(caller)?;
         let id = reach(&self.conn, &agent, choice)?;
+        let class = crate::chain::class_of(&self.conn, &id)?;
+        crate::drawer::check_may_read(&agent, &class)?;
         let (text, by, at) = self.conn.query_row(
             "SELECT description, description_by, description_at FROM drawer WHERE id = ?1",
             [&id],

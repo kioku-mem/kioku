@@ -29,7 +29,8 @@ How `kioku search` finds memories by words and what its answer holds.
   so and names the drawer of the folder where it runs, the one that weighs more (see the order below): `search for
   "<group>" in the whole house, drawer <id> weighted`. Outside every drawer nothing weighs more and the first line ends
   `in every drawer except personal and system`. `--all` is accepted and means the same as no option. `--drawer <id>`
-  looks only in that drawer. `personal` comes out only with `--drawer personal`; `system` never. An agent tied to some
+  looks only in that drawer. `personal` comes out only with `--drawer personal` for the owner and the agents allowed in
+  it; `system` never. An agent tied to some
   drawers searches only those, and from the folder of a drawer it is not tied to it searches all of them.
 - When a word or a run of words of the search is the name or an alias of a thing of the map that the caller sees
   (whole words, compared in the plain form of the map), the answer starts with a block for each such thing, three at

@@ -94,7 +94,12 @@ fn every_agent_reads_what_is_common() -> Res<()> {
     );
     let shop = go(s, Some("bo"), Some(&w.shop), 0, &["common"])?;
     assert_eq!(shop.stdout, "drawer shop: common areas: none\n");
-    let personal = go(s, Some("bo"), None, 0, &["common", "--drawer", "personal"])?;
+    let personal_refused = go(s, Some("bo"), None, 1, &["common", "--drawer", "personal"])?;
+    assert!(
+        personal_refused.stderr.contains("personal"),
+        "{personal_refused:?}"
+    );
+    let personal = go(s, Some("pat"), None, 0, &["common", "--drawer", "personal"])?;
     assert_eq!(personal.stdout, "drawer personal: common areas: none\n");
     Ok(())
 }

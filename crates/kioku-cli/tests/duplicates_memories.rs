@@ -136,7 +136,9 @@ fn each_drawer_has_its_own_memories_and_the_personal_one_is_asked_for_by_name() 
             MEMORIES_PATH.to_owned(),
         ]
     );
-    let personal = read(&sandbox, "bo", 0, &["duplicates", "--drawer", "personal"])?;
+    let denied = read(&sandbox, "bo", 1, &["duplicates", "--drawer", "personal"])?;
+    assert!(denied.stderr.contains("personal"), "{denied:?}");
+    let personal = read(&sandbox, "kai", 0, &["duplicates", "--drawer", "personal"])?;
     assert_eq!(
         lines(&personal).get(..2),
         Some(

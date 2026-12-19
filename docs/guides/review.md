@@ -10,7 +10,7 @@ stops them with `kioku admin language`. The program holds no list of words of an
 
 - Where they look: the drawer of the folder, the drawer of `--drawer`, or with `--all` every drawer but the personal
   one and the internal one, each memory and each case within its own drawer: what is the same in two drawers is not
-  alike. The personal drawer is looked at only with `--drawer personal`, by any agent that may read it. A folder of no
+  alike. The personal drawer is looked at only with `--drawer personal`, by the owner and the agents allowed in it. A folder of no
   drawer is told to give `--drawer` or `--all`; `--all` with `--drawer` is a wrong command line; an agent tied to
   other drawers sees only its own. A worker may use both; with no agent named they exit with 2. `--limit <n>` is a
   whole number from 1 to 1000, 20 by default.

@@ -118,7 +118,7 @@ enum Target {
 fn choose(conn: &Connection, agent: &AgentInfo, scope: Scope<'_>) -> Result<Target> {
     match scope {
         Scope::All => Ok(Target::All),
-        Scope::Drawer(token) => Ok(Target::One(drawer::resolve_for(conn, agent, token)?)),
+        Scope::Drawer(token) => Ok(Target::One(drawer::resolve_for_read(conn, agent, token)?)),
         Scope::Here(path) => {
             let id = path
                 .map(|path| drawer::by_path(conn, path))

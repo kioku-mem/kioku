@@ -56,7 +56,7 @@ program for assistants runs it as any other command: `{"args": ["list", "--paren
 the newest first by the day they were saved and, on the same day, the greater number first. A replaced or archived
 memory is not listed. The place is the one of `kioku search`: the drawer of the folder where it runs, the one named
 with `--drawer`, or every drawer but `personal` and `system` with `--all`; `personal` comes out only with
-`--drawer personal` and for who may read it; outside a drawer and with no option it exits with 1 and names `--drawer`
+`--drawer personal` for the owner and the agents allowed in it; outside a drawer and with no option it exits with 1 and names `--drawer`
 and `--all`. A memory that the caller may not see, because the caller is tied to other drawers, is neither listed nor
 counted. `--since <YYYY-MM-DD>` keeps the memories saved on that day or later; the day is the one of the clock in UTC,
 as in `--today`. A day that is not written as four digits, two and two, or is not a day of the calendar, exits with 2

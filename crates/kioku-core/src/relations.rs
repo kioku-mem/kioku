@@ -72,7 +72,9 @@ pub(crate) fn fill(conn: &Connection, agent: &AgentInfo, view: &mut MemoryView) 
     }
     let mut replaced = Vec::new();
     for (_, step) in steps_where(conn, "new", view.id)? {
-        if agent.sees(&chain::find_any(conn, step.old)?.drawer) {
+        let drawer = chain::find_any(conn, step.old)?.drawer;
+        if agent.sees(&drawer) && (agent.personal || chain::class_of(conn, &drawer)? != "personal")
+        {
             replaced.push(step.old);
         }
     }
@@ -87,7 +89,9 @@ pub(crate) fn fill(conn: &Connection, agent: &AgentInfo, view: &mut MemoryView) 
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let mut also = Vec::new();
     for other in others {
-        if agent.sees(&chain::find_any(conn, other)?.drawer) {
+        let drawer = chain::find_any(conn, other)?.drawer;
+        if agent.sees(&drawer) && (agent.personal || chain::class_of(conn, &drawer)? != "personal")
+        {
             also.push(other);
         }
     }

@@ -107,9 +107,11 @@ pub(crate) fn find_saying(
             row_from,
         )
         .optional()?;
-    found
+    let row = found
         .filter(|row| agent.sees(&row.drawer))
-        .ok_or_else(|| missing_saying(id, other_way))
+        .ok_or_else(|| missing_saying(id, other_way))?;
+    crate::drawer::check_may_read(agent, &chain::class_of(conn, &row.drawer)?)?;
+    Ok(row)
 }
 
 /// Starts a short transaction that takes the turn to write, and says who writes. A worker reads and leaves jots:

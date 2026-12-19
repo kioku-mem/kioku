@@ -90,7 +90,7 @@ impl<'a> MapViewer<'a> {
     pub fn new(agent: &'a AgentInfo, asked_personal: bool) -> Self {
         Self {
             tied: &agent.drawers,
-            asked_personal,
+            asked_personal: asked_personal && agent.personal,
         }
     }
 

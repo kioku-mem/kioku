@@ -64,9 +64,11 @@ pub(crate) fn find(conn: &Connection, agent: &AgentInfo, number: i64) -> Result<
             row_from,
         )
         .optional()?;
-    found
+    let row = found
         .filter(|row| agent.sees(&row.drawer))
-        .ok_or_else(|| missing(number))
+        .ok_or_else(|| missing(number))?;
+    crate::drawer::check_may_read(agent, &class_of(conn, &row.drawer)?)?;
+    Ok(row)
 }
 
 /// Reads a memory with no regard to who is asking.

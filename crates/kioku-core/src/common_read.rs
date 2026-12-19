@@ -87,6 +87,7 @@ impl Store {
                 if !agent.sees(&id) {
                     return Err(drawer::unknown(token));
                 }
+                drawer::check_may_read(&agent, &crate::chain::class_of(&self.conn, &id)?)?;
                 id
             }
             CommonScope::Here(path) => {

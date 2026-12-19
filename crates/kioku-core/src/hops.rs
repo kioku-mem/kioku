@@ -83,7 +83,7 @@ fn hops_of(
 /// Fills in the hops of every hit, as `agent` sees them, and the memory that counts today for a replaced one.
 pub(crate) fn attach(conn: &Connection, agent: &AgentInfo, hits: &mut [Hit]) -> Result<()> {
     for hit in hits {
-        let personal_ok = chain::class_of(conn, &hit.drawer)? == "personal";
+        let personal_ok = agent.personal && chain::class_of(conn, &hit.drawer)? == "personal";
         let mut all = hops_of(conn, agent, hit.id, &hit.drawer, personal_ok)?;
         hit.more_hops = all.len().saturating_sub(MAX_HOPS);
         all.truncate(MAX_HOPS);

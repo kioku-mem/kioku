@@ -76,6 +76,12 @@ fn named(conn: &Connection, agent: &AgentInfo, token: &str) -> Result<Looking> {
         Some(id) => drawer_class(conn, &id)?.map(|class| (id, class)),
         None => None,
     };
+    if let Some((id, DrawerClass::Personal)) = &found
+        && agent.sees(id)
+        && !agent.personal
+    {
+        drawer::check_may_read(agent, "personal")?;
+    }
     let seen = found.filter(|(id, class)| {
         MapViewer::new(agent, *class == DrawerClass::Personal).sees(DrawerPlace {
             drawer: id,

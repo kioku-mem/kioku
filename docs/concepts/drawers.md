@@ -48,6 +48,6 @@ What a drawer is, how it gets its names and folders, and how the drawer of a fol
   not as bytes; more is refused (status 1) and the message says the limit, and a blank text is badly written. Without
   text it answers `drawer <id> | described by <agent> | <day>` and every line quoted with `> ` and escaped, or
   `drawer <id> | not described` and the way to write one. Only the description changes: not the name, the path or the
-  aliases. A worker reads and never writes (the message names `kioku jot`); the personal drawer is written by the owner
-  and the agents allowed in it and read by everybody; an agent tied to some drawers describes and reads only those.
+  aliases. A worker reads and never writes (the message names `kioku jot`); the personal drawer is described and read
+  only by the owner and the agents allowed in it; an agent tied to some drawers describes and reads only those.
   The database refuses a description of more than three lines or with a longer line.

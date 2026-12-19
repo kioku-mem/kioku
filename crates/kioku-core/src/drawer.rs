@@ -46,6 +46,29 @@ pub(crate) fn resolve_for(conn: &Connection, agent: &AgentInfo, token: &str) -> 
     }
 }
 
+/// Refuses an agent that does not have permission to read the personal drawer.
+pub(crate) fn check_may_read(agent: &AgentInfo, class: &str) -> Result<()> {
+    if class == "personal" && !agent.personal {
+        return Err(Error::Refused(
+            "only the owner and agents allowed in the personal drawer can read it; ask the owner, or register an agent with `kioku admin agent add <name> --personal`"
+                .to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+/// Finds a drawer by its exact id or alias for reading by `agent`, also refusing the personal drawer when the agent
+/// has no personal permission.
+pub(crate) fn resolve_for_read(
+    conn: &Connection,
+    agent: &AgentInfo,
+    token: &str,
+) -> Result<String> {
+    let id = resolve_for(conn, agent, token)?;
+    check_may_read(agent, &crate::chain::class_of(conn, &id)?)?;
+    Ok(id)
+}
+
 /// The refusal for a drawer name that is not known, or that the caller may not know.
 pub(crate) fn unknown(token: &str) -> Error {
     Error::Refused(format!(

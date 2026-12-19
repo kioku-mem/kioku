@@ -150,7 +150,7 @@ pub(crate) fn target(
 ) -> Result<Option<String>> {
     match scope {
         Scope::All => Ok(None),
-        Scope::Drawer(token) => Ok(Some(drawer::resolve_for(conn, agent, token)?)),
+        Scope::Drawer(token) => Ok(Some(drawer::resolve_for_read(conn, agent, token)?)),
         Scope::Here(path) => {
             let id = path
                 .map(|path| drawer::by_path(conn, path))

@@ -18,8 +18,8 @@ How `kioku idle` finds the tasks that did not move and asks about them.
   text; `--no-mark` looks and writes nothing. `--limit <n>` (10 by default) shows that many; the tasks that did not
   fit are counted in the first line and the last line says `and <m> more: kioku idle ... --limit <n>` with the same
   options. A task that did not fit is not asked about.
-- A worker only looks: with `--no-mark`. The personal drawer is looked at by any agent with `--drawer personal
-  --no-mark`; asking about its tasks is for the owner and the agents the owner allowed. An agent tied to other
+- A worker only looks: with `--no-mark`. The personal drawer is looked at and asked about only by the owner and the
+  agents the owner allowed with `--personal`. An agent tied to other
   drawers sees only its own. A folder that is no drawer, or an agent tied elsewhere, is told to give `--drawer`.
 - The library takes the hour as an argument, so a test can ask for a day that has not come; the command gives it the
   hour of the database and has no option, variable or file to give it another one. The database keeps the question

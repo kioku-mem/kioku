@@ -519,7 +519,9 @@ fn the_count_of_the_personal_drawer_counts_the_group_as_a_phrase() -> Res<()> {
     let p = places()?;
     let s = &p.world.sandbox;
     let old = s.house().join("clients-old").join("yard");
-    let out = go(s, Some("bo"), Some(&old), 0, &["search", "--", "7-mar"])?;
+    let silent = go(s, Some("bo"), Some(&old), 0, &["search", "--", "7-mar"])?;
+    assert!(!silent.stdout.contains("personal drawer"), "{silent:?}");
+    let out = go(s, Some("kai"), Some(&old), 0, &["search", "--", "7-mar"])?;
     assert!(
         has_line(
             &out,
@@ -527,7 +529,7 @@ fn the_count_of_the_personal_drawer_counts_the_group_as_a_phrase() -> Res<()> {
         ),
         "{out:?}"
     );
-    let reversed = go(s, Some("bo"), Some(&old), 0, &["search", "--", "mar-7"])?;
+    let reversed = go(s, Some("kai"), Some(&old), 0, &["search", "--", "mar-7"])?;
     assert!(!reversed.stdout.contains("personal drawer"), "{reversed:?}");
     let own = go(
         s,

@@ -135,7 +135,8 @@ fn what_was_replaced_sends_to_the_memory_of_today_and_what_is_archived_says_so()
 }
 
 // a worker does not pin and is sent to jot; with no agent the command says which variable is missing; in the
-// personal drawer pins the one who owns the memory, and the others are told whose it is.
+// personal drawer an agent without permission is refused, another permitted reader is told whose memory it is, and
+// its owner pins it.
 #[test]
 fn who_may_pin_a_worker_nobody_and_the_personal_drawer() -> TestResult {
     let (sandbox, _) = ready()?;
@@ -146,7 +147,9 @@ fn who_may_pin_a_worker_nobody_and_the_personal_drawer() -> TestResult {
     assert_eq!(nobody.code, 2, "{nobody:?}");
     assert!(nobody.all().contains("KIOKU_AGENT"), "{nobody:?}");
     let diet = save_in(&sandbox, "kai", "personal", "Diet")?.to_string();
-    let other = refused_pin(&sandbox, "bo", 1, &["pin", &diet, "docs/diet.md"])?;
+    let denied = refused_pin(&sandbox, "bo", 1, &["pin", &diet, "docs/diet.md"])?;
+    assert!(denied.contains("personal"), "{denied}");
+    let other = refused_pin(&sandbox, "pat", 1, &["pin", &diet, "docs/diet.md"])?;
     assert!(other.contains("owned by kai"), "{other}");
     let own = said(&sandbox, "kai", 0, &["pin", &diet, "docs/diet.md"])?;
     assert_eq!(

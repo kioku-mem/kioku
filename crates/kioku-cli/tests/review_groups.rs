@@ -199,20 +199,15 @@ fn titles_are_data_and_each_drawer_has_its_own_groups() -> TestResult {
     let long = "m".repeat(100);
     let l1 = memory(&sandbox, "ana", "", &long, "Body of the long one")?;
     let l2 = memory(&sandbox, "ana", "", &long, "Body of the long one")?;
-    memory(
-        &sandbox,
-        "ana",
-        "",
-        "Odd title\nfake | line",
-        "Same odd body text here",
-    )?;
-    memory(
-        &sandbox,
-        "ana",
-        "",
-        "Odd title\nfake | line",
-        "Same odd body text here",
-    )?;
+    for _ in 0..2 {
+        memory(
+            &sandbox,
+            "ana",
+            "",
+            "Odd title\nfake | line",
+            "Same odd body text here",
+        )?;
+    }
     let a = memory(
         &sandbox,
         "bo",
@@ -280,7 +275,9 @@ fn titles_are_data_and_each_drawer_has_its_own_groups() -> TestResult {
         "{all:?}"
     );
     assert!(!all.stdout.contains("Passport"), "{all:?}");
-    let personal = read(&sandbox, "bo", 0, &["review", "--drawer", "personal"])?;
+    let denied = read(&sandbox, "bo", 1, &["review", "--drawer", "personal"])?;
+    assert!(denied.stderr.contains("personal"), "{denied:?}");
+    let personal = read(&sandbox, "kai", 0, &["review", "--drawer", "personal"])?;
     assert!(
         personal
             .stdout

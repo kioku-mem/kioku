@@ -151,7 +151,7 @@ fn the_personal_drawer_is_looked_at_only_when_it_is_asked_for() -> TestResult {
             assert!(!out.stderr.contains("drawer personal"), "{agent}: {out:?}");
         }
     }
-    for agent in ["ana", "bo"] {
+    for agent in ["ana", "pat"] {
         let out = house.refuses(agent, "house", &["Savings Tinn", "--drawer", "personal"], 1)?;
         assert!(
             out.stderr
@@ -160,6 +160,11 @@ fn the_personal_drawer_is_looked_at_only_when_it_is_asked_for() -> TestResult {
             "{agent}: {out:?}"
         );
     }
+    let denied = house.refuses("bo", "house", &["Savings Tinn", "--drawer", "personal"], 1)?;
+    assert!(
+        denied.stderr.contains("personal") && !denied.stderr.contains("Savings Tin |"),
+        "{denied:?}"
+    );
     Ok(())
 }
 

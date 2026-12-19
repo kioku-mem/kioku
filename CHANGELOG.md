@@ -98,3 +98,7 @@ are its section.
   Code, `GEMINI.md` for Antigravity, `AGENTS.md` for OpenCode) still names another memory (`engram`, `claude-mem`,
   `basic-memory`, `supermemory`, `mem0`, or `beads`, excluding plain `memory`), naming the file, the memory found and
   what to do, without editing the file.
+- Reading the `personal` drawer now requires the same permission as writing it (`--personal`, or being the owner):
+  agents without that permission and workers are refused on every CLI and `kioku-mcp` read path (`show`, `search`,
+  `thing`, `brief`, `list`, `history`, `ladder`, `describe`, `duplicates`, `review`, `idle`, `common`, and `dispute`)
+  with a message naming the cause and remedy, and plain searches no longer show a personal-drawer count hint to them.

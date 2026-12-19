@@ -188,9 +188,17 @@ fn the_count_of_the_personal_drawer_and_its_search_use_the_same_start() -> Res<(
     let p = places()?;
     let s = &p.world.sandbox;
     let old = p.world.sandbox.house().join("clients-old").join("yard");
-    let out = go(
+    let silent = go(
         s,
         Some("bo"),
+        Some(&old),
+        0,
+        &["search", "--drawer", "old", "relocating"],
+    )?;
+    assert!(!silent.stdout.contains("personal drawer"), "{silent:?}");
+    let out = go(
+        s,
+        Some("kai"),
         Some(&old),
         0,
         &["search", "--drawer", "old", "relocating"],

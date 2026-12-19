@@ -266,8 +266,8 @@ fn an_agent_tied_to_a_drawer_sees_only_its_own() -> TestResult {
     Ok(())
 }
 
-// who may look and who may ask: a worker only looks, nobody is not an agent, and the personal drawer is asked about
-// only by who may write there.
+// who may look and who may ask: a worker only looks, nobody is not an agent, and the personal drawer is read and asked
+// about only by who has permission in it.
 #[test]
 fn a_worker_only_looks_nobody_is_refused_and_the_personal_drawer_is_asked_by_who_may() -> TestResult
 {
@@ -292,9 +292,16 @@ fn a_worker_only_looks_nobody_is_refused_and_the_personal_drawer_is_asked_by_who
     }
     let denied = refused(&sandbox, "bo", 1, &["idle", "--drawer", "personal"])?;
     assert!(denied.stderr.contains("personal"), "{denied:?}");
-    let seen = said(
+    let denied_look = refused(
         &sandbox,
         "bo",
+        1,
+        &["idle", "--drawer", "personal", "--no-mark"],
+    )?;
+    assert!(denied_look.stderr.contains("personal"), "{denied_look:?}");
+    let seen = said(
+        &sandbox,
+        "kai",
         0,
         &["idle", "--drawer", "personal", "--no-mark"],
     )?;
@@ -303,6 +310,7 @@ fn a_worker_only_looks_nobody_is_refused_and_the_personal_drawer_is_asked_by_who
             .contains("personal-aaaa | open | Private chore | quiet 20 days\n"),
         "{seen:?}"
     );
+    assert_eq!(asked(&sandbox)?, 0);
     said(&sandbox, "kai", 0, &["idle", "--drawer", "personal"])?;
     assert_eq!(asked(&sandbox)?, 1);
     Ok(())
