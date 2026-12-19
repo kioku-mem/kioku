@@ -155,6 +155,22 @@ program, when the change is made and not on the day of the release.
 `cargo xtask release-notes` prints the section of the workspace version, alone, for the notes of the release. With a
 tag after it, it refuses a tag that is not `v` and the workspace version.
 
+## What a version number says
+
+The workspace has one version, `<first>.<second>.<third>`, and every program carries it.
+
+- The third number is raised for a version that only fixes. It does not change the database and does not change what
+  `kioku setup` writes.
+- The second number is raised for a version that adds something, and for every version that changes the database or
+  what `kioku setup` writes. Its section in `CHANGELOG.md` says so in its first lines.
+- `1.0.0` is the version that promises that the commands and the database keep working until `2.0.0`. Before it, a
+  second number may break them, and its section says what to do.
+- A program refuses a database written by a newer one, so going back to an older version needs the database of that
+  version.
+- `main` can be handed out at any moment: what is not finished stays on its branch.
+- A tag is made on a commit of `main` whose run of `.github/workflows/build.yml` is green. A tag is never moved and
+  never made again: a version that went out wrong is fixed by the next one.
+
 ## Handing out a version
 
 A version is handed out by its tag. With the workspace version raised and its section written, tag the commit
