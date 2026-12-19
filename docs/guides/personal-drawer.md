@@ -13,6 +13,9 @@ Who reads the personal drawer, who writes in it, and where it never comes out.
   or move anything the agent saved in the personal drawer: the owner still reads it. The owner cannot be revoked, and
   repeating either command when the agent is already in that state succeeds with status 0.
 - A worker is never given that permission: adding or allowing one is refused, and the database refuses it too.
+- The permission is a rule the programs keep, not a lock against a shell. Kioku takes the name of who calls from
+  `KIOKU_AGENT`, which the launcher of each tool sets, and takes an `admin` command that comes without it as the person
+  at the keyboard. An agent that runs any command it likes in a shell can call Kioku under another name or under none.
 - It never comes out with what is common. A search that does not ask for it with `--drawer personal` shows nothing
   of it: not a memory, not a jot, and not the title or the number of what a common memory is linked to there.
 - When a search by the owner or an allowed agent finds nothing and the personal drawer has something for the same
