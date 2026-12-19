@@ -296,3 +296,32 @@ fn database_rules_allow_past_dates_only_for_import_with_valid_origin() -> TestRe
 
     Ok(())
 }
+
+#[test]
+fn migration_21_does_not_regress_memory_sequence_when_seq_exceeds_max_id() -> TestResult {
+    let temp = Temp::new()?;
+    let conn = make_house_at_20(&temp)?;
+    conn.execute(
+        "UPDATE sqlite_sequence SET seq = 500 WHERE name = 'memory'",
+        [],
+    )?;
+    drop(conn);
+
+    // Opening with Store runs migration 21 under the real production connection settings.
+    let mut store = Store::open(temp.path())?;
+    let saved = store.save(
+        "ana",
+        &NewMemory {
+            drawer: DrawerChoice::Named("home"),
+            kind: Kind::Knowledge,
+            title: "After sequence 500",
+            body: "The next memory id must not regress after rebuilding the memory table.",
+            commit: None,
+            origin: None,
+            task: None,
+            allow_alike: true,
+        },
+    )?;
+    assert_eq!(saved.id, 501);
+    Ok(())
+}

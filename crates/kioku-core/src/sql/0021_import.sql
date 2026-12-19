@@ -10,6 +10,11 @@
 -- Imported rows (via = 'import') get their own unique index (memory_imported_once), generalized <source>:<id>
 -- origins, and original creation dates up to the database clock.
 
+CREATE TEMP TABLE IF NOT EXISTS _memory_seq_keep (seq INTEGER NOT NULL);
+DELETE FROM _memory_seq_keep;
+INSERT INTO _memory_seq_keep (seq)
+SELECT seq FROM sqlite_sequence WHERE name = 'memory';
+
 CREATE TABLE memory_next (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     uid TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
@@ -39,6 +44,16 @@ FROM memory;
 
 DROP TABLE memory;
 ALTER TABLE memory_next RENAME TO memory;
+
+DELETE FROM sqlite_sequence WHERE name = 'memory';
+INSERT INTO sqlite_sequence (name, seq)
+SELECT 'memory', max(
+    coalesce((SELECT max(seq) FROM _memory_seq_keep), 0),
+    coalesce((SELECT max(id) FROM memory), 0)
+)
+WHERE EXISTS (SELECT 1 FROM _memory_seq_keep)
+   OR EXISTS (SELECT 1 FROM memory);
+DROP TABLE _memory_seq_keep;
 
 CREATE INDEX memory_drawer ON memory (drawer);
 
