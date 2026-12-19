@@ -44,6 +44,7 @@ impl Folders {
         let base = match row.config_under {
             Under::Home => Some(&self.user),
             Under::AppData => self.app_data.as_ref(),
+            Under::LocalAppData => None,
         };
         Some(base?.join(row.config_dirs.first()?))
     }

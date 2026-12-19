@@ -15,27 +15,26 @@ use kioku_core::render::escape_line;
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
-/// What the program runs in: the home folder of the user, the folder of the data of the applications on Windows, the folders
-/// of `PATH` and the folder of the command.
+/// What the program runs in: user home, Windows app data folders, `PATH` entries and working folder.
 pub(crate) struct Surroundings {
     pub(crate) home: Option<PathBuf>,
     pub(crate) app_data: Option<PathBuf>,
+    local_app_data: Option<PathBuf>,
     path: Vec<PathBuf>,
     pub(crate) cwd: PathBuf,
 }
 
 impl Surroundings {
     pub(crate) fn read() -> Result<Self, Failure> {
-        let home = user_home();
-        let app_data = app_data();
         let path = std::env::var_os("PATH").map_or_else(Vec::new, |value| {
             std::env::split_paths(&value)
                 .filter(|dir| dir.is_absolute())
                 .collect()
         });
         Ok(Self {
-            home,
-            app_data,
+            home: user_home(),
+            app_data: app_data(),
+            local_app_data: win_dir("LOCALAPPDATA"),
             path,
             cwd: current_dir()?,
         })
@@ -45,6 +44,7 @@ impl Surroundings {
         let root = match base {
             Under::Home => self.home.as_ref(),
             Under::AppData => self.app_data.as_ref(),
+            Under::LocalAppData => self.local_app_data.as_ref(),
         };
         root.map_or_else(Vec::new, |r| relative.iter().map(|n| r.join(n)).collect())
     }
@@ -108,7 +108,7 @@ fn program_of(platform: &Platform, around: &Surroundings) -> Option<PathBuf> {
         .iter()
         .flat_map(|dir| names.iter().map(|name| dir.join(name)));
     let in_default = around
-        .under(Under::Home, platform.default_programs)
+        .under(platform.default_programs_under, platform.default_programs)
         .into_iter();
     in_path.chain(in_default).find(|path| runs(path))
 }
@@ -130,12 +130,16 @@ pub(crate) fn given_folder(platform: &Platform, cwd: &Path) -> Option<PathBuf> {
         .map(|value| cwd.join(value))
 }
 
-/// The folder of the data of the applications of the user, which only Windows has.
-pub(crate) fn app_data() -> Option<PathBuf> {
-    std::env::var_os("APPDATA")
+fn win_dir(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name)
         .filter(|_| cfg!(windows))
         .map(PathBuf::from)
         .filter(|dir| dir.is_absolute())
+}
+
+/// The folder of the data of the applications of the user, which only Windows has.
+pub(crate) fn app_data() -> Option<PathBuf> {
+    win_dir("APPDATA")
 }
 
 fn config_of(platform: &Platform, around: &Surroundings) -> Option<PathBuf> {
@@ -216,8 +220,7 @@ fn looks(around: &Surroundings) -> Vec<(PathBuf, Watch)> {
             Watch::Servers(places(&["mcpServers"])),
         ));
     }
-    // where Antigravity and OpenCode keep their settings on Windows has not been measured
-    let Some(home) = around.home.as_ref().filter(|_| !cfg!(windows)) else {
+    let Some(home) = around.home.as_ref() else {
         return looks;
     };
     let gemini = home.join(".gemini").join("config");
@@ -226,7 +229,9 @@ fn looks(around: &Surroundings) -> Vec<(PathBuf, Watch)> {
         gemini.join("mcp_config.json"),
         Watch::Servers(places(&["mcpServers"])),
     ));
-    if let Some(opencode) = opencode_dir(around.home.as_deref(), &around.cwd) {
+    if !cfg!(windows)
+        && let Some(opencode) = opencode_dir(around.home.as_deref(), &around.cwd)
+    {
         for name in ["opencode.json", "opencode.jsonc"] {
             let file = opencode.join(name);
             looks.push((file.clone(), Watch::Servers(places(&["mcp", "servers"]))));

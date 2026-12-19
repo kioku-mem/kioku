@@ -20,10 +20,16 @@ const TOOL_MOMENT: &str = "pre-tool-use";
 const TOOL_MATCHER: &str = "run_command";
 
 /// The line of a moment: the program in double quotes, the words of `kioku hook`, who calls and, when it is written, the
-/// house in double quotes.
+/// house in double quotes. On Windows `cmd.exe /c` strips outer quotes when a command contains more than one quoted pair
+/// (such as `--home "..."`), so Windows prefixes the line with `call `.
 fn line(setup: &Setup<'_>, moment: &Moment) -> Result<String, Failure> {
+    line_for(setup, moment, cfg!(windows))
+}
+
+fn line_for(setup: &Setup<'_>, moment: &Moment, windows: bool) -> Result<String, Failure> {
+    let prefix = if windows { "call " } else { "" };
     let mut line = format!(
-        "{} hook {NAME} {} --agent {}",
+        "{prefix}{} hook {NAME} {} --agent {}",
         quoted("the executable path", setup.exe)?,
         moment.name,
         setup.agent
@@ -78,4 +84,31 @@ pub(crate) fn show(setup: &Setup<'_>) -> Result<Shown, Failure> {
         &mut shown,
     )?;
     Ok(shown)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hookup_opencode::OpenCodeLine;
+
+    #[test]
+    fn windows_line_uses_call_prefix_for_cmd_exe_quoting() {
+        let moment = PLATFORM.moments.first().expect("a moment");
+        let setup = Setup {
+            agent: "bo",
+            home: Some("C:/Users/ana/my house"),
+            exe: "C:/Users/ana/.local/bin/kioku.exe",
+            mcp: None,
+            hooks: true,
+            opencode: OpenCodeLine::V2,
+        };
+        assert_eq!(
+            line_for(&setup, moment, false).expect("unix line"),
+            "\"C:/Users/ana/.local/bin/kioku.exe\" hook antigravity session-start --agent bo --home \"C:/Users/ana/my house\""
+        );
+        assert_eq!(
+            line_for(&setup, moment, true).expect("windows line"),
+            "call \"C:/Users/ana/.local/bin/kioku.exe\" hook antigravity session-start --agent bo --home \"C:/Users/ana/my house\""
+        );
+    }
 }

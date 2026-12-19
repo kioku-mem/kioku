@@ -108,9 +108,26 @@ pub(crate) fn simple_commands(line: &str) -> Option<Vec<Vec<String>>> {
     Some(split.all)
 }
 
-/// The name of a program in any folder.
+/// The name of a program in any folder (splitting on `/` and `\`).
 pub(crate) fn name(word: &str) -> &str {
-    word.rsplit('/').next().unwrap_or(word)
+    word.rsplit(['/', '\\']).next().unwrap_or(word)
+}
+
+/// Whether `word` names the Kioku executable (`kioku` or `kioku.exe`).
+pub(crate) fn is_kioku(word: &str) -> bool {
+    let base = name(word);
+    base == "kioku" || base.eq_ignore_ascii_case("kioku.exe")
+}
+
+/// Unwraps a Windows `cmd.exe` leading `call` wrapper when it invokes Kioku (`call "C:/.../kioku.exe" hook ...`).
+pub(crate) fn unwrap_kioku<'a>(program: &'a str, after: &'a [String]) -> (&'a str, &'a [String]) {
+    if program.eq_ignore_ascii_case("call")
+        && let Some((first, rest)) = after.split_first()
+        && is_kioku(first)
+    {
+        return (first.as_str(), rest);
+    }
+    (program, after)
 }
 
 /// The parts of a simple command: the variables before the program, the program and the words after it. A command of only

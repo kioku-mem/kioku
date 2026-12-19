@@ -29,20 +29,24 @@ const fn servers(file: &'static str, paper: Option<Paper>) -> Form {
     Form::Servers { file, paper }
 }
 
-/// The folder that the configuration folders of a tool are under.
-#[derive(Clone, Copy)]
+/// The folder that the configuration or default program folders of a tool are under.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Under {
     /// The home folder of the user.
     Home,
     /// The folder of the data of the applications of the user, `APPDATA`, which only Windows has.
     AppData,
+    /// The local application data folder of the user, `LOCALAPPDATA`, which only Windows has.
+    LocalAppData,
 }
 
-/// One tool on one system. The places of the programs are under the home folder of the user.
+/// One tool on one system.
 pub(crate) struct Platform {
     pub(crate) name: &'static str,
     /// The file names of its programs: any one of them is the tool.
     pub(crate) programs: &'static [&'static str],
+    /// The base folder for `default_programs`.
+    pub(crate) default_programs_under: Under,
     /// The places of a program besides `PATH`.
     pub(crate) default_programs: &'static [&'static str],
     /// The environment variable that moves the configuration folder, when the tool has one.
@@ -63,6 +67,7 @@ pub(crate) struct Platform {
 const CLAUDE_CODE: Platform = Platform {
     name: "claude-code",
     programs: &["claude"],
+    default_programs_under: Under::Home,
     default_programs: &[".local/bin/claude"],
     config_var: Some("CLAUDE_CONFIG_DIR"),
     config_under: Under::Home,
@@ -76,6 +81,7 @@ const CLAUDE_CODE: Platform = Platform {
 const ANTIGRAVITY: Platform = Platform {
     name: "antigravity",
     programs: &["agy"],
+    default_programs_under: Under::Home,
     default_programs: &[".local/bin/agy"],
     config_var: None,
     config_under: Under::Home,
@@ -89,6 +95,7 @@ const ANTIGRAVITY: Platform = Platform {
 const OPENCODE: Platform = Platform {
     name: "opencode",
     programs: &["opencode"],
+    default_programs_under: Under::Home,
     default_programs: &[".opencode/bin/opencode"],
     config_var: Some("OPENCODE_CONFIG_DIR"),
     config_under: Under::Home,
@@ -109,6 +116,7 @@ const fn tool(
     Platform {
         name,
         programs,
+        default_programs_under: Under::Home,
         default_programs: &[],
         config_var,
         config_under: Under::Home,
@@ -212,13 +220,18 @@ static UNIX: [Platform; 11] = [
     PI,
 ];
 
-/// The tools on Windows whose documentation says where their settings are there. Where Antigravity and `OpenCode` keep
-/// them has not been measured, and the documentation of Cursor, Kiro and Pi does not say it; the one of Devin does not say
-/// where it loads its rules there, so Devin gets no paper.
-static WINDOWS: [Platform; 6] = [
+/// The tools on Windows whose settings places are documented or measured. The documentation of Cursor, Kiro and Pi does
+/// not say where they keep them on Windows; the one of Devin does not say where it loads its rules there, so Devin gets
+/// no paper.
+static WINDOWS: [Platform; 7] = [
     Platform {
         default_programs: &[".local/bin/claude.exe"],
         ..CLAUDE_CODE
+    },
+    Platform {
+        default_programs_under: Under::LocalAppData,
+        default_programs: &["agy/bin/agy.exe"],
+        ..ANTIGRAVITY
     },
     Platform {
         config_under: Under::AppData,
@@ -295,5 +308,11 @@ mod tests {
                 assert!(builder(row.name).is_some(), "{} has no plan", row.name);
             }
         }
+        let agy = WINDOWS
+            .iter()
+            .find(|row| row.name == "antigravity")
+            .expect("antigravity on Windows");
+        assert_eq!(agy.default_programs_under, super::Under::LocalAppData);
+        assert_eq!(agy.default_programs, &["agy/bin/agy.exe"]);
     }
 }

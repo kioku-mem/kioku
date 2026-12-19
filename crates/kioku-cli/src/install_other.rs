@@ -5,7 +5,7 @@
 
 use crate::hookup_trust::plain;
 use crate::install_file::Target;
-use crate::install_shell::{name, parts, simple_commands};
+use crate::install_shell::{is_kioku, parts, simple_commands, unwrap_kioku};
 use serde_json::Value;
 use std::path::Path;
 
@@ -72,7 +72,8 @@ fn servers(top: &Value, place: &[String]) -> Vec<String> {
 fn is_own(command: &Command<'_>) -> bool {
     command.simple().into_iter().flatten().any(|words| {
         parts(&words).is_some_and(|(_, program, after)| {
-            name(program) == "kioku" && after.first().is_some_and(|word| word == "hook")
+            let (program, after) = unwrap_kioku(program, after);
+            is_kioku(program) && after.first().is_some_and(|word| word == "hook")
         })
     })
 }

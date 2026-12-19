@@ -9,13 +9,11 @@ use crate::install_agents::platforms;
 use crate::install_file::{Body, Target, Want};
 use crate::install_other::{Command, Watch, commands};
 use crate::install_sha::of_value;
-use crate::install_shell::{name, parts};
+use crate::install_shell::{is_kioku, name, parts, unwrap_kioku};
 use crate::uninstall_manifest::Loaded;
 use serde_json::{Map, Value};
 use std::path::Path;
 
-/// The name that the program of Kioku has in any folder.
-const PROGRAM: &str = "kioku";
 /// The word after the program in a command that starts a hook.
 const HOOK: &str = "hook";
 /// The programs that a guard starts: they test, read the input, print or end, and start nothing else.
@@ -83,7 +81,8 @@ fn kind(command: &Command<'_>) -> Kind {
     };
     let (mut hook, mut named, mut other) = (false, false, false);
     for (before, program, after) in all.iter().filter_map(|words| parts(words)) {
-        if name(program) == PROGRAM && is_hook_words(after) {
+        let (program, after) = unwrap_kioku(program, after);
+        if is_kioku(program) && is_hook_words(after) {
             hook = true;
             named |= before.iter().any(|word| word.starts_with(WHO))
                 || after.iter().any(|word| word == AGENT);
