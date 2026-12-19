@@ -37,6 +37,9 @@ mod health;
 pub mod home;
 pub mod hops;
 pub mod idle;
+pub mod import;
+pub mod import_date;
+mod import_drawer;
 mod jot;
 mod kind;
 pub mod language;
@@ -206,6 +209,10 @@ pub use duplicates::{
 pub use error::{Class, Error, Result};
 pub use health::{Fault, Health, Verdict};
 pub use idle::{IdleTask, IdleTasks, Idled};
+pub use import::{
+    DrawerCount, ImportItem, ImportOptions, ImportPlan, ImportResult, UnmappedProject,
+    suggest_drawer_id,
+};
 pub use jot::{Jotted, NewJot};
 pub use language::Language;
 pub use link::Linked;

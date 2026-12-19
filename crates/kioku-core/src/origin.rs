@@ -42,6 +42,48 @@ pub fn adopted(owner: &str, number: i64) -> String {
     format!("adopted:{owner}#{number}")
 }
 
+/// The most bytes in the source name of an imported origin.
+pub const MAX_SOURCE_BYTES: usize = 32;
+/// The most bytes in the external id part of an imported origin.
+pub const MAX_IMPORT_ID_BYTES: usize = 128;
+
+fn import_source_ok(source: &str) -> bool {
+    let Some(first) = source.as_bytes().first() else {
+        return false;
+    };
+    source.len() <= MAX_SOURCE_BYTES
+        && source != "adopted"
+        && (first.is_ascii_lowercase() || first.is_ascii_digit())
+        && source
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+fn import_id_ok(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= MAX_IMPORT_ID_BYTES
+        && id.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b':' | b'/' | b'#' | b'-')
+        })
+}
+
+/// Checks an imported origin of the form `<source>:<id>`.
+///
+/// # Errors
+/// Returns `Usage` when the source or the external id does not fit the rules.
+pub fn check_imported(text: &str) -> Result<&str> {
+    if let Some((source, id)) = text.split_once(':')
+        && import_source_ok(source)
+        && import_id_ok(id)
+    {
+        return Ok(text);
+    }
+    Err(Error::Usage(format!(
+        "invalid import origin '{}': expected <source>:<id> with a lowercase source (1..={MAX_SOURCE_BYTES} chars, not 'adopted') and an ASCII id (1..={MAX_IMPORT_ID_BYTES} chars)",
+        crate::render::escape_line(text)
+    )))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -9,10 +9,11 @@ use harness::{Sandbox, TestResult};
 
 const EVENTS: &str = "SELECT group_concat(id || '|' || at || '|' || agent || '|' || action || '|' || coalesce(memory, '-') || '|' || coalesce(detail, '-') || '|' || coalesce(task, '-') || '|' || coalesce(step, '-') || '|' || coalesce(note, '-'), ';') FROM (SELECT * FROM event ORDER BY id)";
 
-// task_opened_event and task_edit_applies are left out: they belong to tables that a later migration rebuilds or makes
-// again, and they come back in their own place among the triggers of that table (the tests of the rebuild compare them
-// one by one). relocation_event is left out: it is new, from the migration of the relocations.
-const WRITERS: &str = "SELECT group_concat(name, ',') FROM (SELECT name FROM sqlite_schema WHERE type = 'trigger' AND sql LIKE '%INTO event%' AND name NOT IN ('pin_event', 'task_stuck_applies', 'task_move_applies', 'task_after_applies', 'task_after_drop_applies', 'task_edit_applies', 'task_opened_event', 'relocation_event') ORDER BY rowid)";
+// task_opened_event, task_edit_applies and memory_saved_event are left out: they belong to tables that a later
+// migration rebuilds or makes again, and they come back in their own place among the triggers of that table (the tests
+// of the rebuild compare them one by one). relocation_event is left out: it is new, from the migration of the
+// relocations.
+const WRITERS: &str = "SELECT group_concat(name, ',') FROM (SELECT name FROM sqlite_schema WHERE type = 'trigger' AND sql LIKE '%INTO event%' AND name NOT IN ('pin_event', 'task_stuck_applies', 'task_move_applies', 'task_after_applies', 'task_after_drop_applies', 'task_edit_applies', 'task_opened_event', 'relocation_event', 'memory_saved_event') ORDER BY rowid)";
 
 fn house_with_history(sandbox: &Sandbox) -> TestResult {
     std::fs::create_dir_all(sandbox.house().join(".kioku"))?;
@@ -64,7 +65,7 @@ fn a_house_at_schema_9_gets_pins_and_questions_and_keeps_its_events() -> TestRes
         .query_row("SELECT max(id) FROM event", [], |row| row.get(0))?;
     assert!(last > 10, "the old house has its history: {before}");
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 20\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 21\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     let kept: String = raw.query_row(EVENTS, [], |row| row.get(0))?;
     assert_eq!(kept, before);

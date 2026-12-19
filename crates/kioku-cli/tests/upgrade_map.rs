@@ -63,7 +63,12 @@ fn house_at_19(sandbox: &Sandbox) -> TestResult {
 fn dump(conn: &Connection, tables: &[String]) -> Result<String, Box<dyn std::error::Error>> {
     let mut all = String::new();
     for table in tables {
-        let mut statement = conn.prepare(&format!("SELECT * FROM \"{table}\""))?;
+        let query = if table == "sqlite_sequence" {
+            "SELECT * FROM \"sqlite_sequence\" ORDER BY name".to_owned()
+        } else {
+            format!("SELECT * FROM \"{table}\"")
+        };
+        let mut statement = conn.prepare(&query)?;
         let columns = statement.column_count();
         let mut rows = statement.query([])?;
         all.push_str(&["[", table, "]\n"].concat());
@@ -103,7 +108,7 @@ fn objects(conn: &Connection) -> Result<String, Box<dyn std::error::Error>> {
     let found: String = conn.query_row(
         "SELECT group_concat(type || '|' || name || '|' || tbl_name || '|' || coalesce(sql, '-'), char(10))
          FROM (SELECT * FROM sqlite_schema
-               WHERE tbl_name NOT IN ('thing', 'thing_alias', 'cable', 'mention', 'thing_move') ORDER BY name)",
+               WHERE tbl_name NOT IN ('memory', 'thing', 'thing_alias', 'cable', 'mention', 'thing_move') ORDER BY name)",
         [],
         |row| row.get(0),
     )?;
@@ -139,7 +144,7 @@ fn a_house_at_schema_19_gets_the_map_empty_and_keeps_everything() -> TestResult 
     drop(old);
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
     assert_eq!(doctor.code, 0, "{doctor:?}");
-    assert!(doctor.stdout.contains("schema_version 20\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 21\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     assert_eq!(dump(&raw, &tables)?, rows, "a row of the old house changed");
     assert_eq!(
@@ -154,7 +159,7 @@ fn a_house_at_schema_19_gets_the_map_empty_and_keeps_everything() -> TestResult 
     );
     assert_eq!(
         one(&raw, "SELECT value FROM meta WHERE key = 'schema_version'")?,
-        "20"
+        "21"
     );
     for table in NEW_TABLES {
         let found = one(
@@ -229,7 +234,7 @@ fn a_house_with_a_newer_schema_than_the_map_is_refused_and_left_as_it_is() -> Te
     let first = sandbox.kioku(&["admin", "doctor"]).run()?;
     assert_eq!(first.code, 0, "{first:?}");
     sandbox.raw()?.execute(
-        "UPDATE meta SET value = '21' WHERE key = 'schema_version'",
+        "UPDATE meta SET value = '22' WHERE key = 'schema_version'",
         [],
     )?;
     let raw = sandbox.raw()?;

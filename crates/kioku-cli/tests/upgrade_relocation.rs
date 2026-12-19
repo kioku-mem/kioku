@@ -12,10 +12,12 @@ use rusqlite::Connection;
 const EVENTS: &str = "SELECT group_concat(id || '|' || at || '|' || agent || '|' || action || '|' || coalesce(memory, '-') || '|' || coalesce(detail, '-') || '|' || coalesce(task, '-') || '|' || coalesce(step, '-') || '|' || coalesce(note, '-'), ';') FROM (SELECT * FROM event ORDER BY id)";
 const TASKS: &str = "SELECT group_concat(id || '|' || uid || '|' || drawer || '|' || coalesce(parent, '-') || '|' || title || '|' || why || '|' || state || '|' || coalesce(result, '-') || '|' || coalesce(holder, '-') || '|' || created_by || '|' || created_at || '|' || debt || '|' || coalesce(proof, '-') || '|' || coalesce(close_reason, '-') || '|' || note_floor || '|' || coalesce(step, '-') || '|' || coalesce(name, '-') || '|' || coalesce(description, '-') || '|' || coalesce(edit, '-') || '|' || coalesce(handoff, '-') || '|' || idea || '|' || coalesce(done_when, '-') || '|' || coalesce(stuck, '-') || '|' || coalesce(decision, '-') || '|' || coalesce(move, '-') || '|' || for_owner || '|' || area, ';') FROM (SELECT * FROM task ORDER BY id)";
 
-/// The triggers that the migration makes new in a table that it rebuilds, and that are not in the old list.
-const NEW_TRIGGERS: [&str; 1] = ["task_id_has_a_form"];
-/// The triggers whose text the migration changes and whose name and place it keeps.
+/// The triggers and indexes that later migrations make new in a table they rebuild, and that are not in the old list.
+const NEW_TRIGGERS: [&str; 2] = ["task_id_has_a_form", "memory_imported_once"];
+/// The triggers whose text the relocation migration changes and whose name and place it keeps.
 const CHANGED_TRIGGERS: [&str; 3] = ["task_keep", "memory_keep", "jot_keep"];
+/// The triggers whose text the import migration changes and whose name and place it keeps.
+const CHANGED_IMPORT_TRIGGERS: [&str; 2] = ["memory_origin_is_valid", "memory_dated_by_database"];
 
 /// The triggers of task as they come after the migration: the new one first, then the old ones in their order.
 const TASK_TRIGGERS: [&str; 36] = [
@@ -168,7 +170,7 @@ fn a_house_at_schema_17_is_rebuilt_and_keeps_every_event_and_row() -> TestResult
         "the old house has its history: {events}"
     );
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 20\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 21\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     raw.pragma_update(None, "foreign_keys", true)?;
     let kept_events: String = raw.query_row(EVENTS, [], |row| row.get(0))?;
@@ -264,6 +266,12 @@ fn every_trigger_and_index_keeps_its_text_and_its_order() -> TestResult {
                 assert!(
                     after_row.3.contains("kioku admin relocate"),
                     "{} names the way",
+                    before_row.1
+                );
+            } else if CHANGED_IMPORT_TRIGGERS.contains(&before_row.1.as_str()) {
+                assert!(
+                    after_row.3.contains("'import'"),
+                    "{} handles import",
                     before_row.1
                 );
             } else {

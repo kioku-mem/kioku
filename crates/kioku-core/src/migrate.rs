@@ -5,7 +5,7 @@ use crate::tokenizer;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 /// The migrations, in order. Migration `n` takes the schema from version `n - 1` to version `n`.
-const MIGRATIONS: [&str; 20] = [
+const MIGRATIONS: [&str; 21] = [
     include_str!("sql/0001_base.sql"),
     include_str!("sql/0002_search.sql"),
     include_str!("sql/0003_supersede.sql"),
@@ -26,6 +26,7 @@ const MIGRATIONS: [&str; 20] = [
     include_str!("sql/0018_relocation.sql"),
     include_str!("sql/0019_common_areas.sql"),
     include_str!("sql/0020_map.sql"),
+    include_str!("sql/0021_import.sql"),
 ];
 
 /// The migration that adds the index of the jots; the splitter of the house is applied to it afterwards.
@@ -36,7 +37,7 @@ const TASK_INDEX_VERSION: i64 = 6;
 /// transaction, and with `legacy_alter_table` on, and checks every foreign key before it commits (the procedure of
 /// the SQLite documentation for changing a table). A migration that is not in this list runs in its transaction with
 /// the settings of the connection.
-const REBUILDING: [i64; 1] = [18];
+const REBUILDING: [i64; 2] = [18, 21];
 
 /// The newest schema version this program knows.
 #[must_use]

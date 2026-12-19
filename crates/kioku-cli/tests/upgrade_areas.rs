@@ -74,7 +74,7 @@ fn a_house_at_schema_16_gets_areas_and_keeps_its_events() -> TestResult {
         .query_row("SELECT max(id) FROM event", [], |row| row.get(0))?;
     assert!(last > 8, "the old house has its history: {before}");
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 20\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 21\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     let kept: String = raw.query_row(EVENTS, [], |row| row.get(0))?;
     assert_eq!(kept, before);

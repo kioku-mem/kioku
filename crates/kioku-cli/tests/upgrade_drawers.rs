@@ -57,7 +57,7 @@ fn a_house_at_schema_7_gets_folders_and_descriptions_and_keeps_its_events() -> T
         "{listed:?}"
     );
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 20\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 21\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     raw.execute_batch("PRAGMA foreign_keys = ON")?;
     let kept: String = raw.query_row(EVENTS, [], |row| row.get(0))?;
