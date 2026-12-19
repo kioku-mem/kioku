@@ -294,6 +294,16 @@ fn database_rules_allow_past_dates_only_for_import_with_valid_origin() -> TestRe
         "memory_imported_once must block re-importing a superseded imported memory"
     );
 
+    assert!(
+        conn.execute(
+            "INSERT INTO memory (drawer, kind, title, body, owner, created_at, origin, via)
+             VALUES ('home', 'decision', 'Duplicate by another agent', 'Should be blocked house-wide', 'pat', '2024-06-15T10:30:00.000Z', 'claude-mem:obs-42', 'import')",
+            [],
+        )
+        .is_err(),
+        "memory_imported_once must block another agent from importing the same origin"
+    );
+
     Ok(())
 }
 

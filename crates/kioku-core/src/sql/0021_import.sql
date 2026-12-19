@@ -144,7 +144,7 @@ WHERE origin GLOB 'engram:*' AND state = 'current';
 
 CREATE INDEX memory_origin ON memory (origin) WHERE origin IS NOT NULL;
 
-CREATE UNIQUE INDEX memory_imported_once ON memory (owner, origin)
+CREATE UNIQUE INDEX memory_imported_once ON memory (origin)
 WHERE via = 'import' AND origin IS NOT NULL;
 
 CREATE TRIGGER memory_not_by_a_worker BEFORE INSERT ON memory

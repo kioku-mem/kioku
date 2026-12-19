@@ -64,7 +64,7 @@ pub struct DrawerCount {
 pub struct ImportPlan {
     /// Memories that will be inserted.
     pub to_import: usize,
-    /// Memories skipped because their `(owner, origin)` is already in this house.
+    /// Memories skipped because their `origin` is already in this house.
     pub already_present: usize,
     /// Breakdown of memories to import by resolved drawer.
     pub by_drawer: Vec<DrawerCount>,
@@ -79,7 +79,7 @@ pub struct ImportPlan {
 pub struct ImportResult {
     /// Number of memories inserted.
     pub imported: usize,
-    /// Number of memories skipped because their `(owner, origin)` was already present.
+    /// Number of memories skipped because their `origin` was already present.
     pub skipped_existing: usize,
     /// Breakdown of inserted memories by drawer.
     pub by_drawer: Vec<DrawerCount>,
@@ -105,14 +105,14 @@ fn database_now(conn: &Connection) -> Result<String> {
     )
 }
 
-fn already_present(conn: &Connection, owner: &str, origin: &str) -> Result<bool> {
+fn already_present(conn: &Connection, origin: &str) -> Result<bool> {
     let found: Option<i64> = conn
         .query_row(
             "SELECT id FROM memory
-             WHERE owner = ?1 AND origin = ?2
+             WHERE origin = ?1
                AND (via = 'import' OR (origin GLOB 'engram:*' AND state = 'current'))
              LIMIT 1",
-            (owner, origin),
+            [origin],
             |row| row.get(0),
         )
         .optional()?;
@@ -165,7 +165,7 @@ fn build_plan<'a>(
             },
         };
 
-        if already_present(conn, caller, &item.origin)? {
+        if already_present(conn, &item.origin)? {
             already_count = already_count.saturating_add(1);
             continue;
         }

@@ -118,6 +118,11 @@ fn plan_is_read_only_and_apply_preserves_dates_and_is_idempotent() -> TestResult
     assert_eq!(after_supersede.imported, 0);
     assert_eq!(after_supersede.skipped_existing, 3);
 
+    // Another agent importing the same export in the same house skips all of them too.
+    let by_other_agent = store.apply_import("pat", &items, &opts)?;
+    assert_eq!(by_other_agent.imported, 0);
+    assert_eq!(by_other_agent.skipped_existing, 3);
+
     Ok(())
 }
 
