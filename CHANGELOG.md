@@ -12,12 +12,21 @@ are its section.
 - Tasks with their whole cycle, the map of things and the search by words.
 - Closing a task as done with a commit proof requires 7 to 64 hexadecimal digits and checks that the commit exists
   unambiguously in the git repository of the task's drawer, whether or not the task has `--done-when`.
-- The installer for eleven AI tools on Linux and macOS (with hooks in Claude Code, Antigravity and OpenCode):
+- The installer for eleven AI tools on Linux and macOS and eight on Windows (Claude Code, Claude Desktop, Antigravity,
+  OpenCode, Codex, Gemini CLI, VS Code and Devin; with hooks in Claude Code, Antigravity and OpenCode):
   `kioku admin install` shows what it would write, and writes it with `--yes`.
-- `install.sh` puts both programs on 64-bit Linux (x86_64 and aarch64) and macOS (universal arm64 and x86_64, ad-hoc
-  signed) with one line, after it checks the sum of the package; releases also carry the Homebrew formula `kioku.rb`.
+- `install.sh` puts both programs on 64-bit Linux (x86_64 and aarch64, including inside Windows WSL2) and macOS
+  (universal arm64 and x86_64, ad-hoc signed) with one line, and `install.ps1` puts `kioku.exe` and `kioku-mcp.exe` on
+  64-bit Intel or AMD Windows (`%USERPROFILE%\.local\bin`, user `Path` in `HKCU\Environment`, no admin rights), after
+  checking the SHA-256 sum of the package; releases also carry the Homebrew formula `kioku.rb`.
 - Linux on 64-bit ARM has a static package of its own, `kioku-linux-aarch64.tar.gz`, which `install.sh` picks on that
-  processor; macOS has a universal package, `kioku-macos-universal.tar.gz`.
+  processor; macOS has a universal package, `kioku-macos-universal.tar.gz`; Windows x86_64 has
+  `kioku-windows-x86_64.zip`.
+- On Windows, drawer folders and task-close file proofs accept drive paths (`C:\...`, `C:/...`) and UNC paths
+  (`\\server\share\...`, migration `0022`); Antigravity is detected at `%LOCALAPPDATA%\agy\bin\agy.exe` with `call`
+  quoting for `cmd.exe /c` hooks and PowerShell env syntax in `pre-tool-use`; OpenCode is detected at
+  `%USERPROFILE%\.config\opencode` with slash-normalized rule paths; and Claude Code reads
+  `C:\Program Files\ClaudeCode\managed-settings.json` and `CLAUDE_CODE_SESSION_ID`.
 - On macOS, the process-to-session pointer reads `/bin/ps` (no `/proc`, no `unsafe`), and the Claude Code compact-window
   hook reads `/Library/Application Support/ClaudeCode/managed-settings.json` by default.
 - OpenCode detection, install and sync respect `OPENCODE_CONFIG_DIR` and absolute `XDG_CONFIG_HOME` paths, and
@@ -35,7 +44,9 @@ are its section.
   the system as its owner and one agent, `assistant`, in every tool. It says what it did in plain words. On Linux, hooks
   are written in Claude Code, Antigravity and OpenCode, all measured with the real tools on Linux. On macOS,
   `kioku setup` writes the same hooks for all three tools (tests run on GitHub macOS runners; no live conversation has
-  been seen on a Mac yet). The other tools reach the memory when the agent asks for it. A tool whose settings
+  been seen on a Mac yet). On Windows, `kioku setup` writes hooks for OpenCode 2.x (measured in a live conversation on
+  Windows 11 with OpenCode 2.6.4), while Claude Code and Antigravity stay on level 1 until a live conversation is
+  measured there. The other tools reach the memory when the agent asks for it. A tool whose settings
   have a problem that is seen before anything is written is left as it was and the others are connected; its line says
   why, and the command ends with status 1. `kioku setup --list` says where the memory is and each setting that changed,
   with its copy, or before setup the plan of what it would change; `kioku setup --undo` takes Kioku out of every tool,

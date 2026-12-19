@@ -120,29 +120,46 @@ fn setup_connects_lists_and_undoes_tools_on_windows() -> TestResult {
     assert_eq!(first.code, 0, "{first:?}");
     assert!(first.stderr.is_empty(), "{first:?}");
     assert!(first.stdout.starts_with("Kioku is set up.\n"), "{first:?}");
-    for name in [
-        "Claude Code:",
-        "Antigravity:",
-        "OpenCode:",
-        "Claude Desktop:",
+    for line in [
+        "Claude Code: connected. The memory works when the agent asks for it.",
+        "Antigravity: connected. The memory works when the agent asks for it.",
+        "OpenCode: connected. The memory works on its own.",
+        "Claude Desktop: connected. The memory works when the agent asks for it.",
     ] {
-        assert!(first.stdout.contains(name), "missing {name}: {first:?}");
+        assert!(first.stdout.contains(line), "missing {line}: {first:?}");
     }
 
     let agy_mcp = machine
         .sandbox
         .user_home()
         .join(".gemini/config/mcp_config.json");
+    let agy_hooks = machine
+        .sandbox
+        .user_home()
+        .join(".gemini/config/hooks.json");
     let oc_cfg = machine
         .sandbox
         .user_home()
         .join(".config/opencode/opencode.json");
+    let oc_plugin = machine
+        .sandbox
+        .user_home()
+        .join(".config/opencode/plugins/kioku/index.js");
     let desktop_cfg = machine.appdata.join("Claude/claude_desktop_config.json");
     for path in [&agy_mcp, &oc_cfg, &desktop_cfg] {
         assert!(path.exists(), "expected {}", path.display());
         let text = std::fs::read_to_string(path)?;
         assert!(text.contains("kioku-mcp.exe"), "{}: {text}", path.display());
     }
+    assert!(
+        oc_plugin.exists(),
+        "expected OpenCode plugin {}",
+        oc_plugin.display()
+    );
+    assert!(
+        !agy_hooks.exists(),
+        "Antigravity stays on level 1 in setup on Windows"
+    );
 
     let again = machine.run(&["setup"])?;
     assert_eq!(again.code, 0, "{again:?}");
@@ -155,19 +172,24 @@ fn setup_connects_lists_and_undoes_tools_on_windows() -> TestResult {
 
     let list = machine.run(&["setup", "--list"])?;
     assert_eq!(list.code, 0, "{list:?}");
-    for id in [
-        "claude-code |",
-        "claude-desktop |",
-        "antigravity |",
-        "opencode |",
+    for row in [
+        "claude-code | level 1, works when asked",
+        "claude-desktop | level 1, works when asked",
+        "antigravity | level 1, works when asked",
+        "opencode | level 2, works on its own",
     ] {
-        assert!(list.stdout.contains(id), "missing {id}: {list:?}");
+        assert!(list.stdout.contains(row), "missing {row}: {list:?}");
     }
 
     let undo = machine.run(&["setup", "--undo"])?;
     assert_eq!(undo.code, 0, "{undo:?}");
     assert!(undo.stderr.is_empty(), "{undo:?}");
     assert!(machine.sandbox.user_home().join(".kioku/kioku.db").exists());
+    assert!(
+        !oc_plugin.exists(),
+        "setup --undo removes OpenCode plugin {}",
+        oc_plugin.display()
+    );
     for path in [&agy_mcp, &oc_cfg, &desktop_cfg] {
         if path.exists() {
             let text = std::fs::read_to_string(path)?;

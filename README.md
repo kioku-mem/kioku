@@ -17,7 +17,7 @@ goes to the network.
 <p align="center">
   <a href="CHANGELOG.md"><img alt="version: 0.1.0" src=".github/readme/badge-version.svg"></a>
   <a href="LICENSE"><img alt="license: Apache-2.0" src=".github/readme/badge-license.svg"></a>
-  <a href="docs/start/install.md#the-systems"><img alt="systems: macOS, Linux" src=".github/readme/badge-systems.svg"></a>
+  <a href="docs/start/install.md#the-systems"><img alt="systems: macOS, Linux, Windows" src=".github/readme/badge-systems.svg"></a>
   <a href="docs/guides/connect-tools.md"><img alt="connects: 11 AI tools" src=".github/readme/badge-tools.svg"></a>
 </p>
 
@@ -82,24 +82,34 @@ valid today: #2
 
 ## Install
 
+On 64-bit Linux (including Windows WSL2) and macOS:
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | sh
 ```
 
+On 64-bit Windows (Intel or AMD), in PowerShell:
+
+```powershell
+powershell -NoProfile -Command "irm https://raw.githubusercontent.com/kioku-mem/kioku/main/install.ps1 | iex"
+```
+
 It downloads the package of the system from the newest release, checks its SHA-256 sum against `checksums.txt`, and
-puts `kioku` and `kioku-mcp` in `~/.local/bin`. It asks for no `sudo`. Then it runs `kioku setup`, with nothing asked:
+puts `kioku` and `kioku-mcp` in `~/.local/bin` (`%USERPROFILE%\.local\bin` on Windows). It asks for no `sudo` and no
+administrator rights. Then it runs `kioku setup`, with nothing asked:
 the memory goes in your home folder, every AI tool it finds is connected, and it says what it did in plain words.
 `kioku setup --list` shows each setting that changed, and `kioku setup --undo` takes Kioku out of the tools and keeps
 the memory.
 
-When `~/.local/bin` is not in `PATH`, it adds three lines between `# kioku-managed begin` and `# kioku-managed end` to
+When `~/.local/bin` is not in `PATH`, `install.sh` adds three lines between `# kioku-managed begin` and `# kioku-managed end` to
 the profile of your shell (`~/.zshrc` for zsh, `~/.bashrc` for bash on Linux, `~/.bash_profile` or `~/.bash_login` /
-`~/.profile` for bash on macOS, a file of its own in `~/.config/fish/conf.d` for fish), so that a new terminal finds
-`kioku`. Delete those lines to take them away; `KIOKU_NO_PATH=1` leaves the profile as it is.
+`~/.profile` for bash on macOS, a file of its own in `~/.config/fish/conf.d` for fish), and `install.ps1` adds
+`%USERPROFILE%\.local\bin` to the user `Path` in `HKEY_CURRENT_USER\Environment`, so that a new terminal finds
+`kioku`. Delete those lines (or that `Path` entry) to take them away; `KIOKU_NO_PATH=1` leaves `PATH` as it is.
 
-It runs on 64-bit Linux (Intel, AMD or ARM, including inside Windows WSL2 with the same `install.sh` line) and macOS
-(Apple Silicon or Intel). Windows is being built and has no release yet. The other ways to install, and how to take
-Kioku away, are in [Install](docs/start/install.md).
+It runs on 64-bit Linux (Intel, AMD or ARM, including inside Windows WSL2 with `install.sh`), macOS (Apple Silicon or
+Intel), and 64-bit Windows (Intel or AMD, with `install.ps1`). The other ways to install, and how to take Kioku away,
+are in [Install](docs/start/install.md).
 
 ## Connect your agent
 
@@ -137,10 +147,12 @@ when a session starts. [Connect the AI tools](docs/guides/connect-tools.md) has 
 - Tasks run their whole cycle: open, take, park, leave notes, close with their proof, reopen.
 - A map of the things that memories talk about, and the cables that join them.
 - In Claude Code, the ladder and the notes of the session come back after a compact.
-- An installer for eleven AI tools on Linux and macOS (with hooks in Claude Code, Antigravity and OpenCode; on Linux
-  all three were measured with the real tools, and on macOS the test suite and package checks run on GitHub macOS
-  runners using the same hook format while no live conversation has been observed on a Mac yet): `kioku setup` connects
-  every tool it finds, and `kioku admin install` shows what it would write before writing with `--yes`.
+- An installer for eleven AI tools on Linux and macOS and eight on Windows (with hooks in Claude Code, Antigravity and
+  OpenCode; on Linux all three were measured with the real tools, on macOS tests and package checks run on GitHub macOS
+  runners using the same hook format while no live conversation has been observed on a Mac yet, and on Windows `kioku
+  setup` writes hooks for OpenCode 2.x, which was measured in a live conversation on Windows 11, while Claude Code and
+  Antigravity stay on level 1 until a live conversation is measured there): `kioku setup` connects every tool it finds,
+  and `kioku admin install` shows what it would write before writing with `--yes`.
 - `kioku-mcp`, a server of the Model Context Protocol, so that an assistant can use the memory without a terminal.
 
 ## A first session

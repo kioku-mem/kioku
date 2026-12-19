@@ -197,11 +197,13 @@ Block `hooks`, which goes in `~/.gemini/config/hooks.json` for every workspace o
 It is an object with the single key `kioku`, the name of the group, with the events `SessionStart`, `PreInvocation` and
 `PreToolUse` and no other: `Stop`, `PostToolUse` and `PostInvocation` are not tied. `SessionStart` and `PreInvocation` are a
 list of hooks; `PreToolUse` is a list with one group `{"matcher": "run_command", "hooks": [...]}`. There is no `enabled`.
-Each command is one line, `"<executable>" hook antigravity <moment> --agent <name> --home "<house>"`, without
-`--home` and its house when the house is the folder of the user. Antigravity runs it with `sh` (with `cmd.exe` on
-Windows), and double quotes read the same in both, so the program and the house go between them: a space, a `'` or a
-letter outside ASCII fits, and what a shell reads inside double quotes does not (see The characters that fit in a line).
-Nothing goes in front of the program and nothing after the words.
+Each command is one line, `"<executable>" hook antigravity <moment> --agent <name> --home "<house>"` on Linux and macOS
+(and prefixed with `call ` on Windows: `call "<executable>" hook antigravity ...`), without
+`--home` and its house when the house is the folder of the user. Antigravity runs it with `sh` on Linux and macOS, and
+with `cmd.exe /c` on Windows. Because `cmd.exe /c` strips the first and last double quote when a command line holds two
+or more quoted arguments, the leading `call ` keeps both the executable and `--home` paths intact; double quotes work in
+both shells so a space, a `'` or a letter outside ASCII fits, and what a shell reads inside double quotes does not (see
+The characters that fit in a line). Nothing else goes in front of the program and nothing after the words.
 
 | Event | Moment (`kioku hook antigravity ...`) | `timeout` |
 |---|---|---|
@@ -364,6 +366,14 @@ platform and its version; what is said as not measured was not run.
   checks (Claude Code and OpenCode without accounts) run on GitHub macOS runners, and the hooks are the same as on
   Linux. No live conversation has been observed on a Mac yet (including process-pointer parent PID matching with real
   `claude` / `agy` and MCP `_meta["ai.opencode/sessionID"]` with real OpenCode on macOS).
+- `Windows`: measured on Windows 11 (x86_64): `install.ps1` and `kioku setup` in PowerShell 5.1 (`ExecutionPolicy =
+  Restricted`), PowerShell 7 and a non-admin standard local user account; OpenCode 2.6.4 live conversation with the
+  plugin at `%USERPROFILE%\.config\opencode\plugins\kioku\index.js`, rules file and `kioku-mcp.exe` (and `child.kill()`
+  timeout cleanup on Windows Node 26.15.1); Claude Code 2.1.353 `claude mcp add-json` / `claude mcp get kioku`
+  (`Connected`), exec `SessionStart` hook, and `CLAUDE_CODE_SESSION_ID` in both `kioku.exe` and `kioku-mcp.exe`; and
+  Antigravity 1.6.1 detection at `%LOCALAPPDATA%\agy\bin\agy.exe` with `hooks.json` (`call "..."`) commands run through
+  `cmd.exe /c`. Not measured on Windows: live conversations in Claude Code and Antigravity (require signed-in accounts),
+  which shell Antigravity's `run_command` uses on Windows, OpenCode 1.x, and Windows ARM64.
 
 ## Who calls in the terminal of the agent
 

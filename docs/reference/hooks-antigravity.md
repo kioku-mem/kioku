@@ -162,11 +162,13 @@ then the rewrite with the session, then who calls.
 
 ## What the hookup sets, and what is measured
 
-The hookup (see Hookup) sets the line `"<executable>" hook antigravity <moment> --agent <agent> --home "<house>"`
+The hookup (see Hookup) sets the line `"<executable>" hook antigravity <moment> --agent <agent> --home "<house>"` on
+Linux and macOS, and `call "<executable>" hook antigravity <moment> --agent <agent> --home "<house>"` on Windows
 (without `--home` when the house is the home folder of the user), with the exact name of the moment, a `timeout` of each
-moment above its deadline (30, 10 and 10 s) and the matcher `run_command` for `pre-tool-use`. The line has no fallback:
-the program answers within its deadline whatever the house does, and a missing or failing program is a failed hook, which
-was measured with `agy 1.6.1` on Linux to be ignored so the terminal command still runs.
+moment above its deadline (30, 10 and 10 s) and the matcher `run_command` for `pre-tool-use`. On Windows, `pre-tool-use`
+rewrites `KIOKU_AGENT`, `KIOKU_HOME` and `KIOKU_SESSION` using PowerShell environment syntax (`$env:...`). The line has
+no fallback: the program answers within its deadline whatever the house does, and a missing or failing program is a
+failed hook, which was measured with `agy 1.6.1` on Linux to be ignored so the terminal command still runs.
 
 Measured on Linux with `agy 1.6.1` using the current shell-free hooks written by `kioku setup` (and no `printf`
 fallback): `session-start` and `pre-invocation` delivered the opening to the model without tool calls; `pre-tool-use`
