@@ -1,7 +1,8 @@
 //! What `kioku setup` says, in plain words: the names of the tools and sentences, never a path or the name of a file, except
-//! the folder of the program when the tools follow it there.
+//! the folder of the program when the tools follow it there and a user instruction file that mentions another memory.
 
 use crate::install_house::DEFAULT_AGENT;
+use crate::install_instructions::{Mention, warnings};
 use crate::install_write::Cause;
 use crate::setup_skip::Left;
 use std::fmt::Write;
@@ -58,6 +59,8 @@ pub(crate) struct Tool {
     pub(crate) off: bool,
     /// The names of the other memories that the settings of the tool have.
     pub(crate) others: Vec<String>,
+    /// Another memory mentioned in the tool's user-wide instruction file, if any.
+    pub(crate) instructions: Option<Mention>,
     /// The tool is left as it was, because its plan has a problem.
     pub(crate) left: Option<Left>,
 }
@@ -157,6 +160,12 @@ pub(crate) fn set_up(tools: &[Tool], moved: Option<&str>) -> String {
     let mut tools: Vec<&Tool> = tools.iter().collect();
     tools.sort_by_key(|tool| order(tool.name));
     let lines: String = tools.iter().map(|tool| line(tool)).collect();
+    let instr = warnings(
+        tools
+            .iter()
+            .filter(|t| t.left.is_none())
+            .filter_map(|t| t.instructions.as_ref().map(|m| (title(t.name), m))),
+    );
     let wrote: Vec<&&Tool> = (tools.iter())
         .filter(|tool| tool.done != Done::Nothing)
         .collect();
@@ -172,7 +181,7 @@ pub(crate) fn set_up(tools: &[Tool], moved: Option<&str>) -> String {
         ),
         None if wrote.is_empty() => {
             return format!(
-                "Kioku is already set up. Nothing changed.\n\n{lines}\nTo see what is set up: kioku setup --list\nTo undo all of it: kioku setup --undo\n"
+                "Kioku is already set up. Nothing changed.\n\n{lines}\n{instr}To see what is set up: kioku setup --list\nTo undo all of it: kioku setup --undo\n"
             );
         }
         None => "Kioku is set up.".to_owned(),
@@ -182,6 +191,7 @@ pub(crate) fn set_up(tools: &[Tool], moved: Option<&str>) -> String {
         text.push_str(&beside(tool));
     }
     text.push_str(&import_hints(&wrote));
+    text.push_str(&instr);
     let off: Vec<&str> = (wrote.iter())
         .filter(|tool| tool.off)
         .map(|tool| title(tool.name))
@@ -328,6 +338,7 @@ mod tests {
                     "basic-memory".to_owned(),
                     "supermemory".to_owned(),
                 ],
+                instructions: None,
                 left: None,
             },
             Tool {
@@ -336,6 +347,7 @@ mod tests {
                 alone: true,
                 off: false,
                 others: vec!["engram.js".to_owned()],
+                instructions: None,
                 left: None,
             },
         ];

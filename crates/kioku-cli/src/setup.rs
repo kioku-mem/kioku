@@ -9,6 +9,7 @@ use crate::failure::Failure;
 use crate::hookup_trust::path_text;
 use crate::install_file::{Verdict, shown};
 use crate::install_house::{DEFAULT_AGENT, House, Settled, has_house, named, settle};
+use crate::install_instructions::mention_for;
 use crate::install_modes::{Mode, Wanted};
 use crate::install_other::{extra_for, others, short_name};
 use crate::install_state::folder_of;
@@ -128,6 +129,7 @@ fn tools_of(
                     alone,
                     off: false,
                     others: Vec::new(),
+                    instructions: None,
                     left: Some(left),
                 };
             }
@@ -162,6 +164,7 @@ fn tools_of(
                 alone,
                 off,
                 others: found,
+                instructions: mention_for(platform.name, user, claude_given, opencode_dir),
                 left: None,
             }
         })

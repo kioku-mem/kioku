@@ -18,7 +18,10 @@ nothing and exits with 1.
 
 Then it runs `kioku setup` from the home folder, and nothing is asked: the memory goes in the home folder, every AI tool
 that is found is connected, and the text says what was done (see [`setup`](../reference/commands.md#setup)). The
-installer ends with the status of `kioku setup`, which is 1 when a tool was left as it was. `kioku setup --undo` takes
+installer ends with the status of `kioku setup`, which is 1 when a tool was left as it was. When a connected tool's
+user-wide instruction file (`CLAUDE.md` for Claude Code, `GEMINI.md` for Antigravity, or `AGENTS.md` for OpenCode) still
+names another memory, `kioku setup` and `kioku setup --list` warn with the file, the memory found and what to do,
+without editing the file. `kioku setup --undo` takes
 Kioku out of the tools again, and keeps the memory.
 
 The line can run again, also with the programs in another folder (another `KIOKU_INSTALL_DIR`, or a package that puts

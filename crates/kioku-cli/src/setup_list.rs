@@ -10,11 +10,12 @@ use crate::hookup_trust::{mcp_beside, plain};
 use crate::install_file::shown;
 use crate::install_fill::owner_of;
 use crate::install_house::{DEFAULT_AGENT, House};
+use crate::install_instructions::{mention_for, notice};
 use crate::install_other::dedupe_notes;
 use crate::install_preview::render;
 use crate::install_state::folder_of;
 use crate::setup_ready::{Ready, plans, ready};
-use crate::setup_report::order;
+use crate::setup_report::{order, title};
 use crate::uninstall_manifest::{Entry, Kind, Loaded, Record};
 use crate::uninstall_named::plans_of;
 use kioku_core::{AgentKind, Store};
@@ -136,6 +137,22 @@ fn parts(record: &Record, left: &[&Entry]) -> Vec<String> {
     parts
 }
 
+/// Warnings for each listed platform whose user-wide instruction file mentions another memory.
+fn instruction_notes(names: &[&str], ready: &Ready) -> Vec<String> {
+    let claude_given = std::env::var_os("CLAUDE_CONFIG_DIR")
+        .filter(|value| !value.is_empty())
+        .map(|value| ready.around.cwd.join(value));
+    let opencode_dir = crate::install_folders::opencode_dir(Some(&ready.user), &ready.around.cwd)
+        .unwrap_or_else(|| ready.user.join(".config").join("opencode"));
+    names
+        .iter()
+        .filter_map(|name| {
+            mention_for(name, &ready.user, claude_given.as_deref(), &opencode_dir)
+                .map(|mention| notice(title(name), &mention))
+        })
+        .collect()
+}
+
 /// The list of what the runs of `setup` changed, from the manifest.
 fn installed(ready: &Ready, loaded: &Loaded) -> Result<String, Failure> {
     let mut names = loaded.platforms();
@@ -148,7 +165,7 @@ fn installed(ready: &Ready, loaded: &Loaded) -> Result<String, Failure> {
     let chosen = loaded.chosen(&[]);
     let plans = plans_of(loaded, &chosen)?;
     names.sort_by_key(|name| order(name));
-    for name in names {
+    for &name in &names {
         let records: Vec<&Record> = (chosen.iter().copied())
             .filter(|record| record.platform == name)
             .collect();
@@ -174,6 +191,9 @@ fn installed(ready: &Ready, loaded: &Loaded) -> Result<String, Failure> {
     for note in dedupe_notes(others(&ready.around)) {
         writeln!(text, "{note}").ok();
     }
+    for note in instruction_notes(&names, ready) {
+        writeln!(text, "note: {note}").ok();
+    }
     Ok(text)
 }
 
@@ -186,7 +206,9 @@ fn would(ready: &Ready) -> Result<String, Failure> {
     } else {
         plans(ready)?.planned
     };
-    let notes = dedupe_notes(planned.iter().flat_map(|one| one.notes.clone()).collect());
+    let mut notes = dedupe_notes(planned.iter().flat_map(|one| one.notes.clone()).collect());
+    let names: Vec<&str> = planned.iter().map(|one| one.name).collect();
+    notes.extend(instruction_notes(&names, ready));
     let mut text = render(&planned, &ready.rows, (lead, notes));
     text.push_str("nothing was changed: kioku setup makes these changes\n");
     Ok(text)

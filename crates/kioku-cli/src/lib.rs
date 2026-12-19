@@ -66,6 +66,7 @@ mod install_fill;
 mod install_folders;
 mod install_foreign;
 mod install_house;
+mod install_instructions;
 mod install_journal;
 mod install_json;
 mod install_manifest;

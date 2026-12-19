@@ -94,3 +94,7 @@ are its section.
   after superseding an imported memory or renaming a project), and lists exact `kioku admin drawer add` commands for
   unmapped projects instead of creating drawers behind the person's back. `kioku setup` also detects `beads`,
   `basic-memory`, and `supermemory` alongside earlier tools and prints one deduplicated import hint per detected memory.
+- `kioku setup` and `kioku setup --list` warn when a connected tool's user-wide instruction file (`CLAUDE.md` for Claude
+  Code, `GEMINI.md` for Antigravity, `AGENTS.md` for OpenCode) still names another memory (`engram`, `claude-mem`,
+  `basic-memory`, `supermemory`, `mem0`, or `beads`, excluding plain `memory`), naming the file, the memory found and
+  what to do, without editing the file.

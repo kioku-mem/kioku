@@ -35,6 +35,11 @@ pub(crate) enum Watch {
     Listed(Vec<String>),
 }
 
+/// The words of `WORDS` that name a specific other memory (all except plain `"memory"`, which matches ordinary prose).
+pub(crate) fn specific_words() -> impl Iterator<Item = &'static str> {
+    WORDS.iter().copied().filter(|word| *word != "memory")
+}
+
 /// The first word of the list that `text` has, in any case.
 fn word_in(text: &str) -> Option<&'static str> {
     let lower = text.to_lowercase();
