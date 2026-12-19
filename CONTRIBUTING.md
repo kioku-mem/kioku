@@ -12,7 +12,7 @@ tests, documentation and releases.
 | `crates/kioku-mcp` | The `kioku-mcp` program: a server of the Model Context Protocol with a tool for each common command of `kioku` and a generic one for the rest. |
 | `xtask` | The repository checks and the release build, written with the standard library only. |
 | `.githooks` | Git hooks that call the checks before a commit is accepted. |
-| `packaging` | What hands Kioku out through a package manager: the template of the Homebrew formula and the script that fills it in, kept in the repository while releases ship Linux only. |
+| `packaging` | What hands Kioku out through a package manager: the template of the Homebrew formula (`kioku.rb.in`) and the script (`formula.sh`) that fills it in during a release. |
 | `docs` | The library: how to start, guides, concepts and the reference. |
 
 ## Build and run
@@ -163,15 +163,16 @@ workspace version or has no section, writes the notes, and looks for a verified 
 for that exact commit (waiting if one is still running). When unexpired package artifacts exist for every target in
 `RELEASE_TARGETS`, it reuses them; otherwise `build` calls `build.yml`, which runs `cargo xtask check`, builds both
 static programs for Linux on x86_64 and aarch64 with `cargo xtask dist`, packs `kioku` and `kioku-mcp` into one archive
-for each architecture, and tests each archive on a clean runner through `install.sh`, `kioku` and `kioku-mcp`. Then
-`pack` collects the archives, writes `checksums.txt` and checks `install.sh` against that final folder, and `publish`
-creates the release with the section as its notes. The packages are named without the version,
-`kioku-linux-x86_64.tar.gz` and `kioku-linux-aarch64.tar.gz`, so the address of the newest one does not change. The
-Homebrew formula template and script (`packaging/homebrew/kioku.rb.in` and `packaging/homebrew/formula.sh`, tested by
-`xtask`) stay in the repository, and releases do not carry `kioku.rb` while there is no macOS package. No release is
-made by hand. `install.sh` downloads a package by that name, and `checksums.txt`, from the newest release: renaming a
-package changes it too. Both `build.yml` (`verify-package`) and `release.yml` (`pack`) run `install.sh` against the
-built archive, and `crates/kioku-cli/tests/install_script.rs` tests it locally.
+for each architecture, tests each Linux archive on a clean runner through `install.sh`, `kioku` and `kioku-mcp`, and
+builds, ad-hoc signs, tests (`cargo test --workspace --locked` plus the same package check) and packs the universal
+macOS archive (`kioku-macos-universal.tar.gz`). Then `pack` collects the archives, writes `checksums.txt`, checks
+`install.sh` against that final folder, generates and checks `kioku.rb` with `packaging/homebrew/formula.sh`, and
+`publish` creates the release with the section as its notes. The packages are named without the version,
+`kioku-linux-x86_64.tar.gz`, `kioku-linux-aarch64.tar.gz` and `kioku-macos-universal.tar.gz`, so the address of the
+newest one does not change. No release is made by hand. `install.sh` downloads a package by that name, and
+`checksums.txt`, from the newest release: renaming a package changes it too. Both `build.yml` (`verify-package` and
+`macos`) and `release.yml` (`pack`) run `install.sh` against the built archive, and `crates/kioku-cli/tests/install_script.rs`
+tests it locally.
 
 The release is a draft until every file is in it. When the publish job fails halfway, run that job again: it goes on
 with the draft, uploads over what it holds and publishes at the end. It refuses to touch a version that is already
@@ -207,10 +208,12 @@ signatures. Kioku is licensed under Apache-2.0 (`LICENSE`): a contribution is ac
 A pull request goes to `main`, and `.github/workflows/build.yml` runs on it: the job `check` runs `cargo xtask check`
 (with `KIOKU_PRIVATE_TERMS=none`, so every built-in check and every workspace test runs), the job `linux` builds the
 static programs for Linux on x86_64 and aarch64 with `cargo xtask dist` and packs each archive, and the job
-`verify-package` tests each archive on a clean runner through `install.sh`, `kioku` and `kioku-mcp`. A separate
-workflow, `.github/workflows/tools.yml`, runs on `main` when installer or hook files change, on a weekly schedule, and
-by hand, to test `install.sh`, `kioku setup`, `kioku setup --list` and `kioku setup --undo` against real Linux
-installations of Claude Code, OpenCode and Antigravity CLI without accounts. The workflows of a pull request from
+`verify-package` tests each Linux archive on a clean runner through `install.sh`, `kioku` and `kioku-mcp`, and the job
+`macos` runs `cargo test --workspace --locked`, builds and ad-hoc signs the universal macOS package and runs the same
+package check on macOS. A separate workflow, `.github/workflows/tools.yml`, runs on `main` when installer or hook files
+change, on a weekly schedule, and by hand, to test `install.sh`, `kioku setup`, `kioku setup --list` and
+`kioku setup --undo` against real installations without accounts (Claude Code, OpenCode and Antigravity CLI on Linux,
+and Claude Code and OpenCode on macOS). The workflows of a pull request from
 outside the project may wait until the maintainer approves them. The maintainer is the one who merges.
 
 GitHub runs `cargo xtask check` without the external private list (`KIOKU_PRIVATE_TERMS=none`): run it locally with your

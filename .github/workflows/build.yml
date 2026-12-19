@@ -1,5 +1,6 @@
-# Checks the repository on Linux, builds static Linux packages (x86_64 and aarch64) with cargo xtask dist, and tests
-# each freshly packed tarball on a clean runner through install.sh, kioku and kioku-mcp.
+# Checks the repository on Linux, builds static Linux packages (x86_64 and aarch64) with cargo xtask dist and a
+# universal macOS package (arm64 and x86_64), runs tests on both systems, and tests each freshly packed tarball on a
+# clean runner through install.sh, kioku and kioku-mcp.
 #
 # Artifact contract shared with release.yml and tools.yml:
 # Each target job uploads an artifact named `package-<target>` holding `kioku-<target>.tar.gz`.
@@ -251,3 +252,156 @@ jobs:
             ($t | index("memory_save") != null) and
             ($t | index("memory_command") != null)' "$work/mcp.out" > /dev/null
           jq -c '{id, server: .result.serverInfo.name, tool_count: (.result.tools | length)}' "$work/mcp.out"
+
+  macos:
+    name: build and test macOS (universal)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Toolchain and macOS targets
+        shell: bash
+        run: |
+          rustup show active-toolchain
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          rustc --version
+          cargo --version
+
+      - name: Run workspace tests on macOS
+        shell: bash
+        run: cargo test --workspace --locked --no-fail-fast
+
+      # Build both macOS architectures with remapped build paths, combine them into universal binaries with lipo,
+      # apply an ad-hoc signature required on Apple Silicon, and pack the tarball without AppleDouble metadata.
+      - name: Build, sign and pack universal macOS archive
+        shell: bash
+        run: |
+          cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+          sysroot=$(rustc --print sysroot)
+          remap=(
+            "--remap-path-prefix=$GITHUB_WORKSPACE=/src"
+            "--remap-path-prefix=$GITHUB_WORKSPACE/target=/target"
+            "--remap-path-prefix=$cargo_home=/cargo"
+            "--remap-path-prefix=$sysroot/lib/rustlib=/rust"
+          )
+          flags_toml="["
+          for flag in "${remap[@]}"; do
+            flags_toml+="'$flag',"
+          done
+          flags_toml+="]"
+
+          cargo build --locked --release --target aarch64-apple-darwin \
+            --config "build.rustflags=$flags_toml" -p kioku-cli -p kioku-mcp
+          cargo build --locked --release --target x86_64-apple-darwin \
+            --config "build.rustflags=$flags_toml" -p kioku-cli -p kioku-mcp
+
+          stage="$RUNNER_TEMP/pack-macos-universal"
+          out="$RUNNER_TEMP/dist-macos-universal"
+          mkdir -p "$stage" "$out"
+
+          for bin in kioku kioku-mcp; do
+            lipo -create \
+              "target/aarch64-apple-darwin/release/$bin" \
+              "target/x86_64-apple-darwin/release/$bin" \
+              -output "$stage/$bin"
+            chmod 755 "$stage/$bin"
+            codesign --force --sign - "$stage/$bin"
+            codesign --verify --deep --strict --verbose=2 "$stage/$bin"
+          done
+
+          file "$stage/kioku" "$stage/kioku-mcp"
+          lipo -info "$stage/kioku" "$stage/kioku-mcp"
+
+          COPYFILE_DISABLE=1 tar -C "$stage" -czf "$out/kioku-macos-universal.tar.gz" kioku kioku-mcp
+          shasum -a 256 "$out/kioku-macos-universal.tar.gz"
+
+      # Runs install.sh from scratch against the freshly packed macOS tarball and checksums.txt in an empty HOME with
+      # no AI tools installed, then checks kioku and kioku-mcp, matching verify-package on Linux.
+      - name: Test install.sh, kioku setup and kioku-mcp on macOS
+        shell: bash
+        run: |
+          rel="$RUNNER_TEMP/dist-macos-universal"
+          package="kioku-macos-universal.tar.gz"
+          (cd "$rel" && shasum -a 256 "$package" > checksums.txt)
+          cat "$rel/checksums.txt"
+
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          home="$work/home"
+          mkdir -p "$home"
+
+          (cd "$home" && env -i \
+            HOME="$home" \
+            USER=probe \
+            LOGNAME=probe \
+            SHELL=/bin/zsh \
+            PATH="/usr/bin:/bin" \
+            TMPDIR="$work" \
+            KIOKU_DOWNLOAD_URL="file://$rel" \
+            sh < "$GITHUB_WORKSPACE/install.sh")
+
+          kioku_bin="$home/.local/bin/kioku"
+          mcp_bin="$home/.local/bin/kioku-mcp"
+          test -x "$kioku_bin"
+          test -x "$mcp_bin"
+          test -d "$home/.kioku"
+          grep -F -q "# kioku-managed begin" "$home/.zshrc"
+          grep -F -q '.local/bin' "$home/.zshrc"
+
+          clean_run() {
+            (cd "$home" && env -i \
+              HOME="$home" \
+              USER=probe \
+              LOGNAME=probe \
+              PATH="$home/.local/bin:/usr/bin:/bin" \
+              "$@")
+          }
+
+          version_out=$(clean_run "$kioku_bin" --version)
+          echo "$version_out"
+          echo "$version_out" | grep -E -q '^kioku [0-9]+\.[0-9]+\.[0-9]+'
+
+          list_out=$(clean_run "$kioku_bin" setup --list)
+          echo "$list_out"
+          echo "$list_out" | grep -F -q "no manifest"
+
+          setup_out=$(clean_run "$kioku_bin" setup)
+          echo "$setup_out"
+          echo "$setup_out" | grep -F -q "found no AI tool"
+
+          undo_out=$(clean_run "$kioku_bin" setup --undo)
+          echo "$undo_out"
+          echo "$undo_out" | grep -F -q "not set up in any tool"
+
+          {
+            printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"package-check","version":"0"}}}\n'
+            printf '{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
+            printf '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n'
+          } | (cd "$home" && env -i \
+            HOME="$home" \
+            KIOKU_HOME="$home/.kioku" \
+            KIOKU_AGENT=assistant \
+            PATH="$home/.local/bin:/usr/bin:/bin" \
+            "$mcp_bin") > "$work/mcp.out" 2> "$work/mcp.err"
+
+          test ! -s "$work/mcp.err"
+          test "$(wc -l < "$work/mcp.out" | tr -d ' ')" -eq 2
+          jq -e 'select(.id == 1) | .result.serverInfo.name == "kioku-mcp"' "$work/mcp.out" > /dev/null
+          jq -e 'select(.id == 2) | (.result.tools | map(.name)) as $t |
+            ($t | index("memory_brief") != null) and
+            ($t | index("memory_search") != null) and
+            ($t | index("memory_save") != null) and
+            ($t | index("memory_command") != null)' "$work/mcp.out" > /dev/null
+          jq -c '{id, server: .result.serverInfo.name, tool_count: (.result.tools | length)}' "$work/mcp.out"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: package-macos-universal
+          path: ${{ runner.temp }}/dist-macos-universal/kioku-macos-universal.tar.gz
+          retention-days: 14
+          if-no-files-found: error

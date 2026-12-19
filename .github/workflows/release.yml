@@ -13,8 +13,7 @@
 # Started by hand (`workflow_dispatch`), it runs as a rehearsal: it builds or reuses packages, checks install.sh and
 # uploads `packages` as a workflow artifact, without touching GitHub Releases.
 #
-# Adding macOS or Windows later: add its job to build.yml and add `macos-universal` or `windows-x86_64` to
-# RELEASE_TARGETS below. Once macOS ships, re-enable packaging/homebrew/formula.sh here to emit kioku.rb.
+# Adding Windows later: add its job to build.yml and add `windows-x86_64` to RELEASE_TARGETS below.
 name: release
 
 on:
@@ -32,7 +31,7 @@ permissions: {}
 env:
   # Single list of targets shipped in this release. Each entry expects an artifact `package-<target>` from build.yml
   # holding `kioku-<target>.tar.gz` (or `kioku-<target>.zip` for `windows-*`).
-  RELEASE_TARGETS: linux-x86_64 linux-aarch64
+  RELEASE_TARGETS: linux-x86_64 linux-aarch64 macos-universal
 
 jobs:
   prepare:
@@ -224,9 +223,15 @@ jobs:
             PATH="$home/.local/bin:/usr/bin:/bin" \
             "$home/.local/bin/kioku" --version)
 
-      # Homebrew formula (kioku.rb) is omitted while the release ships Linux only, because
-      # packaging/homebrew/formula.sh requires kioku-macos-universal.tar.gz. Re-add it here once macOS joins
-      # RELEASE_TARGETS and validate the generated file with `ruby -c dist/kioku.rb`.
+      - name: Generate and check Homebrew formula
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          sh source/packaging/homebrew/formula.sh "$VERSION" "$GITHUB_REPOSITORY" dist/checksums.txt > dist/kioku.rb
+          ruby -c dist/kioku.rb
+          cat dist/kioku.rb
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: packages

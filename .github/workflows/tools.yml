@@ -1,5 +1,6 @@
-# Tests install.sh, kioku setup, kioku setup --list and kioku setup --undo on Linux against real installations of
-# Claude Code, OpenCode and Antigravity CLI (agy), with no accounts and no API keys.
+# Tests install.sh, kioku setup, kioku setup --list and kioku setup --undo against real installations of AI tools
+# with no accounts and no API keys: Claude Code, OpenCode and Antigravity CLI (agy) on Linux, and Claude Code and
+# OpenCode on macOS.
 #
 # This lives in its own workflow so an outage or upstream change in a third-party installer script never blocks pull
 # requests or releases in build.yml / release.yml, while still running automatically whenever installer or hook code
@@ -192,6 +193,159 @@ jobs:
           echo "$undo_out"
           echo "$undo_out" | grep -F -q "Claude Code: disconnected."
           echo "$undo_out" | grep -F -q "Antigravity: disconnected."
+          echo "$undo_out" | grep -F -q "OpenCode: disconnected."
+
+          if clean_run "$home/.local/bin/claude" mcp get kioku > /dev/null 2>&1; then
+            echo "Expected Claude Code MCP server kioku to be removed by undo." >&2
+            exit 1
+          fi
+
+  real-tools-macos:
+    name: setup with real macOS tools (no account)
+    runs-on: macos-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Look for existing macOS package of this commit
+        id: find
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs_json=$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success&exclude_pull_requests=true&per_page=10")
+          found=""
+          for run_id in $(printf '%s' "$runs_json" | jq -r '.workflow_runs[].id'); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.expired == false) | .name' | grep -F -x -q "package-macos-universal"; then
+              found="$run_id"
+              break
+            fi
+          done
+          echo "run_id=$found" >> "$GITHUB_OUTPUT"
+
+      - name: Download package from build run
+        if: steps.find.outputs.run_id != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: package-macos-universal
+          path: ${{ runner.temp }}/release
+          run-id: ${{ steps.find.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Build package if no unexpired build artifact exists
+        if: steps.find.outputs.run_id == ''
+        shell: bash
+        run: |
+          rustup show active-toolchain
+          cargo build --locked --release -p kioku-cli -p kioku-mcp
+          stage="$RUNNER_TEMP/pack"
+          rel="$RUNNER_TEMP/release"
+          mkdir -p "$stage" "$rel"
+          cp target/release/kioku "$stage/kioku"
+          cp target/release/kioku-mcp "$stage/kioku-mcp"
+          chmod 755 "$stage/kioku" "$stage/kioku-mcp"
+          codesign --force --sign - "$stage/kioku"
+          codesign --force --sign - "$stage/kioku-mcp"
+          COPYFILE_DISABLE=1 tar -C "$stage" -czf "$rel/kioku-macos-universal.tar.gz" kioku kioku-mcp
+
+      - name: Install Claude Code and OpenCode without accounts
+        shell: bash
+        run: |
+          home="$RUNNER_TEMP/tools-home"
+          mkdir -p "$home"
+          base_path="/usr/bin:/bin:/usr/sbin:/sbin"
+
+          # Claude Code official macOS installer (https://code.claude.com/docs/en/setup).
+          # Installs ~/.local/bin/claude without requiring login.
+          env -i HOME="$home" USER=probe LOGNAME=probe SHELL=/bin/zsh PATH="$base_path" \
+            bash -c 'curl -fsSL https://claude.ai/install.sh | bash'
+          test -x "$home/.local/bin/claude"
+          env -i HOME="$home" PATH="$home/.local/bin:$base_path" "$home/.local/bin/claude" --version
+
+          # OpenCode official macOS installer (https://opencode.ai/docs/).
+          # Installs ~/.opencode/bin/opencode without requiring login.
+          env -i HOME="$home" USER=probe LOGNAME=probe SHELL=/bin/zsh PATH="$base_path" \
+            bash -c 'curl -fsSL https://opencode.ai/v2/install | bash'
+          test -x "$home/.opencode/bin/opencode"
+          env -i HOME="$home" PATH="$home/.opencode/bin:$base_path" "$home/.opencode/bin/opencode" --version
+
+      - name: Run install.sh and verify detection, settings and undo on macOS
+        shell: bash
+        run: |
+          rel="$RUNNER_TEMP/release"
+          home="$RUNNER_TEMP/tools-home"
+          (cd "$rel" && shasum -a 256 kioku-macos-universal.tar.gz > checksums.txt)
+
+          tool_path="$home/.local/bin:$home/.opencode/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+          clean_run() {
+            (cd "$home" && env -i \
+              HOME="$home" \
+              USER=probe \
+              LOGNAME=probe \
+              SHELL=/bin/zsh \
+              PATH="$tool_path" \
+              TMPDIR="$RUNNER_TEMP" \
+              "$@")
+          }
+
+          # Install Kioku and let install.sh run `kioku setup` against Claude Code and OpenCode.
+          install_out=$(cd "$home" && env -i \
+            HOME="$home" \
+            USER=probe \
+            LOGNAME=probe \
+            SHELL=/bin/zsh \
+            PATH="$tool_path" \
+            TMPDIR="$RUNNER_TEMP" \
+            KIOKU_DOWNLOAD_URL="file://$rel" \
+            sh < "$GITHUB_WORKSPACE/install.sh")
+          echo "$install_out"
+
+          echo "$install_out" | grep -F -q "Claude Code: connected. The memory works on its own."
+          echo "$install_out" | grep -F -q "OpenCode: connected. The memory works on its own."
+
+          kioku_bin="$home/.local/bin/kioku"
+
+          detect_out=$(clean_run "$kioku_bin" admin detect)
+          echo "$detect_out"
+          echo "$detect_out" | grep -E -q '^claude-code \| found \|'
+          echo "$detect_out" | grep -E -q '^opencode \| found \|'
+
+          # Claude Code: hooks, autoMemoryEnabled=false, rules, and MCP server registered by real `claude mcp add-json`.
+          test -f "$home/.claude/rules/kioku.md"
+          jq -e '(.hooks | type == "object" and length > 0) and (.autoMemoryEnabled == false)' \
+            "$home/.claude/settings.json" > /dev/null
+          jq -e '.mcpServers.kioku.command | endswith("/kioku-mcp")' "$home/.claude.json" > /dev/null
+          clean_run "$home/.local/bin/claude" mcp get kioku
+
+          # OpenCode: plugin, rules, and opencode.json or opencode.jsonc with MCP server and instructions.
+          test -f "$home/.config/opencode/plugins/kioku/index.js"
+          test -f "$home/.config/opencode/kioku-rules.md"
+          if [ -f "$home/.config/opencode/opencode.json" ]; then
+            oc_cfg="$home/.config/opencode/opencode.json"
+          else
+            oc_cfg="$home/.config/opencode/opencode.jsonc"
+          fi
+          test -f "$oc_cfg"
+          jq -e '(.mcp.servers.kioku.command | type == "array" and (.[0] | endswith("/kioku-mcp"))) and
+            (.instructions | any(endswith("/kioku-rules.md")))' "$oc_cfg" > /dev/null
+
+          # Verify --list and --undo with real tools.
+          list_out=$(clean_run "$kioku_bin" setup --list)
+          echo "$list_out"
+          echo "$list_out" | grep -F -q "manifest install.json"
+          echo "$list_out" | grep -F -q "claude-code | level 2, works on its own"
+          echo "$list_out" | grep -F -q "opencode | level 2, works on its own"
+
+          undo_out=$(clean_run "$kioku_bin" setup --undo)
+          echo "$undo_out"
+          echo "$undo_out" | grep -F -q "Claude Code: disconnected."
           echo "$undo_out" | grep -F -q "OpenCode: disconnected."
 
           if clean_run "$home/.local/bin/claude" mcp get kioku > /dev/null 2>&1; then
