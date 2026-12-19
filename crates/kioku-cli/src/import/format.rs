@@ -19,16 +19,6 @@ pub(crate) enum SourceFormat {
 }
 
 impl SourceFormat {
-    /// Human-readable format name.
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Self::Kioku => "kioku",
-            Self::Engram => "engram",
-            Self::ClaudeMem => "claude-mem",
-            Self::McpMemory => "mcp-memory",
-        }
-    }
-
     /// Parses the `--from` option value.
     pub(crate) fn parse(text: &str) -> Result<Self, Failure> {
         match text {
@@ -144,9 +134,7 @@ pub(crate) fn parse_content(
     match format {
         SourceFormat::Kioku => crate::import::kioku_jsonl::parse(text, max_records),
         SourceFormat::Engram => crate::import::engram::parse(text, max_records),
-        other => Err(Failure::usage(format!(
-            "format '{}' is not implemented yet",
-            other.as_str()
-        ))),
+        SourceFormat::ClaudeMem => crate::import::claude_mem::parse(text, max_records),
+        SourceFormat::McpMemory => crate::import::mcp_memory::parse(text, max_records),
     }
 }
