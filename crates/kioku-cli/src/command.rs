@@ -173,6 +173,8 @@ pub enum Command {
     Sync(crate::admin_sync::Request),
     /// Put Kioku in every tool on the computer with nothing asked, say what it put, or take it out.
     Setup(crate::setup_args::Way),
+    /// Import memories from another store; dry run unless --yes is passed.
+    Import(crate::import::Request),
     /// Show a thing with its aliases, its cables and the memories that talk about it.
     Thing {
         name: kioku_core::ThingName,

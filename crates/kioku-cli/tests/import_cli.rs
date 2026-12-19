@@ -1,0 +1,418 @@
+//! Integration tests for `kioku import` with the native `kioku-import.jsonl` format.
+
+#[path = "support/harness.rs"]
+mod harness;
+
+use harness::{Sandbox, TestResult};
+use std::fmt::Write as _;
+use std::path::Path;
+
+fn count_memories(sandbox: &Sandbox) -> Result<i64, Box<dyn std::error::Error>> {
+    let raw = sandbox.raw()?;
+    Ok(raw.query_row("SELECT count(*) FROM memory", [], |r| r.get(0))?)
+}
+
+fn write_file(path: &Path, content: &[u8]) -> TestResult {
+    std::fs::write(path, content)?;
+    Ok(())
+}
+
+#[test]
+fn dry_run_apply_dates_idempotency_and_supersede() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &["ana"])?;
+    sandbox.add_drawer("billing", "projects/billing")?;
+
+    let file = sandbox.outside().join("export.jsonl");
+    let content = concat!(
+        "\u{feff}{\"kioku_import\":1,\"source\":\"custom-mem\"}\n",
+        "{\"id\":\"m1\",\"kind\":\"decision\",\"title\":\"Use WAL mode\",\"body\":\"SQLite runs in WAL mode.\",\"created_at\":\"2024-05-10T08:15:00Z\",\"project\":\"billing\"}\n",
+        "{\"id\":\"m2\",\"kind\":\"lesson\",\"title\":\"Check backups\",\"body\":\"Verify restores monthly.\",\"created_at\":\"2024-06-01 12:00:00\"}\n",
+        "{\"id\":\"m3\",\"kind\":\"knowledge\",\"title\":\"Old replaced\",\"body\":\"Should skip\",\"state\":\"superseded\"}\n",
+        "{\"id\":\"m4\",\"kind\":\"knowledge\",\"title\":\"Deleted item\",\"body\":\"Should skip\",\"deleted\":true}\n",
+    );
+    write_file(&file, content.as_bytes())?;
+    let path_str = file.display().to_string();
+
+    // Default is dry-run: writes nothing.
+    let dry = sandbox.kioku(&["import", &path_str]).agent("ana").run()?;
+    assert_eq!(dry.code, 0, "{dry:?}");
+    assert!(dry.stdout.contains("Dry run"), "{dry:?}");
+    assert!(dry.stdout.contains("Ready to import: 2"), "{dry:?}");
+    assert!(dry.stdout.contains("Skipped (superseded): 1"), "{dry:?}");
+    assert!(dry.stdout.contains("Skipped (deleted): 1"), "{dry:?}");
+    assert_eq!(count_memories(&sandbox)?, 0);
+
+    // Real import with --yes (works even without KIOKU_AGENT by defaulting to the owner, or with agent).
+    let yes = sandbox
+        .kioku(&["import", &path_str, "--yes"])
+        .agent("ana")
+        .run()?;
+    assert_eq!(yes.code, 0, "{yes:?}");
+    assert!(yes.stdout.contains("Imported 2 memories"), "{yes:?}");
+    assert_eq!(count_memories(&sandbox)?, 2);
+
+    // Original dates preserved and searchable.
+    let show1 = sandbox.kioku(&["show", "1"]).agent("ana").run()?;
+    assert_eq!(show1.code, 0, "{show1:?}");
+    assert!(show1.stdout.contains("2024-05-10"), "{show1:?}");
+    assert!(show1.stdout.contains("billing"), "{show1:?}");
+
+    let found = sandbox
+        .kioku(&["search", "--all", "backups"])
+        .agent("ana")
+        .run()?;
+    assert_eq!(found.code, 0, "{found:?}");
+    assert!(found.stdout.contains("Check backups"), "{found:?}");
+
+    // Re-importing is idempotent.
+    let again = sandbox
+        .kioku(&["import", &path_str, "--yes"])
+        .agent("ana")
+        .run()?;
+    assert_eq!(again.code, 0, "{again:?}");
+    assert!(again.stdout.contains("Imported 0 memories"), "{again:?}");
+    assert!(
+        again.stdout.contains("Already in Kioku (skipped): 2"),
+        "{again:?}"
+    );
+    assert_eq!(count_memories(&sandbox)?, 2);
+
+    // Superseding an imported memory and re-importing still skips it.
+    let sup = sandbox
+        .kioku(&[
+            "supersede",
+            "1",
+            "--reason",
+            "added busy timeout",
+            "Use WAL mode with busy timeout",
+            "SQLite runs in WAL mode with 10s busy timeout.",
+        ])
+        .agent("ana")
+        .run()?;
+    assert_eq!(sup.code, 0, "{sup:?}");
+    assert_eq!(count_memories(&sandbox)?, 3);
+
+    let after_sup = sandbox
+        .kioku(&["import", &path_str, "--yes"])
+        .agent("ana")
+        .run()?;
+    assert_eq!(after_sup.code, 0, "{after_sup:?}");
+    assert!(
+        after_sup.stdout.contains("Imported 0 memories"),
+        "{after_sup:?}"
+    );
+    assert_eq!(count_memories(&sandbox)?, 3);
+
+    Ok(())
+}
+
+#[test]
+fn unmapped_projects_show_drawer_commands_and_refuse_yes_until_resolved() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &["ana"])?;
+
+    let file = sandbox.outside().join("projects.jsonl");
+    let content = concat!(
+        "{\"kioku_import\":1,\"source\":\"custom\"}\n",
+        "{\"id\":\"1\",\"title\":\"Alpha note\",\"body\":\"Alpha body\",\"created_at\":\"2025-01-01\",\"project\":\"Alpha App\"}\n",
+        "{\"id\":\"2\",\"title\":\"Alpha two\",\"body\":\"Alpha body two\",\"created_at\":\"2025-01-02\",\"project\":\"Alpha App\"}\n",
+        "{\"id\":\"3\",\"title\":\"Beta note\",\"body\":\"Beta body\",\"created_at\":\"2025-01-03\",\"project\":\"beta_svc\"}\n",
+    );
+    write_file(&file, content.as_bytes())?;
+    let path_str = file.display().to_string();
+
+    // Dry-run lists unmapped projects with exact `kioku admin drawer add` commands.
+    let dry = sandbox.kioku(&["import", &path_str]).run()?;
+    assert_eq!(dry.code, 0, "{dry:?}");
+    assert!(
+        dry.stdout
+            .contains("kioku admin drawer add alpha-app --path alpha-app"),
+        "{dry:?}"
+    );
+    assert!(
+        dry.stdout
+            .contains("kioku admin drawer add beta_svc --path beta_svc"),
+        "{dry:?}"
+    );
+    assert_eq!(count_memories(&sandbox)?, 0);
+
+    // --yes without --to-home or --drawer refuses, writes 0 rows, and repeats the commands.
+    let refused = sandbox.kioku(&["import", &path_str, "--yes"]).run()?;
+    assert_eq!(refused.code, 1, "{refused:?}");
+    let combined = refused.all();
+    assert!(
+        combined.contains("kioku admin drawer add alpha-app --path alpha-app"),
+        "{refused:?}"
+    );
+    assert_eq!(count_memories(&sandbox)?, 0);
+
+    // Creating the drawers with the printed commands makes dry-run place each memory in its drawer.
+    std::fs::create_dir_all(sandbox.house().join("alpha-app"))?;
+    std::fs::create_dir_all(sandbox.house().join("beta_svc"))?;
+    assert_eq!(
+        sandbox
+            .kioku(&["admin", "drawer", "add", "alpha-app", "--path", "alpha-app"])
+            .run()?
+            .code,
+        0
+    );
+    assert_eq!(
+        sandbox
+            .kioku(&["admin", "drawer", "add", "beta_svc", "--path", "beta_svc"])
+            .run()?
+            .code,
+        0
+    );
+
+    let dry2 = sandbox.kioku(&["import", &path_str]).run()?;
+    assert_eq!(dry2.code, 0, "{dry2:?}");
+    assert!(dry2.stdout.contains("alpha-app: 2"), "{dry2:?}");
+    assert!(dry2.stdout.contains("beta_svc: 1"), "{dry2:?}");
+    assert!(
+        !dry2.stdout.contains("Projects without a Kioku drawer"),
+        "{dry2:?}"
+    );
+
+    let imported = sandbox.kioku(&["import", &path_str, "--yes"]).run()?;
+    assert_eq!(imported.code, 0, "{imported:?}");
+    assert_eq!(count_memories(&sandbox)?, 3);
+
+    // Also test --to-home in a fresh house without creating drawers.
+    let sandbox2 = Sandbox::new()?;
+    sandbox2.open_house("pat", &[])?;
+    let to_home = sandbox2
+        .kioku(&["import", &path_str, "--to-home", "--yes"])
+        .run()?;
+    assert_eq!(to_home.code, 0, "{to_home:?}");
+    assert_eq!(count_memories(&sandbox2)?, 3);
+    assert!(to_home.stdout.contains("home: 3"), "{to_home:?}");
+
+    // And --drawer home in another fresh house.
+    let sandbox3 = Sandbox::new()?;
+    sandbox3.open_house("pat", &[])?;
+    let forced = sandbox3
+        .kioku(&["import", &path_str, "--drawer", "home", "--yes"])
+        .run()?;
+    assert_eq!(forced.code, 0, "{forced:?}");
+    assert_eq!(count_memories(&sandbox3)?, 3);
+
+    Ok(())
+}
+
+#[test]
+fn invalid_files_and_bad_records_write_zero_rows() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &["ana"])?;
+    let dir = sandbox.outside();
+
+    // Missing file.
+    let missing = sandbox
+        .kioku(&[
+            "import",
+            &dir.join("missing.jsonl").display().to_string(),
+            "--yes",
+        ])
+        .run()?;
+    assert_ne!(missing.code, 0);
+
+    // Empty file.
+    let empty = dir.join("empty.jsonl");
+    write_file(&empty, b"")?;
+    assert_ne!(
+        sandbox
+            .kioku(&["import", &empty.display().to_string(), "--yes"])
+            .run()?
+            .code,
+        0
+    );
+
+    // Binary / non-UTF-8 file.
+    let bin = dir.join("binary.bin");
+    write_file(&bin, &[0xff, 0xfe, 0x00, 0x01, 0x80])?;
+    assert_ne!(
+        sandbox
+            .kioku(&["import", &bin.display().to_string(), "--yes"])
+            .run()?
+            .code,
+        0
+    );
+
+    // Truncated JSON.
+    let trunc = dir.join("trunc.jsonl");
+    write_file(
+        &trunc,
+        b"{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"1\",\"title\":\"ok\"",
+    )?;
+    let trunc_out = sandbox
+        .kioku(&["import", &trunc.display().to_string(), "--yes"])
+        .run()?;
+    assert_ne!(trunc_out.code, 0);
+    assert!(trunc_out.all().contains("line 2"), "{trunc_out:?}");
+
+    // Malformed line mid-file reports line number.
+    let mid = dir.join("mid.jsonl");
+    write_file(
+        &mid,
+        concat!(
+            "{\"kioku_import\":1,\"source\":\"x\"}\n",
+            "{\"id\":\"1\",\"title\":\"Good\",\"body\":\"Body\"}\n",
+            "{not valid json}\n",
+        )
+        .as_bytes(),
+    )?;
+    let mid_out = sandbox
+        .kioku(&["import", &mid.display().to_string(), "--yes"])
+        .run()?;
+    assert_ne!(mid_out.code, 0);
+    assert!(mid_out.all().contains("line 3"), "{mid_out:?}");
+
+    // Unknown version.
+    let ver = dir.join("ver.jsonl");
+    write_file(&ver, b"{\"kioku_import\":99,\"source\":\"x\"}\n")?;
+    assert_ne!(
+        sandbox
+            .kioku(&["import", &ver.display().to_string(), "--yes"])
+            .run()?
+            .code,
+        0
+    );
+
+    // Zero rows were written across file-level errors.
+    assert_eq!(count_memories(&sandbox)?, 0);
+    Ok(())
+}
+
+#[test]
+fn invalid_records_caps_and_zero_time_are_handled_safely() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &["ana"])?;
+    let dir = sandbox.outside();
+
+    // Ambiguous date, future date, oversized title/body, duplicate id.
+    let long_title = "t".repeat(1_001);
+    let long_body = "b".repeat(500_001);
+    let bad_cases = [
+        ("ambig", "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"1\",\"title\":\"A\",\"body\":\"B\",\"created_at\":\"12/10/2025\"}\n".to_owned()),
+        ("future", "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"1\",\"title\":\"A\",\"body\":\"B\",\"created_at\":\"2099-01-01T00:00:00Z\"}\n".to_owned()),
+        ("title", format!("{{\"kioku_import\":1,\"source\":\"x\"}}\n{{\"id\":\"1\",\"title\":\"{long_title}\",\"body\":\"B\"}}\n")),
+        ("body", format!("{{\"kioku_import\":1,\"source\":\"x\"}}\n{{\"id\":\"1\",\"title\":\"A\",\"body\":\"{long_body}\"}}\n")),
+        ("dup", "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"1\",\"title\":\"A\",\"body\":\"B\"}\n{\"id\":\"1\",\"title\":\"C\",\"body\":\"D\"}\n".to_owned()),
+    ];
+    for (name, text) in bad_cases {
+        let p = dir.join(format!("{name}.jsonl"));
+        write_file(&p, text.as_bytes())?;
+        let out = sandbox
+            .kioku(&["import", &p.display().to_string(), "--yes"])
+            .run()?;
+        assert_ne!(out.code, 0, "expected failure for {name}: {out:?}");
+    }
+
+    // Unknown drawer and max-records cap.
+    let ok_file = dir.join("ok.jsonl");
+    write_file(
+        &ok_file,
+        "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"1\",\"title\":\"A\",\"body\":\"B\"}\n{\"id\":\"2\",\"title\":\"C\",\"body\":\"D\"}\n".as_bytes(),
+    )?;
+    assert_ne!(
+        sandbox
+            .kioku(&[
+                "import",
+                &ok_file.display().to_string(),
+                "--drawer",
+                "ghost",
+                "--yes"
+            ])
+            .run()?
+            .code,
+        0
+    );
+    assert_ne!(
+        sandbox
+            .kioku(&[
+                "import",
+                &ok_file.display().to_string(),
+                "--max-records",
+                "1",
+                "--yes"
+            ])
+            .run()?
+            .code,
+        0
+    );
+
+    // kioku save still refuses date flags.
+    let save_dated = sandbox
+        .kioku(&[
+            "save",
+            "--kind",
+            "knowledge",
+            "--created-at",
+            "2024-01-01",
+            "T",
+            "B",
+        ])
+        .agent("ana")
+        .run()?;
+    assert_eq!(save_dated.code, 2, "{save_dated:?}");
+
+    // Zero rows were written across all rejected cases.
+    assert_eq!(count_memories(&sandbox)?, 0);
+
+    // Zero time 0001-01-01 warns dated today and succeeds.
+    let zero_file = dir.join("zero.jsonl");
+    write_file(
+        &zero_file,
+        "{\"kioku_import\":1,\"source\":\"x\"}\n{\"id\":\"z1\",\"title\":\"Zero date\",\"body\":\"Dated today\",\"created_at\":\"0001-01-01T00:00:00Z\"}\n".as_bytes(),
+    )?;
+    let zero_out = sandbox
+        .kioku(&["import", &zero_file.display().to_string(), "--yes"])
+        .run()?;
+    assert_eq!(zero_out.code, 0, "{zero_out:?}");
+    assert!(zero_out.stdout.contains("dated today"), "{zero_out:?}");
+    assert_eq!(count_memories(&sandbox)?, 1);
+
+    Ok(())
+}
+
+#[test]
+fn ten_thousand_memories_import_in_one_transaction_and_stay_idempotent() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &[])?;
+
+    let file = sandbox.outside().join("ten_k.jsonl");
+    let mut buf = String::with_capacity(1_400_000);
+    buf.push_str("{\"kioku_import\":1,\"source\":\"scale\"}\n");
+    for i in 1..=10_000_u32 {
+        writeln!(
+            buf,
+            "{{\"id\":\"{i}\",\"kind\":\"knowledge\",\"title\":\"Memory number {i}\",\"body\":\"Body of memory {i} for scale check.\",\"created_at\":\"2025-06-01T10:00:00Z\"}}"
+        )?;
+    }
+    write_file(&file, buf.as_bytes())?;
+    let path_str = file.display().to_string();
+
+    let dry = sandbox.kioku(&["import", &path_str]).run()?;
+    assert_eq!(dry.code, 0, "{dry:?}");
+    assert!(dry.stdout.contains("Ready to import: 10000"), "{dry:?}");
+    assert_eq!(count_memories(&sandbox)?, 0);
+
+    let applied = sandbox.kioku(&["import", &path_str, "--yes"]).run()?;
+    assert_eq!(applied.code, 0, "{applied:?}");
+    assert!(
+        applied.stdout.contains("Imported 10000 memories"),
+        "{applied:?}"
+    );
+    assert_eq!(count_memories(&sandbox)?, 10_000);
+
+    let again = sandbox.kioku(&["import", &path_str, "--yes"]).run()?;
+    assert_eq!(again.code, 0, "{again:?}");
+    assert!(again.stdout.contains("Imported 0 memories"), "{again:?}");
+    assert!(
+        again.stdout.contains("Already in Kioku (skipped): 10000"),
+        "{again:?}"
+    );
+    assert_eq!(count_memories(&sandbox)?, 10_000);
+
+    Ok(())
+}

@@ -120,4 +120,11 @@ pub(crate) const MEMORY: &[Entry] = &[
         "Says which areas are common to a drawer, each with its memories.",
         &["common [--drawer <id>]"],
     ),
+    entry(
+        "import",
+        "Imports current memories from an export file; runs as a dry run until --yes is passed. Superseded, deleted, and summary records are skipped. Projects without a Kioku drawer are listed with the command to create each drawer; pass --to-home or --drawer <id> to route them instead.",
+        &[
+            "import <file> [--from <engram|claude-mem|mcp-memory|kioku>] [--drawer <id> | --to-home] [--max-records <n>] [--yes]",
+        ],
+    ),
 ];

@@ -8,7 +8,7 @@ use kioku_core::search;
 use lexopt::{Arg, Parser, ValueExt};
 use std::ffi::OsString;
 
-pub(crate) const WITH_VALUE: [&str; 40] = [
+pub(crate) const WITH_VALUE: [&str; 41] = [
     "owner",
     "kind",
     "drawer",
@@ -49,8 +49,9 @@ pub(crate) const WITH_VALUE: [&str; 40] = [
     "retire",
     "into",
     "since",
+    "max-records",
 ];
-pub(crate) const FLAGS: [&str; 36] = [
+pub(crate) const FLAGS: [&str; 37] = [
     "personal",
     "version",
     "all",
@@ -87,6 +88,7 @@ pub(crate) const FLAGS: [&str; 36] = [
     "saved",
     "parents",
     "adopt",
+    "to-home",
 ];
 
 /// The words and options found on the command line.

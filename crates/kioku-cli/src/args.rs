@@ -141,6 +141,7 @@ fn read(args: &[OsString]) -> Result<Command, Failure> {
         Some("session") => session_args::session(&parsed),
         Some("thing") => crate::thing::parse(&parsed),
         Some("setup") => crate::setup_args::parse(&parsed),
+        Some("import") => crate::import::parse(&parsed),
         Some(other) => Err(crate::help::unknown(other)),
     }
 }
