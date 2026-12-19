@@ -125,8 +125,8 @@ pub(crate) fn check_close(
     }
     let shown = escape_line(hash);
     let Some(repository) = repository_of(conn, home, &row.drawer)? else {
-        return Err(refusal(&format!(
-            "the commit {shown} cannot be checked: drawer {} has no git repository, so no commit exists for it",
+        return Err(Error::Refused(format!(
+            "the commit {shown} cannot be checked: drawer {} has no git repository, so no commit exists for it; the task was not closed. Give the number of a memory or the path of an existing file as --proof, or close it as abandoned with --abandoned",
             row.drawer
         )));
     };

@@ -341,6 +341,16 @@ fn a_plain_task_without_done_when_checks_commits_and_requires_a_repo() -> TestRe
         ],
     )?;
     assert!(out.stderr.contains("repository"), "{out:?}");
+    assert!(
+        out.stderr.contains("memory")
+            && out.stderr.contains("file")
+            && out.stderr.contains("--abandoned"),
+        "{out:?}"
+    );
+    assert!(
+        !out.stderr.contains("Give the commit that did the work"),
+        "{out:?}"
+    );
     assert_eq!(state(&sandbox, &no_repo)?, "open -");
     Ok(())
 }
@@ -444,6 +454,16 @@ fn a_drawer_without_a_repository_has_no_commits() -> TestResult {
         ],
     )?;
     assert!(out.stderr.contains("repository"), "{out:?}");
+    assert!(
+        out.stderr.contains("memory")
+            && out.stderr.contains("file")
+            && out.stderr.contains("--abandoned"),
+        "{out:?}"
+    );
+    assert!(
+        !out.stderr.contains("Give the commit that did the work"),
+        "{out:?}"
+    );
     assert_eq!(state(&sandbox, &shed)?, "open -");
     Ok(())
 }
