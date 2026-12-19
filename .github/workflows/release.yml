@@ -12,8 +12,6 @@
 #
 # Started by hand (`workflow_dispatch`), it runs as a rehearsal: it builds or reuses packages, checks install.sh and
 # uploads `packages` as a workflow artifact, without touching GitHub Releases.
-#
-# Adding Windows later: add its job to build.yml and add `windows-x86_64` to RELEASE_TARGETS below.
 name: release
 
 on:
@@ -31,7 +29,7 @@ permissions: {}
 env:
   # Single list of targets shipped in this release. Each entry expects an artifact `package-<target>` from build.yml
   # holding `kioku-<target>.tar.gz` (or `kioku-<target>.zip` for `windows-*`).
-  RELEASE_TARGETS: linux-x86_64 linux-aarch64 macos-universal
+  RELEASE_TARGETS: linux-x86_64 linux-aarch64 macos-universal windows-x86_64
 
 jobs:
   prepare:

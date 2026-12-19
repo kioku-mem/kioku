@@ -163,16 +163,19 @@ workspace version or has no section, writes the notes, and looks for a verified 
 for that exact commit (waiting if one is still running). When unexpired package artifacts exist for every target in
 `RELEASE_TARGETS`, it reuses them; otherwise `build` calls `build.yml`, which runs `cargo xtask check`, builds both
 static programs for Linux on x86_64 and aarch64 with `cargo xtask dist`, packs `kioku` and `kioku-mcp` into one archive
-for each architecture, tests each Linux archive on a clean runner through `install.sh`, `kioku` and `kioku-mcp`, and
+for each architecture, tests each Linux archive on a clean runner through `install.sh`, `kioku` and `kioku-mcp`,
 builds, ad-hoc signs, tests (`cargo test --workspace --locked` plus the same package check) and packs the universal
-macOS archive (`kioku-macos-universal.tar.gz`). Then `pack` collects the archives, writes `checksums.txt`, checks
+macOS archive (`kioku-macos-universal.tar.gz`), and builds, tests (`cargo clippy`, `cargo test`, and `install.ps1` in
+PowerShell 7 and Windows PowerShell 5.1 plus `kioku-mcp.exe`) and packs the Windows x86_64 archive
+(`kioku-windows-x86_64.zip`). Then `pack` collects the archives, writes `checksums.txt`, checks
 `install.sh` against that final folder, generates and checks `kioku.rb` with `packaging/homebrew/formula.sh`, and
 `publish` creates the release with the section as its notes. The packages are named without the version,
-`kioku-linux-x86_64.tar.gz`, `kioku-linux-aarch64.tar.gz` and `kioku-macos-universal.tar.gz`, so the address of the
-newest one does not change. No release is made by hand. `install.sh` downloads a package by that name, and
-`checksums.txt`, from the newest release: renaming a package changes it too. Both `build.yml` (`verify-package` and
-`macos`) and `release.yml` (`pack`) run `install.sh` against the built archive, and `crates/kioku-cli/tests/install_script.rs`
-tests it locally.
+`kioku-linux-x86_64.tar.gz`, `kioku-linux-aarch64.tar.gz`, `kioku-macos-universal.tar.gz` and
+`kioku-windows-x86_64.zip`, so the address of the
+newest one does not change. No release is made by hand. `install.sh` and `install.ps1` download a package by that name,
+and `checksums.txt`, from the newest release: renaming a package changes them too. `build.yml` (`verify-package`,
+`macos` and `windows`) and `release.yml` (`pack`) run the installer against the built archive, and
+`crates/kioku-cli/tests/install_script.rs` tests `install.sh` locally.
 
 The release is a draft until every file is in it. When the publish job fails halfway, run that job again: it goes on
 with the draft, uploads over what it holds and publishes at the end. It refuses to touch a version that is already
@@ -210,7 +213,9 @@ A pull request goes to `main`, and `.github/workflows/build.yml` runs on it: the
 static programs for Linux on x86_64 and aarch64 with `cargo xtask dist` and packs each archive, and the job
 `verify-package` tests each Linux archive on a clean runner through `install.sh`, `kioku` and `kioku-mcp`, and the job
 `macos` runs `cargo test --workspace --locked`, builds and ad-hoc signs the universal macOS package and runs the same
-package check on macOS. A separate workflow, `.github/workflows/tools.yml`, runs on `main` when installer or hook files
+package check on macOS, and the job `windows` runs `cargo clippy`, `cargo test` for `kioku-core`, `kioku-cli` and
+`kioku-mcp`, builds `kioku-windows-x86_64.zip` and tests `install.ps1` in PowerShell 7 and Windows PowerShell 5.1 with
+`kioku.exe` and `kioku-mcp.exe`. A separate workflow, `.github/workflows/tools.yml`, runs on `main` when installer or hook files
 change, on a weekly schedule, and by hand, to test `install.sh`, `kioku setup`, `kioku setup --list` and
 `kioku setup --undo` against real installations without accounts (Claude Code, OpenCode and Antigravity CLI on Linux,
 and Claude Code and OpenCode on macOS). The workflows of a pull request from

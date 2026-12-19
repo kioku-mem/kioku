@@ -1,10 +1,11 @@
-# Checks the repository on Linux, builds static Linux packages (x86_64 and aarch64) with cargo xtask dist and a
-# universal macOS package (arm64 and x86_64), runs tests on both systems, and tests each freshly packed tarball on a
-# clean runner through install.sh, kioku and kioku-mcp.
+# Checks the repository on Linux, builds static Linux packages (x86_64 and aarch64) with cargo xtask dist, a universal
+# macOS package (arm64 and x86_64), and a Windows x86_64 package, runs tests on all three systems, and tests each
+# freshly packed archive on a clean runner through install.sh or install.ps1, kioku and kioku-mcp.
 #
 # Artifact contract shared with release.yml and tools.yml:
-# Each target job uploads an artifact named `package-<target>` holding `kioku-<target>.tar.gz`.
-# Keeping the archive itself inside the artifact preserves executable file modes (755), which artifact upload strips.
+# Each target job uploads an artifact named `package-<target>` holding `kioku-<target>.tar.gz` (or `.zip` for Windows).
+# Keeping the archive itself inside the artifact preserves executable file modes (755) on Unix, which artifact upload
+# strips.
 name: build
 
 on:
@@ -403,5 +404,171 @@ jobs:
         with:
           name: package-macos-universal
           path: ${{ runner.temp }}/dist-macos-universal/kioku-macos-universal.tar.gz
+          retention-days: 14
+          if-no-files-found: error
+
+  windows:
+    name: build and test Windows (x86_64)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Toolchain
+        shell: pwsh
+        run: |
+          rustup show active-toolchain
+          rustc --version
+          cargo --version
+
+      - name: Run clippy and tests on Windows
+        shell: pwsh
+        run: |
+          cargo clippy --locked -p kioku-core -p kioku-cli -p kioku-mcp --all-targets -- -D warnings
+          cargo build --locked -p kioku-cli --bin kioku -p kioku-mcp --bin kioku-mcp
+          cargo test --locked -p kioku-core -p kioku-cli -p kioku-mcp --no-fail-fast
+
+      - name: Build and pack Windows archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+          $sysroot = (rustc --print sysroot).Trim()
+          $workspace = $env:GITHUB_WORKSPACE
+          $targetDir = Join-Path $workspace 'target'
+          $rustlib = Join-Path (Join-Path $sysroot 'lib') 'rustlib'
+          $flagsToml = "['--remap-path-prefix=$workspace=/src','--remap-path-prefix=$targetDir=/target','--remap-path-prefix=$cargoHome=/cargo','--remap-path-prefix=$rustlib=/rust']"
+
+          cargo build --locked --release --target x86_64-pc-windows-msvc `
+            --config "build.rustflags=$flagsToml" -p kioku-cli -p kioku-mcp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $release = 'target\x86_64-pc-windows-msvc\release'
+          $stage = Join-Path $env:RUNNER_TEMP 'pack-windows-x86_64'
+          $out = Join-Path $env:RUNNER_TEMP 'dist-windows-x86_64'
+          New-Item -ItemType Directory -Force -Path $stage, $out | Out-Null
+          Copy-Item -LiteralPath (Join-Path $release 'kioku.exe') -Destination (Join-Path $stage 'kioku.exe')
+          Copy-Item -LiteralPath (Join-Path $release 'kioku-mcp.exe') -Destination (Join-Path $stage 'kioku-mcp.exe')
+
+          $archive = Join-Path $out 'kioku-windows-x86_64.zip'
+          if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
+          Compress-Archive -Path (Join-Path $stage 'kioku.exe'), (Join-Path $stage 'kioku-mcp.exe') -DestinationPath $archive
+          $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Output "$hash  kioku-windows-x86_64.zip"
+
+      # Runs install.ps1 from scratch against the freshly packed zip and checksums.txt in an empty USERPROFILE with
+      # no AI tools installed (testing both PowerShell 7 and Windows PowerShell 5.1), then checks kioku and kioku-mcp.
+      - name: Test install.ps1, kioku setup and kioku-mcp on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $rel = Join-Path $env:RUNNER_TEMP 'dist-windows-x86_64'
+          $package = 'kioku-windows-x86_64.zip'
+          $archive = Join-Path $rel $package
+          $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath (Join-Path $rel 'checksums.txt') -Encoding ascii -Value "$hash  $package"
+          Get-Content -LiteralPath (Join-Path $rel 'checksums.txt')
+
+          $work = Join-Path $env:RUNNER_TEMP ('win-pkg-check-' + [Guid]::NewGuid().ToString('N'))
+          $installer = Join-Path $env:GITHUB_WORKSPACE 'install.ps1'
+          try {
+            foreach ($shell in @('pwsh.exe', 'powershell.exe')) {
+              $homeDir = Join-Path $work ($shell -replace '\.exe$', '')
+              $appData = Join-Path $homeDir 'AppData\Roaming'
+              $localAppData = Join-Path $homeDir 'AppData\Local'
+              New-Item -ItemType Directory -Force -Path $homeDir, $appData, $localAppData | Out-Null
+
+              $prevUser = $env:USERPROFILE
+              $prevApp = $env:APPDATA
+              $prevLocal = $env:LOCALAPPDATA
+              $prevUrl = $env:KIOKU_DOWNLOAD_URL
+              $prevNoPath = $env:KIOKU_NO_PATH
+              $prevPath = $env:PATH
+              try {
+                $env:USERPROFILE = $homeDir
+                $env:APPDATA = $appData
+                $env:LOCALAPPDATA = $localAppData
+                $env:KIOKU_DOWNLOAD_URL = $rel
+                $env:KIOKU_NO_PATH = '1'
+                $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+
+                & $shell -NoProfile -Command "Get-Content -LiteralPath '$installer' -Raw | Invoke-Expression"
+                if ($LASTEXITCODE -ne 0) { throw "$shell install.ps1 failed with $LASTEXITCODE" }
+
+                $kiokuBin = Join-Path $homeDir '.local\bin\kioku.exe'
+                $mcpBin = Join-Path $homeDir '.local\bin\kioku-mcp.exe'
+                if (-not (Test-Path -LiteralPath $kiokuBin)) { throw "missing $kiokuBin" }
+                if (-not (Test-Path -LiteralPath $mcpBin)) { throw "missing $mcpBin" }
+                if (-not (Test-Path -LiteralPath (Join-Path $homeDir '.kioku'))) { throw "missing .kioku" }
+
+                $ver = & $kiokuBin --version
+                if ($LASTEXITCODE -ne 0 -or $ver -notmatch '^kioku [0-9]+\.[0-9]+\.[0-9]+') {
+                  throw "unexpected --version output: $ver"
+                }
+                Write-Output "${shell}: $ver"
+
+                $listOut = (& $kiokuBin setup --list | Out-String)
+                if ($LASTEXITCODE -ne 0 -or $listOut -notmatch 'no manifest') {
+                  throw "unexpected setup --list output: $listOut"
+                }
+
+                $setupOut = (& $kiokuBin setup | Out-String)
+                if ($LASTEXITCODE -ne 0 -or $setupOut -notmatch 'found no AI tool') {
+                  throw "unexpected setup output: $setupOut"
+                }
+
+                $undoOut = (& $kiokuBin setup --undo | Out-String)
+                if ($LASTEXITCODE -ne 0 -or $undoOut -notmatch 'not set up in any tool') {
+                  throw "unexpected setup --undo output: $undoOut"
+                }
+              } finally {
+                $env:USERPROFILE = $prevUser
+                $env:APPDATA = $prevApp
+                $env:LOCALAPPDATA = $prevLocal
+                $env:KIOKU_DOWNLOAD_URL = $prevUrl
+                $env:KIOKU_NO_PATH = $prevNoPath
+                $env:PATH = $prevPath
+              }
+            }
+
+            # Send MCP initialize, notifications/initialized and tools/list over stdio to kioku-mcp.exe.
+            $homeDir = Join-Path $work 'pwsh'
+            $mcpBin = Join-Path $homeDir '.local\bin\kioku-mcp.exe'
+            $env:KIOKU_HOME = Join-Path $homeDir '.kioku'
+            $env:KIOKU_AGENT = 'assistant'
+            try {
+              $rpc = @(
+                '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"package-check","version":"0"}}}'
+                '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+                '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
+              ) -join "`n"
+              $lines = @($rpc | & $mcpBin)
+              if ($LASTEXITCODE -ne 0 -or $lines.Count -ne 2) {
+                throw "unexpected kioku-mcp.exe output (exit $LASTEXITCODE, lines $($lines.Count)): $($lines -join "`n")"
+              }
+              $init = $lines[0] | ConvertFrom-Json
+              $tools = $lines[1] | ConvertFrom-Json
+              if ($init.result.serverInfo.name -ne 'kioku-mcp') { throw "unexpected serverInfo" }
+              $names = @($tools.result.tools | ForEach-Object { $_.name })
+              foreach ($need in @('memory_brief', 'memory_search', 'memory_save', 'memory_command')) {
+                if ($names -notcontains $need) { throw "missing MCP tool $need" }
+              }
+              Write-Output "kioku-mcp.exe ok: $($names.Count) tools"
+            } finally {
+              Remove-Item Env:KIOKU_HOME -ErrorAction SilentlyContinue
+              Remove-Item Env:KIOKU_AGENT -ErrorAction SilentlyContinue
+            }
+          } finally {
+            Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+          }
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: package-windows-x86_64
+          path: ${{ runner.temp }}/dist-windows-x86_64/kioku-windows-x86_64.zip
           retention-days: 14
           if-no-files-found: error
