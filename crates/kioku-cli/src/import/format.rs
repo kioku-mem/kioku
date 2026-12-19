@@ -143,6 +143,7 @@ pub(crate) fn parse_content(
 ) -> Result<ParsedImport, Failure> {
     match format {
         SourceFormat::Kioku => crate::import::kioku_jsonl::parse(text, max_records),
+        SourceFormat::Engram => crate::import::engram::parse(text, max_records),
         other => Err(Failure::usage(format!(
             "format '{}' is not implemented yet",
             other.as_str()
