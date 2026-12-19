@@ -251,19 +251,19 @@ mod tests {
             NO_COMMAND
         );
         assert_eq!(
-            how_for("C:/Users/ana/.kioku", Some(r"C:\Users\ana\.kioku"), true),
-            "Remove-Item -Recurse -Force 'C:/Users/ana/.kioku'"
+            how_for("C:/work/ana/.kioku", Some(r"C:\work\ana\.kioku"), true),
+            "Remove-Item -Recurse -Force 'C:/work/ana/.kioku'"
         );
         assert_eq!(
-            how_for("C:/Users/ana/.kioku", Some("C:/Users/ana/.kioku"), true),
-            "Remove-Item -Recurse -Force 'C:/Users/ana/.kioku'"
+            how_for("C:/work/ana/.kioku", Some("C:/work/ana/.kioku"), true),
+            "Remove-Item -Recurse -Force 'C:/work/ana/.kioku'"
         );
         for bad in [
             "C:",
             "C:/",
             "/unix/only",
-            "C:/Users/a b/.kioku",
-            "C:/Users/a'b/.kioku",
+            "C:/work/a b/.kioku",
+            "C:/work/a'b/.kioku",
         ] {
             assert_eq!(how_for(bad, Some(bad), true), NO_COMMAND, "{bad}");
         }

@@ -85,7 +85,7 @@ fn closing_asks_for_a_result_a_reason_and_for_done_a_proof() -> TestResult {
         "memory #1".to_owned(),
         "memory #123456789012345678".to_owned(),
         "path /tmp/proof.txt".to_owned(),
-        r"path C:\Users\ana\report.txt".to_owned(),
+        r"path C:\work\ana\report.txt".to_owned(),
         "path D:/work/proof.md".to_owned(),
         r"path \\server\share\proof.txt".to_owned(),
         r"path \\?\C:\tmp\proof.txt".to_owned(),

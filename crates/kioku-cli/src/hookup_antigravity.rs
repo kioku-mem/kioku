@@ -96,19 +96,19 @@ mod tests {
         let moment = PLATFORM.moments.first().expect("a moment");
         let setup = Setup {
             agent: "bo",
-            home: Some("C:/Users/ana/my house"),
-            exe: "C:/Users/ana/.local/bin/kioku.exe",
+            home: Some("C:/work/ana/my house"),
+            exe: "C:/work/ana/.local/bin/kioku.exe",
             mcp: None,
             hooks: true,
             opencode: OpenCodeLine::V2,
         };
         assert_eq!(
             line_for(&setup, moment, false).expect("unix line"),
-            "\"C:/Users/ana/.local/bin/kioku.exe\" hook antigravity session-start --agent bo --home \"C:/Users/ana/my house\""
+            "\"C:/work/ana/.local/bin/kioku.exe\" hook antigravity session-start --agent bo --home \"C:/work/ana/my house\""
         );
         assert_eq!(
             line_for(&setup, moment, true).expect("windows line"),
-            "call \"C:/Users/ana/.local/bin/kioku.exe\" hook antigravity session-start --agent bo --home \"C:/Users/ana/my house\""
+            "call \"C:/work/ana/.local/bin/kioku.exe\" hook antigravity session-start --agent bo --home \"C:/work/ana/my house\""
         );
     }
 }

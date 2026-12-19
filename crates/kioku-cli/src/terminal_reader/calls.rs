@@ -246,8 +246,8 @@ mod tests {
         for line in [
             "kioku.exe session show",
             "KIOKU.EXE save --drawer home",
-            "C:/Users/ana/.local/bin/kioku.exe brief",
-            "'C:\\Users\\ana\\.local\\bin\\kioku.exe' take t1",
+            "C:/work/ana/.local/bin/kioku.exe brief",
+            "'C:\\work\\ana\\.local\\bin\\kioku.exe' take t1",
         ] {
             let parsed = parse(line, 0).expect("parse");
             let first = parsed.first().expect("command");
