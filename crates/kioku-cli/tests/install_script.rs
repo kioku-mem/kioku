@@ -50,30 +50,32 @@ fn program(path: &Path, content: &str) -> TestResult {
     Ok(())
 }
 
-/// A folder that holds the package, with the stub inside, and its `checksums.txt`.
-fn release(root: &Path) -> Result<PathBuf, Box<dyn Error>> {
-    let (inside, folder) = (root.join("inside"), root.join("release"));
+/// A folder that holds `pkg`, with the stub inside, and its `checksums.txt`.
+fn release_in(root: &Path, folder: &Path, pkg: &str) -> Result<PathBuf, Box<dyn Error>> {
+    let inside = root.join("inside");
     std::fs::create_dir_all(&inside)?;
-    std::fs::create_dir_all(&folder)?;
+    std::fs::create_dir_all(folder)?;
     program(&inside.join("kioku"), STUB)?;
     program(&inside.join("kioku-mcp"), "#!/bin/sh\nexit 0\n")?;
     let packed = Command::new("tar")
         .arg("-czf")
-        .arg(folder.join(package()))
+        .arg(folder.join(pkg))
         .arg("-C")
         .arg(&inside)
         .args(["kioku", "kioku-mcp"])
         .status()?;
     assert!(packed.success(), "tar");
     let mut sum = String::new();
-    for byte in Sha256::digest(std::fs::read(folder.join(package()))?) {
+    for byte in Sha256::digest(std::fs::read(folder.join(pkg))?) {
         write!(sum, "{byte:02x}")?;
     }
-    std::fs::write(
-        folder.join("checksums.txt"),
-        format!("{sum}  {}\n", package()),
-    )?;
-    Ok(folder)
+    std::fs::write(folder.join("checksums.txt"), format!("{sum}  {pkg}\n"))?;
+    Ok(folder.to_path_buf())
+}
+
+/// A folder that holds the package, with the stub inside, and its `checksums.txt`.
+fn release(root: &Path) -> Result<PathBuf, Box<dyn Error>> {
+    release_in(root, &root.join("release"), package())
 }
 
 /// What a run of the line left: its status, what it said, and what the stub wrote down, when it ran.
@@ -506,54 +508,105 @@ fn a_linked_profile_is_written_through_and_its_target_is_named() -> TestResult {
     Ok(())
 }
 
-// on macOS and on other systems without a release package, install.sh stops before downloading anything and names the
-// Linux packages that this release ships.
+// on macOS (arm64 and x86_64), install.sh downloads kioku-macos-universal.tar.gz, verifies its SHA-256 sum, runs
+// setup, and writes PATH to ~/.bash_profile (or existing ~/.bash_login or ~/.profile) when bash is the login shell.
 #[test]
-fn on_macos_install_sh_stops_before_downloading_anything() -> TestResult {
-    for (system, machine, expected) in [
-        (
-            "Darwin",
-            "arm64",
-            "kioku install: this release ships packages for Linux on x86_64 and aarch64; macOS has no package yet",
-        ),
-        (
-            "FreeBSD",
-            "amd64",
-            "kioku install: there is no package for FreeBSD on amd64: this release ships packages for Linux on x86_64 and aarch64",
-        ),
+fn on_macos_install_sh_downloads_universal_package_and_writes_login_profiles() -> TestResult {
+    for (machine, existing, expected_profile) in [
+        ("arm64", None, ".bash_profile"),
+        ("x86_64", Some(".bash_login"), ".bash_login"),
+        ("arm64", Some(".profile"), ".profile"),
     ] {
         let sandbox = Sandbox::new()?;
-        let fakebin = sandbox.root().join("fakebin");
+        let root = sandbox.root();
+        let folder = release_in(
+            root,
+            &root.join("macos-release"),
+            "kioku-macos-universal.tar.gz",
+        )?;
+        let fakebin = root.join("fakebin");
         std::fs::create_dir_all(&fakebin)?;
-        let tried = sandbox.root().join("download-tried");
         program(
             &fakebin.join("uname"),
             &format!(
-                "#!/bin/sh\ncase \"${{1:-}}\" in\n  -s) echo {system} ;;\n  -m) echo {machine} ;;\n  *) echo {system} ;;\nesac\n"
+                "#!/bin/sh\ncase \"${{1:-}}\" in\n  -s) echo Darwin ;;\n  -m) echo {machine} ;;\n  *) echo Darwin ;;\nesac\n"
             ),
         )?;
-        for downloader in ["curl", "wget"] {
-            program(
-                &fakebin.join(downloader),
-                "#!/bin/sh\necho tried > \"$KIOKU_DOWNLOAD_TRIED\"\nexit 99\n",
-            )?;
+        if let Some(name) = existing {
+            std::fs::write(sandbox.user_home().join(name), "# existing\n")?;
         }
         let path = format!(
             "{}:{}",
             fakebin.display(),
             std::env::var("PATH").unwrap_or_default()
         );
-        let tried_str = tried.to_string_lossy().into_owned();
+        let url = format!("file://{}", folder.display());
         let ran = run(
             &sandbox,
-            &[("PATH", &path), ("KIOKU_DOWNLOAD_TRIED", &tried_str)],
+            &[
+                ("PATH", &path),
+                ("SHELL", "/bin/bash"),
+                ("KIOKU_DOWNLOAD_URL", &url),
+            ],
         )?;
-        assert_eq!(ran.code, Some(1), "{system}: {}", ran.said);
-        assert_eq!(ran.said.trim(), expected, "{system}");
-        assert!(!tried.exists(), "{system}: downloader ran: {}", ran.said);
-        assert!(!ran.bin.join("kioku").exists(), "{system}: {}", ran.said);
-        assert!(ran.log.is_none(), "{system}: {}", ran.said);
+        assert_eq!(
+            ran.code,
+            Some(0),
+            "{machine}/{expected_profile}: {}",
+            ran.said
+        );
+        assert!(
+            ran.said
+                .contains("downloading kioku-macos-universal.tar.gz"),
+            "{}",
+            ran.said
+        );
+        assert!(ran.bin.join("kioku").is_file() && ran.bin.join("kioku-mcp").is_file());
+        assert!(ran.log.is_some(), "setup did not run: {}", ran.said);
+        let written = std::fs::read_to_string(ran.home.join(expected_profile))?;
+        assert!(written.contains("# kioku-managed begin"), "{written}");
+        if existing.is_some() {
+            assert!(!ran.home.join(".bash_profile").exists());
+        }
     }
+    Ok(())
+}
+
+// on systems without a release package, install.sh stops before downloading anything and names the supported systems.
+#[test]
+fn on_unsupported_system_install_sh_stops_before_downloading_anything() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let fakebin = sandbox.root().join("fakebin");
+    std::fs::create_dir_all(&fakebin)?;
+    let tried = sandbox.root().join("download-tried");
+    program(
+        &fakebin.join("uname"),
+        "#!/bin/sh\ncase \"${1:-}\" in\n  -s) echo FreeBSD ;;\n  -m) echo amd64 ;;\n  *) echo FreeBSD ;;\nesac\n",
+    )?;
+    for downloader in ["curl", "wget"] {
+        program(
+            &fakebin.join(downloader),
+            "#!/bin/sh\necho tried > \"$KIOKU_DOWNLOAD_TRIED\"\nexit 99\n",
+        )?;
+    }
+    let path = format!(
+        "{}:{}",
+        fakebin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let tried_str = tried.to_string_lossy().into_owned();
+    let ran = run(
+        &sandbox,
+        &[("PATH", &path), ("KIOKU_DOWNLOAD_TRIED", &tried_str)],
+    )?;
+    assert_eq!(ran.code, Some(1), "{}", ran.said);
+    assert_eq!(
+        ran.said.trim(),
+        "kioku install: there is no package for FreeBSD on amd64: this release ships packages for Linux (x86_64, aarch64) and macOS (arm64, x86_64)"
+    );
+    assert!(!tried.exists(), "downloader ran: {}", ran.said);
+    assert!(!ran.bin.join("kioku").exists(), "{}", ran.said);
+    assert!(ran.log.is_none(), "{}", ran.said);
     Ok(())
 }
 
