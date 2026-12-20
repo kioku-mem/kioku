@@ -1,6 +1,8 @@
-# Checks the repository on Linux, builds static Linux packages (x86_64 and aarch64) with cargo xtask dist, a universal
-# macOS package (arm64 and x86_64), and a Windows x86_64 package, runs tests on all three systems, and tests each
-# freshly packed archive on a clean runner through install.sh or install.ps1, kioku and kioku-mcp.
+# Classifies changed files first: docs-only changes run fast static and docs checks on Linux; code changes run the
+# full Linux check, build static Linux packages (x86_64 and aarch64) with cargo xtask dist, a universal macOS package
+# (arm64 and x86_64), and a Windows x86_64 package, run OS-specific tests on macOS and Windows (full suites on demand
+# via full_platform_tests), and test each freshly packed archive on a clean runner through install.sh or install.ps1,
+# kioku and kioku-mcp.
 #
 # Artifact contract shared with release.yml and tools.yml:
 # Each target job uploads an artifact named `package-<target>` holding `kioku-<target>.tar.gz` (or `.zip` for Windows).
@@ -14,7 +16,16 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      full_platform_tests:
+        description: "Run the full test suite on macOS and Windows too"
+        type: boolean
+        default: false
   workflow_call:
+    inputs:
+      full_platform_tests:
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -25,8 +36,78 @@ concurrency:
 permissions: {}
 
 jobs:
+  changes:
+    name: detect changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Classify changed files
+        id: filter
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "workflow_call" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+            head="${{ github.event.pull_request.head.sha }}"
+          else
+            base="${{ github.event.before }}"
+            head="${{ github.sha }}"
+          fi
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$base" "$head")
+          echo "$changed"
+          code=false
+          while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            case "$path" in
+              docs/*|.github/readme/*|README.md|CHANGELOG.md|CONTRIBUTING.md|CODE_OF_CONDUCT.md|LICENSE|SECURITY.md)
+                ;;
+              *)
+                code=true
+                break
+                ;;
+            esac
+          done <<< "$changed"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+  check-docs:
+    name: check docs and static rules
+    needs: changes
+    if: needs.changes.outputs.code == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Run fast static and docs checks
+        shell: bash
+        env:
+          KIOKU_PRIVATE_TERMS: none
+        run: cargo xtask check-fast
+
   check:
     name: check on Linux
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -42,6 +123,8 @@ jobs:
           rustup show active-toolchain
           rustc --version
           cargo --version
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       # cargo xtask check requires cargo-audit and cargo-deny (xtask/src/tools.rs). Download their pinned static Linux
       # releases into RUNNER_TEMP (outside GITHUB_WORKSPACE so git ls-files in xtask never sees untracked files) and
@@ -88,6 +171,8 @@ jobs:
 
   linux:
     name: build Linux (${{ matrix.arch }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -115,6 +200,10 @@ jobs:
           rustup show active-toolchain
           rustup target add "$ARCH-unknown-linux-musl"
           rustc --version
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: linux-${{ matrix.arch }}
 
       # cargo xtask dist builds static musl kioku and kioku-mcp with --remap-path-prefix, checks static ELF and no
       # leaked build paths, and runs a clean init/agent/brief/save/search cycle plus kioku-mcp start.
@@ -256,6 +345,8 @@ jobs:
 
   macos:
     name: build and test macOS (universal)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: macos-latest
     timeout-minutes: 45
     permissions:
@@ -273,9 +364,19 @@ jobs:
           rustc --version
           cargo --version
 
-      - name: Run workspace tests on macOS
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: macos-universal
+
+      - name: Run macOS tests
         shell: bash
-        run: cargo test --workspace --locked --no-fail-fast
+        run: |
+          if [ "${{ inputs.full_platform_tests }}" = "true" ]; then
+            cargo test --workspace --locked --no-fail-fast
+          else
+            cargo build --locked -p kioku-cli --bin kioku -p kioku-mcp --bin kioku-mcp
+            cargo test --locked -p kioku-cli --test setup --test setup_undo_tree --test hookup_trust --test install_script --no-fail-fast
+          fi
 
       # Build both macOS architectures with remapped build paths, combine them into universal binaries with lipo,
       # apply an ad-hoc signature required on Apple Silicon, and pack the tarball without AppleDouble metadata.
@@ -409,8 +510,10 @@ jobs:
 
   windows:
     name: build and test Windows (x86_64)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -425,12 +528,26 @@ jobs:
           rustc --version
           cargo --version
 
-      - name: Run clippy and tests on Windows
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: windows-x86_64
+
+      - name: Run clippy and Windows tests
         shell: pwsh
         run: |
-          cargo clippy --locked -p kioku-core -p kioku-cli -p kioku-mcp --all-targets -- -D warnings
+          $ErrorActionPreference = 'Stop'
           cargo build --locked -p kioku-cli --bin kioku -p kioku-mcp --bin kioku-mcp
-          cargo test --locked -p kioku-core -p kioku-cli -p kioku-mcp --no-fail-fast
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ('${{ inputs.full_platform_tests }}' -eq 'true') {
+            cargo clippy --locked -p kioku-core -p kioku-cli -p kioku-mcp --all-targets -- -D warnings
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            cargo test --locked -p kioku-core -p kioku-cli -p kioku-mcp --no-fail-fast
+          } else {
+            cargo clippy --locked -p kioku-core -p kioku-cli -p kioku-mcp --lib --bins -- -D warnings
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            cargo test --locked -p kioku-cli --test detect_windows --test hookup_windows --test setup_windows --test setup_undo_tree --test hookup_trust --no-fail-fast
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build and pack Windows archive
         shell: pwsh
@@ -574,3 +691,38 @@ jobs:
           path: ${{ runner.temp }}/dist-windows-x86_64/kioku-windows-x86_64.zip
           retention-days: 14
           if-no-files-found: error
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [changes, check-docs, check, linux, verify-package, macos, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Verify required jobs succeeded
+        shell: bash
+        run: |
+          if [ "${{ needs.changes.result }}" != "success" ]; then
+            echo "changes job failed" >&2
+            exit 1
+          fi
+          if [ "${{ needs.changes.outputs.code }}" = "false" ]; then
+            [ "${{ needs.check-docs.result }}" = "success" ] || { echo "check-docs failed" >&2; exit 1; }
+            echo "docs-only change verified"
+          else
+            for job in \
+              "check:${{ needs.check.result }}" \
+              "linux:${{ needs.linux.result }}" \
+              "verify-package:${{ needs.verify-package.result }}" \
+              "macos:${{ needs.macos.result }}" \
+              "windows:${{ needs.windows.result }}"; do
+              name="${job%%:*}"
+              res="${job#*:}"
+              if [ "$res" != "success" ]; then
+                echo "job $name did not succeed: $res" >&2
+                exit 1
+              fi
+            done
+            echo "all code checks and packages verified"
+          fi
