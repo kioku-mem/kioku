@@ -4,7 +4,7 @@ What `kioku admin hookup` shows for each platform, block by block.
 
 `kioku admin hookup <platform> --agent <name>` shows what to put in the settings of a platform so that it starts the hooks
 and the program for assistants (`kioku-mcp`) as that agent. **It writes no file.** It does not open or write a file of
-settings or a folder of a platform (the folders of Claude Code, of Antigravity and of OpenCode, in the folder of the user or
+settings or a folder of a platform (the folders of Claude Code, Antigravity, OpenCode and Codex, in the folder of the user or
 in a project): a person, or a later step with permission, writes what it shows. The only thing it writes is what every
 command writes when it opens the house. `<platform>` is one of the names that `kioku hook` has (`claude-code`,
 `antigravity`, `opencode`, `codex`). `--agent` is required, is written `--agent <name>` or `--agent=<name>`, and only this command
@@ -37,9 +37,9 @@ note: <one line of text>
 The first line says the platform, the agent and how many blocks come out. The second says the executable. Each block starts
 with `block <name> | <where it goes>` and ends with a line that is exactly `end block`; the body never has a line equal to
 that. Outside the blocks every line starts with `hookup `, `executable `, `block `, `end block` or `note: `. The blocks
-come in this order: `claude-code` has `settings` and `mcp`, `antigravity` has `hooks` and `mcp`, and `opencode` has
-`plugin` and `mcp`. `settings`, `hooks` and `mcp` are valid JSON (the one of `opencode` too, though its file is called
-`.jsonc`) and `plugin` is JavaScript, an ES module. The text of "where it goes" is documentation (which file and for
+come in this order: `claude-code` has `settings` and `mcp`, `antigravity` has `hooks` and `mcp`, `opencode` has
+`plugin` and `mcp`, and `codex` has `hooks` and `mcp`. `settings`, `hooks` and `mcp` are valid JSON (the one of `opencode` too, though its file is called
+`.jsonc`; the `mcp` block of `codex` is TOML) and `plugin` is JavaScript, an ES module. The text of "where it goes" is documentation (which file and for
 which reach): **the program does not read or check those paths, and it does not check that the files of the platform are
 where the text says.** When `kioku-mcp` is not in the same folder as `kioku` there is no block `mcp` and a line `note: `
 names `kioku-mcp`:
@@ -63,8 +63,8 @@ with that name, resolved the same way. The house that the setting writes is the 
 resolved: never the working folder or the
 text of the variable as it was written. Every hook says who calls and the house in the words of `kioku hook`, which end
 in `--agent <name> --home <house>`: as the words of the program in `claude-code` and in the plugin of `opencode`, and in a
-line with the program and the house in double quotes in `antigravity`. No variable goes in front of a hook, and every
-block `mcp` has `KIOKU_AGENT` and `KIOKU_HOME` in its environment (`env` in `claude-code` and `antigravity`,
+line with the program and the house in double quotes in `antigravity` and `codex`. No variable goes in front of a hook, and every
+block `mcp` has `KIOKU_AGENT` and `KIOKU_HOME` in its environment (`env` in `claude-code`, `antigravity` and `codex`,
 `environment` in `opencode`). **The house is written only when it is not the folder of the user** (`HOME`, or `USERPROFILE`
 on Windows): when it is, the program finds it there by itself, and the setting has no `--home` and no `KIOKU_HOME`. The
 setting sets no other variable, and none that says what kind of agent calls.

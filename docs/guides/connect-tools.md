@@ -4,7 +4,7 @@ The steps that put the memory to work in the AI tools of the machine for a house
 
 For somebody who wants a house in a chosen folder with the memory connected to the AI tools Kioku knows (eleven tools on
 Linux and macOS, eight on Windows: Claude Code, Claude Desktop, Antigravity, OpenCode, Codex, Gemini CLI, VS Code and
-Devin; with hooks in Claude Code, Antigravity and OpenCode, and the MCP server in the rest). Nothing is written before
+Devin; with hooks in Claude Code, Antigravity, OpenCode and Codex, and the MCP server in the rest). Nothing is written before
 step 3.
 
 1. Put the two programs, `kioku` and `kioku-mcp`, in one folder, and have that folder in `PATH`. The install line does

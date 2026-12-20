@@ -13,7 +13,7 @@ are its section.
 - Closing a task as done with a commit proof requires 7 to 64 hexadecimal digits and checks that the commit exists
   unambiguously in the git repository of the task's drawer, whether or not the task has `--done-when`.
 - The installer for eleven AI tools on Linux and macOS and eight on Windows (Claude Code, Claude Desktop, Antigravity,
-  OpenCode, Codex, Gemini CLI, VS Code and Devin; with hooks in Claude Code, Antigravity and OpenCode):
+  OpenCode, Codex, Gemini CLI, VS Code and Devin; with hooks in Claude Code, Antigravity, OpenCode and Codex):
   `kioku admin install` shows what it would write, and writes it with `--yes`.
 - `install.sh` puts both programs on 64-bit Linux (x86_64 and aarch64, including inside Windows WSL2) and macOS
   (universal arm64 and x86_64, ad-hoc signed) with one line, and `install.ps1` puts `kioku.exe` and `kioku-mcp.exe` on
@@ -42,13 +42,15 @@ are its section.
   answers by itself when the program is missing: run `kioku admin uninstall` before taking the program away.
 - `kioku setup` puts Kioku in every tool that it finds, with nothing asked: the memory in the home folder, the user of
   the system as its owner and one agent, `assistant`, in every tool. It says what it did in plain words. On Linux, hooks
-  are written in Claude Code, Antigravity and OpenCode, all measured with the real tools on Linux. On macOS,
-  `kioku setup` writes the same hooks for all three tools (tests run on GitHub macOS runners; no live conversation has
+  are written in Claude Code, Antigravity, OpenCode and Codex, all measured with the real tools on Linux (Codex runs its
+  hooks once approved with `/hooks`). On macOS,
+  `kioku setup` writes the same hooks for all four tools (tests run on GitHub macOS runners; no live conversation has
   been seen on a Mac yet). On Windows, `kioku setup` writes hooks for OpenCode 2.x (measured in a live conversation on
   Windows 11 with OpenCode 2.6.4) and Claude Code (`SessionStart`, `UserPromptSubmit` and `SessionEnd` hooks observed
   firing with `claude.exe 2.1.353` without an account; no live model conversation or tool-turn/stop/compact hooks
   observed on Windows) and Antigravity (the lines of `hooks.json` were run through `cmd.exe`, the interpreter its
-  documentation names for Windows; `agy.exe` stops at sign-in before firing a hook, so none was seen fired by it). The
+  documentation names for Windows; `agy.exe` stops at sign-in before firing a hook, so none was seen fired by it), while
+  Codex stays on MCP until its Windows hooks are measured. The
   other tools reach the memory when the agent asks for it. A tool whose settings
   have a problem that is seen before anything is written is left as it was and the others are connected; its line says
   why, and the command ends with status 1. `kioku setup --list` says where the memory is and each setting that changed,
