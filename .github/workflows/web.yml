@@ -1,8 +1,8 @@
-# Asks Netlify to build the web again when main changes what the web reads: the docs, the README, the changelog and
-# the version in Cargo.toml. The web lives in its own repo and clones this one when it builds.
+# Builds and publishes the Kioku website and documentation library to GitHub Pages whenever main changes the docs,
+# README, changelog, workspace version, or static site generator.
 #
-# The build hook is the secret NETLIFY_BUILD_HOOK. Anyone who holds it can start a build, so it lives only in the
-# secrets of the repo. Without it the job says so and ends green: a fork or a repo without the web is not red.
+# Uses GitHub's official Pages actions pinned by commit SHA and Python's standard library only (no Node dependencies).
+# Enable once in repository Settings -> Pages -> Source: GitHub Actions.
 name: web
 
 on:
@@ -13,19 +13,50 @@ on:
       - "README.md"
       - "CHANGELOG.md"
       - "Cargo.toml"
+      - "site/**"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  rebuild:
+  build:
+    name: build pages site
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Rebuild the web on Netlify
-        env:
-          HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
-        run: |
-          if [ -z "$HOOK" ]; then
-            echo "No NETLIFY_BUILD_HOOK secret: the web is not rebuilt."
-            exit 0
-          fi
-          curl --fail --silent --show-error -X POST -d '{}' "$HOOK"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Build static site
+        run: python3 -W error site/build.py --base-url "${{ steps.pages.outputs.base_path }}" --out site/dist
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site/dist
+
+  deploy:
+    name: deploy pages site
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
