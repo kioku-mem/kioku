@@ -208,7 +208,8 @@ pub(crate) fn antigravity(
 }
 
 /// The plan of Codex: the server and the switch of its own memory in `config.toml`, its hooks added to the lists of
-/// `hooks.json` when they are written, and the paper of Kioku in `rules/kioku.md`. The `AGENTS.md` of the user is never
+/// `hooks.json` when they are written. Codex takes the instructions of Kioku from the server and the brief from its hook,
+/// so nothing goes in `rules/`, which Codex reads only for its rules of commands; the `AGENTS.md` of the user is never
 /// written.
 pub(crate) fn codex(shown: &Shown, setup: &Setup<'_>, folders: &Folders) -> Result<Built, Failure> {
     let row = installable("codex").ok_or_else(|| unknown_platform("codex"))?;
@@ -221,8 +222,6 @@ pub(crate) fn codex(shown: &Shown, setup: &Setup<'_>, folders: &Folders) -> Resu
         let file = target(dir.join("hooks.json"), Body::Json(wants), true, lines, look);
         built.files.push(file);
     }
-    let text = install_paper::text(setup.agent, setup.exe, setup.mcp.is_some());
-    built.files.push(paper(&dir.join("rules"), text));
     Ok(built)
 }
 

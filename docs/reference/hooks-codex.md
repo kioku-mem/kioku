@@ -82,15 +82,18 @@ failed may have written before it failed, and its files count, as in the record 
 The hookup (see Hookup) sets the line `"<executable>" hook codex <moment> --agent <agent> --home "<house>"` on Linux and
 macOS, and the same line after `call ` on Windows (without `--home` when the house is the home folder of the user), in
 `~/.codex/hooks.json` (`$CODEX_HOME/hooks.json`), with the matcher and the `timeout` of the table above. The server goes
-in the block of TOML at the end of `config.toml`, and `memories = true` under `[features]` turns to `false`. The paper of
-Kioku goes in `rules/kioku.md` of the same folder; the `AGENTS.md` of the user is only read, to warn when it names another
-memory, and is never written. Codex runs a new or changed hook only once the person trusts it with `/hooks`.
+in the block of TOML at the end of `config.toml`, and `memories = true` under `[features]` turns to `false`. Codex
+receives the instructions of Kioku from the server `kioku-mcp` and the brief from `SessionStart`, so Kioku writes no
+paper: nothing goes in `rules/`, and the `AGENTS.md` of the user is only read, to warn when it names another memory, and
+is never written. Codex runs a new or changed hook only once the person trusts it with `/hooks`.
 
 Measured with `codex-cli 0.179.0` on Linux: `features.hooks` is stable and on; `SessionStart` and `UserPromptSubmit`
-fire from `~/.codex/hooks.json` with the fields above and take `hookSpecificOutput.additionalContext`.
+fire from `~/.codex/hooks.json` with the fields above and take `hookSpecificOutput.additionalContext`; the instructions
+of the server `kioku-mcp` reach the model. A file `.md` in `rules/` does not reach the model: that folder holds only the
+rules of commands (files `.rules`). `model_instructions_file` replaces the base instructions of Codex, and
+`developer_instructions` is a key of the top level of `config.toml`, which a block at the end of the file cannot hold
+safely; Kioku uses neither.
 
 Not measured with Codex: the opening and the ladder after a real compact, the line of the watch reaching the model, the
 bounce of `stop` (the documentation of Codex gives `decision: block` with a `reason` for `Stop`, and no
-`additionalContext`), the form in which the record keeps what a hook added, whether Codex reads a paper in `rules/` (its
-documentation says that it loads the files `.rules` of that folder, which are rules of commands and not text for the
-model), macOS and Windows.
+`additionalContext`), the form in which the record keeps what a hook added, macOS and Windows.

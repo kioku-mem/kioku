@@ -102,9 +102,9 @@ fn a_file_that_kioku_does_not_understand_stops_the_run() -> TestResult {
 /// The hooks of the user, with a key of their own beside them.
 const THEIR_HOOKS: &[u8] = b"{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\"hooks\": [{\"type\": \"command\", \"command\": \"echo hi\", \"timeout\": 10}]}\n    ]\n  },\n  \"description\": \"mine\"\n}\n";
 
-// the hooks of Kioku go in hooks.json beside config.toml, after the groups that the user has, and the paper of Kioku in
-// rules/kioku.md, while the AGENTS.md of the user is never written; uninstall gives every file back byte for byte and takes
-// away what the install made.
+// the hooks of Kioku go in hooks.json beside config.toml, after the groups that the user has; nothing goes in rules/, which
+// Codex reads only for its rules of commands, and the AGENTS.md of the user is never written; uninstall gives every file
+// back byte for byte.
 #[test]
 fn the_hooks_go_in_hooks_json_and_uninstall_gives_them_back() -> TestResult {
     let machine = Machine::new(&["codex"])?;
@@ -138,14 +138,13 @@ fn the_hooks_go_in_hooks_json_and_uninstall_gives_them_back() -> TestResult {
         assert!(command.contains(" hook codex "), "{command}");
         assert!(command.contains(" --agent bo"), "{command}");
     }
-    let paper = std::fs::read_to_string(dir.join("rules/kioku.md"))?;
-    assert!(paper.contains("You have a memory called Kioku"), "{paper}");
+    assert!(!dir.join("rules").exists());
     assert_eq!(std::fs::read(&agents)?, b"# Mine\nUse Engram for notes.\n");
     let out = machine.uninstall(&["--yes"])?;
     assert_eq!(out.code, 0, "{out:?}");
     assert_eq!(std::fs::read(&hooks)?, THEIR_HOOKS);
     assert_eq!(std::fs::read(dir.join("config.toml"))?, HAD);
     assert_eq!(std::fs::read(&agents)?, b"# Mine\nUse Engram for notes.\n");
-    assert!(!dir.join("rules/kioku.md").exists());
+    assert!(!dir.join("rules").exists());
     Ok(())
 }

@@ -69,7 +69,6 @@ const UNDO_BACKUP_FILES: &[&str] = &[
     "claude-desktop/claude_desktop_config.json",
     "codex/config.toml",
     "codex/hooks.json",
-    "codex/kioku.md",
     "cursor/config.toml",
     "cursor/kioku.mdc",
     "cursor/mcp.json",

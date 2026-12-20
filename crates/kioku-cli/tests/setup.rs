@@ -370,8 +370,8 @@ fn antigravity_connects_with_hooks_on_linux_and_macos() -> TestResult {
     Ok(())
 }
 
-// Codex on Linux and macOS connects with hooks, the server and the paper: setup says the memory works on its own and that
-// the hooks are approved once with /hooks, writes hooks.json, config.toml and rules/kioku.md, and lists it as level 2.
+// Codex on Linux and macOS connects with hooks and the server: setup says the memory works on its own and that the hooks
+// are approved once with /hooks, writes hooks.json and config.toml, nothing in rules/, and lists it as level 2.
 #[test]
 fn codex_connects_with_hooks_on_linux_and_macos() -> TestResult {
     let computer = Computer::new(&["codex"])?;
@@ -390,7 +390,7 @@ fn codex_connects_with_hooks_on_linux_and_macos() -> TestResult {
     );
     assert!(dir.join("hooks.json").is_file(), "{out:?}");
     assert!(dir.join("config.toml").is_file(), "{out:?}");
-    assert!(dir.join("rules/kioku.md").is_file(), "{out:?}");
+    assert!(!dir.join("rules").exists(), "{out:?}");
     assert!(!dir.join("AGENTS.md").exists(), "{out:?}");
     let list = computer.run(&["setup", "--list"])?;
     assert_eq!(list.code, 0, "{list:?}");
