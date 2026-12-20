@@ -261,8 +261,10 @@ hooks:
   `patch` and `apply_patch`) and the commits made (`git commit` in the tool `shell` or `bash`), and clears the count when
   the agent calls a tool of the server `kioku` or runs `kioku` in the terminal. A call that ended with an error does not
   count.
-- `ctx.event.subscribe({ types: [...] })` reads `session.compacted` and `session.compaction.ended`, which mark a compact,
-  and `session.deleted`, which runs `session-end` without waiting for it and forgets the session.
+- `ctx.event.subscribe({ types: ["session.compaction.ended", "session.deleted"] })` reads the end of a compact, which
+  marks it (a `session.compacted` that arrives marks it too), and `session.deleted`, which runs `session-end` without
+  waiting for it and forgets the session. OpenCode 2.4.6 logs a warning for a type it does not have, so `session.compacted`
+  is not asked for.
 - `ctx.shell.hook("create.before", ...)` sets `KIOKU_AGENT` and `KIOKU_HOME` (the agent and the house that the file has as
   literals; the house only when it is not `null`), and `KIOKU_SESSION` when the event has a `sessionID` that is a session
   name, in `event.env` for each variable that `event.env` does not have yet, and never throws (see Who calls in the

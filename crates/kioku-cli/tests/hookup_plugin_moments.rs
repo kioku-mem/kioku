@@ -129,7 +129,8 @@ fn context(session: &str) -> Value {
 }
 
 // after a compact the plugin asks for the ladder and the notes once, and they go after the opening in that call and in
-// every call that follows; the event of OpenCode 2.x and the one of OpenCode 1.x both mark the compact.
+// every call that follows; the plugin subscribes only to the events that OpenCode 2.x has, and an event of OpenCode 1.x
+// that still arrives also marks the compact.
 #[test]
 fn after_a_compact_the_ladder_and_the_notes_come_back_and_stay() -> TestResult {
     if !node_is_here("after_a_compact") {
@@ -151,18 +152,10 @@ fn after_a_compact_the_ladder_and_the_notes_come_back_and_stay() -> TestResult {
     let result = run.steps(&steps, &[])?;
     assert!(result["setup_error"].is_null(), "{result}");
     assert_eq!(result["tool_registered"], json!(["execute.after"]));
-    for kind in [
-        "session.compacted",
-        "session.compaction.ended",
-        "session.deleted",
-    ] {
-        assert!(
-            result["event_types"]
-                .as_array()
-                .is_some_and(|list| list.contains(&json!(kind))),
-            "{result}"
-        );
-    }
+    assert_eq!(
+        result["event_types"],
+        json!(["session.compaction.ended", "session.deleted"])
+    );
     let place = run.place.display().to_string();
     let back = |session: &str| {
         said(

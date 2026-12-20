@@ -12,7 +12,8 @@ const WAIT_REMINDER_MS = @WAIT_REMINDER@
 const MISSING = @MISSING@
 const WRITES = new Set(["write", "edit", "patch", "apply_patch"])
 const SHELLS = new Set(["bash", "shell"])
-const COMPACTED = new Set(["session.compacted", "session.compaction.ended"])
+const COMPACTION_ENDED = "session.compaction.ended"
+const COMPACTED = new Set(["session.compacted", COMPACTION_ENDED])
 const DELETED = "session.deleted"
 const SESSION = /^[A-Za-z0-9_-]{1,128}$/
 const KIOKU_TOOL = /^(mcp__)?kioku(_|\.)/i
@@ -157,7 +158,7 @@ export default {
       // without this hook there is no reminder, and the opening still arrives
     }
     try {
-      const stream = ctx.event.subscribe({ types: [...COMPACTED, DELETED] })
+      const stream = ctx.event.subscribe({ types: [COMPACTION_ENDED, DELETED] })
       Promise.resolve(stream)
         .then(async (events) => {
           for await (const event of events) {
