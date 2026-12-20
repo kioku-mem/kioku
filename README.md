@@ -21,6 +21,7 @@ native lifecycle hooks across Claude Code, Antigravity, OpenCode, and Codex, and
 </p>
 
 <p align="center">
+  <a href="https://kioku-mem.github.io/kioku/">Website</a> &middot;
   <a href="#see-it-work">Demo</a> &middot;
   <a href="#install">Install</a> &middot;
   <a href="#supported-ai-tools">Supported tools</a> &middot;
@@ -182,7 +183,8 @@ See [A first session](docs/start/first-session.md) for the complete walkthrough.
 
 ## Documentation and project
 
-- [Documentation index](docs/README.md): start guides, workflows, concepts, and full command/hook/MCP reference.
+- [Website & full documentation](https://kioku-mem.github.io/kioku/): landing page, guides, concepts, and reference.
+- [Documentation index (in repo)](docs/README.md): start guides, workflows, concepts, and full command/hook/MCP reference.
 - [CHANGELOG.md](CHANGELOG.md): release history.
 - [CONTRIBUTING.md](CONTRIBUTING.md): build, checks, and contribution guidelines.
 - [SECURITY.md](SECURITY.md): private vulnerability reporting.
