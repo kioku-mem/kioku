@@ -63,7 +63,7 @@ fn seen_by_kioku(order: &str, dir: &Path, env: &[(&str, &str)]) -> Result<String
 }
 
 // a line with an order of Kioku comes back with the agent and the house of the hook in front, and the session of the chat
-// after them when the line holds the order of the session; a line without an order of Kioku is approved as it is; and run
+// after them when the chat has a good one; a line without an order of Kioku is approved as it is; and run
 // by `sh` with no variable the real program that was refused for lack of an agent answers `kioku ok`.
 #[test]
 fn a_line_with_an_order_of_kioku_carries_who_calls_and_where() -> TestResult {
@@ -83,6 +83,16 @@ fn a_line_with_an_order_of_kioku_carries_who_calls_and_where() -> TestResult {
         who("bo", &house)
     );
     assert_eq!(with_session, wanted);
+    let other_order = rewritten(&asked(&sandbox, hook, Some(CHAT), "kioku brief")?)?;
+    let wanted = format!(
+        "{}[ -n \"${{KIOKU_SESSION:-}}\" ] || export KIOKU_SESSION='{CHAT}'\nkioku brief",
+        who("bo", &house)
+    );
+    assert_eq!(other_order, wanted);
+    assert_eq!(
+        seen_by_kioku(&other_order, &sandbox.outside(), &[])?,
+        format!("bo|{house}|{CHAT}")
+    );
     for command in ["ls -la", "echo kioku brief", "grep -rn kioku /tmp"] {
         let answer = asked(&sandbox, hook, Some(CHAT), command)?;
         assert_eq!(answer, json!({"decision": "allow"}), "{command}");

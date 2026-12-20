@@ -1,12 +1,15 @@
-//! `kioku hook antigravity pre-tool-use` and the order of the session: a line of terminal commands that holds an order
+//! `kioku hook antigravity pre-tool-use` and the session of the chat: a line of terminal commands that holds an order
 //! of the session and nothing else is approved rewritten, with the session of the chat put in front; the same order
-//! next to something else is refused and asked to go in its own call; anything else is approved as it is.
+//! next to something else is refused and asked to go in its own call; any other order of Kioku is approved with the
+//! session given to the shell when the shell and the line do not set one; anything else is approved as it is.
 #![cfg(unix)]
 
 #[path = "support/agy.rs"]
 mod agy;
 #[path = "support/harness.rs"]
 mod harness;
+#[path = "support/hookup.rs"]
+mod hookup;
 #[path = "support/tasks.rs"]
 mod tasks;
 
@@ -31,6 +34,11 @@ fn rewritten(command: &str, session: &str) -> Value {
 
 fn allowed() -> Value {
     json!({"decision": "allow"})
+}
+
+/// What an approved line with any other order of Kioku has to be, byte by byte: the session given when the shell has none.
+fn given(command: &str, session: &str) -> Value {
+    json!({"decision": "allow", "overwrite": {"CommandLine": format!("[ -n \"${{KIOKU_SESSION:-}}\" ] || export KIOKU_SESSION='{session}'\n{command}")}})
 }
 
 fn reason(answer: &Value) -> String {
@@ -98,17 +106,13 @@ fn the_nesting_is_read_to_a_hundred_levels() -> TestResult {
     Ok(())
 }
 
-// any other line, any other tool and a chat without a good session are approved as they are, with only `decision`.
+// any line without an order of Kioku, any other tool and a chat without a good session are approved as they are, with
+// only `decision`.
 #[test]
 fn everything_else_is_approved_as_it_is() -> TestResult {
     let (sandbox, _) = ready()?;
     for command in [
         "ls -la && git status",
-        "kioku show 1",
-        "kioku brief",
-        "kioku search words --all | head -20",
-        "kioku show 1 > /tmp/area.txt",
-        "kioku save --drawer app --kind lesson \"T\" \"body\"",
         "echo hello",
         "",
         "ssh host kioku session show",
@@ -130,12 +134,68 @@ fn everything_else_is_approved_as_it_is() -> TestResult {
     }
     let long = "a".repeat(129);
     for conversation in [None, Some(""), Some("bad chat!"), Some(long.as_str())] {
+        for command in ["kioku session show", "kioku brief"] {
+            assert_eq!(
+                decide(&sandbox, conversation, command)?,
+                allowed(),
+                "{conversation:?} {command}"
+            );
+        }
+    }
+    Ok(())
+}
+
+// every other order of Kioku, alone, next to other commands, sent to a file or inside `$( )` and `bash -c`, is approved
+// with the session of the chat given to the shell in front of the whole line.
+#[test]
+fn every_other_order_of_kioku_carries_the_session() -> TestResult {
+    let (sandbox, _) = ready()?;
+    for command in [
+        "kioku show 1",
+        "kioku brief",
+        "kioku search words --all | head -20",
+        "kioku show 1 > /tmp/area.txt",
+        "kioku save --drawer app --kind lesson \"T\" \"body\"",
+        "cd /tmp && kioku note app-1 'done' && git status",
+        "OUT=$(kioku brief)",
+        "bash -c 'kioku health'",
+        "KIOKU_SESSION=mine kioku brief",
+    ] {
         assert_eq!(
-            decide(&sandbox, conversation, "kioku session show")?,
-            allowed(),
-            "{conversation:?}"
+            decide(&sandbox, Some(CHAT), command)?,
+            given(command, CHAT),
+            "{command}"
         );
     }
+    Ok(())
+}
+
+// the line given, run by `sh` as the platform runs it, gives the order the session of the chat; a session that the shell
+// already has, an assignment in front of the order and an `export` in the line win over it.
+#[test]
+fn the_session_given_respects_what_the_shell_and_the_line_set() -> TestResult {
+    let (sandbox, _) = ready()?;
+    let seen =
+        |command: &str, env: &[(&str, &str)]| -> Result<String, Box<dyn std::error::Error>> {
+            let answer = decide(&sandbox, Some(CHAT), command)?;
+            let order = answer["overwrite"]["CommandLine"]
+                .as_str()
+                .ok_or("the line was not rewritten")?;
+            let function = "kioku() { echo \"${KIOKU_SESSION-}\"; }";
+            let out = hookup::sh(
+                &format!("{function}\n{order}"),
+                &sandbox.outside(),
+                env,
+                b"",
+            )?;
+            assert_eq!(out.code, 0, "{out:?}");
+            Ok(out.stdout.trim_end().to_owned())
+        };
+    assert_eq!(seen("kioku brief", &[])?, CHAT);
+    assert_eq!(seen("kioku brief", &[("KIOKU_SESSION", "")])?, CHAT);
+    assert_eq!(seen("kioku brief", &[("KIOKU_SESSION", "pre")])?, "pre");
+    assert_eq!(seen("KIOKU_SESSION=mine kioku brief", &[])?, "mine");
+    assert_eq!(seen("export KIOKU_SESSION=mine; kioku brief", &[])?, "mine");
     Ok(())
 }
 

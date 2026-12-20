@@ -56,7 +56,7 @@ fn is_agent(name: &str) -> bool {
 }
 
 /// A line that sets `name` to `value` when the shell has no value for it: POSIX on Unix, PowerShell on Windows.
-fn give(name: &str, value: &str) -> String {
+pub(crate) fn give(name: &str, value: &str) -> String {
     give_for(name, value, cfg!(windows))
 }
 
@@ -119,6 +119,14 @@ mod tests {
         assert_eq!(
             give_for("KIOKU_HOME", "C:/it's/house", true),
             "if (-not $env:KIOKU_HOME) { $env:KIOKU_HOME = 'C:/it''s/house' }\n"
+        );
+        assert_eq!(
+            give_for("KIOKU_SESSION", "chat-1_b", false),
+            "[ -n \"${KIOKU_SESSION:-}\" ] || export KIOKU_SESSION='chat-1_b'\n"
+        );
+        assert_eq!(
+            give_for("KIOKU_SESSION", "chat-1_b", true),
+            "if (-not $env:KIOKU_SESSION) { $env:KIOKU_SESSION = 'chat-1_b' }\n"
         );
     }
 }

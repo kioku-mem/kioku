@@ -217,9 +217,10 @@ program is missing or cannot start, the shell ends with a status that is not 0 a
 The documentation of Antigravity says that the failure of a hook of the user is logged and ignored, and the agent goes
 on; this is not measured with `agy`. Before the program is taken away, its hooks are taken out of the settings
 (`kioku admin uninstall`). The veto of `pre-tool-use` is a help and not a barrier. The session of the terminal in
-Antigravity is already given by `pre-tool-use`, which rewrites the command of the session with
-`export KIOKU_SESSION=<conversationId>`, and who calls and the house go the same way (see Who calls in the terminal of the
-agent), so the hookup sets nothing more. Block `mcp`: the same form as `claude-code`, in
+Antigravity is already given by `pre-tool-use`: it rewrites the command of the session with
+`export KIOKU_SESSION=<conversationId>`, and any other command that holds an order of Kioku with a line that sets
+`KIOKU_SESSION` only when the shell has none; who calls and the house go the same way (see Who calls in the terminal of
+the agent), so the hookup sets nothing more. Block `mcp`: the same form as `claude-code`, in
 `~/.gemini/config/mcp_config.json` for every workspace or `.agents/mcp_config.json` in one workspace.
 
 ```text

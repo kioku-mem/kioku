@@ -30,7 +30,8 @@ fn session_line(session: &str, command: &str) -> String {
     }
 }
 
-/// Whether the answer lets the order run: as it is, or, for an order of the session, with the session put in front.
+/// Whether the answer lets the order run: as it is, or with the session put in front (set for an order of the session,
+/// given when the shell has none for any other order).
 fn passes(answer: &Value, command: &str) -> bool {
     let plain = *answer == json!({"decision": "allow"});
     let prefix = if cfg!(windows) {
@@ -38,14 +39,22 @@ fn passes(answer: &Value, command: &str) -> bool {
     } else {
         "export KIOKU_SESSION="
     };
+    let given = if cfg!(windows) {
+        "if (-not $env:KIOKU_SESSION) { $env:KIOKU_SESSION = '"
+    } else {
+        "[ -n \"${KIOKU_SESSION:-}\" ] || export KIOKU_SESSION='"
+    };
     let carried = answer["decision"] == "allow"
         && answer
             .pointer("/overwrite/CommandLine")
             .and_then(Value::as_str)
             .is_some_and(|line| {
-                command.contains("kioku session")
-                    && line.ends_with(command)
-                    && line.starts_with(prefix)
+                let start = if command.contains("kioku session") {
+                    prefix
+                } else {
+                    given
+                };
+                line.ends_with(command) && line.starts_with(start)
             });
     plain || carried
 }

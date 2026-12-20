@@ -133,12 +133,17 @@ then the rewrite with the session, then who calls.
   assignments) and no command writes its output to a file is approved rewritten: `CommandLine` is `export KIOKU_SESSION=`
   and the `conversationId`, a line break and the whole line, byte for byte. Anything else next to the order of the session
   (another tool, a pipe, a redirection of the output to a file) is refused with `deny` and a reason that says that `kioku
-  session` goes in its own call. Without a good `conversationId` the line is not rewritten for the session.
+  session` goes in its own call. A line that holds any other order of Kioku (also inside `$( )`, backticks and `bash -c`,
+  and next to any other command) is approved rewritten with one line in front that gives the session only when the shell
+  has none, `[ -n "${KIOKU_SESSION:-}" ] || export KIOKU_SESSION='<conversationId>'` on Linux and macOS and
+  `if (-not $env:KIOKU_SESSION) { $env:KIOKU_SESSION = '<conversationId>' }` on Windows: a session that the shell already
+  has, an assignment in front of the order (`KIOKU_SESSION=other kioku brief`) and an `export` in the line win. Without a
+  good `conversationId` the line is not rewritten for the session.
 - **Who calls.** The terminal of the agent has no `KIOKU_AGENT`, and Kioku refuses every order without it. When the hook has
   a good agent (1 to 64 lower-case letters, digits, `-` and `_`; its command says `--agent <agent>` and `--home <house>`,
   which win over `KIOKU_AGENT` and `KIOKU_HOME` of its environment) and the line holds an order of Kioku (also inside `$( )`, backticks and `bash -c`),
-  the answer is approved with `CommandLine` rewritten: in front of the line, and in front of the `export KIOKU_SESSION=` of the
-  session when there is one, go these lines, with the house only when `KIOKU_HOME` of the hook is an absolute path with no
+  the answer is approved with `CommandLine` rewritten: in front of the line, and in front of the line of the session when
+  there is one, go these lines, with the house only when `KIOKU_HOME` of the hook is an absolute path with no
   control character, and each value between single quotes. The same answer as always is given when the hook has no agent,
   when the line holds no order of Kioku (`ls`, `echo kioku brief`, `ssh host kioku brief`), and for a `deny`.
 
@@ -186,6 +191,6 @@ command runs; with the policy of permissions set to `Request Review`, `allow` le
 permissions, and a policy that asks still asks; against another hook that denies a command, that `deny` wins, and the
 command does not run with the hooks of Kioku in place (which answer `allow`) as it does not run without them.
 
-Not measured with `agy 1.6.1`: a hook that exits 0 with `{}` or hangs past its `timeout` with the current format (seen
-with `agy 1.5.20`); how two hooks of `pre-tool-use` are joined beyond a `deny` against an `allow`; the key
+Not measured with `agy 1.6.1`: `KIOKU_SESSION` given to an order of Kioku that is not `kioku session`; a hook that exits 0
+with `{}` or hangs past its `timeout` with the current format (seen with `agy 1.5.20`); how two hooks of `pre-tool-use` are joined beyond a `deny` against an `allow`; the key
 `metadata.user_markdown`; how much text an injected step may carry; and Windows or macOS.

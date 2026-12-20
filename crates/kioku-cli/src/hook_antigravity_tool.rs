@@ -1,13 +1,14 @@
 //! The moment `pre-tool-use` of Antigravity: a terminal command is about to run, and the hook answers whether it may,
-//! with the command rewritten when it must carry the session of the chat or who calls. It opens no house, runs no command
-//! and writes nothing: it reads the line of commands with the one reader of terminal commands that the program has (and
-//! the agent and the house of its own environment, to tell the terminal who calls), and every failure and every line that
-//! cannot be read is an `allow`.
+//! with the command rewritten when it holds an order of Kioku, which must carry the session of the chat and who calls.
+//! It opens no house, runs no command and writes nothing: it reads the line of commands with the one reader of terminal
+//! commands that the program has (and the agent and the house of its own environment, to tell the terminal who calls),
+//! and every failure and every line that cannot be read is an `allow`.
 
 use crate::hook::Outcome;
 use crate::hook_antigravity::allow;
-use crate::hook_antigravity_caller::{Caller, told};
+use crate::hook_antigravity_caller::{Caller, give, told};
 use crate::hook_own::Work;
+use crate::session::SESSION_VAR;
 use crate::terminal_reader::{
     Call, Command, Role, call_of, every, feeders, feeds_an_expansion, parse, role, writes_a_file,
 };
@@ -70,7 +71,8 @@ fn line_of(call: Option<&Value>) -> Option<&str> {
 }
 
 /// The answer for a line of commands, given the session of the chat when there is a good one: a veto, a refusal that
-/// asks the order of the session to go alone, the line with the session put in front, or `allow`.
+/// asks the order of the session to go alone, the line with the session put in front (set for the order of the session,
+/// given when the shell has none for any other order of Kioku), or `allow`.
 fn decide(text: &str, session: Option<&str>) -> Value {
     let Ok(first_level) = parse(text, 0) else {
         return allow();
@@ -85,7 +87,7 @@ fn decide(text: &str, session: Option<&str>) -> Value {
         return allow();
     };
     if !all.iter().any(holds_the_session) {
-        return allow();
+        return carry_the_session(&all, text, session);
     }
     if all
         .iter()
@@ -96,6 +98,19 @@ fn decide(text: &str, session: Option<&str>) -> Value {
     json!({
         "decision": "allow",
         "overwrite": { LINE_FIELD: format!("{}{text}", session_prefix(session, cfg!(windows))) },
+    })
+}
+
+/// The answer for a line without an order of the session: when it holds any other order of Kioku, the line with the
+/// session given to the shell in front, which leaves alone a session that the shell or the line already sets; else
+/// `allow`.
+fn carry_the_session(all: &[Command], text: &str, session: &str) -> Value {
+    if !all.iter().any(|command| call_of(command).is_some()) {
+        return allow();
+    }
+    json!({
+        "decision": "allow",
+        "overwrite": { LINE_FIELD: format!("{}{text}", give(SESSION_VAR, session)) },
     })
 }
 
@@ -213,7 +228,11 @@ mod tests {
         assert_eq!(vetoed["decision"], "deny");
         assert_eq!(vetoed["reason"], WHY_VETOED);
         assert_eq!(decide("kioku jot \"cost $200\"", Some(CHAT)), vetoed);
-        assert_eq!(decide("kioku jot 'cost $200'", Some(CHAT)), allowed());
+        assert_eq!(
+            decide("kioku jot 'cost $200'", Some(CHAT)),
+            carried("kioku jot 'cost $200'")
+        );
+        assert_eq!(decide("kioku jot 'cost $200'", None), allowed());
         assert_eq!(
             decide("kioku session show", Some(CHAT)),
             json!({"decision": "allow", "overwrite": {"CommandLine": format!("{}kioku session show", session_prefix(CHAT, cfg!(windows)))}})
@@ -232,6 +251,47 @@ mod tests {
         assert!(WHY_ALONE.contains("kioku session") && WHY_ALONE.contains("own call"));
         assert_eq!(decide("ls -la", Some(CHAT)), allowed());
         assert_eq!(decide("", Some(CHAT)), allowed());
+    }
+
+    /// The answer that lets `command` run with the session of the chat given to the shell when it has none.
+    fn carried(command: &str) -> Value {
+        json!({"decision": "allow", "overwrite": {"CommandLine": format!("{}{command}", give(SESSION_VAR, CHAT))}})
+    }
+
+    // every other order of Kioku carries the session of the chat, in the line that respects what the shell or the line
+    // already says, also next to other commands and inside `$( )` and `bash -c`; without a good session, or without an
+    // order of Kioku, the line is approved as it is; the veto still comes first.
+    #[test]
+    fn every_order_of_kioku_carries_the_session() {
+        for command in [
+            "kioku brief",
+            "kioku show 1",
+            "kioku search words --all | head -20",
+            "kioku show 1 > /tmp/area.txt",
+            "kioku save --drawer app --kind lesson 'T' 'body'",
+            "cd /work && kioku note app-1 'done' && git status",
+            "KIOKU_SESSION=other kioku brief",
+            "echo \"$(kioku brief)\"",
+            "bash -c 'kioku health'",
+            "/usr/local/bin/kioku list --drawers",
+        ] {
+            assert_eq!(decide(command, Some(CHAT)), carried(command), "{command}");
+            assert_eq!(decide(command, None), allowed(), "{command}");
+        }
+        for command in [
+            "ls -la",
+            "echo kioku brief",
+            "ssh host kioku brief",
+            "# kioku brief",
+        ] {
+            assert_eq!(decide(command, Some(CHAT)), allowed(), "{command}");
+        }
+        let vetoed = decide(
+            "kioku save --drawer app --kind lesson T \"cost $200\"",
+            Some(CHAT),
+        );
+        assert_eq!(vetoed["decision"], "deny");
+        assert_eq!(vetoed["reason"], WHY_VETOED);
     }
 
     // the texts are ASCII, one line, and say what the contract asks them to say.
