@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="38 21 980 980">
+<style>
+  .p { fill: #262932; }
+  .l { fill: #30343F; }
+  .d { fill: #18191E; }
+  .c { fill: #EA3D2D; }
+  .o { fill: none; }
+  .p, .l, .d, .o { stroke: #F5A623; stroke-width: 56; stroke-linejoin: round; }
+  .f { fill: #0B0C10; }
+</style>
+<rect class="f" x="38" y="21" width="980" height="980" rx="176"/>
+<polygon class="p" points="888,170 730,575 612,520"/>
+<polygon class="p" points="112,172 486,385 522,462 420,560"/>
+<polygon class="l" points="532,462 668,575 785,588 975,832 520,742 403,852 418,680"/>
+<polygon class="p" points="80,557 210,382 305,410 440,630 403,852 323,812 262,478"/>
+<polygon class="c" points="205,380 305,408 150,465"/>
+<polygon class="o" points="80,557 210,382 305,410 440,630 403,852 323,812 262,478"/>
+</svg>
