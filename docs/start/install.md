@@ -20,9 +20,9 @@ Then it runs `kioku setup` from the home folder, and nothing is asked: the memor
 that is found is connected, and the text says what was done (see [`setup`](../reference/commands.md#setup)). The
 installer ends with the status of `kioku setup`, which is 1 when a tool was left as it was. When a tool is left because
 its settings cannot be written, its line names the locked path and tells how to fix it and re-run `kioku setup`, or run
-`kioku admin hookup <tool> --agent assistant` (for Claude Code, Antigravity, or OpenCode) or `kioku setup --other` (for
+`kioku admin hookup <tool> --agent assistant` (for Claude Code, Antigravity, OpenCode, or Codex) or `kioku setup --other` (for
 the rest) to paste the settings by hand. When a connected tool's
-user-wide instruction file (`CLAUDE.md` for Claude Code, `GEMINI.md` for Antigravity, or `AGENTS.md` for OpenCode) still
+user-wide instruction file (`CLAUDE.md` for Claude Code, `GEMINI.md` for Antigravity, or `AGENTS.md` for OpenCode and Codex) still
 names another memory, `kioku setup` and `kioku setup --list` warn with the file, the memory found and what to do,
 without editing the file. `kioku setup --undo` takes
 Kioku out of the tools again, and keeps the memory.
