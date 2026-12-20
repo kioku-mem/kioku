@@ -445,13 +445,13 @@ mod tests {
         let key = commit_key("app");
         let notice = format!(
             "{HEAD}you made a commit in drawer app. Note it.{}",
-            tail(&[key.clone()])
+            tail(std::slice::from_ref(&key))
         );
         let wrapped = format!(
             "The following is a <SYSTEM_MESSAGE> not sent by the user.\n{notice}\n</SYSTEM_MESSAGE>"
         );
         let other = commit_key("forge");
-        let old = format!("{HEAD}x{}", tail(&[other.clone()]));
+        let old = format!("{HEAD}x{}", tail(std::slice::from_ref(&other)));
         for (name, before) in [
             (
                 "save",
@@ -467,7 +467,10 @@ mod tests {
                     before,
                     person("first"),
                     message("SYSTEM_MESSAGE", &wrapped),
-                    message("EPHEMERAL_MESSAGE", &format!("x{}", tail(&[other.clone()]))),
+                    message(
+                        "EPHEMERAL_MESSAGE",
+                        &format!("x{}", tail(std::slice::from_ref(&other))),
+                    ),
                     person("second"),
                     command("git commit -m x"),
                 ],

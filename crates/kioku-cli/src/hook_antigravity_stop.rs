@@ -60,7 +60,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn fields(own: Value) -> Fields {
+    fn fields(own: &Value) -> Fields {
         Fields {
             own: own.as_object().cloned().unwrap_or_default(),
             ..Fields::default()
@@ -70,7 +70,7 @@ mod tests {
     // only the boolean true says that the turn already continues.
     #[test]
     fn only_the_boolean_true_continues() {
-        assert!(continuing(&fields(json!({"continuationActive": true}))));
+        assert!(continuing(&fields(&json!({"continuationActive": true}))));
         for bad in [
             json!({"continuationActive": false}),
             json!({"continuationActive": "true"}),
@@ -78,7 +78,7 @@ mod tests {
             json!({"continuationActive": null}),
             json!({}),
         ] {
-            assert!(!continuing(&fields(bad.clone())), "{bad}");
+            assert!(!continuing(&fields(&bad)), "{bad}");
         }
     }
 
@@ -91,7 +91,7 @@ mod tests {
             json!({"rootConversationId": "r1"}),
             json!({"conversationId": 5, "rootConversationId": "r1"}),
         ] {
-            assert!(of_a_subagent(&fields(own.clone())), "{own}");
+            assert!(of_a_subagent(&fields(&own)), "{own}");
         }
         for own in [
             json!({"conversationId": "c1", "rootConversationId": "c1"}),
@@ -101,7 +101,7 @@ mod tests {
             json!({"conversationId": "c1"}),
             json!({}),
         ] {
-            assert!(!of_a_subagent(&fields(own.clone())), "{own}");
+            assert!(!of_a_subagent(&fields(&own)), "{own}");
         }
     }
 
@@ -115,7 +115,7 @@ mod tests {
             json!({"transcriptPath": "/nonexistent/t.jsonl"}),
             json!({}),
         ] {
-            assert_eq!(decide(&fields(own.clone())), None, "{own}");
+            assert_eq!(decide(&fields(&own)), None, "{own}");
         }
     }
 }
