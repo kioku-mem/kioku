@@ -169,7 +169,8 @@ fn installed(ready: &Ready, loaded: &Loaded) -> Result<String, Failure> {
         let records: Vec<&Record> = (chosen.iter().copied())
             .filter(|record| record.platform == name)
             .collect();
-        let level = if has_hooks(&records) {
+        let hooked = has_hooks(&records);
+        let level = if hooked {
             "level 2, works on its own"
         } else {
             "level 1, works when asked"
@@ -179,6 +180,13 @@ fn installed(ready: &Ready, loaded: &Loaded) -> Result<String, Failure> {
             let file = shown(&plan.record.path);
             let parts = parts(plan.record, &plan.left).join(" | ");
             writeln!(text, "  file {file} | {parts}").ok();
+        }
+        if name == "codex" && hooked {
+            writeln!(
+                text,
+                "  approve the hooks of Kioku once in Codex with /hooks"
+            )
+            .ok();
         }
         if name == "claude-code" {
             match (&loaded.server, loaded.by_hand) {

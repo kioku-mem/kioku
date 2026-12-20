@@ -5,7 +5,7 @@
 use crate::admin_hookup::{Setup, Shown, builder, servers_block, unknown_platform};
 use crate::failure::Failure;
 use crate::install_paper::{self, Paper};
-use crate::install_plan::{Built, Folders, antigravity, claude, opencode};
+use crate::install_plan::{Built, Folders, antigravity, claude, codex, opencode};
 
 /// How the plan of a tool is made from what `hookup` shows for its agent and the folders of the settings.
 pub(crate) type Plan = fn(&Shown, &Setup<'_>, &Folders) -> Result<Built, Failure>;
@@ -20,8 +20,6 @@ pub(crate) enum Form {
         file: &'static str,
         paper: Option<Paper>,
     },
-    /// The server for assistants in a block of TOML at the end of this file, in the folder of the settings.
-    Toml(&'static str),
 }
 
 /// The form of a tool that takes the server in `file` and, when it is given, the paper.
@@ -143,11 +141,13 @@ const CLAUDE_DESKTOP: Platform = tool(
     Some(servers("claude_desktop_config.json", None)),
 );
 
+/// Codex keeps its hooks in `hooks.json` and its server in a block of TOML at the end of `config.toml`, both in the
+/// folder of its settings.
 const CODEX: Platform = tool(
     "codex",
     &["codex"],
     (Some("CODEX_HOME"), &[".codex"]),
-    Some(Form::Toml("config.toml")),
+    Some(Form::Hookup(codex)),
 );
 
 /// The folder `.gemini` is Antigravity's too: it is Gemini CLI's only when it holds the settings of Gemini CLI.
@@ -269,7 +269,7 @@ pub(crate) fn installable(name: &str) -> Option<&'static Platform> {
 /// the block of the server, made by the same code as theirs.
 pub(crate) fn hookup_of(name: &str, setup: &Setup<'_>) -> Result<Shown, Failure> {
     let row = installable(name).ok_or_else(|| unknown_platform(name))?;
-    if let Some(Form::Servers { file, .. } | Form::Toml(file)) = row.form {
+    if let Some(Form::Servers { file, .. }) = row.form {
         let mut shown = Shown {
             blocks: Vec::new(),
             notes: Vec::new(),

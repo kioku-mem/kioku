@@ -7,7 +7,7 @@ and the program for assistants (`kioku-mcp`) as that agent. **It writes no file.
 settings or a folder of a platform (the folders of Claude Code, of Antigravity and of OpenCode, in the folder of the user or
 in a project): a person, or a later step with permission, writes what it shows. The only thing it writes is what every
 command writes when it opens the house. `<platform>` is one of the names that `kioku hook` has (`claude-code`,
-`antigravity`, `opencode`). `--agent` is required, is written `--agent <name>` or `--agent=<name>`, and only this command
+`antigravity`, `opencode`, `codex`). `--agent` is required, is written `--agent <name>` or `--agent=<name>`, and only this command
 takes it. Only the owner of the house runs it, as for every `admin` command.
 
 The agent has to be registered, and **it cannot be the owner of the house**: a setting cannot give the orders of the owner
@@ -278,6 +278,39 @@ note: add the mcp block to the key mcp of opencode.jsonc and keep the plugin in 
 note: measured with OpenCode 2.4.2: the plugin loads as the folder kioku with index.js, as the single file kioku.js and from the global folder, without Plugin.define
 note: measured with OpenCode 2.4.2: one instance of the plugin runs for each project, and each session receives the drawer of its project
 note: KIOKU_SESSION is not set in the terminal of OpenCode, because the hook of its terminal does not receive the session; this is not measured with OpenCode
+```
+
+## `codex`
+
+Block `hooks`, which goes in `~/.codex/hooks.json` (`$CODEX_HOME/hooks.json`) for every project or `.codex/hooks.json` in
+one trusted project. It is an object with the single key `hooks`, with the events `SessionStart`, `UserPromptSubmit` and
+`Stop` and no other. Each event is a list of groups `{"matcher": ..., "hooks": [...]}`; only the group of
+`session-start` has a matcher, `startup|clear`, and the group of `session-start-compact` follows it under `SessionStart`
+with none. Each hook is `{"type": "command", "command": "<line>", "timeout": <seconds>}`, and the line is
+`"<executable>" hook codex <moment> --agent <name> --home "<house>"` on Linux and macOS (after `call ` on Windows),
+without `--home` and its house when the house is the folder of the user. Codex runs the line with a shell, so the program
+and the house go in double quotes, as for `antigravity` (see The characters that fit in a line). Nothing else goes in
+front of the program and nothing after the words.
+
+| Event | Moment (`kioku hook codex ...`) | `timeout` |
+|---|---|---|
+| `SessionStart`, matcher `startup\|clear` | `session-start` | 30 |
+| `SessionStart` | `session-start-compact` | 30 |
+| `UserPromptSubmit` | `user-prompt-submit` | 10 |
+| `Stop` | `stop` | 10 |
+
+Block `mcp`, which goes at the end of `~/.codex/config.toml` (`$CODEX_HOME/config.toml`). It is TOML and not JSON: the
+table `[mcp_servers.kioku]` with `command` and `args`, and `[mcp_servers.kioku.env]` with `KIOKU_AGENT` and, when it is
+written, `KIOKU_HOME`, between the lines `# kioku-managed begin` and `# kioku-managed end`, the same block that the
+installer writes. Codex runs a new or changed hook only once the person trusts it: after the hooks are written, the
+person opens Codex and approves them with `/hooks`. What the four moments do is in The platform `codex`.
+
+```text
+note: add these groups to the hooks that hooks.json already has; do not replace the file
+note: Codex runs a new or changed hook only once it is trusted: open Codex and approve the hooks of Kioku with /hooks
+note: set memories = false under [features] of config.toml, so that Codex keeps no memory of its own
+note: measured with codex-cli 0.179.0: SessionStart and UserPromptSubmit take hookSpecificOutput.additionalContext
+note: Stop answers with decision block and a reason, which Codex reads as the next prompt, as its documentation says; this is not measured with Codex
 ```
 
 ## The program for assistants in the three platforms

@@ -9,12 +9,13 @@ use crate::install_folders::Folders;
 use crate::install_memory;
 use crate::install_other::Watch;
 use crate::install_paper::{self, Paper};
-use crate::install_plan::{Built, odd, server_line, server_of, servers_file, target};
+use crate::install_plan::{Built, odd, server_line, servers_file, target};
 use crate::install_toml;
+use serde_json::Value;
 use std::path::PathBuf;
 
 /// The folder of the settings of the tool of `row`, or the refusal that says it is not known.
-fn folder(row: &Platform, folders: &Folders) -> Result<PathBuf, Failure> {
+pub(crate) fn folder(row: &Platform, folders: &Folders) -> Result<PathBuf, Failure> {
     folders.of(row).ok_or_else(|| {
         Failure::refused(format!(
             "the folder of the settings of {} is not known: APPDATA is not set",
@@ -62,20 +63,19 @@ pub(crate) fn servers(
     })
 }
 
-/// The server in a block of TOML at the end of the file `file` in the folder of the settings of the tool, when `hookup`
-/// shows a server, and the switch of the memory of the tool in the same file.
+/// The server in a block of TOML at the end of the file `file` in the folder of the settings of the tool, when there is a
+/// server, and the switch of the memory of the tool in the same file.
 pub(crate) fn toml(
     row: &Platform,
-    shown: &Shown,
+    server: Option<&Value>,
     folders: &Folders,
     file: &str,
 ) -> Result<Built, Failure> {
     let dir = folder(row, folders)?;
-    let server = server_of(shown, &["mcpServers", "kioku"])?;
-    let block = (server.as_ref())
+    let block = server
         .map(|server| install_toml::block(server).ok_or_else(|| odd("mcp")))
         .transpose()?;
-    let lines = server.iter().map(server_line).collect();
+    let lines = server.into_iter().map(server_line).collect();
     let body = Body::Toml {
         block,
         off: install_memory::toml_off(row.name),

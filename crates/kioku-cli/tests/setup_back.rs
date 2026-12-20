@@ -253,7 +253,7 @@ fn list_before_setup_reports_problems_instead_of_unchanged() -> TestResult {
     }
     assert!(
         out.stdout
-            .contains("plan | update 0 | create 3 | unchanged 0 | run 0 | skipped 3"),
+            .contains("plan | update 0 | create 5 | unchanged 0 | run 0 | skipped 3"),
         "{out:?}"
     );
     Ok(())

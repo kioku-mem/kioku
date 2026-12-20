@@ -6,6 +6,7 @@
 use crate::failure::Failure;
 use crate::hook_antigravity;
 use crate::hook_claude_code;
+use crate::hook_codex;
 use crate::hook_input::{FieldNames, read_fields};
 use crate::hook_opencode;
 use crate::hook_own::{Own, Work, take_back};
@@ -85,10 +86,11 @@ pub(crate) struct Platform {
 }
 
 /// The platforms there are.
-pub(crate) static PLATFORMS: [&Platform; 3] = [
+pub(crate) static PLATFORMS: [&Platform; 4] = [
     &hook_claude_code::PLATFORM,
     &hook_antigravity::PLATFORM,
     &hook_opencode::PLATFORM,
+    &hook_codex::PLATFORM,
 ];
 
 /// The stage that runs the command inside.

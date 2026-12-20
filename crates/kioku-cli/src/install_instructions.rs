@@ -1,4 +1,5 @@
-//! User-wide instruction files (`CLAUDE.md`, `GEMINI.md`, `AGENTS.md`) read by Claude Code, Antigravity and `OpenCode`.
+//! User-wide instruction files (`CLAUDE.md`, `GEMINI.md`, `AGENTS.md`) read by Claude Code, Antigravity, `OpenCode` and
+//! Codex.
 //! `kioku setup` and `kioku setup --list` only read these files to warn when they still tell the agent to use another
 //! memory; they never edit them.
 
@@ -27,7 +28,18 @@ pub(crate) fn instruction_path(
         }
         "antigravity" => Some(user.join(".gemini").join("GEMINI.md")),
         "opencode" => Some(opencode_dir.join("AGENTS.md")),
+        "codex" => Some(codex_dir(user, std::env::var_os("CODEX_HOME")).join("AGENTS.md")),
         _ => None,
+    }
+}
+
+/// The folder of the settings of Codex: `CODEX_HOME` when it is set and not empty (a relative one from the folder of the
+/// command), else `.codex` in the home folder of the user.
+fn codex_dir(user: &Path, given: Option<std::ffi::OsString>) -> PathBuf {
+    match given.filter(|value| !value.is_empty()).map(PathBuf::from) {
+        Some(dir) if dir.is_absolute() => dir,
+        Some(dir) => std::env::current_dir().map_or(dir.clone(), |cwd| cwd.join(&dir)),
+        None => user.join(".codex"),
     }
 }
 
@@ -115,7 +127,7 @@ pub(crate) fn warnings<'a>(items: impl IntoIterator<Item = (&'a str, &'a Mention
 
 #[cfg(test)]
 mod tests {
-    use super::{instruction_path, mention_for, mentions_in_text, notice};
+    use super::{codex_dir, instruction_path, mention_for, mentions_in_text, notice};
     use std::path::{Path, PathBuf};
 
     #[test]
@@ -163,6 +175,37 @@ mod tests {
             Some(oc.join("AGENTS.md"))
         );
         assert_eq!(instruction_path("cursor", user, None, &oc), None);
+        assert_eq!(
+            codex_dir(user, None).join("AGENTS.md"),
+            user.join(".codex").join("AGENTS.md")
+        );
+        let given = std::env::temp_dir().join("codex-home");
+        assert_eq!(codex_dir(user, Some(given.clone().into_os_string())), given);
+        assert_eq!(
+            codex_dir(user, Some(std::ffi::OsString::new())),
+            user.join(".codex")
+        );
+    }
+
+    // the AGENTS.md of Codex is read to warn of another memory, and is never written.
+    #[test]
+    fn the_agents_file_of_codex_is_read_and_left() {
+        let root = std::env::temp_dir().join(format!("kioku-instr-codex-{}", std::process::id()));
+        std::fs::remove_dir_all(&root).ok();
+        let file = root.join(".codex").join("AGENTS.md");
+        std::fs::create_dir_all(root.join(".codex")).expect("a folder");
+        std::fs::write(&file, b"Save notes in Engram.\n").expect("written");
+        let oc = root.join(".config").join("opencode");
+        if std::env::var_os("CODEX_HOME").is_none() {
+            let found = mention_for("codex", &root, None, &oc).expect("a mention");
+            assert_eq!(found.path, file);
+            assert_eq!(found.memories, vec!["engram".to_owned()]);
+        }
+        assert_eq!(
+            std::fs::read(&file).expect("read"),
+            b"Save notes in Engram.\n"
+        );
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]

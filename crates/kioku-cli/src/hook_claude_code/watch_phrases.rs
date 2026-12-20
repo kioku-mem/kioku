@@ -12,7 +12,7 @@ use std::path::Path;
 
 /// The phrases of a house: each one in lowercase, with the blanks in a row made one.
 #[derive(Debug, Default)]
-pub(super) struct Phrases {
+pub(crate) struct Phrases {
     list: Vec<Vec<char>>,
 }
 
@@ -24,7 +24,7 @@ struct Lowered {
 
 /// The phrases of the house `home` that the file `watch/<file>` of its folder `.kioku` holds. A file that does not exist,
 /// cannot be read, is a folder, is longer than the most it may be or is not UTF-8 gives no phrases.
-pub(super) fn load(home: &Path, file: &str) -> Phrases {
+pub(crate) fn load(home: &Path, file: &str) -> Phrases {
     read_file(home, file).map_or_else(Phrases::default, |text| parse(&text))
 }
 
@@ -114,7 +114,7 @@ fn find(letters: &[char], phrase: &[char]) -> Option<usize> {
 
 impl Phrases {
     /// The phrases of both, each one as it was read.
-    pub(super) fn with(mut self, other: Self) -> Self {
+    pub(crate) fn with(mut self, other: Self) -> Self {
         self.list.extend(other.list);
         self
     }
@@ -122,7 +122,7 @@ impl Phrases {
     /// The quote of a message that has a phrase of the house in the first 1500 letters of its text, or `None` when it has
     /// none. The quote is the text where the first phrase that falls stands, from at most 30 letters before it and for at
     /// most 100 letters, as data that a person wrote.
-    pub(super) fn quote_of(&self, message: &str) -> Option<String> {
+    pub(crate) fn quote_of(&self, message: &str) -> Option<String> {
         let letters = shown(message);
         let low = lowered(&letters);
         let at = self

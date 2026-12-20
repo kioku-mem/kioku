@@ -369,3 +369,39 @@ fn antigravity_connects_with_hooks_on_linux_and_macos() -> TestResult {
     );
     Ok(())
 }
+
+// Codex on Linux and macOS connects with hooks, the server and the paper: setup says the memory works on its own and that
+// the hooks are approved once with /hooks, writes hooks.json, config.toml and rules/kioku.md, and lists it as level 2.
+#[test]
+fn codex_connects_with_hooks_on_linux_and_macos() -> TestResult {
+    let computer = Computer::new(&["codex"])?;
+    let dir = computer.user().join(".codex");
+    let out = computer.run(&["setup"])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    assert!(
+        out.stdout
+            .contains("Codex: connected. The memory works on its own."),
+        "{out:?}"
+    );
+    assert!(
+        out.stdout
+            .contains("Codex runs the hooks of Kioku once you approve them with /hooks."),
+        "{out:?}"
+    );
+    assert!(dir.join("hooks.json").is_file(), "{out:?}");
+    assert!(dir.join("config.toml").is_file(), "{out:?}");
+    assert!(dir.join("rules/kioku.md").is_file(), "{out:?}");
+    assert!(!dir.join("AGENTS.md").exists(), "{out:?}");
+    let list = computer.run(&["setup", "--list"])?;
+    assert_eq!(list.code, 0, "{list:?}");
+    assert!(
+        list.stdout.contains("codex | level 2, works on its own"),
+        "{list:?}"
+    );
+    assert!(
+        list.stdout
+            .contains("  approve the hooks of Kioku once in Codex with /hooks"),
+        "{list:?}"
+    );
+    Ok(())
+}

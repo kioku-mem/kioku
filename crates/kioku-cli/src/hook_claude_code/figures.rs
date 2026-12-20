@@ -26,11 +26,11 @@ pub(super) const SLACK_TOKENS: u64 = 2_000;
 /// The tokens that an image or a document is worth, whatever its size. Not confirmed by the platform documentation.
 pub(super) const IMAGE_TOKENS: u64 = 2_000;
 /// The most bytes that the input of the moments that warn may have: 32 MiB.
-pub(super) const INPUT_CAP: usize = 33_554_432;
+pub(crate) const INPUT_CAP: usize = 33_554_432;
 /// The seconds that the moments that warn may take when nothing says otherwise.
-pub(super) const DEADLINE_SECONDS: u64 = 5;
+pub(crate) const DEADLINE_SECONDS: u64 = 5;
 /// The seconds that the platform waits for the hook of the moments that warn, as the hookup sets them.
-pub(super) const HOOK_TIMEOUT_SECONDS: u64 = 10;
+pub(crate) const HOOK_TIMEOUT_SECONDS: u64 = 10;
 /// Where the platform keeps the settings that are managed for a machine on Linux.
 pub(super) const MANAGED_SETTINGS_LINUX: &str = "/etc/claude-code/managed-settings.json";
 /// Where the platform keeps the settings that are managed for a machine on macOS.
@@ -61,14 +61,14 @@ pub(super) const USAGE_FIELDS: [&str; 4] = [
 /// The messages of the person counted since the last write of the caller that make the watch speak with no phrase at all.
 pub(super) const WATCH_EVERY: usize = 15;
 /// The messages counted after a line of the watch below which the watch rests and says nothing.
-pub(super) const WATCH_REST: usize = 15;
+pub(crate) const WATCH_REST: usize = 15;
 /// The event of the moment that runs when the person writes: the only one in which the watch speaks.
 pub(super) const PROMPT_EVENT: &str = "UserPromptSubmit";
 /// The most messages of the owner that the watch counts looking back.
-pub(super) const WATCH_REACH: usize = 40;
+pub(crate) const WATCH_REACH: usize = 40;
 /// The most bytes of a line of the record that the watch reads: a longer line is skipped, so that the look back stays
 /// inside the deadline of the moment on a record with huge lines.
-pub(super) const WATCH_LINE: usize = 2_097_152;
+pub(crate) const WATCH_LINE: usize = 2_097_152;
 /// The most quotes that a line of the watch carries.
 pub(super) const WATCH_QUOTES: usize = 2;
 /// The most letters of a quote.
@@ -86,9 +86,9 @@ pub(super) const PHRASES_MAX: usize = 200;
 /// The folder of the files of phrases, inside the folder `.kioku` of the house.
 pub(super) const PHRASES_DIR: &str = "watch";
 /// The file with the phrases that sound like a correction.
-pub(super) const CORRECTIONS: &str = "corrections";
+pub(crate) const CORRECTIONS: &str = "corrections";
 /// The file with the phrases that sound like a decision, which only the watch of Antigravity reads.
-pub(super) const DECISIONS: &str = "decisions";
+pub(crate) const DECISIONS: &str = "decisions";
 /// The messages that count, newer than the last line of the watch of Antigravity, that make it speak again.
 pub(super) const AGY_EVERY: usize = 2;
 /// A message of fewer words than this does not count, unless it holds a phrase.

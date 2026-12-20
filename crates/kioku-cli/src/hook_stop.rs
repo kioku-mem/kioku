@@ -1,7 +1,8 @@
 //! The moment `stop` of a platform: the agent has just answered and the turn closes. The hook looks at what the agent
 //! did in the turn, which it reads from the record of the conversation, and when the agent wrote work and no order of
 //! Kioku moved its ladder, it bounces once with a notice that the platform hands to the model. In every other case, and
-//! in every failure, it says nothing.
+//! in every failure, it says nothing. Each platform writes its record in a form of its own, so the reading of the record
+//! is given by the platform; the decision and the notice are the same for all.
 
 use crate::bounce_plan::{changes, plan};
 use crate::hook::{Moment, Outcome};
@@ -10,11 +11,11 @@ use crate::hook_own::Work;
 use crate::hook_stop_drawers::Roots;
 use crate::hook_stop_text::notice;
 use crate::session::{current_dir, declared_agent, open_store};
-use crate::transcript::read_span;
+use crate::transcript::{Span, read_span};
 use kioku_core::platform::user_home;
 use kioku_core::{AgentInfo, AgentKind, Store};
 use serde_json::{Map, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The fields of the input that this moment keeps besides the folder and the session.
 pub(crate) const KEEPS: &[&str] = &["transcript_path", "stop_hook_active", "agent_id"];
@@ -25,9 +26,19 @@ fn quiet() -> Outcome {
     Outcome::Made(Value::Object(Map::new()))
 }
 
-/// The work of the moment: the notice when the turn asks for one, and nothing otherwise.
+/// How a platform reads its record: the turn and the step from the file at the path, with the folder of the call for the
+/// lines that do not say theirs and the variables of the environment. `None` when the record cannot be read or an order
+/// that moves the ladder was given in the turn.
+pub(crate) type Reader = fn(&Path, Option<&Path>, &dyn Fn(&str) -> Option<String>) -> Option<Span>;
+
+/// The work of the moment with the record of Claude Code: the notice when the turn asks for one, and nothing otherwise.
 pub(crate) fn work(given: &Work<'_>) -> Outcome {
-    decide(given.fields).map_or_else(quiet, Outcome::Delivered)
+    work_with(given, read_span)
+}
+
+/// The work of the moment with the record that `reader` reads.
+pub(crate) fn work_with(given: &Work<'_>, reader: Reader) -> Outcome {
+    decide(given.fields, reader).map_or_else(quiet, Outcome::Delivered)
 }
 
 /// The path of the record: a text that is an absolute path, or that begins with `~/` and is resolved with the home of
@@ -61,14 +72,14 @@ pub(crate) fn writer(name: &str) -> Option<(Store, AgentInfo)> {
 
 /// The text of the notice, or `None` when there is nothing to bounce. The cheap things are asked first, and the
 /// database is opened only when the record shows work that could count.
-fn decide(fields: &Fields) -> Option<String> {
+fn decide(fields: &Fields, reader: Reader) -> Option<String> {
     if continuing(&fields.own) || of_a_subagent(&fields.own) {
         return None;
     }
     let record = record_path(fields.own.get("transcript_path")?)?;
     let name = declared_agent().ok()??;
     let dir = fields.dir.clone().or_else(|| current_dir().ok());
-    let span = read_span(&record, dir.as_deref(), &|variable| {
+    let span = reader(&record, dir.as_deref(), &|variable| {
         std::env::var(variable).ok()
     })?;
     if span.commits.is_empty() && span.writes.len() < 2 {

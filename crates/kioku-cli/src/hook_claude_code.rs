@@ -26,6 +26,23 @@ pub(crate) use mark::{rearm_here, with_notice};
 pub(crate) use watch_antigravity::{
     line as antigravity_watch_line, stop as antigravity_watch_stop,
 };
+/// The pieces of the watch that the watch of Codex shares: the figures, the phrases of the house, the writes asked to the
+/// house, the cleaning of a message, the rule of when it speaks and the line it says.
+pub(crate) mod shared {
+    pub(crate) use super::figures::{
+        CORRECTIONS, DEADLINE_SECONDS, DECISIONS, HOOK_TIMEOUT_SECONDS, INPUT_CAP, WATCH_LINE,
+        WATCH_REACH, WATCH_REST,
+    };
+    pub(crate) use super::tail::parse;
+    pub(crate) use super::warning::answer as context_answer;
+    #[cfg(test)]
+    pub(crate) use super::watch::template;
+    pub(crate) use super::watch::{START, cutoff, speaks, text_with};
+    pub(crate) use super::watch_message::clean;
+    pub(crate) use super::watch_phrases::load;
+    pub(crate) use super::watch_record::Looked;
+    pub(crate) use super::watch_writes::{count, last};
+}
 
 use crate::hook::{Moment, Outcome, Platform};
 use crate::hook_compact::{compact_answer, compact_work, end_answer, end_work};
@@ -212,7 +229,7 @@ pub(crate) fn texts(outcome: &Outcome) -> (String, Option<String>) {
 
 /// The answer of `session-start`: `hookSpecificOutput` with the event and the context and, when the person has
 /// something to read, `systemMessage`. No other field.
-fn session_start(moment: &Moment, outcome: &Outcome) -> Value {
+pub(crate) fn session_start(moment: &Moment, outcome: &Outcome) -> Value {
     let (context, message) = texts(outcome);
     let mut special = Map::new();
     special.insert(

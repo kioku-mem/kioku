@@ -11,10 +11,20 @@ use harness::TestResult;
 use hookup::{Rig, block_names};
 use std::os::unix::fs::symlink;
 
-const PLATFORMS: [&str; 3] = ["claude-code", "antigravity", "opencode"];
+const PLATFORMS: [&str; 4] = ["claude-code", "antigravity", "opencode", "codex"];
 
 /// The text of "where it goes" of each block, as the contract writes it.
-const PLACES: [(&str, &str, &str); 6] = [
+const PLACES: [(&str, &str, &str); 8] = [
+    (
+        "codex",
+        "hooks",
+        "~/.codex/hooks.json ($CODEX_HOME/hooks.json) for every project, or .codex/hooks.json in one trusted project",
+    ),
+    (
+        "codex",
+        "mcp",
+        "~/.codex/config.toml ($CODEX_HOME/config.toml), at the end of the file",
+    ),
     (
         "claude-code",
         "settings",
@@ -50,7 +60,17 @@ const PLACES: [(&str, &str, &str); 6] = [
 const FIRST_VERSION: &str = "if the hooks of the first version of Kioku (the ones that start kioku.sh) are still in that file, take them out first or the opening arrives twice";
 
 /// Every note that each platform says, in its order.
-const NOTES: [(&str, &[&str]); 3] = [
+const NOTES: [(&str, &[&str]); 4] = [
+    (
+        "codex",
+        &[
+            "add these groups to the hooks that hooks.json already has; do not replace the file",
+            "Codex runs a new or changed hook only once it is trusted: open Codex and approve the hooks of Kioku with /hooks",
+            "set memories = false under [features] of config.toml, so that Codex keeps no memory of its own",
+            "measured with codex-cli 0.179.0: SessionStart and UserPromptSubmit take hookSpecificOutput.additionalContext",
+            "Stop answers with decision block and a reason, which Codex reads as the next prompt, as its documentation says; this is not measured with Codex",
+        ],
+    ),
     (
         "claude-code",
         &[
@@ -111,14 +131,25 @@ fn each_platform_says_the_four_forms_in_their_order() -> TestResult {
     Ok(())
 }
 
-// the settings are JSON and the plugin is not: each block that is JSON is read as JSON.
+// the settings are JSON, and the plugin and the server of Codex are not: each block that is JSON is read as JSON, and
+// the server of Codex is the block of TOML that the installer writes at the end of config.toml.
 #[test]
 fn the_blocks_are_json_except_the_plugin() -> TestResult {
     let rig = Rig::new(true)?;
     for platform in PLATFORMS {
         let shown = rig.show(platform, "bo")?;
         for block in &shown.blocks {
-            if block.name == "plugin" {
+            if platform == "codex" && block.name == "mcp" {
+                assert!(
+                    block
+                        .body
+                        .starts_with("# kioku-managed begin\n[mcp_servers.kioku]\ncommand = \""),
+                    "{}",
+                    block.body
+                );
+                assert!(block.body.ends_with("# kioku-managed end\n"));
+                assert!(block.body.contains("\nKIOKU_AGENT = \"bo\"\n"));
+            } else if block.name == "plugin" {
                 assert!(serde_json::from_str::<serde_json::Value>(&block.body).is_err());
                 assert!(block.body.contains("export default"));
             } else {
@@ -174,8 +205,12 @@ fn the_executable_is_the_one_that_runs_and_a_link_is_resolved() -> TestResult {
         .run()?;
         let shown = hookup::parse(&through)?;
         assert_eq!(shown.exe, rig.installed.exe().display().to_string());
-        let mcp = shown.block("mcp")?.json()?;
-        let text = mcp.to_string();
+        let mcp = shown.block("mcp")?;
+        let text = if platform == "codex" {
+            mcp.body.clone()
+        } else {
+            mcp.json()?.to_string()
+        };
         assert!(
             text.contains(&rig.installed.mcp().display().to_string()),
             "{text}"
@@ -197,7 +232,14 @@ fn showing_writes_nothing() -> TestResult {
     }
     assert_eq!(rig.snapshot()?, before);
     let user = rig.sandbox.user_home();
-    for name in [".claude", ".gemini", ".config", ".mcp.json", ".agents"] {
+    for name in [
+        ".claude",
+        ".gemini",
+        ".config",
+        ".mcp.json",
+        ".agents",
+        ".codex",
+    ] {
         assert!(!user.join(name).exists(), "{name}");
         assert!(!rig.sandbox.house().join(name).exists(), "{name}");
     }
