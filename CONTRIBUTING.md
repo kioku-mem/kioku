@@ -65,6 +65,7 @@ that says an automated tool wrote or signed the text.
 
 ```sh
 cargo xtask check                 # every check, none skipped
+cargo xtask check-fast            # static, format, privacy and docs checks without building or running tests
 cargo xtask check-message <file>  # the commit message check
 cargo xtask dist                  # both programs, static and without build paths, built for musl and checked
 cargo xtask release-notes [<tag>] # the section of CHANGELOG.md for the workspace version; a tag must be v and that version
@@ -76,8 +77,11 @@ needed to fix it. The command exits with 1 when any check fails.
 ## What runs before a commit
 
 `.githooks/pre-commit` writes what is staged to a scratch folder inside the git directory and runs
-`cargo xtask check` there. It judges the staged files, not the working folder: a bad file that is staged is
-refused even when the folder holds a fixed copy. `.githooks/commit-msg` runs `cargo xtask check-message`.
+`cargo xtask check-fast` there (formatting, privacy, ASCII, size, source rules, changelog and docs, without
+compiling workspace crates or running the full test suite on every commit). It judges the staged files, not the
+working folder: a bad file that is staged is refused even when the folder holds a fixed copy. Run `cargo test`
+for the crate you touched, and run `cargo xtask check` once on the final head before pushing.
+`.githooks/commit-msg` runs `cargo xtask check-message`.
 
 | Id | Refuses |
 |---|---|

@@ -19,7 +19,7 @@ pub struct Context<'a> {
     pub color: bool,
 }
 
-const USAGE: &str = "usage: cargo xtask check | check-message <file> | stage <folder> | dist | release-notes [<tag>]";
+const USAGE: &str = "usage: cargo xtask check | check-fast | check-message <file> | stage <folder> | dist | release-notes [<tag>]";
 
 /// Rules that no program can verify; they are listed on every run so a reviewer reads them.
 fn review() -> Outcome {
@@ -73,6 +73,33 @@ pub fn run_all(ctx: &Context, emit: &mut dyn FnMut(Outcome)) {
     emit(review());
 }
 
+/// Runs the static, formatting, privacy and documentation checks without compiling workspace crates or calling the network.
+pub fn run_fast(ctx: &Context, emit: &mut dyn FnMut(Outcome)) {
+    let tree = match Tree::load(ctx.root, ctx.runner) {
+        Ok(tree) => tree,
+        Err(error) => {
+            emit(Outcome::fail(
+                "tree",
+                vec![format!("cannot list the files: {error}")],
+            ));
+            return;
+        }
+    };
+    let setup = private::setup(private::declared(ctx.env, ctx.runner, ctx.root));
+    emit(workspace::toolchain(&tree, ctx.env));
+    emit(workspace::manifest(&tree));
+    emit(tools::format(ctx.runner, ctx.root));
+    for outcome in private::check(&tree, &setup) {
+        emit(outcome);
+    }
+    emit(text::ascii(&tree));
+    emit(text::size(&tree));
+    emit(source::cheats(&tree));
+    emit(source::main_thin(&tree));
+    emit(changelog::check(&tree));
+    emit(docs::check(&tree));
+}
+
 /// Runs the message check on a commit message file.
 pub fn run_message(ctx: &Context, file: &Path, emit: &mut dyn FnMut(Outcome)) {
     match std::fs::read(file) {
@@ -112,7 +139,7 @@ fn run_notes(ctx: &Context, tag: Option<&str>, out: &mut dyn Write, err: &mut dy
     u8::from(found.is_err() || written.is_err())
 }
 
-/// Runs a command (`check`, `check-message <file>`, `stage <folder>`, `dist` or `release-notes [<tag>]`) and returns
+/// Runs a command (`check`, `check-fast`, `check-message <file>`, `stage <folder>`, `dist` or `release-notes [<tag>]`) and returns
 /// the exit status.
 pub fn dispatch(args: &[String], ctx: &Context, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
     if let [command, tag @ ..] = args
@@ -132,6 +159,9 @@ pub fn dispatch(args: &[String], ctx: &Context, out: &mut dyn Write, err: &mut d
     match args {
         [command] if command == "check" => {
             run_all(ctx, &mut emit);
+        }
+        [command] if command == "check-fast" => {
+            run_fast(ctx, &mut emit);
         }
         [command] if command == "dist" => {
             emit(dist::dist(ctx.runner, ctx.root, ctx.env));
@@ -251,6 +281,43 @@ mod tests {
         }
         assert!(out.lines().any(|l| l.starts_with("skip private-list")));
         assert!(!out.contains('\u{1b}'));
+    }
+
+    #[test]
+    fn check_fast_runs_static_and_format_checks_without_lint_or_tests() {
+        let fake = Fake::new(&[]);
+        let (status, out, _) = command(&project(), &fake, &["check-fast"]);
+        assert_eq!(status, 0, "{out}");
+        for id in [
+            "toolchain",
+            "manifest",
+            "format",
+            "private",
+            "ascii",
+            "size",
+            "cheats",
+            "main-thin",
+        ] {
+            assert!(
+                out.lines().any(|l| l == format!("ok {id}")),
+                "missing ok {id} in:\n{out}"
+            );
+        }
+        assert!(out.lines().any(|l| l.starts_with("skip changelog")));
+        assert!(out.lines().any(|l| l.starts_with("skip docs")));
+        for skipped in [
+            "lockfile",
+            "lint",
+            "tests",
+            "advisories",
+            "deny",
+            "outdated",
+        ] {
+            assert!(
+                !out.lines().any(|l| l.ends_with(&format!(" {skipped}"))),
+                "unexpected {skipped} in:\n{out}"
+            );
+        }
     }
 
     #[test]

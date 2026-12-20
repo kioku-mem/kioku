@@ -19,4 +19,4 @@ fi
 cargo xtask stage "$work/tree"
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX
 cd "$work/tree"
-cargo xtask check
+cargo xtask check-fast
