@@ -79,7 +79,7 @@ fn the_lines_of_antigravity_have_the_form_of_the_page() -> TestResult {
         assert!(!command.contains(" || "), "{command}");
         seen += 1;
     }
-    assert_eq!(seen, 3);
+    assert_eq!(seen, 4);
     Ok(())
 }
 

@@ -10,7 +10,7 @@ use crate::hook_own::Work;
 use crate::hook_stop_drawers::Roots;
 use crate::hook_stop_text::notice;
 use crate::session::{current_dir, declared_agent, open_store};
-use crate::transcript::read_span;
+use crate::transcript::{Span, read_span};
 use kioku_core::platform::user_home;
 use kioku_core::{AgentInfo, AgentKind, Store};
 use serde_json::{Map, Value};
@@ -71,12 +71,19 @@ fn decide(fields: &Fields) -> Option<String> {
     let span = read_span(&record, dir.as_deref(), &|variable| {
         std::env::var(variable).ok()
     })?;
+    bounce(&span, &name)
+}
+
+/// The notice for the work of a turn, for the agent `name`, or `None` when there is nothing to bounce: a commit or two
+/// written files count, the database is opened only then, and only the changes in the drawers of a writer that were not
+/// already bounced in the step are said. It is the same for every platform that closes a turn.
+pub(crate) fn bounce(span: &Span, name: &str) -> Option<String> {
     if span.commits.is_empty() && span.writes.len() < 2 {
         return None;
     }
-    let (store, agent) = writer(&name)?;
+    let (store, agent) = writer(name)?;
     let roots = Roots::load(&store, &agent).ok()?;
-    let found = plan(changes(&span, &roots), &span.bounced)?;
+    let found = plan(changes(span, &roots), &span.bounced)?;
     Some(notice(&found))
 }
 

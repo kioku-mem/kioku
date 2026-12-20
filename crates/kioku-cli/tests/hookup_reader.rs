@@ -32,7 +32,7 @@ fn words(command: &str) -> Option<Vec<String>> {
 fn every_command_of_a_hook_is_read_and_ends_with_zero() -> TestResult {
     let rig = Rig::new(false)?;
     let mut run = 0;
-    for (platform, block, count) in [("claude-code", "settings", 7), ("antigravity", "hooks", 3)] {
+    for (platform, block, count) in [("claude-code", "settings", 7), ("antigravity", "hooks", 4)] {
         let shown = rig.show(platform, "bo")?;
         let found = commands(&shown.block(block)?.json()?);
         let hooks: Vec<Vec<String>> = found.iter().filter_map(|(c, _)| words(c)).collect();
@@ -52,7 +52,7 @@ fn every_command_of_a_hook_is_read_and_ends_with_zero() -> TestResult {
             run += 1;
         }
     }
-    assert_eq!(run, 10);
+    assert_eq!(run, 11);
     Ok(())
 }
 

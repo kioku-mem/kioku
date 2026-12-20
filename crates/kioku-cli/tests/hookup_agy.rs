@@ -1,4 +1,4 @@
-//! The settings of Antigravity that `kioku admin hookup antigravity` shows: one group `kioku`, the three events with their
+//! The settings of Antigravity that `kioku admin hookup antigravity` shows: one group `kioku`, the four events with their
 //! timeouts, the matcher of `PreToolUse`, and each command a line with the program and the house in double quotes and
 //! the words of `kioku hook`, with no answer that stands in for the program.
 #![cfg(unix)]
@@ -22,9 +22,9 @@ fn setting(rig: &Rig, agent: &str) -> Result<(Value, String, String), Box<dyn st
     Ok((shown.block("hooks")?.json()?, shown.exe, house))
 }
 
-// one group named `kioku` with the three events and no other, no `enabled`, and each hook is {type, command, timeout}.
+// one group named `kioku` with the four events and no other, no `enabled`, and each hook is {type, command, timeout}.
 #[test]
-fn one_group_with_three_events_and_their_timeouts() -> TestResult {
+fn one_group_with_four_events_and_their_timeouts() -> TestResult {
     let rig = Rig::new(false)?;
     let (value, exe, house) = setting(&rig, "bo")?;
     assert_eq!(
@@ -38,13 +38,15 @@ fn one_group_with_three_events_and_their_timeouts() -> TestResult {
         .ok_or("an object")?
         .keys()
         .collect();
-    assert_eq!(events, ["PreInvocation", "PreToolUse", "SessionStart"]);
+    assert_eq!(
+        events,
+        ["PreInvocation", "PreToolUse", "SessionStart", "Stop"]
+    );
     let text = value.to_string();
     for banned in [
         "enabled",
         "onFailure",
         "async",
-        "Stop",
         "PostToolUse",
         "PostInvocation",
     ] {
@@ -63,6 +65,7 @@ fn one_group_with_three_events_and_their_timeouts() -> TestResult {
         value["kioku"]["PreToolUse"],
         json!([{ "matcher": "run_command", "hooks": [hook("pre-tool-use", 10)] }])
     );
+    assert_eq!(value["kioku"]["Stop"], json!([hook("stop", 10)]));
     Ok(())
 }
 
@@ -80,7 +83,7 @@ fn each_line_says_what_the_program_says_and_nothing_stands_in_for_it() -> TestRe
     })
     .to_string();
     let all = commands(&value);
-    assert_eq!(all.len(), 3);
+    assert_eq!(all.len(), 4);
     for (command, _) in &all {
         let alive = sh(command, &dir, &[], input.as_bytes())?;
         assert_eq!(alive.code, 0, "{command}: {alive:?}");

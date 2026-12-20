@@ -11,7 +11,7 @@ const NAME_LETTERS: usize = 60;
 /// The most file names a fact names.
 const NAMES: usize = 3;
 
-const HEAD: &str = "Before closing the turn: ";
+pub(crate) const HEAD: &str = "Before closing the turn: ";
 const BODY: &str = ". In this turn no Kioku command moved your ladder. If this closes, changes or drops a step, or brings a decision, note it now (kioku edit, kioku move, kioku open, kioku close or kioku save); if it moves nothing, go on and finish: the same will not bounce again until you note something or take another task. Your ladder: kioku ladder.";
 
 /// How many UTF-16 units a text has.

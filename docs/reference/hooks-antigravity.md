@@ -1,19 +1,21 @@
 # The platform `antigravity`
 
-What the three moments of Antigravity read, do and answer.
+What the four moments of Antigravity read, do and answer.
 
 Antigravity (its terminal is `agy`) runs a hook as a command and gives it one JSON object on the standard input. The
-platform has three moments here, and the three exit with 0 whatever happens inside. The names are exact; `stop`,
-`post-tool-use` and `post-invocation` do not exist, and a name that does not exist is refused as for any platform (1,
-`kioku: unknown event '<word>' for platform 'antigravity'` and the three names that do exist in `hint: ` lines).
+platform has four moments here, `session-start`, `pre-invocation`, `pre-tool-use` and `stop`, and the four exit with 0
+whatever happens inside. The names are exact; `post-tool-use` and `post-invocation` do not exist, and a name that does not
+exist is refused as for any platform (1, `kioku: unknown event '<word>' for platform 'antigravity'` and the four names that
+do exist in `hint: ` lines).
 
 - **The input.** Only these fields of the first level are used: `cwd` (the folder, as for `claude-code`),
   `conversationId` (the session of the chat: it counts when it is a session name, and if not `KIOKU_SESSION` is used; a
-  loose `session_id` does not count), `transcriptPath` (`pre-invocation`: the path of the record of the chat, absolute or
-  beginning with `~/`, which is resolved with `HOME`) and `toolCall` (`pre-tool-use`). Every other field is ignored, also
+  loose `session_id` does not count), `transcriptPath` (`pre-invocation` and `stop`: the path of the record of the chat,
+  absolute or beginning with `~/`, which is resolved with `HOME`), `toolCall` (`pre-tool-use`) and `continuationActive`
+  (`stop`: only the boolean `true` says that the turn already continues because of a close). Every other field is ignored, also
   the ones that the platform adds later; who calls and the house come from `--agent` and `--home` on the command line
   when given (which win over `KIOKU_AGENT` and `KIOKU_HOME` in the environment), and the input JSON never sets them. The
-  limit of the input is 8 MiB in the three moments, because the input carries the last message of the person and the
+  limit of the input is 8 MiB in the four moments, because the input carries the last message of the person and the
   whole command; one that is longer is an input with no fields.
 - **The answer** is one JSON object in one line, written in one go. It never has `terminationBehavior` or `errorMessage`.
   `session-start` and `pre-invocation` answer with one injected step,
@@ -21,7 +23,7 @@ platform has three moments here, and the three exit with 0 whatever happens insi
   to the text only when the person has something to read. `pre-tool-use` answers `{"decision":"allow"}`,
   `{"decision":"allow","overwrite":{"CommandLine":"<line>"}}` or `{"decision":"deny","reason":"<text>"}`. Antigravity
   blocks a terminal command unless the hook says that it may run, so every failure of `pre-tool-use` is `allow`, and `{}`
-  is never its answer.
+  is never its answer. `stop` answers `{}` or `{"decision":"continue","reason":"<notice>"}`.
 
 ## `session-start`
 
@@ -165,12 +167,45 @@ then the rewrite with the session, then who calls.
 - **Failures.** The house is not opened, so there is nothing that does not answer; any failure that is not a panic, a late
   answer included, is `{"decision":"allow"}`. A panic answers `allow` and writes the fixed line above on the errors.
 
+## `stop`
+
+When the loop of the agent stops, the hook looks at the turn that has just closed, which it reads from the record of the
+chat, and continues the turn once when the agent wrote work and no order of Kioku moved its ladder. It uses the same rules
+as `claude-code stop` for what counts, for the drawers, for the keys and for the notice (see The moment `claude-code
+stop`); what changes is how the record is read and the form of the answer.
+
+- **A turn that already continues** (`continuationActive` is `true`) is never continued again: the answer is `{}`, before
+  the record is read. Any other value, or no field, does not say it.
+- **The record.** The steps of the record are read from its end. The turn is what follows the last step of type
+  `USER_INPUT` whose `content` is a text that is not blank. The calls to tools are the `tool_calls` of the steps of type
+  `PLANNER_RESPONSE`, each with a `name` and its `args`:
+  - `write_file` and `edit_file` write the file of `args.Path`; `write_to_file`, `replace_file_content` and
+    `multi_replace_file_content` write the file of `args.TargetFile`. A relative path is taken from `cwd`.
+  - `run_command` is read as a terminal command of `claude-code stop` (`args.CommandLine`, in the folder `args.Cwd` when it
+    is an absolute path and in `cwd` when not): what it writes, the commits it makes, and the orders of Kioku it holds.
+  - `call_mcp_tool` is an order of Kioku when `args.ServerName` holds `kioku`: `args.ToolName` is read as the name of a tool
+    of the server of Kioku, and `args.Arguments` (a text of JSON or an object) as what it gets.
+  An order of Kioku that moves the ladder in the turn (from the terminal or from the server) leaves nothing to bounce. The
+  step goes back to the last order that moved the ladder, the last `kioku take` or the last step of type `CHECKPOINT`;
+  the notices of the closes of the step are read from the steps of type `SYSTEM_MESSAGE` and `EPHEMERAL_MESSAGE` that
+  hold the beginning of the notice, also when the platform wraps the notice in words of its own, so the same work does
+  not bounce twice in a step. The record does not tie a result to its call, so a call counts whether it worked or not.
+- **What counts.** A commit, or two files of a drawer, in the drawers that a registered agent that is not a worker sees.
+- **The answer** is `{"decision":"continue","reason":"<notice>"}`, which the platform puts in the chat as a message of the
+  system and runs the loop again; the notice is the one of `claude-code stop`, with its keys at the end. Anything else is
+  `{}`, which lets the turn close: no work, one file, work outside every drawer, a worker or an agent that is not
+  registered, no agent, a record that cannot be read and every failure. A failure of the hook itself answers `{}` and
+  writes the fixed line above on the errors. The hook writes nothing in the house.
+
+What is not measured here: a close of a turn with `agy`, how the platform keeps the reason of a `continue` in the record,
+and `multi_replace_file_content`, which no record seen has used.
+
 ## What the hookup sets, and what is measured
 
 The hookup (see Hookup) sets the line `"<executable>" hook antigravity <moment> --agent <agent> --home "<house>"` on
 Linux and macOS, and `call "<executable>" hook antigravity <moment> --agent <agent> --home "<house>"` on Windows
 (without `--home` when the house is the home folder of the user), with the exact name of the moment, a `timeout` of each
-moment above its deadline (30, 10 and 10 s) and the matcher `run_command` for `pre-tool-use`. On Windows, `pre-tool-use`
+moment above its deadline (30, 10, 10 and 10 s) and the matcher `run_command` for `pre-tool-use`. On Windows, `pre-tool-use`
 rewrites `KIOKU_AGENT`, `KIOKU_HOME` and `KIOKU_SESSION` using PowerShell environment syntax (`$env:...`). The line has
 no fallback: the program answers within its deadline whatever the house does, and a missing or failing program is a
 failed hook, which was measured with `agy 1.6.1` on Linux to be ignored so the terminal command still runs.
@@ -191,6 +226,6 @@ command runs; with the policy of permissions set to `Request Review`, `allow` le
 permissions, and a policy that asks still asks; against another hook that denies a command, that `deny` wins, and the
 command does not run with the hooks of Kioku in place (which answer `allow`) as it does not run without them.
 
-Not measured with `agy 1.6.1`: `KIOKU_SESSION` given to an order of Kioku that is not `kioku session`; a hook that exits 0
-with `{}` or hangs past its `timeout` with the current format (seen with `agy 1.5.20`); how two hooks of `pre-tool-use` are joined beyond a `deny` against an `allow`; the key
+Not measured with `agy 1.6.1`: `stop`, and `KIOKU_SESSION` given to an order of Kioku that is not `kioku session`; a hook
+that exits 0 with `{}` or hangs past its `timeout` with the current format (seen with `agy 1.5.20`); how two hooks of `pre-tool-use` are joined beyond a `deny` against an `allow`; the key
 `metadata.user_markdown`; how much text an injected step may carry; and Windows or macOS.

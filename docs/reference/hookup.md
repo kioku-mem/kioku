@@ -194,9 +194,10 @@ so the question of approval was not seen.
 ## `antigravity`
 
 Block `hooks`, which goes in `~/.gemini/config/hooks.json` for every workspace or `.agents/hooks.json` in one workspace.
-It is an object with the single key `kioku`, the name of the group, with the events `SessionStart`, `PreInvocation` and
-`PreToolUse` and no other: `Stop`, `PostToolUse` and `PostInvocation` are not tied. `SessionStart` and `PreInvocation` are a
-list of hooks; `PreToolUse` is a list with one group `{"matcher": "run_command", "hooks": [...]}`. There is no `enabled`.
+It is an object with the single key `kioku`, the name of the group, with the events `SessionStart`, `PreInvocation`,
+`PreToolUse` and `Stop` and no other: `PostToolUse` and `PostInvocation` are not tied. `SessionStart`, `PreInvocation` and
+`Stop` are a list of hooks; `PreToolUse` is a list with one group `{"matcher": "run_command", "hooks": [...]}`. The events
+come from the table of moments of the platform, one entry for each moment. There is no `enabled`.
 Each command is one line, `"<executable>" hook antigravity <moment> --agent <name> --home "<house>"` on Linux and macOS
 (and prefixed with `call ` on Windows: `call "<executable>" hook antigravity ...`), without
 `--home` and its house when the house is the folder of the user. Antigravity runs it with `sh` on Linux and macOS, and
@@ -210,9 +211,11 @@ The characters that fit in a line). Nothing else goes in front of the program an
 | `SessionStart` | `session-start` | 30 |
 | `PreInvocation` | `pre-invocation` | 10 |
 | `PreToolUse`, matcher `run_command` | `pre-tool-use` | 10 |
+| `Stop` | `stop` | 10 |
 
 **When the program is not there.** No line has a fallback. The program answers by itself within its deadline, which is
-lower than the `timeout`, whatever the house does, and `pre-tool-use` allows a command when it cannot judge it. When the
+lower than the `timeout`, whatever the house does, `pre-tool-use` allows a command when it cannot judge it, and `stop`
+answers `{}`, which lets the turn close, when it has nothing to say or fails. When the
 program is missing or cannot start, the shell ends with a status that is not 0 and says nothing on the standard output.
 The documentation of Antigravity says that the failure of a hook of the user is logged and ignored, and the agent goes
 on; this is not measured with `agy`. Before the program is taken away, its hooks are taken out of the settings

@@ -1,4 +1,4 @@
-//! The words of `kioku hook antigravity <moment>`: the platform and its three moments are exact names; any other word is
+//! The words of `kioku hook antigravity <moment>`: the platform and its four moments are exact names; any other word is
 //! refused with status 1 before the input is read and before the house is looked at, with the names that exist behind,
 //! and nothing is written. The moments that the platform has but this program has nothing to say in do not exist.
 
@@ -92,16 +92,16 @@ fn the_form_of_the_command_is_two_words() -> TestResult {
     Ok(())
 }
 
-// a moment that does not exist is status 1, and the hints say the three names that do exist.
+// a moment that does not exist is status 1, and the hints say the four names that do exist.
 #[test]
-fn a_moment_that_does_not_exist_is_refused_with_the_three_that_do() -> TestResult {
+fn a_moment_that_does_not_exist_is_refused_with_the_four_that_do() -> TestResult {
     let (sandbox, _) = ready()?;
     let out = refused(&sandbox, 1, &["antigravity", "zzevent"])?;
     assert_eq!(
         first_line(&out),
         "kioku: unknown event 'zzevent' for platform 'antigravity'"
     );
-    for name in ["session-start", "pre-invocation", "pre-tool-use"] {
+    for name in ["session-start", "pre-invocation", "pre-tool-use", "stop"] {
         hints_say(&out, name);
     }
     Ok(())
@@ -121,7 +121,8 @@ fn the_names_are_exact() -> TestResult {
         "session_start",
         "PreInvocation",
         "pre-invocation ",
-        "stop",
+        "Stop",
+        "stop ",
         "post-tool-use",
         "post-invocation",
         "session-start-compact",
@@ -220,6 +221,14 @@ fn what_exists_runs_and_what_was_there_still_does() -> TestResult {
         chat_input("SessionStart", &app, CHAT, "").as_bytes(),
     )?;
     assert!(out.stdout.contains("injectSteps"), "{out:?}");
+    let out = hook(
+        &sandbox,
+        "stop",
+        Some("bo"),
+        &app,
+        chat_input("Stop", &app, CHAT, "").as_bytes(),
+    )?;
+    assert!(is_empty(&out)?, "{out:?}");
     let claude = sandbox
         .kioku(&["hook", "claude-code", "session-start"])
         .agent("bo")

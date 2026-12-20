@@ -1,12 +1,15 @@
 //! The platform Antigravity: the names of the fields of its input, its table of moments and the form of its answers.
 //! `session-start` puts the start of the chat in the head of the model, `pre-invocation` puts it back after the chat was
 //! summarized, and `pre-tool-use` looks at a terminal command before it runs: it carries the session of the chat into the
-//! order of the session and vetoes an order of Kioku that the shell would change. The platform has no field that holds
+//! orders of Kioku and vetoes an order of Kioku that the shell would change. The platform has no field that holds
 //! context besides injected steps, and it blocks a terminal command unless the hook says that it is allowed, so every
-//! failure of `pre-tool-use` allows the command.
+//! failure of `pre-tool-use` allows the command. `stop` continues the turn once with a notice when the agent wrote work
+//! and moved nothing in Kioku, and lets it close in every other case.
 
 use crate::hook::{Moment, Outcome, Platform};
+use crate::hook_antigravity_record::RECORD_FIELD;
 use crate::hook_antigravity_start::{invocation_work, start_work};
+use crate::hook_antigravity_stop::{CONTINUING_FIELD, stop_work};
 use crate::hook_antigravity_tool::{TOOL_FIELD, tool_work};
 use crate::hook_claude_code::texts;
 use crate::hook_input::FieldNames;
@@ -28,7 +31,7 @@ pub(crate) static PLATFORM: Platform = Platform {
         dir: "cwd",
         session: "conversationId",
     },
-    moments: &[SESSION_START, PRE_INVOCATION, PRE_TOOL_USE],
+    moments: &[SESSION_START, PRE_INVOCATION, PRE_TOOL_USE, STOP],
 };
 
 /// When a chat begins: the drawers, what the caller carries and the opening of the drawer of the folder. The event is
@@ -78,6 +81,23 @@ const PRE_TOOL_USE: Moment = Moment {
     own: Some(Own {
         fields: &[TOOL_FIELD],
         work: tool_work,
+    }),
+};
+
+/// When the turn closes: the notice when the agent wrote work and moved nothing in Kioku. The event is `Stop`; the hook
+/// takes 5 seconds and the platform waits for it 10. It reads the field with the path of the record and the one that
+/// says that the turn already continues because of a close.
+const STOP: Moment = Moment {
+    name: "stop",
+    event: "Stop",
+    inner: &[],
+    input_cap: INPUT_CAP,
+    default_deadline: 5,
+    hook_timeout: 10,
+    answer: stop_answer,
+    own: Some(Own {
+        fields: &[RECORD_FIELD, CONTINUING_FIELD],
+        work: stop_work,
     }),
 };
 
@@ -139,6 +159,20 @@ fn tool_answer(_: &Moment, outcome: &Outcome) -> Value {
     }
 }
 
+/// The answer of `stop`: the native form that continues the turn, with the notice as the reason that the platform injects
+/// as a message of the system, and `{}` for anything else, which lets the turn close; a failure of the hook itself
+/// writes the fixed line on the errors.
+fn stop_answer(_: &Moment, outcome: &Outcome) -> Value {
+    match outcome {
+        Outcome::Delivered(text) => json!({ "decision": "continue", "reason": text }),
+        Outcome::HookFailed => {
+            say_it_failed();
+            Value::Object(Map::new())
+        }
+        _ => Value::Object(Map::new()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,16 +188,20 @@ mod tests {
             .expect("the moment is in the table")
     }
 
-    // the table of the platform: three moments with their event, the limit of the input, the deadline and the timeout of
+    // the table of the platform: four moments with their event, the limit of the input, the deadline and the timeout of
     // the hookup, and the deadline of each is lower than the timeout; the moments that other platforms have are not here.
     #[test]
-    fn the_table_has_three_moments_with_their_rows() {
+    fn the_table_has_four_moments_with_their_rows() {
         let names: Vec<&str> = PLATFORM.moments.iter().map(|moment| moment.name).collect();
-        assert_eq!(names, ["session-start", "pre-invocation", "pre-tool-use"]);
+        assert_eq!(
+            names,
+            ["session-start", "pre-invocation", "pre-tool-use", "stop"]
+        );
         for (name, event, deadline, timeout) in [
             ("session-start", "SessionStart", 20, 30),
             ("pre-invocation", "PreInvocation", 6, 10),
             ("pre-tool-use", "PreToolUse", 5, 10),
+            ("stop", "Stop", 5, 10),
         ] {
             let row = moment(name);
             assert_eq!(row.event, event, "{name}");
@@ -176,7 +214,11 @@ mod tests {
             assert!(row.default_deadline < row.hook_timeout, "{name}");
             assert!(row.own.is_some(), "{name}");
         }
-        for name in ["stop", "post-tool-use", "post-invocation", "PreToolUse"] {
+        assert_eq!(
+            moment("stop").own.as_ref().map(|own| own.fields),
+            Some(&["transcriptPath", "continuationActive"][..])
+        );
+        for name in ["post-tool-use", "post-invocation", "PreToolUse", "Stop"] {
             assert!(
                 PLATFORM.moments.iter().all(|moment| moment.name != name),
                 "{name}"
@@ -184,6 +226,32 @@ mod tests {
         }
         assert_eq!(PLATFORM.fields.dir, "cwd");
         assert_eq!(PLATFORM.fields.session, "conversationId");
+    }
+
+    // the close of the turn continues with the notice as its reason, in the native form of the event; anything else, a
+    // failure included, is `{}`, which lets the turn close.
+    #[test]
+    fn the_close_continues_with_the_notice_or_says_nothing() {
+        let row = moment("stop");
+        assert_eq!(
+            stop_answer(row, &Outcome::Delivered("the notice".to_owned())),
+            json!({"decision": "continue", "reason": "the notice"})
+        );
+        for outcome in [
+            Outcome::Made(json!({})),
+            Outcome::NoAnswer("x".to_owned()),
+            Outcome::TooLate(5),
+            Outcome::Failed {
+                code: 1,
+                line: String::new(),
+            },
+            Outcome::Recorded {
+                text: "x".to_owned(),
+                record: std::path::PathBuf::from("/nonexistent/record"),
+            },
+        ] {
+            assert_eq!(stop_answer(row, &outcome).to_string(), "{}", "{outcome:?}");
+        }
     }
 
     // the text that the model reads when the house does not answer is the constant of Claude Code, and so are the two
@@ -374,6 +442,36 @@ mod tests {
         failing_child(
             "hook_antigravity::tests::a_failure_of_the_hook_in_pre_invocation_is_quiet_and_writes_one_line",
             &BOOM_INVOCATION,
+            "{}",
+        );
+    }
+
+    static BOOM_STOP: Platform = Platform {
+        name: "antigravity",
+        fields: FieldNames {
+            dir: "cwd",
+            session: "conversationId",
+        },
+        moments: &[Moment {
+            name: "stop",
+            event: "Stop",
+            inner: &[],
+            input_cap: 4096,
+            default_deadline: 5,
+            hook_timeout: 10,
+            answer: stop_answer,
+            own: Some(Own {
+                fields: &[],
+                work: boom_work,
+            }),
+        }],
+    };
+
+    #[test]
+    fn a_failure_of_the_hook_in_stop_is_quiet_and_writes_one_line() {
+        failing_child(
+            "hook_antigravity::tests::a_failure_of_the_hook_in_stop_is_quiet_and_writes_one_line",
+            &BOOM_STOP,
             "{}",
         );
     }

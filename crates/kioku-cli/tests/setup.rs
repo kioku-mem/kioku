@@ -345,7 +345,7 @@ fn opencode_creates_json_and_leaves_commented_jsonc_untouched() -> TestResult {
 }
 
 // Antigravity on Linux and macOS connects with hooks, MCP and rules: setup says the memory works on its own, writes
-// hooks.json, and lists it as level 2.
+// hooks.json with the four events of its table, and lists it as level 2.
 #[test]
 fn antigravity_connects_with_hooks_on_linux_and_macos() -> TestResult {
     let computer = Computer::new(&["agy"])?;
@@ -358,6 +358,18 @@ fn antigravity_connects_with_hooks_on_linux_and_macos() -> TestResult {
         "{out:?}"
     );
     assert!(dir.join("hooks.json").is_file(), "{out:?}");
+    let hooks: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("hooks.json"))?)?;
+    let events: Vec<&String> = hooks["kioku"]
+        .as_object()
+        .ok_or("the group kioku")?
+        .keys()
+        .collect();
+    assert_eq!(
+        events,
+        ["PreInvocation", "PreToolUse", "SessionStart", "Stop"],
+        "{hooks}"
+    );
     assert!(dir.join("mcp_config.json").is_file(), "{out:?}");
     assert!(dir.join("rules/kioku.md").is_file(), "{out:?}");
     let list = computer.run(&["setup", "--list"])?;

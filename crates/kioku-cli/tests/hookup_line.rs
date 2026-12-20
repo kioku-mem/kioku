@@ -71,6 +71,7 @@ fn every_line_of_antigravity_is_the_program_in_quotes_and_its_words() -> TestRes
         line("session-start", 30),
         line("pre-invocation", 10),
         line("pre-tool-use", 10),
+        line("stop", 10),
     ];
     wanted.sort();
     assert_eq!(lines_of(&value), wanted);
@@ -92,7 +93,7 @@ fn the_house_in_the_folder_of_the_user_is_not_written_in_a_line() -> TestResult 
         .run()?;
     let shown = hookup::parse(&out)?;
     let lines = lines_of(&shown.block("hooks")?.json()?);
-    assert_eq!(lines.len(), 3);
+    assert_eq!(lines.len(), 4);
     for (line, _) in &lines {
         assert!(line.ends_with(" --agent bo"), "{line}");
         assert!(!line.contains("--home"), "{line}");
@@ -143,7 +144,7 @@ fn a_path_with_a_space_a_quote_or_a_letter_fits_in_the_quotes() -> TestResult {
     assert_eq!(out.code, 0, "{out:?}");
     let shown = hookup::parse(&out)?;
     let lines = lines_of(&shown.block("hooks")?.json()?);
-    assert_eq!(lines.len(), 3);
+    assert_eq!(lines.len(), 4);
     for (line, _) in &lines {
         assert!(
             line.starts_with(&format!("\"{exe}\" hook antigravity ")),

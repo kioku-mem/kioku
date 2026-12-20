@@ -91,6 +91,37 @@ mod tests {
     use super::*;
     use crate::hookup_opencode::OpenCodeLine;
 
+    // the group has one event for each moment of the table and no list of its own: `Stop` comes from the table, as a
+    // flat list of one hook, and only `PreToolUse` has a matcher.
+    #[test]
+    fn the_events_come_from_the_table_of_moments() {
+        let setup = Setup {
+            agent: "bo",
+            home: None,
+            exe: "/usr/local/bin/kioku",
+            mcp: None,
+            hooks: true,
+            opencode: OpenCodeLine::V2,
+        };
+        let value = hooks(&setup).expect("the hooks");
+        let group = value["kioku"].as_object().expect("the group");
+        let mut events: Vec<&str> = PLATFORM.moments.iter().map(|moment| moment.event).collect();
+        events.sort_unstable();
+        assert_eq!(group.keys().map(String::as_str).collect::<Vec<_>>(), events);
+        assert_eq!(
+            value["kioku"]["Stop"],
+            json!([{"type": "command", "command": "\"/usr/local/bin/kioku\" hook antigravity stop --agent bo", "timeout": 10}])
+        );
+        for (event, entries) in group {
+            let entry = &entries[0];
+            assert_eq!(
+                entry.get("matcher").is_some(),
+                event == "PreToolUse",
+                "{event}"
+            );
+        }
+    }
+
     #[test]
     fn windows_line_uses_call_prefix_for_cmd_exe_quoting() {
         let moment = PLATFORM.moments.first().expect("a moment");

@@ -99,6 +99,8 @@ fn no_input_and_no_environment_leave_a_moment_without_an_answer() -> TestResult 
             assert!(is_allow(&out)?, "pre-tool-use {shown:?}: {out:?}");
             let out = run(&sandbox, "pre-invocation", env, &input)?;
             assert!(is_empty(&out)?, "pre-invocation {shown:?}: {out:?}");
+            let out = run(&sandbox, "stop", env, &input)?;
+            assert!(is_empty(&out)?, "stop {shown:?}: {out:?}");
             let out = run(&sandbox, "session-start", env, &input)?;
             let (text, _) = injected(&out)?;
             assert!(text.starts_with("Kioku"), "session-start {shown:?}: {text}");
