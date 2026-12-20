@@ -57,7 +57,7 @@ fn queued_prompt(object: &Map<String, Value>) -> Option<&str> {
 
 /// The text that the owner said: what is inside a block of pasted text, the text as it is when it does not begin with
 /// `<`, and nothing when it begins with `<` for any other reason (a local command, a notice of the system) or is blank.
-fn clean(raw: &str) -> Option<String> {
+pub(crate) fn clean(raw: &str) -> Option<String> {
     let text = raw.trim();
     let inside = match text.strip_prefix(PASTED_OPEN) {
         Some(rest) => {

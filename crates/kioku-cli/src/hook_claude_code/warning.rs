@@ -89,7 +89,7 @@ fn work(given: &Work<'_>, kind: Kind) -> Outcome {
 
 /// The answer of the moments: only the event and the context when there is something to say, and an empty object
 /// otherwise.
-pub(super) fn answer(moment: &Moment, outcome: &Outcome) -> Value {
+pub(crate) fn answer(moment: &Moment, outcome: &Outcome) -> Value {
     let said = match outcome {
         Outcome::Recorded { text, .. } => Some(text.as_str()),
         Outcome::Made(value) => value

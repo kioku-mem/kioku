@@ -31,14 +31,18 @@ use std::path::Path;
 /// session-end hooks were observed firing with `claude.exe 2.1.353` without an account (no live model conversation and
 /// no tool-turn, stop or compact hooks observed on Windows); for Antigravity the lines of `hooks.json` were run through
 /// `cmd.exe`, the interpreter its documentation names for Windows, while `agy.exe` itself stops at sign-in before
-/// firing a hook.
-const TRIED: [(&str, &str); 9] = [
+/// firing a hook. Codex (`codex-cli 0.179.0`) fired `SessionStart` and `UserPromptSubmit` from `hooks.json` on Linux and
+/// took their context; on macOS it reads the same file, and on Windows its hooks were not run, so there it stays on level
+/// 1.
+const TRIED: [(&str, &str); 11] = [
     ("claude-code", "linux"),
     ("antigravity", "linux"),
     ("opencode", "linux"),
+    ("codex", "linux"),
     ("claude-code", "macos"),
     ("antigravity", "macos"),
     ("opencode", "macos"),
+    ("codex", "macos"),
     ("claude-code", "windows"),
     ("antigravity", "windows"),
     ("opencode", "windows"),
@@ -289,7 +293,7 @@ mod tests {
         named || listed
     }
 
-    // the plan of each of the three tools has its hooks when they are written, and none when they are not.
+    // the plan of each of the four tools has its hooks when they are written, and none when they are not.
     #[test]
     fn a_plan_without_hooks_has_none() {
         let folders = Folders {
@@ -298,10 +302,10 @@ mod tests {
             gemini: "/u/.gemini/config".into(),
             opencode: "/u/.config/opencode".into(),
             user: "/u".into(),
-            app_data: None,
+            app_data: Some("/u/AppData".into()),
             cwd: "/".into(),
         };
-        for tool in ["claude-code", "antigravity", "opencode"] {
+        for tool in ["claude-code", "antigravity", "opencode", "codex"] {
             for hooks in [true, false] {
                 let setup = Setup {
                     agent: "assistant",
@@ -319,14 +323,15 @@ mod tests {
         }
     }
 
-    // the hooks are written for the three hook tools on Linux and macOS, and for Claude Code and OpenCode on Windows;
-    // Antigravity on Windows and other tools stay on level 1.
+    // the hooks are written for the four hook tools on Linux and macOS, and for Claude Code, OpenCode and Antigravity on
+    // Windows; Codex on Windows and other tools stay on level 1.
     #[test]
     fn the_hooks_are_written_only_where_they_were_tried() {
-        for tool in ["claude-code", "antigravity", "opencode"] {
+        for tool in ["claude-code", "antigravity", "opencode", "codex"] {
             assert!(on_its_own(tool, "linux"), "{tool}");
             assert!(on_its_own(tool, "macos"), "{tool}");
         }
+        assert!(!on_its_own("codex", "windows"));
         assert!(on_its_own("claude-code", "windows"));
         assert!(on_its_own("opencode", "windows"));
         assert!(on_its_own("antigravity", "windows"));

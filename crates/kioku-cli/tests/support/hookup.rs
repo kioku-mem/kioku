@@ -348,7 +348,7 @@ impl Shown {
 pub fn block_names(platform: &str) -> &'static [&'static str] {
     match platform {
         "claude-code" => &["settings", "mcp"],
-        "antigravity" => &["hooks", "mcp"],
+        "antigravity" | "codex" => &["hooks", "mcp"],
         _ => &["plugin", "mcp"],
     }
 }

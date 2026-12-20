@@ -23,8 +23,8 @@ pub(crate) struct Written {
 pub(crate) struct Unanswered;
 
 /// The count of a session: when it began, the mark that keeps it, and what else the mark keeps.
-pub(super) struct Count {
-    pub(super) began: String,
+pub(crate) struct Count {
+    pub(crate) began: String,
     mark: PathBuf,
     kept: Option<String>,
 }
@@ -52,7 +52,7 @@ const AT: &str = "SELECT strftime('%Y-%m-%dT%H:%M:%fZ', ?1 / 1000.0, 'unixepoch'
 
 /// The count of `session`: the time in its mark, or now when it has none, and then the mark is left. `None` when the
 /// mark cannot be read or left: a count that cannot be kept is not given.
-pub(super) fn count(folder: &Folder, session: &str, store: &Store) -> Option<Count> {
+pub(crate) fn count(folder: &Folder, session: &str, store: &Store) -> Option<Count> {
     let mark = folder.dir.join(session_file(session, ".watch"));
     match fs::read_to_string(&mark) {
         Ok(text) => {
@@ -83,7 +83,7 @@ pub(super) fn count(folder: &Folder, session: &str, store: &Store) -> Option<Cou
 
 /// The last write of `agent` since the count began, in the database or in the notes of `session`; `Ok(None)` when
 /// there is none.
-pub(super) fn last(
+pub(crate) fn last(
     store: &Store,
     agent: &str,
     count: &Count,

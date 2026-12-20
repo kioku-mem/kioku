@@ -7,6 +7,7 @@ use crate::failure::Failure;
 use crate::hook::PLATFORMS;
 use crate::hookup_antigravity as antigravity;
 use crate::hookup_claude as claude;
+use crate::hookup_codex as codex;
 use crate::hookup_opencode::{self as opencode, OpenCodeLine};
 use crate::hookup_trust::{
     check_trusted, mcp_beside, path_text, plain, running_executable, trust_notes,
@@ -165,6 +166,7 @@ pub(crate) fn builder(platform: &str) -> Option<Builder> {
         "claude-code" => Some(claude::show),
         "antigravity" => Some(antigravity::show),
         "opencode" => Some(opencode::show),
+        "codex" => Some(codex::show),
         _ => None,
     }
 }

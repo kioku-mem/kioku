@@ -105,19 +105,16 @@ pub(crate) fn target(
     }
 }
 
-pub(crate) fn claude(
-    shown: &Shown,
-    setup: &Setup<'_>,
-    folders: &Folders,
-) -> Result<Built, Failure> {
-    let dir = &folders.claude;
-    let settings = block_json(shown, "settings")?;
-    let events = settings
+/// The groups of each event under `hooks` of the block `name` of `hookup`, as items to add to the lists of the file, and
+/// the lines that show them.
+fn hook_items(shown: &Shown, name: &str) -> Result<(Vec<Want>, Vec<String>), Failure> {
+    let value = block_json(shown, name)?;
+    let events = value
         .get("hooks")
         .and_then(Value::as_object)
-        .ok_or_else(|| odd("settings"))?;
+        .ok_or_else(|| odd(name))?;
     let (mut wants, mut lines) = (Vec::new(), Vec::new());
-    for (event, groups) in events.iter().filter(|_| setup.hooks) {
+    for (event, groups) in events {
         let items = groups.as_array().cloned().unwrap_or_default();
         lines.extend(hook_lines(event, &items));
         wants.push(Want::Items {
@@ -125,6 +122,20 @@ pub(crate) fn claude(
             items,
         });
     }
+    Ok((wants, lines))
+}
+
+pub(crate) fn claude(
+    shown: &Shown,
+    setup: &Setup<'_>,
+    folders: &Folders,
+) -> Result<Built, Failure> {
+    let dir = &folders.claude;
+    let (mut wants, lines) = if setup.hooks {
+        hook_items(shown, "settings")?
+    } else {
+        (Vec::new(), Vec::new())
+    };
     if let Value::Object(env) = setup.environment() {
         wants.push(Want::Keys {
             place: strings(&["env"]),
@@ -196,6 +207,24 @@ pub(crate) fn antigravity(
     })
 }
 
+/// The plan of Codex: the server and the switch of its own memory in `config.toml`, its hooks added to the lists of
+/// `hooks.json` when they are written. Codex takes the instructions of Kioku from the server and the brief from its hook,
+/// so nothing goes in `rules/`, which Codex reads only for its rules of commands; the `AGENTS.md` of the user is never
+/// written.
+pub(crate) fn codex(shown: &Shown, setup: &Setup<'_>, folders: &Folders) -> Result<Built, Failure> {
+    let row = installable("codex").ok_or_else(|| unknown_platform("codex"))?;
+    let dir = install_tools::folder(row, folders)?;
+    let server = crate::hookup_codex::server(setup);
+    let mut built = install_tools::toml(row, server.as_ref(), folders, "config.toml")?;
+    if setup.hooks {
+        let (wants, lines) = hook_items(shown, "hooks")?;
+        let look = Watch::Hooks(strings(&["hooks"]));
+        let file = target(dir.join("hooks.json"), Body::Json(wants), true, lines, look);
+        built.files.push(file);
+    }
+    Ok(built)
+}
+
 pub(crate) fn opencode(
     shown: &Shown,
     setup: &Setup<'_>,
@@ -236,7 +265,6 @@ pub(crate) fn build(
         Some(Form::Servers { file, paper }) => {
             install_tools::servers(row, (shown, setup), folders, (file, paper))
         }
-        Some(Form::Toml(file)) => install_tools::toml(row, shown, folders, file),
         None => Err(unknown_platform(name)),
     }
 }

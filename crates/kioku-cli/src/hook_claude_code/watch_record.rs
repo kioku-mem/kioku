@@ -13,11 +13,11 @@ use std::time::Instant;
 
 /// What the look back found.
 #[derive(Debug, Default)]
-pub(super) struct Looked {
+pub(crate) struct Looked {
     /// The messages of the person that count, the newest first.
-    pub(super) messages: Vec<String>,
+    pub(crate) messages: Vec<String>,
     /// Whether the look stopped at a line of the watch that is too near to speak again.
-    pub(super) rested: bool,
+    pub(crate) rested: bool,
 }
 
 /// The kinds of lines that the look reads; any other line is not parsed.

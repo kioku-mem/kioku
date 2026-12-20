@@ -52,7 +52,7 @@ fn depth(value: &Value) -> usize {
 }
 
 /// A line that is an object that does not nest more than the input of a hook may. A line that is not is skipped.
-pub(super) fn parse(bytes: &[u8]) -> Option<Map<String, Value>> {
+pub(crate) fn parse(bytes: &[u8]) -> Option<Map<String, Value>> {
     let value = serde_json::from_slice::<Value>(bytes).ok()?;
     if depth(&value) > MAX_DEPTH {
         return None;

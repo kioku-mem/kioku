@@ -38,6 +38,9 @@ const BY_HAND: [(&str, &str); 3] = [
     ),
 ];
 
+/// What a run that wrote the hooks of Codex says: Codex runs a new or changed hook only once the person trusts it.
+const CODEX_TRUST: &str = "Codex runs the hooks of Kioku once you approve them with /hooks.\n";
+
 /// What a run did in a tool.
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum Done {
@@ -214,6 +217,9 @@ pub(crate) fn set_up(tools: &[Tool], moved: Option<&str>) -> String {
             text.push_str(sentence);
             text.push('\n');
         }
+    }
+    if wrote.iter().any(|tool| tool.name == "codex" && tool.alone) {
+        text.push_str(CODEX_TRUST);
     }
     text.push_str("A copy of every setting that changed is kept.\nTo see what changed: kioku setup --list\nTo undo all of it: kioku setup --undo\n\nRestart your tools and say hello.\n");
     text

@@ -98,3 +98,53 @@ fn a_file_that_kioku_does_not_understand_stops_the_run() -> TestResult {
     }
     Ok(())
 }
+
+/// The hooks of the user, with a key of their own beside them.
+const THEIR_HOOKS: &[u8] = b"{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\"hooks\": [{\"type\": \"command\", \"command\": \"echo hi\", \"timeout\": 10}]}\n    ]\n  },\n  \"description\": \"mine\"\n}\n";
+
+// the hooks of Kioku go in hooks.json beside config.toml, after the groups that the user has; nothing goes in rules/, which
+// Codex reads only for its rules of commands, and the AGENTS.md of the user is never written; uninstall gives every file
+// back byte for byte.
+#[test]
+fn the_hooks_go_in_hooks_json_and_uninstall_gives_them_back() -> TestResult {
+    let machine = Machine::new(&["codex"])?;
+    let dir = machine.user().join(".codex");
+    let hooks = dir.join("hooks.json");
+    let agents = dir.join("AGENTS.md");
+    put(&dir.join("config.toml"), HAD)?;
+    put(&hooks, THEIR_HOOKS)?;
+    put(&agents, b"# Mine\nUse Engram for notes.\n")?;
+    let out = machine.install(&["--agent", "bo", "--yes"])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    let value: serde_json::Value = serde_json::from_slice(&std::fs::read(&hooks)?)?;
+    assert_eq!(value["description"], "mine");
+    let start = value["hooks"]["SessionStart"]
+        .as_array()
+        .ok_or("SessionStart")?;
+    assert_eq!(start.len(), 3, "{value}");
+    assert_eq!(
+        start
+            .first()
+            .map(|group| group["hooks"][0]["command"].clone()),
+        Some(serde_json::Value::from("echo hi"))
+    );
+    for event in ["UserPromptSubmit", "Stop"] {
+        let groups = value["hooks"][event].as_array().ok_or("an event")?;
+        assert_eq!(groups.len(), 1, "{event}");
+        let command = groups
+            .first()
+            .and_then(|group| group["hooks"][0]["command"].as_str())
+            .ok_or("a command")?;
+        assert!(command.contains(" hook codex "), "{command}");
+        assert!(command.contains(" --agent bo"), "{command}");
+    }
+    assert!(!dir.join("rules").exists());
+    assert_eq!(std::fs::read(&agents)?, b"# Mine\nUse Engram for notes.\n");
+    let out = machine.uninstall(&["--yes"])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    assert_eq!(std::fs::read(&hooks)?, THEIR_HOOKS);
+    assert_eq!(std::fs::read(dir.join("config.toml"))?, HAD);
+    assert_eq!(std::fs::read(&agents)?, b"# Mine\nUse Engram for notes.\n");
+    assert!(!dir.join("rules").exists());
+    Ok(())
+}

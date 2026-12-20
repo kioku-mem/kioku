@@ -6,7 +6,8 @@ What `kioku hook <platform> <event>` reads and answers, with the table of every 
 options, `--agent <name>` and `--home <folder>` (see Where and who), and inside it runs the commands that an agent would
 type (`kioku brief`, `kioku list`, `kioku ladder` and `kioku session show`) or does its own work (`session-env`,
 `session-end`, `stop`, `user-prompt-submit` and `post-tool-batch` of `claude-code`;
-`pre-invocation` and `pre-tool-use` of `antigravity`; `opencode` has one moment, which runs `kioku brief`). A platform
+`pre-invocation` and `pre-tool-use` of `antigravity`; `user-prompt-submit` and `stop` of `codex`; `opencode` has one
+moment, which runs `kioku brief`). A platform
 has its table of moments, and a moment has its row. Nothing else of the program changes with a hook. It reads the
 standard input of the process itself and not an input that a caller of the library hands over, so it only works from the
 executable.
@@ -24,6 +25,10 @@ executable.
 | `antigravity` | `pre-invocation` | `PreInvocation` | 8 MiB | 6 s | 10 s | `{}` or one JSON object in one line |
 | `antigravity` | `pre-tool-use` | `PreToolUse` | 8 MiB | 5 s | 10 s | one JSON object in one line with `decision` |
 | `opencode` | `session-start` | none: the plugin has no event name | 1 MiB | 20 s | 30 s | one JSON object in one line |
+| `codex` | `session-start` | `SessionStart`, matcher `startup\|clear` | 1 MiB | 20 s | 30 s | one JSON object in one line |
+| `codex` | `session-start-compact` | `SessionStart`, with no matcher (it gives back only after a compact) | 1 MiB | 20 s | 30 s | one JSON object in one line |
+| `codex` | `user-prompt-submit` | `UserPromptSubmit` | 32 MiB | 5 s | 10 s | `{}` or the line of the watch, one JSON object in one line |
+| `codex` | `stop` | `Stop` | 8 MiB | 5 s | 10 s | `{}` or the bounce as `decision: block`, one JSON object in one line |
 
 - **Names.** Platform and moment are written in lowercase with hyphens and are exact: no other capital letter, no
   other separator and no name that the platform uses inside (`Claude-Code`, `claude_code` and `SessionStart` are not

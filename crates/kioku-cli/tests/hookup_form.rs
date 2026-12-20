@@ -98,11 +98,11 @@ fn the_option_agent_is_only_of_the_hookup() -> TestResult {
     Ok(())
 }
 
-// the option may come before the platform, and the platform may have any of the three names.
+// the option may come before the platform, and the platform may have any of the four names.
 #[test]
 fn the_option_comes_before_or_after_the_platform() -> TestResult {
     let rig = Rig::new(false)?;
-    for platform in ["claude-code", "antigravity", "opencode"] {
+    for platform in ["claude-code", "antigravity", "opencode", "codex"] {
         let after = rig
             .call(&["admin", "hookup", platform, "--agent", "bo"])
             .run()?;
@@ -119,7 +119,7 @@ fn the_option_comes_before_or_after_the_platform() -> TestResult {
     Ok(())
 }
 
-// a platform that does not exist is 1, with one line `kioku:` and the three names that do exist in lines `hint: `, and
+// a platform that does not exist is 1, with one line `kioku:` and the four names that do exist in lines `hint: `, and
 // what a person typed is data: no other line, no control byte and no letter outside ASCII.
 #[test]
 fn a_platform_that_does_not_exist_is_refused_with_the_names_that_do() -> TestResult {
@@ -154,12 +154,12 @@ fn a_platform_that_does_not_exist_is_refused_with_the_names_that_do() -> TestRes
             !hints.is_empty() && hints.iter().all(|l| l.starts_with("hint: ")),
             "{out:?}"
         );
-        for name in ["claude-code", "antigravity", "opencode"] {
+        for name in ["claude-code", "antigravity", "opencode", "codex"] {
             assert!(hints.join("\n").contains(name), "{out:?}");
         }
         assert_eq!(
             hints,
-            ["hint: the platforms are claude-code, antigravity, opencode"],
+            ["hint: the platforms are claude-code, antigravity, opencode, codex"],
             "{out:?}"
         );
         plain(&out);

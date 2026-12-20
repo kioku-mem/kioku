@@ -17,7 +17,7 @@ use serde_json::Value;
 use std::time::{Duration, Instant};
 
 /// How every line of the watch begins: the look back in the record finds a line of the watch by it.
-pub(super) const START: &str = "Kioku watch:";
+pub(crate) const START: &str = "Kioku watch:";
 /// What the line says after the count and the quotes.
 const TAIL: &str = " What a later session will need is saved with `kioku save`, or with `kioku session agree` when it is how you work together now.";
 /// The sentence that goes before the quotes in Claude Code, where only corrections are looked for.
@@ -56,7 +56,7 @@ fn compose(start: &str, head: &str, count: &str, since: &Since<'_>, quotes: &str
 
 /// The line of a watch as the library shows it: with the count, the write, the time and the quotes as places to fill.
 #[cfg(test)]
-pub(super) fn template(start: &str, head: &str, place: &str, written: bool) -> String {
+pub(crate) fn template(start: &str, head: &str, place: &str, written: bool) -> String {
     let since = if written {
         Since::Write {
             what: "<what>",
@@ -78,7 +78,7 @@ pub(super) fn template(start: &str, head: &str, place: &str, written: bool) -> S
 
 /// The line of a watch that begins with `start` and has `head` before its quotes, for `count` messages, the last write
 /// of the caller (or when the count of the `place` began, when there is none) and these quotes.
-pub(super) fn text_with(
+pub(crate) fn text_with(
     start: &str,
     head: &str,
     count: usize,
@@ -109,7 +109,7 @@ pub(super) fn text_with(
 
 /// When the look back in the record must stop: the first sixty percent of the deadline of the moment are the most it may
 /// take, so that a long record never costs the moment its answer.
-pub(super) fn cutoff(given: &Work<'_>) -> Instant {
+pub(crate) fn cutoff(given: &Work<'_>) -> Instant {
     let rest = Duration::from_millis(given.seconds.saturating_mul(400));
     given.ends.checked_sub(rest).unwrap_or(given.ends)
 }
@@ -152,7 +152,7 @@ fn of_a_subagent(fields: &Fields) -> bool {
 
 /// How many messages count and which quotes to give, when the watch speaks: there is a message with a phrase of the
 /// house in it, or fifteen messages or more; and it is not resting after a line of its own.
-fn speaks(looked: &Looked, phrases: &Phrases) -> Option<(usize, Vec<String>)> {
+pub(crate) fn speaks(looked: &Looked, phrases: &Phrases) -> Option<(usize, Vec<String>)> {
     let count = looked.messages.len();
     if looked.rested && count < WATCH_REST {
         return None;

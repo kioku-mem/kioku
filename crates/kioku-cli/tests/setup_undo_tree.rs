@@ -48,6 +48,7 @@ const SETUP_BACKUP_FILES: &[&str] = &[
     "claude-code/settings.json",
     "claude-desktop/claude_desktop_config.json",
     "codex/config.toml",
+    "codex/hooks.json",
     "cursor/config.toml",
     "cursor/mcp.json",
     "devin/mcp_config.json",
@@ -67,6 +68,7 @@ const UNDO_BACKUP_FILES: &[&str] = &[
     "claude-code/settings.json",
     "claude-desktop/claude_desktop_config.json",
     "codex/config.toml",
+    "codex/hooks.json",
     "cursor/config.toml",
     "cursor/kioku.mdc",
     "cursor/mcp.json",
@@ -190,6 +192,18 @@ fn populate_other_tools(user: &Path) -> TestResult {
     put(
         &user.join(".codex/config.toml"),
         b"model = \"o3\"\n\n[features]\nmemories = true\n\n[mcp_servers.other]\ncommand = \"codex-mcp\"\n",
+    )?;
+    put(
+        &user.join(".codex/hooks.json"),
+        b"{\n  \"hooks\": {\"Stop\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"echo codex-mine\", \"timeout\": 5}]}]},\n  \"description\": \"mine\"\n}\n",
+    )?;
+    put(
+        &user.join(".codex/rules/default.rules"),
+        b"prefix_rule(pattern = [\"git\", \"status\"], decision = \"allow\")\n",
+    )?;
+    put(
+        &user.join(".codex/AGENTS.md"),
+        b"# Codex user rules\nPrefer small diffs.\n",
     )?;
     put(
         &user.join(".gemini/settings.json"),
@@ -332,6 +346,7 @@ fn setup_and_undo_restore_whole_home_tree_across_all_unix_tools() -> TestResult 
         ".config/opencode/opencode.json",
         claude_desktop_config(),
         ".codex/config.toml",
+        ".codex/hooks.json",
         ".gemini/settings.json",
         ".cursor/mcp.json",
         ".grok/config.toml",
@@ -350,6 +365,8 @@ fn setup_and_undo_restore_whole_home_tree_across_all_unix_tools() -> TestResult 
         ".claude/CLAUDE.md",
         ".gemini/GEMINI.md",
         ".config/opencode/AGENTS.md",
+        ".codex/AGENTS.md",
+        ".codex/rules/default.rules",
         ".pi/agent/APPEND_SYSTEM.md",
     ] {
         assert_eq!(
