@@ -76,7 +76,8 @@ const NOTES: [(&str, &[&str]); 3] = [
             "add the mcp block to the key mcp of opencode.jsonc and keep the plugin in its own folder kioku; do not replace the file",
             "measured with OpenCode 2.4.2: the plugin loads as the folder kioku with index.js, as the single file kioku.js and from the global folder, without Plugin.define",
             "measured with OpenCode 2.4.2: one instance of the plugin runs for each project, and each session receives the drawer of its project",
-            "KIOKU_SESSION is not set in the terminal of OpenCode, because the hook of its terminal does not receive the session; this is not measured with OpenCode",
+            "KIOKU_SESSION is set in the terminal of OpenCode only when the hook of its terminal gives the session; this is not measured with OpenCode",
+            "not measured with OpenCode: session-compact after a compact, session-end when a session is deleted, and the reminder of work written without Kioku",
         ],
     ),
 ];

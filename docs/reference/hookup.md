@@ -240,25 +240,42 @@ note: measured with agy 1.5.20: a deny of another hook wins over the allow of Ki
 Block `plugin`, which goes in `kioku/index.js`: a folder named `kioku` with this file inside, in `.opencode/plugins/` of a
 project or in `~/.config/opencode/plugins/` for every project. It is an ES module with a default export
 `{ id: "kioku", async setup(ctx) { ... } }`, no package and only `node:child_process`. The executable, the agent, the house,
-the wait in milliseconds and the constant of the failure are literals at the top of the file, and the other lines are the
-same for every house. It registers two hooks. The first, `ctx.session.hook("context", ...)`, pushes in each call to the model
-of each session one text in `event.system`. The text of a session is asked for once: the promise is kept before it is
-waited for, so the calls that arrive at the same time share it, and a failure is kept like any other text and is not tried
-again. The command is `<executable> hook opencode session-start --agent <name> --home <house>` (without `--home` and its
-house when the house is the folder of the user, which the file then has as `null`), started without a shell, with the
-folder of the plugin (`ctx.location.directory`) as its working folder, the environment of the process as it is, and
-`{"cwd": <folder>, "sessionID": <session>}` on its input. The output is read as UTF-8 text without cutting a letter between
-two pieces and its field `additionalContext` is the text. The wait is the `timeout` of the row of its moment, 30000 ms,
+one wait in milliseconds for each moment and the constant of the failure are literals at the top of the file, and the other
+lines are the same for every house. Each run is `<executable> hook opencode <moment> --agent <name> --home <house>`
+(without `--home` and its house when the house is the folder of the user, which the file then has as `null`), started
+without a shell, with the folder of the plugin (`ctx.location.directory`) as its working folder, the environment of the
+process as it is, and a JSON object with `cwd` (that folder) and `sessionID` on its input. The output is read as UTF-8 text
+without cutting a letter between two pieces, and its field `additionalContext` is the text. Each wait is the `timeout` of
+the row of its moment (30000 ms for `session-start` and `session-compact`, 5000 ms for `session-end` and `reminder`),
 written once in the file (OpenCode sets none); when it runs out the process is killed with `SIGKILL`, so a program that
-ignores `TERM` does not stay alive. Whatever fails (the program is missing or does not start, does not answer in time, does
-not say a JSON object with a text in `additionalContext`, or the plugin itself breaks) the text is the constant of the
-program that is copied above, and the hook never throws, so no failure stops the call to the model. The `systemMessage` that
-the output may carry is not used. The plugin does not put `KIOKU_SESSION` in the terminal of OpenCode: the hook of its
-terminal (`shell.create.before`) does not receive the session, according to the documentation that was read. It does put who
-calls: the plugin registers a second hook, `ctx.shell.hook("create.before", ...)`, which sets `KIOKU_AGENT` and `KIOKU_HOME`
-(the agent and the house that the file has as literals; the house only when it is not `null`) in `event.env` for each
-variable that `event.env` does not have yet,
-and which never throws (see Who calls in the terminal of the agent).
+ignores `TERM` does not stay alive. The `systemMessage` that the output may carry is not used. The plugin registers four
+hooks:
+
+- `ctx.session.hook("context", ...)` pushes in each call to the model of each session one text in `event.system`, the
+  opening, and after it the text of a compact and the reminder when there are. The opening of a session is asked for
+  once: the promise is kept before it is waited for, so the calls that arrive at the same time share it, and a failure is
+  kept like any other text and is not tried again. Whatever fails (the program is missing or does not start, does not
+  answer in time, does not say a JSON object with a text in `additionalContext`, or the plugin itself breaks) the opening
+  is the constant of the program that is copied above, and the hook never throws, so no failure stops the call to the
+  model. After a compact, the first call asks `session-compact` once and its text goes after the opening in that call and
+  in every later call of the session, until the next compact; a failure adds no text. When work was counted, the call
+  asks `reminder` with `writes`, `commits` and `since` (only when the count changed since it last asked), adds its text
+  once, and the count starts again.
+- `ctx.tool.hook("execute.after", ...)` counts, for each `sessionID`, the files written (the tools `write`, `edit`,
+  `patch` and `apply_patch`) and the commits made (`git commit` in the tool `shell` or `bash`), and clears the count when
+  the agent calls a tool of the server `kioku` or runs `kioku` in the terminal. A call that ended with an error does not
+  count.
+- `ctx.event.subscribe({ types: ["session.compaction.ended", "session.deleted"] })` reads the end of a compact, which
+  marks it (a `session.compacted` that arrives marks it too), and `session.deleted`, which runs `session-end` without
+  waiting for it and forgets the session. OpenCode 2.4.6 logs a warning for a type it does not have, so `session.compacted`
+  is not asked for.
+- `ctx.shell.hook("create.before", ...)` sets `KIOKU_AGENT` and `KIOKU_HOME` (the agent and the house that the file has as
+  literals; the house only when it is not `null`), and `KIOKU_SESSION` when the event has a `sessionID` that is a session
+  name, in `event.env` for each variable that `event.env` does not have yet, and never throws (see Who calls in the
+  terminal of the agent).
+
+The registration of the hooks of the tools, of the events and of the shell is each inside its own `try`, so a version of
+OpenCode that does not have one of them still gets the opening.
 
 Block `mcp`, which goes in `opencode.jsonc` in the root of the project or in `~/.config/opencode/opencode.jsonc` for every
 project: `{"mcp": {"servers": {"kioku": {"type": "local", "command": ["<kioku-mcp>"], "environment": {...}}}}}`. It has no
@@ -266,22 +283,26 @@ project: `{"mcp": {"servers": {"kioku": {"type": "local", "command": ["<kioku-mc
 
 **OpenCode 1.x and 2.x.** The V2 plugin (`plugins/kioku/index.js`) and `mcp.servers.kioku` above are for OpenCode 2.x.
 OpenCode 1.x reads local MCP servers under `mcp.<name>` and loads direct `.js` files from `~/.config/opencode/plugins/`
-that export a named plugin function returning `"experimental.chat.system.transform"` (pushing the opening into
-`output.system`) and `"shell.env"` (setting `KIOKU_AGENT` and `KIOKU_HOME` in `output.env`). Before writing OpenCode
-settings, `kioku setup` and `kioku admin install` (when `opencode` is found) run `opencode --version`: for 1.1.50 and
-newer in 1.x they write `mcp.kioku`, the rules file and (on Linux and macOS for `setup`, always for `admin install`)
-the V1 plugin at `plugins/kioku.js` (level 2, works on its own); for 1.x below 1.1.50 (which lacks `shell.env` in the
-binary) they write `mcp.kioku` and the rules file without a plugin (level 1, works when asked); for 2.x they write
-`mcp.servers.kioku`, the rules file and the V2 plugin at `plugins/kioku/index.js`; when the version cannot be read or is
-outside 1.x and 2.x, `kioku setup` leaves OpenCode untouched, reports `not connected`, connects the other tools and
-exits with 1, while `kioku admin install` refuses before writing anything. `kioku admin hookup opencode` keeps the 2.x
-form.
+that export a named plugin function. The V1 plugin returns the same moments in the hooks of 1.x:
+`"experimental.chat.system.transform"` (pushing the opening, the text of a compact and the reminder into
+`output.system`), `"experimental.session.compacting"` (which marks a compact), `"tool.execute.after"` (which counts the
+work as above, with the command in `args.command`), `"event"` (`session.compacted` marks a compact and `session.deleted`
+runs `session-end`) and `"shell.env"` (setting `KIOKU_AGENT`, `KIOKU_HOME` and, when the input has a `sessionID` that is a
+session name, `KIOKU_SESSION` in `output.env`), each with its own `try`. Before writing OpenCode settings, `kioku setup`
+and `kioku admin install` (when `opencode` is found) run `opencode --version`: for 1.1.50 and newer in 1.x they write
+`mcp.kioku`, the rules file and (on Linux and macOS for `setup`, always for `admin install`) the V1 plugin at
+`plugins/kioku.js` (level 2, works on its own); for 1.x below 1.1.50 (which lacks `shell.env` in the binary) they write
+`mcp.kioku` and the rules file without a plugin (level 1, works when asked); for 2.x they write `mcp.servers.kioku`, the
+rules file and the V2 plugin at `plugins/kioku/index.js`; when the version cannot be read or is outside 1.x and 2.x,
+`kioku setup` leaves OpenCode untouched, reports `not connected`, connects the other tools and exits with 1, while
+`kioku admin install` refuses before writing anything. `kioku admin hookup opencode` keeps the 2.x form.
 
 ```text
 note: add the mcp block to the key mcp of opencode.jsonc and keep the plugin in its own folder kioku; do not replace the file
 note: measured with OpenCode 2.4.2: the plugin loads as the folder kioku with index.js, as the single file kioku.js and from the global folder, without Plugin.define
 note: measured with OpenCode 2.4.2: one instance of the plugin runs for each project, and each session receives the drawer of its project
-note: KIOKU_SESSION is not set in the terminal of OpenCode, because the hook of its terminal does not receive the session; this is not measured with OpenCode
+note: KIOKU_SESSION is set in the terminal of OpenCode only when the hook of its terminal gives the session; this is not measured with OpenCode
+note: not measured with OpenCode: session-compact after a compact, session-end when a session is deleted, and the reminder of work written without Kioku
 ```
 
 ## The program for assistants in the three platforms

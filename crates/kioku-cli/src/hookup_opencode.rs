@@ -1,6 +1,6 @@
-//! The settings of `OpenCode`: `OpenCode` does not run a command at a moment, it loads plugins, so the hook is a plugin of
-//! one file that runs `kioku hook opencode session-start` once for each session and puts the opening in the context of
-//! every call to the model. The wait of the plugin is the `timeout` of the row of its moment.
+//! The settings of `OpenCode`: `OpenCode` loads plugins, so the hook is a plugin of one file that runs `kioku hook opencode
+//! <moment>` for the opening, after a compact, for the reminder and when a session is deleted. The wait of each run is
+//! the `timeout` of the row of its moment.
 //!
 //! `OpenCode` 1.x reads MCP servers under `mcp.<name>` and loads direct plugin files at `plugins/kioku.js`.
 //! `OpenCode` 2.x reads MCP servers under `mcp.servers.<name>` and loads plugin folders at `plugins/kioku/index.js`.
@@ -10,7 +10,6 @@ use crate::admin_hookup::{
 };
 use crate::failure::Failure;
 use crate::hook_claude_code::NO_ANSWER;
-use crate::hook_opencode::PLATFORM;
 use crate::install_file::{Body, Target, Want};
 use crate::install_other::Watch;
 use crate::install_paper;
@@ -143,14 +142,14 @@ fn literal(text: Option<&str>) -> Result<String, Failure> {
         .map_err(|error| Failure::refused(format!("cannot write the plugin: {error}")))
 }
 
-/// The plugin: the executable, the agent, the house (`null` when it is not written), the wait and the text of the
-/// opening that failed, as constants at the top, and the same lines for every house.
+/// The wait of the plugin for a moment, in milliseconds: the `timeout` of the row of the moment.
+fn wait(moment: &str) -> Result<String, Failure> {
+    Ok(timeout(NAME, moment)?.saturating_mul(1000).to_string())
+}
+
+/// The plugin: the executable, the agent, the house (`null` when it is not written), the wait of each moment and the
+/// text of the opening that failed, as constants at the top, and the same lines for every house.
 pub(crate) fn plugin(setup: &Setup<'_>) -> Result<String, Failure> {
-    let moment = PLATFORM
-        .moments
-        .first()
-        .ok_or_else(|| Failure::refused("the table of 'opencode' has no moment"))?;
-    let wait = timeout(NAME, moment.name)?.saturating_mul(1000);
     let template = if setup.opencode.is_v1() {
         TEMPLATE_V1
     } else {
@@ -160,7 +159,10 @@ pub(crate) fn plugin(setup: &Setup<'_>) -> Result<String, Failure> {
         .replace("@EXE@", &literal(Some(setup.exe))?)
         .replace("@AGENT@", &literal(Some(setup.agent))?)
         .replace("@HOME@", &literal(setup.home)?)
-        .replace("@WAIT@", &wait.to_string())
+        .replace("@WAIT@", &wait("session-start")?)
+        .replace("@WAIT_COMPACT@", &wait("session-compact")?)
+        .replace("@WAIT_END@", &wait("session-end")?)
+        .replace("@WAIT_REMINDER@", &wait("reminder")?)
         .replace("@MISSING@", &literal(Some(NO_ANSWER))?))
 }
 
@@ -181,7 +183,8 @@ pub(crate) fn show(setup: &Setup<'_>) -> Result<Shown, Failure> {
             add_note("the mcp block to the key mcp of opencode.jsonc and keep the plugin in its own folder kioku"),
             "measured with OpenCode 2.4.2: the plugin loads as the folder kioku with index.js, as the single file kioku.js and from the global folder, without Plugin.define".to_owned(),
             "measured with OpenCode 2.4.2: one instance of the plugin runs for each project, and each session receives the drawer of its project".to_owned(),
-            "KIOKU_SESSION is not set in the terminal of OpenCode, because the hook of its terminal does not receive the session; this is not measured with OpenCode".to_owned(),
+            "KIOKU_SESSION is set in the terminal of OpenCode only when the hook of its terminal gives the session; this is not measured with OpenCode".to_owned(),
+            "not measured with OpenCode: session-compact after a compact, session-end when a session is deleted, and the reminder of work written without Kioku".to_owned(),
         ],
     };
     match setup.mcp {

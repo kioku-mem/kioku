@@ -45,6 +45,7 @@ mod hook_compact;
 mod hook_fit;
 mod hook_input;
 mod hook_opencode;
+mod hook_opencode_reminder;
 mod hook_own;
 mod hook_stop;
 mod hook_stop_drawers;

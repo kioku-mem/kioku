@@ -14,13 +14,13 @@ use std::time::UNIX_EPOCH;
 
 /// The last write of the caller: when, as the database writes a time, and what it was.
 #[derive(Debug)]
-pub(super) struct Written {
-    pub(super) at: String,
-    pub(super) what: String,
+pub(crate) struct Written {
+    pub(crate) at: String,
+    pub(crate) what: String,
 }
 
 /// The house or the mark did not answer: the watch is silent.
-pub(super) struct Unanswered;
+pub(crate) struct Unanswered;
 
 /// The count of a session: when it began, the mark that keeps it, and what else the mark keeps.
 pub(super) struct Count {
@@ -32,13 +32,13 @@ pub(super) struct Count {
 /// The newest entry of the history of the house that a caller (`?1`) wrote at or after a time (`?2`), with its name, its
 /// number or task, and what it says of a supersede or a jot. The question that the opening asks by itself about a quiet
 /// task is not a write of the caller.
-const HISTORY: &str = "SELECT at, action || coalesce(' #' || memory, '') || coalesce(' task ' || task, '') \
+pub(crate) const HISTORY: &str = "SELECT at, action || coalesce(' #' || memory, '') || coalesce(' task ' || task, '') \
     || CASE WHEN action IN ('superseded', 'jotted') THEN coalesce(' (' || detail || ')', '') ELSE '' END \
     FROM event WHERE agent = ?1 AND action <> 'asked' AND at >= ?2 ORDER BY at DESC LIMIT 1";
 /// The newest change of the map that a caller (`?1`) made at or after a time (`?2`): the map has no entries in the
 /// history. A new thing and a retired mention are not looked at: a thing is made only with its mention, by the same
 /// caller in the same order, and a mention is retired only with the cable that held it.
-const MAP: &str = "SELECT at, 'wired' FROM ( \
+pub(crate) const MAP: &str = "SELECT at, 'wired' FROM ( \
     SELECT at FROM cable WHERE agent = ?1 AND at >= ?2 \
     UNION ALL SELECT retired_at FROM cable WHERE retired_by = ?1 AND retired_at >= ?2 \
     UNION ALL SELECT merged_at FROM thing WHERE merged_by = ?1 AND merged_at >= ?2 \
@@ -105,7 +105,7 @@ pub(super) fn last(
 }
 
 /// The one row of `query` for `agent` since `began`: `Ok(None)` when there is none.
-fn newest(
+pub(crate) fn newest(
     store: &Store,
     query: &str,
     agent: &str,
