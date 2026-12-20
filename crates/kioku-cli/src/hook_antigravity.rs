@@ -9,7 +9,7 @@
 use crate::hook::{Moment, Outcome, Platform};
 use crate::hook_antigravity_record::RECORD_FIELD;
 use crate::hook_antigravity_start::{invocation_work, start_work};
-use crate::hook_antigravity_stop::{CONTINUING_FIELD, stop_work};
+use crate::hook_antigravity_stop::{CHAT_FIELD, CONTINUING_FIELD, ROOT_FIELD, stop_work};
 use crate::hook_antigravity_tool::{TOOL_FIELD, tool_work};
 use crate::hook_claude_code::texts;
 use crate::hook_input::FieldNames;
@@ -85,8 +85,8 @@ const PRE_TOOL_USE: Moment = Moment {
 };
 
 /// When the turn closes: the notice when the agent wrote work and moved nothing in Kioku. The event is `Stop`; the hook
-/// takes 5 seconds and the platform waits for it 10. It reads the field with the path of the record and the one that
-/// says that the turn already continues because of a close.
+/// takes 5 seconds and the platform waits for it 10. It reads the field with the path of the record, the one that says
+/// that the turn already continues because of a close, and the ids of the chat and of the chat at the top.
 const STOP: Moment = Moment {
     name: "stop",
     event: "Stop",
@@ -96,7 +96,7 @@ const STOP: Moment = Moment {
     hook_timeout: 10,
     answer: stop_answer,
     own: Some(Own {
-        fields: &[RECORD_FIELD, CONTINUING_FIELD],
+        fields: &[RECORD_FIELD, CONTINUING_FIELD, CHAT_FIELD, ROOT_FIELD],
         work: stop_work,
     }),
 };
@@ -216,7 +216,14 @@ mod tests {
         }
         assert_eq!(
             moment("stop").own.as_ref().map(|own| own.fields),
-            Some(&["transcriptPath", "continuationActive"][..])
+            Some(
+                &[
+                    "transcriptPath",
+                    "continuationActive",
+                    "conversationId",
+                    "rootConversationId"
+                ][..]
+            )
         );
         for name in ["post-tool-use", "post-invocation", "PreToolUse", "Stop"] {
             assert!(

@@ -12,7 +12,9 @@ do exist in `hint: ` lines).
   `conversationId` (the session of the chat: it counts when it is a session name, and if not `KIOKU_SESSION` is used; a
   loose `session_id` does not count), `transcriptPath` (`pre-invocation` and `stop`: the path of the record of the chat,
   absolute or beginning with `~/`, which is resolved with `HOME`), `toolCall` (`pre-tool-use`) and `continuationActive`
-  (`stop`: only the boolean `true` says that the turn already continues because of a close). Every other field is ignored, also
+  (`stop`: only the boolean `true` says that the turn already continues because of a close) and `rootConversationId`
+  (`stop`: the chat at the top, which a subagent gives as the one of the chat that called it). Every other field is
+  ignored, also
   the ones that the platform adds later; who calls and the house come from `--agent` and `--home` on the command line
   when given (which win over `KIOKU_AGENT` and `KIOKU_HOME` in the environment), and the input JSON never sets them. The
   limit of the input is 8 MiB in the four moments, because the input carries the last message of the person and the
@@ -176,6 +178,9 @@ stop`); what changes is how the record is read and the form of the answer.
 
 - **A turn that already continues** (`continuationActive` is `true`) is never continued again: the answer is `{}`, before
   the record is read. Any other value, or no field, does not say it.
+- **The close of a subagent** (a `rootConversationId` that is a text that is not empty and is not the `conversationId`)
+  is never continued either: the answer is `{}`, before the record is read, as `claude-code stop` does with a subagent.
+  The same id, an empty one, another type or no field is the chat itself.
 - **The record.** The steps of the record are read from its end. The turn is what follows the last step of type
   `USER_INPUT` whose `content` is a text that is not blank. The calls to tools are the `tool_calls` of the steps of type
   `PLANNER_RESPONSE`, each with a `name` and its `args`:

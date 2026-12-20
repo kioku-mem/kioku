@@ -1,7 +1,7 @@
 //! The moment `stop` of Antigravity: the agent has just answered and the turn closes. The hook reads the record of the
 //! chat and, when the agent wrote work in the turn and no order of Kioku moved its ladder, the turn continues once with
-//! the notice of the close as its reason. It never continues a turn that a close already continued, and every other case
-//! and every failure says nothing, so it neither blocks nor loops.
+//! the notice of the close as its reason. It never continues a turn that a close already continued nor the turn of a
+//! subagent, and every other case and every failure says nothing, so it neither blocks nor loops.
 
 use crate::hook::Outcome;
 use crate::hook_antigravity_record::RECORD_FIELD;
@@ -14,6 +14,10 @@ use serde_json::{Map, Value};
 
 /// The field of the input that says that this turn already continues because of a close.
 pub(crate) const CONTINUING_FIELD: &str = "continuationActive";
+/// The field of the input with the id of the chat, as it came.
+pub(crate) const CHAT_FIELD: &str = "conversationId";
+/// The field of the input with the id of the chat at the top: a subagent gives the one of the chat that called it.
+pub(crate) const ROOT_FIELD: &str = "rootConversationId";
 
 /// The work of the moment: the notice when the turn asks for one, and an empty answer otherwise.
 pub(crate) fn stop_work(work: &Work<'_>) -> Outcome {
@@ -23,6 +27,15 @@ pub(crate) fn stop_work(work: &Work<'_>) -> Outcome {
     )
 }
 
+/// Whether the close is the one of a subagent: only a `rootConversationId` that is a text that is not empty and is not
+/// the `conversationId` says it. A subagent answers to the chat that called it, which notes the work, as in Claude Code.
+fn of_a_subagent(fields: &Fields) -> bool {
+    match fields.own_text(ROOT_FIELD) {
+        Some(root) if !root.is_empty() => fields.own_text(CHAT_FIELD) != Some(root),
+        _ => false,
+    }
+}
+
 /// Whether the turn already continues because of a close: only the boolean `true` says it.
 fn continuing(fields: &Fields) -> bool {
     fields.own.get(CONTINUING_FIELD) == Some(&Value::Bool(true))
@@ -30,7 +43,7 @@ fn continuing(fields: &Fields) -> bool {
 
 /// The text of the notice, or `None` when there is nothing to bounce.
 fn decide(fields: &Fields) -> Option<String> {
-    if continuing(fields) {
+    if continuing(fields) || of_a_subagent(fields) {
         return None;
     }
     let record = record_path(fields.own.get(RECORD_FIELD)?)?;
@@ -66,6 +79,29 @@ mod tests {
             json!({}),
         ] {
             assert!(!continuing(&fields(bad.clone())), "{bad}");
+        }
+    }
+
+    // only a `rootConversationId` that is a text that is not empty and is not the `conversationId` says that the close is
+    // the one of a subagent; the same id, an empty one, another type or no field is the chat itself.
+    #[test]
+    fn only_another_root_says_a_subagent() {
+        for own in [
+            json!({"conversationId": "c1", "rootConversationId": "r1"}),
+            json!({"rootConversationId": "r1"}),
+            json!({"conversationId": 5, "rootConversationId": "r1"}),
+        ] {
+            assert!(of_a_subagent(&fields(own.clone())), "{own}");
+        }
+        for own in [
+            json!({"conversationId": "c1", "rootConversationId": "c1"}),
+            json!({"conversationId": "c1", "rootConversationId": ""}),
+            json!({"conversationId": "c1", "rootConversationId": 7}),
+            json!({"conversationId": "c1", "rootConversationId": null}),
+            json!({"conversationId": "c1"}),
+            json!({}),
+        ] {
+            assert!(!of_a_subagent(&fields(own.clone())), "{own}");
         }
     }
 
