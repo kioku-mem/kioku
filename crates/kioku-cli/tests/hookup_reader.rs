@@ -56,19 +56,27 @@ fn every_command_of_a_hook_is_read_and_ends_with_zero() -> TestResult {
     Ok(())
 }
 
-// the plugin runs one command, with who calls in its words, and it is also read by the program.
+// the plugin runs one command for each moment, with who calls in its words, and each is also read by the program.
 #[test]
 fn the_command_of_the_plugin_is_read_and_ends_with_zero() -> TestResult {
     let rig = Rig::new(false)?;
     let shown = rig.show("opencode", "bo")?;
     let plugin = &shown.block("plugin")?.body;
     assert!(
-        plugin.contains("[\"hook\", \"opencode\", \"session-start\", \"--agent\", AGENT"),
+        plugin.contains("[\"hook\", \"opencode\", moment, \"--agent\", AGENT"),
         "{plugin}"
     );
-    let out = rig
-        .call(&["hook", "opencode", "session-start", "--agent", "bo"])
-        .run()?;
-    assert_eq!(out.code, 0, "{out:?}");
+    for moment in [
+        "session-start",
+        "session-compact",
+        "session-end",
+        "reminder",
+    ] {
+        assert!(plugin.contains(&format!("ask(\"{moment}\"")), "{moment}");
+        let out = rig
+            .call(&["hook", "opencode", moment, "--agent", "bo"])
+            .run()?;
+        assert_eq!(out.code, 0, "{moment}: {out:?}");
+    }
     Ok(())
 }

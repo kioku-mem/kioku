@@ -19,7 +19,8 @@ mod watch_antigravity;
 mod watch_message;
 mod watch_phrases;
 mod watch_record;
-mod watch_writes;
+/// What the caller wrote in the house since a time: the reminder of `OpenCode` asks it as the watch does.
+pub(crate) mod watch_writes;
 
 pub(crate) use mark::{rearm_here, with_notice};
 /// The watch of Antigravity lives here because it shares the phrases, the quotes and the text of the watch of Claude Code.

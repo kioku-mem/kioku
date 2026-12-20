@@ -393,25 +393,35 @@ mod tests {
         }
     }
 
-    // the plugin waits as long as the timeout of the row of its moment, written once.
+    // the plugin waits for each moment as long as the timeout of its row, each wait written once.
     #[test]
     fn the_plugin_waits_the_timeout_of_its_row() {
         let table = PLATFORMS
             .iter()
             .find(|table| table.name == "opencode")
             .expect("opencode");
-        assert_eq!(table.moments.len(), 1);
-        let moment = table.moments.first().expect("a moment");
+        assert_eq!(table.moments.len(), 4);
         let shown = opencode::show(&setup()).expect("a setting");
         let plugin = shown
             .blocks
             .iter()
             .find(|b| b.name == "plugin")
             .expect("a plugin");
-        let wait = moment.hook_timeout * 1000;
-        assert!(plugin.body.contains(&format!("const WAIT_MS = {wait}\n")));
-        assert_eq!(plugin.body.matches(&wait.to_string()).count(), 1);
-        assert!(moment.default_deadline < moment.hook_timeout);
+        for (moment, constant) in [
+            ("session-start", "WAIT_MS"),
+            ("session-compact", "WAIT_COMPACT_MS"),
+            ("session-end", "WAIT_END_MS"),
+            ("reminder", "WAIT_REMINDER_MS"),
+        ] {
+            let row = table
+                .moments
+                .iter()
+                .find(|row| row.name == moment)
+                .expect("a row");
+            let line = format!("const {constant} = {}\n", row.hook_timeout * 1000);
+            assert_eq!(plugin.body.matches(&line).count(), 1, "{line}");
+            assert!(row.default_deadline < row.hook_timeout, "{moment}");
+        }
     }
 
     // a moment that is not in the table cannot be shown.

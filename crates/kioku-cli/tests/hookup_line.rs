@@ -209,7 +209,7 @@ fn the_plugin_passes_who_calls_in_its_words() -> TestResult {
     let rig = Rig::new(false)?;
     let text = rig.show("opencode", "bo")?.block("plugin")?.body.clone();
     assert!(
-        text.contains("[\"hook\", \"opencode\", \"session-start\", \"--agent\", AGENT, ...(HOME_DIR === null ? [] : [\"--home\", HOME_DIR])]"),
+        text.contains("[\"hook\", \"opencode\", moment, \"--agent\", AGENT, ...(HOME_DIR === null ? [] : [\"--home\", HOME_DIR])]"),
         "{text}"
     );
     assert!(!text.contains("KIOKU_AGENT: AGENT"), "{text}");

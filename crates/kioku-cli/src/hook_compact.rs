@@ -201,7 +201,7 @@ pub(crate) fn answer_for(event: &str, worker: bool, ladder: &Ladder, notes: &Not
 }
 
 /// Whether the caller is a worker: only what the house says about it counts, and what cannot be read is an agent.
-fn caller_is_worker() -> bool {
+pub(crate) fn caller_is_worker() -> bool {
     let Ok(name) = required_agent() else {
         return false;
     };

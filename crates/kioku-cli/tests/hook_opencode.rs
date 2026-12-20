@@ -1,25 +1,36 @@
-//! The platform `opencode` of `kioku hook`: its only moment, `session-start`, answers with the opening of the folder of
-//! the input in an object that has `additionalContext` and, only when the person has something to read, `systemMessage`.
-//! The three failures say what `claude-code session-start` says, the other moments of `claude-code` do not exist here,
+//! The platform `opencode` of `kioku hook`. `session-start` answers with the opening of the folder of the input in an
+//! object that has `additionalContext` and, only when the person has something to read, `systemMessage`, and its three
+//! failures say what `claude-code session-start` says. `session-compact` gives what `claude-code session-start-compact`
+//! gives after a compact, in the same two fields; `session-end` files the notes of the session away and says `{}`;
+//! `reminder` says one text when work was written without Kioku. The other moments of `claude-code` do not exist here,
 //! and a name that does not exist is refused with the names that do.
 
 #[path = "support/brief.rs"]
 mod brief_help;
+#[path = "support/compact.rs"]
+mod compacts;
 #[path = "support/harness.rs"]
 mod harness;
 #[path = "support/hook.rs"]
 mod hooks;
+#[path = "support/sessions.rs"]
+mod sessions;
 #[path = "support/tasks.rs"]
 mod tasks;
 
 use brief_help::trace;
+use compacts::{agree, compact_input, expected, outside_the_database, work_on};
 use harness::{Out, Sandbox, TestResult};
 use hooks::{NO_ANSWER, brief_of, reply, start_input};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tasks::{open, ready};
 
 const START: [&str; 3] = ["hook", "opencode", "session-start"];
+const COMPACT: [&str; 3] = ["hook", "opencode", "session-compact"];
+const END: [&str; 3] = ["hook", "opencode", "session-end"];
+const REMINDER: [&str; 3] = ["hook", "opencode", "reminder"];
 
 /// What `OpenCode` sends: the folder and the session of the chat.
 fn input(dir: &Path, session: &str) -> String {
@@ -181,19 +192,20 @@ fn an_opening_that_does_not_arrive_is_cut_at_the_deadline() -> TestResult {
     Ok(())
 }
 
-// the other moments of claude-code do not exist in opencode, and opencode is among the names that do exist.
+// the moments of claude-code that opencode does not have do not exist here, and opencode is among the names that do exist.
 #[test]
 fn the_moments_of_claude_code_do_not_exist_here() -> TestResult {
     let (sandbox, here) = ready()?;
     let before = trace(&sandbox)?;
     for name in [
         "session-start-compact",
-        "session-end",
+        "session-env",
         "stop",
         "user-prompt-submit",
         "post-tool-batch",
         "pre-invocation",
         "Session-Start",
+        "watch",
     ] {
         let out = sandbox
             .kioku(&["hook", "opencode", name])
@@ -210,8 +222,13 @@ fn the_moments_of_claude_code_do_not_exist_here() -> TestResult {
         );
         let rest: Vec<&str> = out.stderr.lines().skip(1).collect();
         assert!(!rest.is_empty() && rest.iter().all(|l| l.starts_with("hint: ")));
-        assert!(rest.join("\n").contains("session-start"), "{name}: {out:?}");
-        assert!(!rest.join("\n").contains("session-start-compact"));
+        assert_eq!(
+            rest,
+            [
+                "hint: the events of opencode are session-start, session-compact, session-end, reminder"
+            ],
+            "{name}: {out:?}"
+        );
     }
     let platform = sandbox
         .kioku(&["hook", "zzplatform", "session-start"])
@@ -245,5 +262,182 @@ fn the_opening_is_the_one_of_claude_code() -> TestResult {
     )?)?;
     assert_eq!(text(&mine, "additionalContext")?, theirs.context);
     assert!(!mine.contains_key("systemMessage"));
+    Ok(())
+}
+
+/// Runs the moment `words` as `agent` (nobody when `None`) in the folder of the house with `input`.
+fn moment(
+    sandbox: &Sandbox,
+    words: &[&str],
+    agent: Option<&str>,
+    input: &Value,
+) -> Result<serde_json::Map<String, Value>, Box<dyn std::error::Error>> {
+    let mut run = sandbox
+        .kioku(words)
+        .dir(&sandbox.house())
+        .stdin(input.to_string().as_bytes());
+    if let Some(name) = agent {
+        run = run.agent(name);
+    }
+    answer(&run.run()?)
+}
+
+// after a compact the model gets what claude-code gives after a compact, in the field of opencode: the ladder and the
+// notes for an agent, the notes alone for a worker, nothing without a session or without notes for a worker; nothing is
+// written. The case without a session runs first: the hook of claude-code leaves a pointer from the process of the test
+// to its session, which a later run would take as its session.
+#[test]
+fn after_a_compact_the_text_is_the_one_of_claude_code() -> TestResult {
+    let (sandbox, app) = ready()?;
+    work_on(&sandbox, "bo", "s1", &app, "Mend the gate")?;
+    agree(&sandbox, "bo", "s1", "brief", "answer in one line")?;
+    agree(&sandbox, "wil", "w1", "brief", "only the notes")?;
+    let none = json!({"cwd": app.display().to_string()});
+    assert!(moment(&sandbox, &COMPACT, Some("bo"), &none)?.is_empty());
+    let mut wants = Vec::new();
+    for (agent, session, worker) in [("bo", "s1", false), ("wil", "w1", true)] {
+        let want = expected(&sandbox, agent, session, &app, worker)?.ok_or("a text")?;
+        let theirs = compacts::hook(
+            &sandbox,
+            &compacts::COMPACT,
+            Some(agent),
+            None,
+            &sandbox.house(),
+            compact_input(&app, session, "compact").as_bytes(),
+        )?;
+        assert_eq!(
+            compacts::reply(&theirs)?.context.as_deref(),
+            Some(want.as_str())
+        );
+        wants.push((agent, session, want));
+    }
+    let before = (trace(&sandbox)?, outside_the_database(&sandbox)?);
+    for (agent, session, want) in wants {
+        let input = json!({"cwd": app.display().to_string(), "sessionID": session});
+        let mine = moment(&sandbox, &COMPACT, Some(agent), &input)?;
+        assert_eq!(text(&mine, "additionalContext")?, want, "{agent}");
+        assert_eq!(mine.len(), 1, "{agent}: {mine:?}");
+    }
+    let alone = json!({"cwd": app.display().to_string(), "sessionID": "w2"});
+    assert!(moment(&sandbox, &COMPACT, Some("wil"), &alone)?.is_empty());
+    assert_eq!(
+        (trace(&sandbox)?, outside_the_database(&sandbox)?),
+        before,
+        "the moment wrote something"
+    );
+    Ok(())
+}
+
+// a session that ends has its notes filed away, and the answer is `{}` whatever happens: with no session, no notes, no
+// house or a broken input.
+#[test]
+fn the_end_files_the_notes_away_and_says_nothing() -> TestResult {
+    let (sandbox, app) = ready()?;
+    agree(&sandbox, "bo", "s1", "brief", "answer in one line")?;
+    let folder = sessions::folder(&sandbox);
+    let live = folder.join("s1.json");
+    assert!(live.exists());
+    for input in [
+        json!({"cwd": app.display().to_string()}),
+        json!({"cwd": app.display().to_string(), "sessionID": "s9"}),
+        json!([]),
+    ] {
+        assert!(moment(&sandbox, &END, Some("bo"), &input)?.is_empty());
+        assert!(live.exists(), "{input}");
+    }
+    let input = json!({"cwd": app.display().to_string(), "sessionID": "s1"});
+    assert!(moment(&sandbox, &END, Some("bo"), &input)?.is_empty());
+    assert!(!live.exists() && folder.join("archive").join("s1.json").exists());
+    let out = sandbox
+        .kioku(&END)
+        .agent("bo")
+        .no_home()
+        .dir(&sandbox.outside())
+        .stdin(input.to_string().as_bytes())
+        .run()?;
+    assert_eq!(out.stdout, "{}\n", "{out:?}");
+    assert!(answer(&out)?.is_empty());
+    Ok(())
+}
+
+/// The milliseconds since 1970 now.
+fn now_ms() -> Result<u64, Box<dyn std::error::Error>> {
+    Ok(u64::try_from(
+        SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis(),
+    )?)
+}
+
+/// The input of the reminder for the session `s1` in `dir`.
+fn work(dir: &Path, writes: u64, commits: u64, since: Option<u64>) -> Value {
+    let mut input = serde_json::Map::new();
+    input.insert("cwd".to_owned(), json!(dir.display().to_string()));
+    input.insert("sessionID".to_owned(), json!("s1"));
+    input.insert("writes".to_owned(), json!(writes));
+    input.insert("commits".to_owned(), json!(commits));
+    if let Some(at) = since {
+        input.insert("since".to_owned(), json!(at));
+    }
+    Value::Object(input)
+}
+
+// the reminder speaks for five files or one commit since the last command of Kioku, and says what was done; it is silent
+// below that, for a worker, for nobody, and for an input that is not a count.
+#[test]
+fn the_reminder_speaks_for_work_written_without_kioku() -> TestResult {
+    let (sandbox, app) = ready()?;
+    let since = Some(now_ms()?);
+    let before = trace(&sandbox)?;
+    let files = moment(&sandbox, &REMINDER, Some("bo"), &work(&app, 5, 0, since))?;
+    let said = text(&files, "additionalContext")?;
+    assert!(
+        said.contains("changed 5 files") && !said.contains("commit"),
+        "{said}"
+    );
+    assert_eq!(files.len(), 1);
+    let both = moment(&sandbox, &REMINDER, Some("bo"), &work(&app, 1, 2, since))?;
+    assert!(
+        text(&both, "additionalContext")?.contains("changed 1 file and made 2 commits"),
+        "{both:?}"
+    );
+    let commit = moment(&sandbox, &REMINDER, Some("bo"), &work(&app, 0, 1, None))?;
+    assert!(text(&commit, "additionalContext")?.contains("made 1 commit"));
+    for (agent, input) in [
+        (Some("bo"), work(&app, 4, 0, since)),
+        (Some("bo"), work(&app, 0, 0, since)),
+        (Some("wil"), work(&app, 9, 9, since)),
+        (None, work(&app, 9, 9, since)),
+        (
+            Some("bo"),
+            json!({"cwd": app.display().to_string(), "sessionID": "s1", "writes": "9", "commits": -1}),
+        ),
+        (Some("bo"), json!("broken")),
+    ] {
+        assert!(
+            moment(&sandbox, &REMINDER, agent, &input)?.is_empty(),
+            "{agent:?} {input}"
+        );
+    }
+    assert_eq!(trace(&sandbox)?, before, "the reminder wrote something");
+    Ok(())
+}
+
+// the reminder is silent when the agent wrote in Kioku since the work began, in the base or in the notes of its session;
+// a write of another agent, or one older than the work, does not count.
+#[test]
+fn the_reminder_is_silent_when_kioku_was_written_since_the_work() -> TestResult {
+    let (sandbox, app) = ready()?;
+    let since = now_ms()?;
+    open(&sandbox, "ana", "Paint the fence")?;
+    let speaks = |at: u64| -> Result<bool, Box<dyn std::error::Error>> {
+        Ok(!moment(&sandbox, &REMINDER, Some("bo"), &work(&app, 9, 1, Some(at)))?.is_empty())
+    };
+    assert!(speaks(since)?);
+    open(&sandbox, "bo", "Mend the gate")?;
+    assert!(!speaks(since)?);
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let later = now_ms()?;
+    assert!(speaks(later)?);
+    agree(&sandbox, "bo", "s1", "brief", "answer in one line")?;
+    assert!(!speaks(later)?);
     Ok(())
 }

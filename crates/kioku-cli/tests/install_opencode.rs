@@ -59,6 +59,13 @@ fn admin_install_writes_v1_shape_for_opencode_1x() -> TestResult {
         assert!(!dir.join("plugins/kioku").exists(), "{version}");
         let plugin = std::fs::read_to_string(dir.join("plugins/kioku.js"))?;
         assert!(plugin.contains("export const KiokuPlugin"), "{version}");
+        for hook in [
+            "\"experimental.session.compacting\"",
+            "\"tool.execute.after\"",
+            "\"shell.env\"",
+        ] {
+            assert!(plugin.contains(hook), "{version}: {hook}");
+        }
         let config = read_json(&dir.join("opencode.json"))?;
         assert!(
             config.pointer("/mcp/kioku/command").is_some(),

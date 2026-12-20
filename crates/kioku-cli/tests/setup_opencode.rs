@@ -1,7 +1,8 @@
 //! `kioku setup` asks `opencode --version` before writing `OpenCode` settings: `OpenCode` 1.1.50+ gets its `mcp.<name>`
 //! server and on Linux its V1 plugin at `plugins/kioku.js` (level 2, works on its own), older `OpenCode` 1.x (below
 //! 1.1.50) gets `mcp.<name>` and rules without a plugin (level 1, works when asked), `OpenCode` 2.x gets
-//! `mcp.servers.<name>` and on Linux its V2 plugin at `plugins/kioku/index.js` (level 2, works on its own), and an
+//! `mcp.servers.<name>` and on Linux its V2 plugin at `plugins/kioku/index.js` (level 2, works on its own), each plugin
+//! with the hooks of its line (the opening, the compact, the tools, the events and the shell), and an
 //! `OpenCode` whose version cannot be read or is outside 1.x and 2.x is left untouched and reported as not connected. Each
 //! test uses a fake `opencode` program that answers its version.
 #![cfg(unix)]
@@ -47,14 +48,16 @@ fn check_v1_files(dir: &Path, version: &str) -> TestResult {
             plugin_text.contains("export const KiokuPlugin"),
             "{version}: {plugin_text}"
         );
-        assert!(
-            plugin_text.contains("experimental.chat.system.transform"),
-            "{version}: {plugin_text}"
-        );
-        assert!(
-            plugin_text.contains("shell.env"),
-            "{version}: {plugin_text}"
-        );
+        for hook in [
+            "\"experimental.chat.system.transform\"",
+            "\"experimental.session.compacting\"",
+            "\"tool.execute.after\"",
+            "    event: async",
+            "\"shell.env\"",
+        ] {
+            assert!(plugin_text.contains(hook), "{version}: {hook}");
+        }
+        assert!(!plugin_text.contains('@'), "{version}: a mark stayed");
     } else {
         assert!(!dir.join("plugins").exists(), "{version}");
     }
@@ -233,7 +236,16 @@ fn opencode_v2_writes_v2_mcp_and_plugin() -> TestResult {
                 .contains("OpenCode: connected. The memory works on its own.\n"),
             "{out:?}"
         );
-        assert!(dir.join("plugins/kioku/index.js").is_file());
+        let plugin_text = std::fs::read_to_string(dir.join("plugins/kioku/index.js"))?;
+        for hook in [
+            "ctx.session.hook(\"context\"",
+            "ctx.tool.hook(\"execute.after\"",
+            "ctx.event.subscribe(",
+            "ctx.shell.hook(\"create.before\"",
+        ] {
+            assert!(plugin_text.contains(hook), "{hook}");
+        }
+        assert!(!plugin_text.contains('@'), "a mark stayed");
     } else {
         assert!(
             out.stdout
