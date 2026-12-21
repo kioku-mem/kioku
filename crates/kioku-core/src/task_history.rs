@@ -75,7 +75,7 @@ impl Store {
         let mut statement = self.conn.prepare(
             "SELECT e.at, e.agent, e.action, e.detail, n.text, s.result, s.reason, s.proof \
              FROM event AS e LEFT JOIN task_note AS n ON n.id = e.note LEFT JOIN task_step AS s ON s.id = e.step \
-             WHERE e.task = ?1 ORDER BY e.id",
+             WHERE e.task = ?1 ORDER BY e.at, e.id",
         )?;
         let events = statement
             .query_map([&row.id], |found| {

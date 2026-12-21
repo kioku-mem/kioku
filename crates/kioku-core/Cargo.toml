@@ -12,3 +12,4 @@ workspace = true
 [dependencies]
 rusqlite = { version = "0.43.0", features = ["bundled", "limits", "hooks"] }
 frostem = { version = "=2.20261016.4", default-features = false, features = ["spanish", "english"] }
+sha2 = "0.11.2"

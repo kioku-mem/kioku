@@ -13,11 +13,13 @@ const EVENTS: &str = "SELECT group_concat(id || '|' || at || '|' || agent || '|'
 const TASKS: &str = "SELECT group_concat(id || '|' || uid || '|' || drawer || '|' || coalesce(parent, '-') || '|' || title || '|' || why || '|' || state || '|' || coalesce(result, '-') || '|' || coalesce(holder, '-') || '|' || created_by || '|' || created_at || '|' || debt || '|' || coalesce(proof, '-') || '|' || coalesce(close_reason, '-') || '|' || note_floor || '|' || coalesce(step, '-') || '|' || coalesce(name, '-') || '|' || coalesce(description, '-') || '|' || coalesce(edit, '-') || '|' || coalesce(handoff, '-') || '|' || idea || '|' || coalesce(done_when, '-') || '|' || coalesce(stuck, '-') || '|' || coalesce(decision, '-') || '|' || coalesce(move, '-') || '|' || for_owner || '|' || area, ';') FROM (SELECT * FROM task ORDER BY id)";
 
 /// The triggers and indexes that later migrations make new in a table they rebuild or change, and that are not in the old list.
-const NEW_TRIGGERS: [&str; 4] = [
+const NEW_TRIGGERS: [&str; 6] = [
     "task_id_has_a_form",
     "memory_imported_once",
     "agent_worker_not_personal_update",
     "agent_owner_always_personal",
+    "node_id_has_a_form_on_insert",
+    "node_id_has_a_form_on_update",
 ];
 /// The triggers whose text the relocation migration changes and whose name and place it keeps.
 const CHANGED_TRIGGERS: [&str; 3] = ["task_keep", "memory_keep", "jot_keep"];
@@ -179,7 +181,7 @@ fn a_house_at_schema_17_is_rebuilt_and_keeps_every_event_and_row() -> TestResult
         "the old house has its history: {events}"
     );
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 23\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 24\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     raw.pragma_update(None, "foreign_keys", true)?;
     let kept_events: String = raw.query_row(EVENTS, [], |row| row.get(0))?;

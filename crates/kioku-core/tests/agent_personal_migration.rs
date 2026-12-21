@@ -87,7 +87,7 @@ fn migration_23_upgrades_schema_22_preserves_agents_and_enforces_locks() -> Test
     assert_eq!(before.len(), 4);
 
     migrate::upgrade(&mut conn)?;
-    assert_eq!(migrate::stored_version(&conn)?, 23);
+    assert_eq!(migrate::stored_version(&conn)?, 24);
 
     let integrity: String = conn.pragma_query_value(None, "integrity_check", |r| r.get(0))?;
     assert_eq!(integrity, "ok");
@@ -96,6 +96,13 @@ fn migration_23_upgrades_schema_22_preserves_agents_and_enforces_locks() -> Test
             r.get(0)
         })?;
     assert_eq!(fk_errors, 0);
+
+    // A house of before gets the id of its node, which no other one has.
+    let node: String = conn.query_row("SELECT value FROM meta WHERE key = 'node_id'", [], |r| {
+        r.get(0)
+    })?;
+    assert_eq!(node.len(), 32);
+    assert!(node.bytes().all(|byte| byte.is_ascii_hexdigit()), "{node}");
 
     // Every agent row (including created_at) survives untouched.
     assert_eq!(read_agents(&conn)?, before);

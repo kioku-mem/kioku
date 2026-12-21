@@ -1,0 +1,215 @@
+//! Three houses that cross their memory: what one learns reaches the others through the one between them, once.
+
+#[path = "support/house.rs"]
+mod house;
+#[path = "support/nodes.rs"]
+mod nodes;
+#[path = "support/tasks.rs"]
+mod tasks;
+
+use nodes::{Node, cross, new_rows};
+use tasks::TestResult;
+
+// node-a crosses with node-b, node-b with node-c and node-c with node-a: all of them end with the same.
+#[test]
+fn what_one_node_learns_reaches_all_through_the_others() -> TestResult {
+    let (mut a, mut b, mut c) = (Node::of("pat")?, Node::of("pat")?, Node::of("pat")?);
+    a.store.add_drawer("app", "projects/app", None)?;
+    a.sql(&tasks::task("app-a1b2", "Move the queue", "ana"))?;
+    a.sql(&tasks::child(
+        "app-c3d4",
+        "app-a1b2",
+        "Write the reader",
+        "ana",
+    ))?;
+    a.sql(&tasks::step("app-a1b2", "ana", "take"))?;
+    let first = a.save_in("app", None, ("The queue keeps order", "By key"))?;
+    a.save_in("", Some("app-a1b2"), ("The reader starts last", "It waits"))?;
+    let report = cross(&mut a, &mut b)?;
+    assert_eq!(report.drawers, ["app"], "{report:?}");
+    assert!(
+        report.renamed.is_empty() && report.disputes.is_empty(),
+        "{report:?}"
+    );
+    assert_eq!(a.holds()?, b.holds()?);
+
+    b.replace(&[first], "The queue keeps order in a partition")?;
+    b.sql(&tasks::park("app-a1b2", "ana", "The reader is left"))?;
+    b.sql(&tasks::task("home-e5f6", "Buy a disk", "bo"))?;
+    b.save("Backups run at night", "At three")?;
+    cross(&mut b, &mut c)?;
+    assert_eq!(b.holds()?, c.holds()?);
+
+    c.save("The printer is on the second floor", "By the door")?;
+    let back = cross(&mut c, &mut a)?;
+    assert!(back.disputes.is_empty(), "{back:?}");
+    assert_eq!(c.holds()?, a.holds()?);
+    cross(&mut a, &mut b)?;
+    assert_eq!(a.holds()?, b.holds()?);
+    for node in [&a, &b, &c] {
+        assert!(node.disputes()?.is_empty());
+        let titles = node.column("SELECT title FROM memory")?;
+        assert_eq!(titles.len(), 5, "{titles:?}");
+        assert_eq!(node.column("SELECT id FROM task")?.len(), 3);
+    }
+    Ok(())
+}
+
+// when the three have crossed, one more turn brings nothing to any of them.
+#[test]
+fn a_ring_comes_to_rest() -> TestResult {
+    let (mut a, mut b, mut c) = (Node::of("pat")?, Node::of("pat")?, Node::of("pat")?);
+    a.save("One", "In a")?;
+    b.save("Two", "In b")?;
+    c.save("Three", "In c")?;
+    for _ in 0..2 {
+        cross(&mut a, &mut b)?;
+        cross(&mut b, &mut c)?;
+        cross(&mut c, &mut a)?;
+    }
+    for turn in [
+        cross(&mut a, &mut b)?,
+        cross(&mut b, &mut c)?,
+        cross(&mut c, &mut a)?,
+    ] {
+        assert_eq!(new_rows(&turn), 0, "{turn:?}");
+        assert_eq!(turn.before, turn.after);
+    }
+    assert_eq!(a.holds()?, b.holds()?);
+    assert_eq!(b.holds()?, c.holds()?);
+    Ok(())
+}
+
+// the same package twice changes nothing the second time, and neither does a whole one of what is already known.
+#[test]
+fn a_package_brought_twice_changes_nothing() -> TestResult {
+    let (mut a, mut b) = (Node::of("pat")?, Node::of("pat")?);
+    a.sql(&tasks::task("home-a1b2", "Move the queue", "ana"))?;
+    a.save("One", "In a")?;
+    let package = a.store.sync_export("pat", None)?;
+    assert_eq!(package, a.store.sync_export("pat", None)?);
+    assert!(new_rows(&b.store.sync_import("pat", &package.text)?) > 0);
+    let held = b.holds()?;
+    let list = b.column("SELECT gid FROM sync_row")?;
+    let again = b.store.sync_import("pat", &package.text)?;
+    assert_eq!(new_rows(&again), 0, "{again:?}");
+    assert_eq!(again.before, again.after);
+    assert_eq!(held, b.holds()?);
+    assert_eq!(list, b.column("SELECT gid FROM sync_row")?);
+    Ok(())
+}
+
+// two houses that gave the same number and the same id to different things keep both, and the references follow.
+#[test]
+fn a_number_or_an_id_that_is_taken_changes_for_the_one_that_arrives() -> TestResult {
+    let (mut a, mut b) = (Node::of("pat")?, Node::of("pat")?);
+    a.sql(&tasks::task("home-a1b2", "Move the queue", "ana"))?;
+    b.sql(&tasks::task("home-a1b2", "Buy a disk", "bo"))?;
+    a.save_in("", Some("home-a1b2"), ("One", "In a"))?;
+    b.save("Two", "In b")?;
+    let report = cross(&mut a, &mut b)?;
+    assert_eq!(report.renumbered, 1, "{report:?}");
+    let [(was, id)] = report.renamed.as_slice() else {
+        return Err(format!("{report:?}").into());
+    };
+    assert_eq!(was, "home-a1b2");
+    assert_eq!(
+        b.column("SELECT task || ' ' || title FROM memory WHERE task IS NOT NULL")?,
+        [format!("{id} One")]
+    );
+    cross(&mut b, &mut a)?;
+    assert_eq!(a.holds()?, b.holds()?);
+    Ok(())
+}
+
+// the rules of the database are on again after an import, and what it brought is found by a search.
+#[test]
+fn what_arrives_is_searched_and_ruled_as_the_rest() -> TestResult {
+    let (mut a, mut b) = (Node::of("pat")?, Node::of("pat")?);
+    a.sql(&tasks::task("home-a1b2", "Move the queue", "ana"))?;
+    a.save("Partition count", "Twelve")?;
+    cross(&mut a, &mut b)?;
+    let found = b.column(
+        "SELECT m.title FROM memory_fts AS f JOIN memory AS m ON m.id = f.rowid WHERE memory_fts MATCH 'partition'",
+    )?;
+    assert_eq!(found, ["Partition count"]);
+    let tasks = b.column("SELECT task FROM task_fts WHERE task_fts MATCH 'queue'")?;
+    assert_eq!(tasks, ["home-a1b2"]);
+    b.sql("INSERT INTO memory_fts (memory_fts, rank) VALUES ('integrity-check', 1)")?;
+    assert!(b.sql("DELETE FROM memory").is_err());
+    assert!(b.sql("UPDATE memory SET title = 'Other'").is_err());
+    let next = b.save("After", "The import")?;
+    assert_eq!(next, 2);
+    Ok(())
+}
+
+// a task that was worked on in two nodes tells what happened in the order in which it happened.
+#[test]
+fn the_history_of_a_task_is_told_by_its_hours() -> TestResult {
+    let (mut a, mut b) = (Node::of("pat")?, Node::of("pat")?);
+    a.sql(&tasks::task("home-a1b2", "Move the queue", "ana"))?;
+    cross(&mut a, &mut b)?;
+    let wait = || std::thread::sleep(std::time::Duration::from_millis(5));
+    let note = |text: &str| {
+        format!("INSERT INTO task_note (task, author, text) VALUES ('home-a1b2', 'ana', '{text}')")
+    };
+    wait();
+    a.sql(&note("first"))?;
+    wait();
+    b.sql(&note("second"))?;
+    cross(&mut a, &mut b)?;
+    let told: Vec<String> = b
+        .store
+        .task_history("pat", "home-a1b2")?
+        .events
+        .into_iter()
+        .filter(|event| event.action == "noted")
+        .map(|event| event.detail)
+        .collect();
+    assert_eq!(told, ["first", "second"]);
+    Ok(())
+}
+
+// what the list says of a row is not changed by hand: the other nodes already have it.
+#[test]
+fn the_list_of_what_crossed_is_kept() -> TestResult {
+    let mut a = Node::of("pat")?;
+    a.sql(&tasks::task("home-a1b2", "Move the queue", "ana"))?;
+    a.store.sync_export("pat", None)?;
+    for sql in [
+        "DELETE FROM sync_row",
+        "UPDATE sync_row SET local = '9'",
+        "DELETE FROM sync_version",
+        "UPDATE sync_version SET agent = 'bo'",
+        "UPDATE meta SET value = 'mine' WHERE key = 'node_id'",
+    ] {
+        assert!(a.sql(sql).is_err(), "the database accepted: {sql}");
+    }
+    Ok(())
+}
+
+// a house and its copy cross as two nodes once the copy has an id of its own, and nothing is there twice.
+#[test]
+fn a_copy_of_a_house_is_a_node_when_it_has_its_own_id() -> TestResult {
+    let mut a = Node::of("pat")?;
+    a.sql(&tasks::task("home-a1b2", "Move the queue", "ana"))?;
+    a.save("One", "In a")?;
+    let mut b = a.copied()?;
+    let refused = cross(&mut a, &mut b)
+        .err()
+        .map_or_default(|e| e.to_string());
+    assert!(refused.contains("kioku sync new-node"), "{refused}");
+    b.store.sync_new_node("pat")?;
+    b.save("Two", "In b")?;
+    a.sql(&tasks::step("home-a1b2", "ana", "take"))?;
+    let report = cross(&mut a, &mut b)?;
+    assert!(report.disputes.is_empty(), "{report:?}");
+    cross(&mut b, &mut a)?;
+    assert_eq!(a.holds()?, b.holds()?);
+    assert_eq!(
+        b.column("SELECT title || ' ' || state FROM task")?,
+        ["Move the queue active"]
+    );
+    assert_eq!(a.column("SELECT title FROM memory")?, ["One", "Two"]);
+    Ok(())
+}

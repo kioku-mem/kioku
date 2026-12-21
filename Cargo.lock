@@ -329,6 +329,7 @@ version = "0.2.0"
 dependencies = [
  "frostem",
  "rusqlite",
+ "sha2",
 ]
 
 [[package]]
