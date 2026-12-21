@@ -62,6 +62,10 @@ quoted, with control characters escaped. Each form of a command with all its opt
 | `kioku idle` | Lists the live tasks that did not move for more than `n` days (14 by default) and asks once about each one that it shows. |
 | `kioku duplicates` | Lists the pairs of current memories of a drawer that say the same, or with `--tasks` the pairs of live tasks whose titles are alike, and says how to put them right. It only reads. |
 | `kioku review` | Lists what does not fit in the memory of a drawer: memories that say the same, typos, ids and numbers that are cited and do not exist, and pinned memories whose paper does not cite them. It only reads. |
+| `kioku sync peer <remote>` | Crosses the memory both ways with another machine of the same owner, by ssh or by the command of `--transport`. See [Crossing the memory between machines](../guides/sync.md). |
+| `kioku sync export`, `kioku sync import` | Write a package of what this machine learned after a cursor, and bring one whole or not at all. |
+| `kioku sync status`, `kioku sync settle` | Say the machines, up to where each one has received and the open disputes, and close a dispute leaving it as it is. |
+| `kioku sync new-node` | Gives an id of its own to a house that began as a copy of another one. |
 | `kioku show <task>`, `kioku history <task>` | Say what a task is now, with its children, memories and jots, and everything that happened to it. |
 | `kioku ladder` | Shows where the session goes: the work of the task with its why, the steps next to it with their state, the mark of where you are and the decisions of that line. It only reads. |
 | `kioku session show` | Shows the notes of the session: its agreements, its pending items and its rung. |
@@ -85,7 +89,7 @@ Exit statuses: 0 done, 1 refused with its cause, 2 the command is badly written,
 does not answer, 4 a command stopped to ask before it wrote anything: `kioku close` and `kioku save --task` (its answer
 is on the standard output), 5 `kioku admin install --package --yes` wrote everything and a check of the package failed.
 `kioku admin` commands run without `KIOKU_AGENT` or as the owner. A query that runs past 30 seconds is stopped and
-refused with status 1; the message says not to retry and to tell the owner.
+refused with status 1; the message says not to retry and to tell the owner. A crossing of `kioku sync` has 15 minutes.
 
 In every command `--` ends the options: what comes after it is text, even when it starts with a dash.
 

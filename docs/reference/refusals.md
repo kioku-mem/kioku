@@ -28,3 +28,7 @@ What every refusal of the program says and keeps.
   rules are `event_dated_by_database` and `memory_dated_by_database`; the question of a quiet task keeps its own rule.
   Whoever rebuilds the table of events or of memories creates them again after copying the rows, and a test that needs
   old dates drops them before it writes.
+- `kioku sync import` refuses, with status 1 and nothing written, a package that is empty, cut or damaged, of another
+  format, of this same node (it names `kioku sync new-node`), of a house of another owner, or that starts after what the
+  house has received from that node (it names the cursor to export from). `kioku sync peer` says what the other machine
+  said when it fails there. `kioku sync` refuses an agent that may not use every drawer.

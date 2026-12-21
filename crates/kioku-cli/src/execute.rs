@@ -4,8 +4,8 @@ use crate::args::Command;
 use crate::failure::Failure;
 use crate::{
     admin, brief, common_args, common_cmds, describe, dispute, duplicates, health, help, hook,
-    idle, import, jot, list_drawers, list_saved, notes, nucleus_cmds, pin, replace, review, search,
-    task_cmds, thing, wire,
+    idle, import, jot, list_drawers, list_saved, nodes, notes, nucleus_cmds, pin, replace, review,
+    search, task_cmds, thing, wire,
 };
 use std::io::{Read, Write};
 
@@ -117,6 +117,7 @@ fn execute_rest(
             common_cmds::read(drawer.as_deref(), out)
         }
         thing @ Command::Thing { .. } => thing::run(&thing, out),
+        Command::Nodes(nodes) => nodes::run(&nodes, input, out),
         Command::Import(request) => import::run(&request, out),
         Command::Hook {
             platform,

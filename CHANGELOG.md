@@ -6,6 +6,13 @@ are its section.
 
 ## 0.2.0
 
+- The database goes to schema 24 the first time this version opens a house, with nothing to do by hand; an older program
+  does not open it after that. The new tables are the ones of `kioku sync`.
+- `kioku sync` crosses the memory of several machines of one owner, with no server between them: `kioku sync peer
+  <remote>` crosses both ways by ssh, and `export` and `import` do it with a file or a pipe. What one machine learns
+  reaches the others through any of them. A memory or a task that two machines changed apart keeps both versions, and
+  `kioku sync status` shows the dispute until somebody decides it. The map of things does not cross.
+- `kioku history <task>` tells what happened by its hours, also when it came from another machine.
 - `kioku-mcp` asks a client that knows `anthropic/alwaysLoad` to load the tools of every day without being asked: every
   tool but `memory_jot`, `memory_park_task` and `memory_close_session`.
 

@@ -21,4 +21,5 @@ Each guide shows how to do one thing with Kioku.
 - [Health](health.md): how to know whether the memory works.
 - [Detect and install](install-in-tools.md): how the installer finds the tools and writes their settings.
 - [Packages](packages.md): how a package puts its own files in the same run.
+- [Crossing the memory between machines](sync.md): how the houses of one owner in several machines share what they learn.
 - [Uninstall and sync](uninstall-and-sync.md): how to take away or bring up to date what the installer wrote.

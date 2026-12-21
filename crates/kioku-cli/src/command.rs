@@ -3,6 +3,7 @@
 use crate::admin_install::Request;
 use crate::admin_relocate::Relocation;
 use crate::admin_thing::ThingOrder;
+use crate::nodes_args::NodesCommand;
 use crate::session_args::SessionCommand;
 use crate::task_args::TaskCommand;
 use kioku_core::{AgentKind, AliasSpec, CableSpec, RetireSpec, ThingRef};
@@ -175,6 +176,8 @@ pub enum Command {
     Sync(crate::admin_sync::Request),
     /// Put Kioku in every tool on the computer with nothing asked, say what it put, or take it out.
     Setup(crate::setup_args::Way),
+    /// Cross the memory with the other nodes.
+    Nodes(NodesCommand),
     /// Import memories from another store; dry run unless --yes is passed.
     Import(crate::import::Request),
     /// Show a thing with its aliases, its cables and the memories that talk about it.

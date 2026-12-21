@@ -127,4 +127,16 @@ pub(crate) const MEMORY: &[Entry] = &[
             "import <file> [--from <engram|claude-mem|mcp-memory|kioku>] [--drawer <id> | --to-home] [--max-records <n>] [--yes]",
         ],
     ),
+    entry(
+        "sync",
+        "Crosses the memory with the other machines of its owner, with no server between them. peer crosses both ways with one of them in one command, by ssh or by the command of --transport, which is called as ssh is: with the remote and one line to run there; --program is how kioku is called there. export writes a package of what this machine learned after a cursor, and import brings one whole or not at all, from a file or from the standard input. status lists the machines, up to where each one has received, and the disputes: what two of them changed apart, with both sides. settle closes a dispute leaving it as it is here, and new-node gives an id of its own to a house that began as a copy of another one.",
+        &[
+            "sync status",
+            "sync export [--since <cursor>] [--out <path>]",
+            "sync import [--in <path>]",
+            "sync peer <remote> [--transport <command>] [--program <command>]",
+            "sync settle <dispute>",
+            "sync new-node",
+        ],
+    ),
 ];
