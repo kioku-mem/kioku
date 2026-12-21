@@ -1,6 +1,8 @@
 //! What the server for assistants needs of the terminal library besides `run`: running a command in the session that a
 //! call gives, or in the session the server made for itself when nobody gives one.
 
+use crate::args::Command;
+use crate::nodes_args::NodesCommand;
 use crate::session::{Call, declared_session, within};
 use std::ffi::OsString;
 use std::io::{Read, Write};
@@ -9,6 +11,16 @@ use std::io::{Read, Write};
 #[must_use]
 pub fn is_session_name(text: &str) -> bool {
     kioku_core::task_session::is_session(text)
+}
+
+/// Whether the command line reaches another machine: it starts a program that the line names, and it lasts what the other
+/// machine takes.
+#[must_use]
+pub fn reaches_a_machine(args: &[OsString]) -> bool {
+    matches!(
+        crate::args::parse(args),
+        Ok(Command::Nodes(NodesCommand::Peer { .. }))
+    )
 }
 
 /// The session a command of the server runs in: the one the call gives; else none of its own when the environment, the
@@ -42,6 +54,20 @@ pub fn run_served(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // wherever the options are, and not a search of the same words.
+    #[test]
+    fn only_the_crossing_with_a_machine_reaches_one() {
+        let reaches = |line: &str| {
+            let args: Vec<OsString> = line.split(' ').map(OsString::from).collect();
+            reaches_a_machine(&args)
+        };
+        assert!(reaches("sync peer node-b"));
+        assert!(reaches("--transport=x sync --program y peer node-b"));
+        assert!(!reaches("sync status"));
+        assert!(!reaches("search sync peer"));
+        assert!(!reaches("help sync peer"));
+    }
 
     #[test]
     fn the_call_wins_then_what_is_found_then_the_own_session() {

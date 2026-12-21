@@ -2,7 +2,8 @@
 
 use crate::fields::{Field, Kind, Values, escaped, needed, optional};
 use crate::spec::{Build, Refused, Run, Spec, Words};
-use kioku_cli::served::is_session_name;
+use kioku_cli::served::{is_session_name, reaches_a_machine};
+use std::ffi::OsString;
 
 const SESSION: &str = "The name of a session that an earlier answer printed (session <name> | ...), to keep its notes when the server was started again; leave it out for the session of this server.";
 
@@ -121,6 +122,13 @@ fn command(values: &Values) -> Result<Run, Refused> {
         return Err(Refused {
             cause: "the hook command does not run through this server".to_owned(),
             hint: r#"platform hooks run from the kioku terminal command; this tool runs the other commands, for example {"words": ["list"]}"#.to_owned(),
+        });
+    }
+    let args: Vec<OsString> = words.iter().map(OsString::from).collect();
+    if reaches_a_machine(&args) {
+        return Err(Refused {
+            cause: "crossing with another machine does not run through this server".to_owned(),
+            hint: r#"the person runs `kioku sync peer` in a terminal; this tool says how the crossings stand with {"words": ["sync", "status"]}"#.to_owned(),
         });
     }
     Ok(Run {

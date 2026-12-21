@@ -294,6 +294,26 @@ fn the_hook_command_is_refused_with_or_without_a_double_dash() -> TestResult {
     Ok(())
 }
 
+// the server starts no program to reach another machine, and says where that is done; the rest of `sync` runs.
+#[test]
+fn crossing_with_another_machine_is_refused() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.full_house()?;
+    let before = dump(&sandbox.house())?;
+    let mut server = sandbox.launch().agent("bo").start()?;
+    server.handshake()?;
+    let words = ["sync", "peer", "node-b", "--transport", "no-such-program"];
+    let answer = server.call_raw(10, &serde_json::json!({ "words": words }))?;
+    let (cause, hint) = own_refusal(&answer, "sync peer")?;
+    assert!(cause.contains("another machine"), "{cause}");
+    assert!(hint.contains("status"), "{hint}");
+    assert_eq!(dump(&sandbox.house())?, before);
+    let usage = server.run(11, &["sync"], None)?;
+    assert_eq!(usage.status(), Some(2), "{usage:?}");
+    server.finish()?;
+    Ok(())
+}
+
 // the word `hook` anywhere else is a word like any other, and a second double dash is the terminal's to refuse.
 #[test]
 fn the_word_hook_elsewhere_is_a_word_like_any_other() -> TestResult {
