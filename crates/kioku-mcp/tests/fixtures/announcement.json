@@ -256,6 +256,9 @@
         "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": false
+      },
+      "_meta": {
+        "anthropic/alwaysLoad": true
       }
     },
     {
@@ -358,6 +361,9 @@
         "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": false
+      },
+      "_meta": {
+        "anthropic/alwaysLoad": true
       }
     },
     {
@@ -382,6 +388,9 @@
         "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": false
+      },
+      "_meta": {
+        "anthropic/alwaysLoad": true
       }
     },
     {
@@ -411,6 +420,9 @@
         "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": false
+      },
+      "_meta": {
+        "anthropic/alwaysLoad": true
       }
     },
     {
@@ -489,6 +501,9 @@
         "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": false
+      },
+      "_meta": {
+        "anthropic/alwaysLoad": true
       }
     },
     {
@@ -535,6 +550,9 @@
         "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": false
+      },
+      "_meta": {
+        "anthropic/alwaysLoad": true
       }
     },
     {
@@ -590,6 +608,9 @@
         "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": false
+      },
+      "_meta": {
+        "anthropic/alwaysLoad": true
       }
     }
   ]

@@ -91,4 +91,35 @@ mod tests {
         assert!(find("search").is_none());
         assert!(find("kioku").is_none());
     }
+
+    /// The commands of every day: a client loads their tools without being asked.
+    const DAILY: [&str; 12] = [
+        "brief",
+        "search",
+        "show",
+        "thing",
+        "save",
+        "supersede",
+        "open",
+        "take",
+        "note",
+        "close",
+        "session",
+        "",
+    ];
+
+    // the tools of every day, and no other, carry the key that asks a client to load them; the rest carry no `_meta`.
+    #[test]
+    fn the_tools_of_every_day_and_no_other_ask_to_be_loaded() {
+        let listed = tools();
+        for (entry, tool) in TOOLS.iter().zip(&listed) {
+            let meta = tool.meta.as_ref().map(|meta| Value::Object(meta.0.clone()));
+            let expected = DAILY
+                .contains(&entry.command)
+                .then(|| serde_json::json!({ "anthropic/alwaysLoad": true }));
+            assert_eq!(meta, expected, "{}", entry.name);
+        }
+        let asked = listed.iter().filter(|tool| tool.meta.is_some()).count();
+        assert_eq!(asked, DAILY.len());
+    }
 }

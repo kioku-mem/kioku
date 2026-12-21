@@ -71,7 +71,7 @@ pub const SESSION_TOOL: Spec = Spec {
     description: "Keeps the notes of this session that must outlive a long conversation: how you and the person agreed to work (agree) and what is left to review (pending); show lists them and drop takes one out. The session is the one the client gives or else one the server makes; its answers print its name, which session gives back. (command `kioku session`)",
     fields: &SESSION_FIELDS,
     reads: false,
-    always: false,
+    always: true,
     words: Build::Checked(session),
 };
 
@@ -137,7 +137,7 @@ pub const COMMAND: Spec = Spec {
     description: "Runs any command of Kioku from its words: a list, as [\"list\", \"--all\"], or one line as a hint printed it, as kioku list --all. The tools with a name are the way for what they say; this one runs the rest (list, wire, link, pin, edit, move, reopen) and any line a hint printed, copied as it is, in the same session. Only hook does not run here. (command `kioku <words>`)",
     fields: &COMMAND_FIELDS,
     reads: false,
-    always: false,
+    always: true,
     words: Build::Checked(command),
 };
 

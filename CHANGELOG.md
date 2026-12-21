@@ -4,6 +4,11 @@ What changed in each version of Kioku for somebody who uses it, the newest first
 its section here: a check of the repository refuses a workspace version that has none, and the notes of each release
 are its section.
 
+## 0.2.0
+
+- `kioku-mcp` asks a client that knows `anthropic/alwaysLoad` to load the tools of every day without being asked: every
+  tool but `memory_jot`, `memory_park_task` and `memory_close_session`.
+
 ## 0.1.0
 
 - The first version that is handed out: the `kioku` program and the `kioku-mcp` server for assistants.

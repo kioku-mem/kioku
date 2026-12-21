@@ -53,10 +53,10 @@ which the server splits into words itself: no shell and no interpreter reads it,
 that looks like a command or an option is data. No tool has a field for another caller, another house or another folder.
 
 Each tool has a title, a description and the four hints: `memory_search`, `memory_show` and `memory_thing` only read and
-say so, the others do not, none deletes anything and none reaches outside. `memory_brief`, `memory_search`,
-`memory_show`, `memory_thing` and `memory_save`, the way of reading and saving, carry `"_meta": {"anthropic/alwaysLoad":
-true}`, and no other tool does, so that a client that knows the key loads them without
-being asked; a client that does not know it ignores it. Each description says first what the tool does and when to call
+say so, the others do not, none deletes anything and none reaches outside. The tools of every day carry `"_meta":
+{"anthropic/alwaysLoad": true}`, so that a client that knows the key loads them without being asked: every tool but
+`memory_jot`, `memory_park_task` and `memory_close_session`, which a session calls now and then. A client
+that does not know it ignores it. Each description says first what the tool does and when to call
 it, then which tool to call instead when it is confused with another, then what comes back, and ends with the command
 it runs: `(command `kioku save`)`. Each field says what goes in it and where its value comes from. The instructions the
 server sends when a client connects are short and name every tool; whatever a tool needs of them is also in its

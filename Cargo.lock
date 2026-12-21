@@ -314,7 +314,7 @@ dependencies = [
 
 [[package]]
 name = "kioku-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kioku-core",
  "lexopt",
@@ -325,7 +325,7 @@ dependencies = [
 
 [[package]]
 name = "kioku-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "frostem",
  "rusqlite",
@@ -333,7 +333,7 @@ dependencies = [
 
 [[package]]
 name = "kioku-mcp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kioku-cli",
  "rmcp",

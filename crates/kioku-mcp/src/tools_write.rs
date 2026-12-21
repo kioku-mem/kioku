@@ -105,7 +105,7 @@ pub const SUPERSEDE: Spec = Spec {
     description: "Replaces a memory with a new version when what you know now corrects it: the old one stays as history and stops counting. Use it and not memory_save, so that two versions never stand side by side. With merge, other memories that say the same go into the same new version. (command `kioku supersede`)",
     fields: &SUPERSEDE_FIELDS,
     reads: false,
-    always: false,
+    always: true,
     words: Build::Plain(supersede),
 };
 

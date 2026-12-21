@@ -91,7 +91,7 @@ pub const OPEN: Spec = Spec {
     description: "Opens a task: a piece of work that will take more than this answer, or one step of it under a parent, with the reason it exists. If an alive task looks alike, it opens nothing and shows it: take that one, open yours under it with parent, or call again with new. With idea, the title is kept as an idea for later. (command `kioku open`)",
     fields: &OPEN_FIELDS,
     reads: false,
-    always: false,
+    always: true,
     words: Build::Plain(open),
 };
 
@@ -110,7 +110,7 @@ pub const TAKE: Spec = Spec {
     description: "Takes a task before you work on it: it becomes yours, held by this session and in progress. The answer gives the note where it was left, when there is one, and its decisions and memories. (command `kioku take`)",
     fields: &TAKE_FIELDS,
     reads: false,
-    always: false,
+    always: true,
     words: Build::Plain(take),
 };
 
@@ -137,7 +137,7 @@ pub const NOTE: Spec = Spec {
     description: "Writes on a task where the work stands: call it before you stop or move to another task, so that the next session can go on from there. (command `kioku note`)",
     fields: &NOTE_FIELDS,
     reads: false,
-    always: false,
+    always: true,
     words: Build::Plain(note),
 };
 
@@ -211,6 +211,6 @@ pub const CLOSE: Spec = Spec {
     description: "Closes a task: done, with its proof (a commit, a memory number or the path of a file), or abandoned, with the reason. When something is still open in it, it closes nothing and says what to do first. (command `kioku close`)",
     fields: &CLOSE_FIELDS,
     reads: false,
-    always: false,
+    always: true,
     words: Build::Plain(close),
 };
