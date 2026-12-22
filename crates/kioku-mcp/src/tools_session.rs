@@ -40,12 +40,12 @@ const SESSION_FIELDS: [Field; 5] = [
     optional(
         "key",
         Kind::Text,
-        "A short key of the note, for agree, pending and drop; the same key replaces the note.",
+        "A short key of the note, for agree, pending and drop: one word of letters, digits, - and _, up to 24 letters (for example check-tests); the same key replaces the note.",
     ),
     optional(
         "text",
         Kind::Text,
-        "The text of the note, for agree and pending: one line that fits.",
+        "The text of the note, for agree and pending: one line, 200 letters at most.",
     ),
     optional(
         "from",
@@ -142,7 +142,7 @@ fn command(values: &Values) -> Result<Run, Refused> {
 pub const COMMAND: Spec = Spec {
     command: "",
     title: "Run another command",
-    description: "Runs any command of Kioku from its words: a list, as [\"list\", \"--all\"], or one line as a hint printed it, as kioku list --all. The tools with a name are the way for what they say; this one runs the rest (list, wire, link, pin, edit, move, reopen) and any line a hint printed, copied as it is, in the same session. Only hook does not run here. (command `kioku <words>`)",
+    description: "Runs any command of Kioku from its words: a list, as [\"list\", \"--all\"], or one line as a hint printed it, as kioku list --all. The tools with a name are the way for what they say; this one runs the rest (list, wire, link, pin, edit, move, reopen) and any line a hint printed, copied as it is, in the same session. hook and sync peer do not run here, and admin commands are for the owner only. (command `kioku <words>`)",
     fields: &COMMAND_FIELDS,
     reads: false,
     always: true,
