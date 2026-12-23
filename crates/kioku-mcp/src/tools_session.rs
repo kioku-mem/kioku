@@ -2,7 +2,7 @@
 
 use crate::fields::{Field, Kind, Values, escaped, needed, optional};
 use crate::spec::{Build, Refused, Run, Spec, Words};
-use kioku_cli::served::{is_session_name, reaches_a_machine};
+use kioku_cli::served::{OfThePerson, is_session_name, of_the_person};
 use std::ffi::OsString;
 
 const SESSION: &str = "The name of a session that an earlier answer printed (session <name> | ...), to keep its notes when the server was started again; leave it out for the session of this server.";
@@ -116,6 +116,28 @@ fn is_hook(words: &[String]) -> bool {
     }
 }
 
+/// The refusal of a command that only the person runs, in a terminal.
+fn left_to_the_person(why: OfThePerson) -> Refused {
+    let (cause, hint) = match why {
+        OfThePerson::House => (
+            "the commands admin and setup are for only the owner of the house, so they do not run through this server",
+            r#"the person runs them in a terminal; {"words": ["help", "admin"]} says what they do"#,
+        ),
+        OfThePerson::Machine => (
+            "crossing with another machine does not run through this server",
+            r#"the person runs `kioku sync peer` in a terminal; this tool says how the crossings stand with {"words": ["sync", "status"]}"#,
+        ),
+        OfThePerson::File => (
+            "a command that reads or writes a file it names does not run through this server",
+            r#"the person runs `kioku import`, `kioku sync export --out` and `kioku sync import --in` in a terminal; {"words": ["sync", "status"]} runs here"#,
+        ),
+    };
+    Refused {
+        cause: cause.to_owned(),
+        hint: hint.to_owned(),
+    }
+}
+
 fn command(values: &Values) -> Result<Run, Refused> {
     let words = values.list("words");
     if is_hook(words) {
@@ -125,11 +147,8 @@ fn command(values: &Values) -> Result<Run, Refused> {
         });
     }
     let args: Vec<OsString> = words.iter().map(OsString::from).collect();
-    if reaches_a_machine(&args) {
-        return Err(Refused {
-            cause: "crossing with another machine does not run through this server".to_owned(),
-            hint: r#"the person runs `kioku sync peer` in a terminal; this tool says how the crossings stand with {"words": ["sync", "status"]}"#.to_owned(),
-        });
+    if let Some(why) = of_the_person(&args) {
+        return Err(left_to_the_person(why));
     }
     Ok(Run {
         args: words.to_vec(),
@@ -142,7 +161,7 @@ fn command(values: &Values) -> Result<Run, Refused> {
 pub const COMMAND: Spec = Spec {
     command: "",
     title: "Run another command",
-    description: "Runs any command of Kioku from its words: a list, as [\"list\", \"--all\"], or one line as a hint printed it, as kioku list --all. The tools with a name are the way for what they say; this one runs the rest (list, wire, link, pin, edit, move, reopen) and any line a hint printed, copied as it is, in the same session. hook and sync peer do not run here, and admin commands are for the owner only. (command `kioku <words>`)",
+    description: "Runs any command of Kioku from its words: a list, as [\"list\", \"--all\"], or one line as a hint printed it, as kioku list --all. The tools with a name are the way for what they say; this one runs the rest (list, wire, link, pin, edit, move, reopen) and any line a hint printed, copied as it is, in the same session. hook, admin, setup, import and sync peer do not run here, nor sync with a file: the person runs them in a terminal. (command `kioku <words>`)",
     fields: &COMMAND_FIELDS,
     reads: false,
     always: true,

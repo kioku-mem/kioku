@@ -321,9 +321,8 @@ mod tests {
             );
             return;
         }
-        let made = crate::hook::inside(&["admin", "init", "--owner", "pat"]);
-        assert_eq!(made.code, 0, "{made:?}");
         let house = root.join("house");
+        kioku_core::Store::create(&house, "pat").expect("a house");
         let line = |path: &str| {
             serde_json::json!({"type": "assistant", "cwd": house.display().to_string(), "message": {"role": "assistant", "content": [{"type": "tool_use", "id": path, "name": "Write", "input": {"file_path": house.join(path).display().to_string()}}]}}).to_string()
         };

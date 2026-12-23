@@ -34,6 +34,17 @@ fn not_valid(what: &str, name: &str) -> Failure {
     ))
 }
 
+/// Refuses to open a house for who calls with the name of an agent, also with the one of its owner to be: nobody has said yet
+/// who the owner is, so whoever opens the house would rule in it.
+pub(crate) fn opens_as_the_person(caller: Option<&str>) -> Result<(), Failure> {
+    match caller {
+        None => Ok(()),
+        Some(_) => Err(Failure::refused(
+            "only the owner can open a house, from a terminal and with KIOKU_AGENT unset; an agent works in a house that is there",
+        )),
+    }
+}
+
 /// The folder of `--home`, which has to be there.
 fn folder(given: &str) -> Result<PathBuf, Failure> {
     let missing = || {
@@ -130,6 +141,7 @@ pub(crate) fn find_house(
     {
         return existing(named, owner, caller);
     }
+    opens_as_the_person(caller)?;
     let Some(owner) = owner else {
         return Err(Failure::refused(
             "--owner is needed to open a house; the name is never guessed",

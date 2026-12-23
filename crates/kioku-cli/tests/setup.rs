@@ -417,3 +417,24 @@ fn codex_connects_with_hooks_on_linux_and_macos() -> TestResult {
     );
     Ok(())
 }
+
+// an agent does not set Kioku up with the name of the owner either, and it does not read what `setup` put.
+#[test]
+fn an_agent_neither_opens_the_memory_nor_lists_what_was_put() -> TestResult {
+    let computer = with_two()?;
+    for args in [&["setup"][..], &["setup", "--list"]] {
+        let out = computer.call(args).agent(USER).run()?;
+        assert_eq!(out.code, 1, "{out:?}");
+        assert!(out.stderr.contains("only the owner"), "{out:?}");
+    }
+    assert!(!computer.user().join(".kioku").exists());
+    assert_eq!(computer.run(&["setup"])?.code, 0);
+    let out = computer
+        .call(&["setup", "--list"])
+        .agent("assistant")
+        .run()?;
+    assert_eq!(out.code, 1, "{out:?}");
+    assert!(out.stdout.is_empty(), "{out:?}");
+    assert_eq!(computer.run(&["setup", "--list"])?.code, 0);
+    Ok(())
+}

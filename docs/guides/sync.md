@@ -27,7 +27,8 @@ kioku sync peer node-b
 
 It brings what the other node learned since the last time and then sends what the other one lacks. It runs `ssh` with
 the remote and one line to run there (`kioku sync export`, then `kioku sync import`), so the names, keys and ports are
-the ones of the settings of ssh.
+the ones of the settings of ssh. A machine that does not answer in 15 seconds, or that stops answering, ends the command;
+`--transport ssh` calls it with no option.
 
 - `--program <command>` says how kioku is called there. A shell opened by ssh for one command often lacks the variables
   and the `PATH` of a session, so it is common to need
@@ -54,7 +55,8 @@ after the house was put back from an old copy, gives everything. A package that 
 received is refused, because what is between them would be lost; the refusal says which cursor to use.
 
 An import is one transaction: a package comes in whole or not at all. One that is cut, damaged or of another format is
-refused and writes nothing. Bringing the same package twice changes nothing the second time.
+refused and writes nothing, and so is one with a row under a key that is not its own, or signed by an agent that is a
+worker in this house and did more than leave a jot. Bringing the same package twice changes nothing the second time.
 
 ## When two nodes changed the same thing
 
@@ -68,6 +70,7 @@ decides each one:
   memory or the review of a jot: the newest change counts in every node, and the other one is kept and shown. Changing
   that part again closes the dispute, and so does `kioku sync settle`, which leaves it as it is.
 - **Two tasks hung from each other, or put one after the other**: the newest change gives way, so no circle is left.
+- **A task hung from another one that was relocated meanwhile**: it stays in its drawer, at the first level.
 
 Changes in different parts of one task are not a dispute. A dispute that is decided in one node closes in the others in
 the next crossing. The newest change is told by the clock of each machine, so keep the clocks right; a change made after

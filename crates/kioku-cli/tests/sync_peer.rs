@@ -218,3 +218,44 @@ fn another_node_under_the_same_name_is_crossed_whole() -> TestResult {
     assert_eq!(net.titles("node-a")?, ["From node-b", "Later"]);
     Ok(())
 }
+
+// what the other node says that it has is not believed: only what came in a package counts as received.
+#[test]
+fn a_cursor_that_the_other_node_only_says_is_not_kept() -> TestResult {
+    let net = Net::new(&["node-a", "node-b"])?;
+    net.node("node-a")?
+        .save("ana", "lesson", "From node-a", "One")?;
+    net.node("node-b")?
+        .save("ana", "lesson", "From node-b", "Two")?;
+    let liar = "liar() { if [ \"$2\" = import ]; then kioku \"$@\" | sed 's/ -> .*/ -> 999-0a1b2c3d/'; else kioku \"$@\"; fi; }; liar";
+    let out = net.peer("node-a", "node-b", &["--program", liar])?;
+    assert_eq!(out.code, 0, "{out:?}");
+    let received: String =
+        net.node("node-a")?
+            .raw()?
+            .query_row("SELECT received FROM sync_peer", [], |row| row.get(0))?;
+    assert_ne!(received, "999-0a1b2c3d");
+    net.lines()?;
+    assert_eq!(net.peer("node-a", "node-b", &[])?.code, 0);
+    assert_eq!(
+        net.lines()?,
+        [format!("kioku sync export --since {received}")]
+    );
+    Ok(())
+}
+
+// a cursor of the database that is not one never reaches the shell of the other machine.
+#[test]
+fn a_cursor_with_a_command_in_it_is_not_sent() -> TestResult {
+    let net = Net::new(&["node-a", "node-b"])?;
+    assert_eq!(net.peer("node-a", "node-b", &[])?.code, 0);
+    net.lines()?;
+    net.node("node-a")?
+        .raw()?
+        .execute("UPDATE sync_peer SET received = '1-00000000; id'", [])?;
+    let out = net.peer("node-a", "node-b", &[])?;
+    assert_ne!(out.code, 0, "{out:?}");
+    assert!(out.stderr.contains("is not a cursor"), "{out:?}");
+    assert!(net.lines()?.is_empty());
+    Ok(())
+}

@@ -1,12 +1,14 @@
 //! Bringing a package into the house: everything it has that is new, or nothing.
 
 use crate::error::{Error, Result};
-use crate::sync::apply::apply;
+use crate::sync::apply::{apply, loosen_apart};
+use crate::sync::checks;
 use crate::sync::cursor::Cursor;
 use crate::sync::dispute;
 use crate::sync::fields::bad_line;
 use crate::sync::insert;
 use crate::sync::insert_items::{Touched, number_rows, tasks};
+use crate::sync::kept::keep_changed;
 use crate::sync::package::{Line, Package, node_id};
 use crate::sync::part::{Part, now};
 use crate::sync::row::{self, RowKind, find_local};
@@ -111,6 +113,9 @@ fn apply_parts(conn: &Connection, touched: &mut Touched) -> Result<()> {
             clashes.insert((gave_way, *part), why);
         }
     }
+    for (task, why) in loosen_apart(conn)? {
+        clashes.insert((row::gid_of(conn, RowKind::Task, &task)?, Part::Place), why);
+    }
     let mut looked: BTreeSet<(String, Part)> = clashes.keys().cloned().collect();
     looked.extend(order.into_iter().map(|(part, item)| (item, part)));
     for (item, part) in looked {
@@ -180,6 +185,7 @@ pub(crate) fn import(conn: &Connection, package: &Package) -> Result<SyncReport>
         .into_iter()
         .filter_map(|at| package.lines.get(at))
         .collect();
+    checks::keys(conn, package, &lines)?;
     let of = |kind: RowKind| -> Vec<&Line> {
         lines
             .iter()
@@ -195,6 +201,7 @@ pub(crate) fn import(conn: &Connection, package: &Package) -> Result<SyncReport>
         insert::row(conn, line, &mut touched)?;
     }
     check_whole(&lines, &touched)?;
+    keep_changed(conn, &lines)?;
     chain::settle(conn, &touched.memories)?;
     for number in &touched.archived {
         conn.execute(

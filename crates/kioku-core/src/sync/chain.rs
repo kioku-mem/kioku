@@ -3,6 +3,7 @@
 //! and the keys alone, so every node that knows the same replacements chooses the same.
 
 use crate::error::Result;
+use crate::sync::kept::keep_before;
 use crate::sync::row::{RowKind, gid_of};
 use rusqlite::{Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet};
@@ -89,11 +90,17 @@ fn choose(edges: &[Edge]) -> BTreeMap<i64, i64> {
 /// Makes a memory current. Two current memories of one agent cannot come from one number of an old store: the one that
 /// arrives second loses that mark and keeps the rest.
 fn wake(conn: &Connection, number: i64) -> Result<()> {
-    conn.prepare_cached(
-        "UPDATE memory SET origin = NULL WHERE id = ?1 AND origin GLOB 'engram:*' AND EXISTS \
-         (SELECT 1 FROM memory AS m WHERE m.owner = memory.owner AND m.origin = memory.origin AND m.state = 'current' AND m.id <> ?1)",
-    )?
-    .execute([number])?;
+    let taken: bool = conn
+        .prepare_cached(
+            "SELECT EXISTS (SELECT 1 FROM memory AS w JOIN memory AS m ON m.owner = w.owner AND m.origin = w.origin \
+             WHERE w.id = ?1 AND w.origin GLOB 'engram:*' AND m.state = 'current' AND m.id <> ?1)",
+        )?
+        .query_row([number], |row| row.get(0))?;
+    if taken {
+        keep_before(conn, RowKind::Memory, &number.to_string())?;
+        conn.prepare_cached("UPDATE memory SET origin = NULL WHERE id = ?1")?
+            .execute([number])?;
+    }
     conn.prepare_cached(
         "UPDATE memory SET state = 'current' WHERE id = ?1 AND state = 'superseded'",
     )?

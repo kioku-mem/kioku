@@ -265,3 +265,50 @@ fn stops_half_way(installed: &Installed) -> TestResult {
     assert!(user.join(".config/kioku/install.json").is_file());
     Ok(())
 }
+
+// an agent does not get the plan of a house that would open, where it would be the owner, and no check of a package runs.
+#[test]
+fn an_agent_does_not_plan_a_house_that_would_open() -> TestResult {
+    let machine = Machine::new(ALL)?;
+    let outside = machine.rig.sandbox.outside();
+    let package = outside.join("package");
+    let mark = outside.join("ran");
+    std::fs::create_dir_all(&package)?;
+    std::fs::write(
+        package.join("kioku-package.json"),
+        serde_json::json!({
+            "format": 1, "name": "probe", "files": [], "settings": [],
+            "requires": [{
+                "name": "probe", "provides": "claude-code", "install": {},
+                "check": ["/bin/sh", "-c", format!("echo ran > '{}'", mark.display())],
+            }],
+        })
+        .to_string(),
+    )?;
+    let (home, package) = (text(&outside), text(&package));
+    let words = [
+        "--home",
+        &home,
+        "--owner",
+        "bo",
+        "--only",
+        "claude-code",
+        "--package",
+        &package,
+    ];
+    let plan = |agent: Option<&str>| {
+        let call = machine.call(&words).no_home().dir(&outside);
+        match agent {
+            Some(name) => call.agent(name),
+            None => call,
+        }
+        .run()
+    };
+    let out = plan(Some("bo"))?;
+    assert_eq!(out.code, 1, "{out:?}");
+    assert!(out.stderr.contains("only the owner"), "{out:?}");
+    assert!(!mark.exists(), "the check of the package ran");
+    let owner = plan(None)?;
+    assert!(mark.exists(), "{owner:?}");
+    Ok(())
+}

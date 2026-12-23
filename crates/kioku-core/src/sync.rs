@@ -4,6 +4,7 @@
 
 mod apply;
 mod chain;
+mod checks;
 mod cursor;
 mod dispute;
 mod drawers;
@@ -13,6 +14,7 @@ mod insert;
 mod insert_items;
 mod json;
 mod json_read;
+mod kept;
 mod key;
 mod package;
 mod part;
@@ -219,18 +221,19 @@ impl Store {
     /// The cursor up to which this node has received from the node that was reached at `remote`; `0` for one never reached.
     ///
     /// # Errors
-    /// Returns an error when the caller may not sync or the house cannot be read.
+    /// Returns an error when the caller may not sync, the house cannot be read or what it holds is not a cursor.
     pub fn sync_received(&self, caller: &str, remote: &str) -> Result<String> {
         require(&self.conn, caller)?;
-        Ok(self
+        let text: Option<String> = self
             .conn
             .query_row(
                 "SELECT received FROM sync_peer WHERE remote = ?1",
                 [remote],
                 |row| row.get(0),
             )
-            .optional()?
-            .unwrap_or_else(|| "0".to_owned()))
+            .optional()?;
+        // It goes in a line that a shell runs in the other machine, so nothing but a cursor leaves here.
+        Ok(Cursor::parse(text.as_deref().unwrap_or("0"))?.to_string())
     }
 
     /// Closes a dispute leaving everything as it is in this house; the other nodes learn it in the next crossing.

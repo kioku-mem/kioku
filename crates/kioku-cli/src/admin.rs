@@ -9,6 +9,7 @@ use crate::admin_thing;
 use crate::admin_uninstall;
 use crate::args::Command;
 use crate::failure::Failure;
+use crate::install_house::opens_as_the_person;
 use crate::session::{current_dir, declared_agent, locate_home, open_store};
 use kioku_core::render::escape_line;
 use kioku_core::{
@@ -29,13 +30,7 @@ fn init(owner: &str, out: &mut dyn Write) -> Result<(), Failure> {
         Some(_) => home::locate(var.as_deref(), &cwd)?,
         None => cwd,
     };
-    if let Some(caller) = declared_agent()?
-        && caller != owner
-    {
-        return Err(Failure::refused(
-            "only the owner can open a house; set KIOKU_AGENT to the owner or leave it unset",
-        ));
-    }
+    opens_as_the_person(declared_agent()?.as_deref())?;
     Store::create(&home, owner)?;
     say(
         out,

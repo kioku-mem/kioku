@@ -1,7 +1,9 @@
 //! The drawers and the agents of the houses that cross. The home, the personal and the internal drawer are the same ones
 //! in every house, whatever their ids; a drawer of work is the same one when its id, one of its other names or its path is.
 
+use crate::drawer_describe;
 use crate::error::{Error, Result};
+use crate::sync::checks::not_a_worker;
 use crate::sync::fields::Fields;
 use crate::sync::json::{Value, json};
 use rusqlite::{Connection, OptionalExtension};
@@ -202,6 +204,11 @@ fn drawer(conn: &Connection, fields: &Fields<'_>) -> Result<bool> {
 fn describe(conn: &Connection, fields: &Fields<'_>) -> Result<()> {
     let described = fields.maybe_texts("described")?;
     if let [Some(text), by, at] = described.as_slice() {
+        // It is read whole at the start of every session, so its limits hold for one that arrives too.
+        drawer_describe::check(text).map_err(|error| fields.bad(&error.to_string()))?;
+        if let Some(by) = by {
+            not_a_worker(conn, fields, by)?;
+        }
         conn.execute(
             "UPDATE drawer SET description = ?1, description_by = ?2, description_at = ?3 WHERE id = ?4 AND description IS NULL",
             (text, by, at, local(conn, fields.text("id")?)?),

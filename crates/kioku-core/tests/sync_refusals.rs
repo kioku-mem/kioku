@@ -4,70 +4,14 @@
 mod house;
 #[path = "support/nodes.rs"]
 mod nodes;
+#[path = "support/packages.rs"]
+mod packages;
 #[path = "support/tasks.rs"]
 mod tasks;
 
-use nodes::{Node, Outcome, cross};
-use sha2::{Digest, Sha256};
-use std::fmt::Write as _;
+use nodes::{Node, cross};
+use packages::{body, edited, refused, sender, signed};
 use tasks::TestResult;
-
-/// Tries to bring a package that must be refused with this cause, and checks that the house did not change.
-fn refused(node: &mut Node, text: &str, cause: &str) -> TestResult {
-    let state = |node: &Node| -> Outcome<Vec<String>> {
-        let mut all = node.holds()?;
-        all.extend(node.column("SELECT gid || local FROM sync_row")?);
-        all.extend(node.column("SELECT node || received FROM sync_peer")?);
-        all.extend(node.column("SELECT id FROM drawer")?);
-        all.extend(node.column("SELECT name FROM agent")?);
-        Ok(all)
-    };
-    let before = state(node)?;
-    let Err(error) = node.store.sync_import("pat", text) else {
-        return Err(format!("the package came in; it had to be refused with: {cause}").into());
-    };
-    let message = error.to_string();
-    assert!(message.contains(cause), "wanted: {cause}\ngot: {message}");
-    assert!(message.contains("nothing was imported"), "{message}");
-    assert_eq!(before, state(node)?, "{cause}");
-    // the rules are on again after a refusal too.
-    assert!(node.sql("DELETE FROM event").is_err());
-    Ok(())
-}
-
-/// Two houses, and the package with all of the first one.
-fn sender() -> Outcome<(Node, Node, String)> {
-    let (mut a, mut b) = (Node::of("pat")?, Node::of("pat")?);
-    a.store.add_drawer("app", "projects/app", None)?;
-    a.sql(&tasks::task("app-a1b2", "Move the queue", "ana"))?;
-    a.save_in("", Some("app-a1b2"), ("Retries", "Three"))?;
-    b.save("Its own", "Of b")?;
-    b.store.sync_export("pat", None)?;
-    let text = a.store.sync_export("pat", None)?.text;
-    Ok((a, b, text))
-}
-
-/// The package with its last line made again, as somebody who writes one by hand does.
-fn signed(body: &str) -> Outcome<String> {
-    let rows = body
-        .lines()
-        .skip(1)
-        .filter(|line| {
-            !line.starts_with(r#"{"t":"drawer""#) && !line.starts_with(r#"{"t":"agent""#)
-        })
-        .count();
-    let mut hash = String::new();
-    for byte in Sha256::digest(body) {
-        write!(hash, "{byte:02x}")?;
-    }
-    Ok(format!("{body}{{\"end\":{rows},\"sha256\":\"{hash}\"}}\n"))
-}
-
-fn body(text: &str) -> &str {
-    text.trim_end()
-        .rsplit_once('\n')
-        .map_or("", |(body, _)| body)
-}
 
 // wherever the package is cut, it does not come in.
 #[test]
@@ -141,11 +85,12 @@ fn a_package_that_agrees_with_itself_and_is_wrong_does_not_come_in() -> TestResu
         "no state of this task",
     )?;
     // a value that the database does not take.
-    let wrong = signed(&format!("{}\n", body(&text)).replacen(
+    let wrong = edited(
+        &text,
+        r#""part":"state""#,
         r#""state":"open""#,
         r#""state":"asleep""#,
-        1,
-    ))?;
+    )?;
     refused(&mut b, &wrong, "the database refused the change")?;
     b.store
         .sync_import("pat", &signed(&format!("{}\n", body(&text)))?)?;

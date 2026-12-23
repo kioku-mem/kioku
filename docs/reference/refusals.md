@@ -30,5 +30,7 @@ What every refusal of the program says and keeps.
   old dates drops them before it writes.
 - `kioku sync import` refuses, with status 1 and nothing written, a package that is empty, cut or damaged, of another
   format, of this same node (it names `kioku sync new-node`), of a house of another owner, or that starts after what the
-  house has received from that node (it names the cursor to export from). `kioku sync peer` says what the other machine
+  house has received from that node (it names the cursor to export from). It also refuses a row whose key is not the one
+  of what it says, a global id without its dash, a drawer description over its limits, and what a worker of this house
+  cannot do. `kioku sync peer` says what the other machine
   said when it fails there. `kioku sync` refuses an agent that may not use every drawer.

@@ -354,3 +354,81 @@ fn the_word_hook_elsewhere_is_a_word_like_any_other() -> TestResult {
     assert_eq!(titles, 1);
     Ok(())
 }
+
+/// The commands that only the person runs, in a terminal, with a word of the reason of each refusal.
+const OF_THE_PERSON: [(&[&str], &str); 16] = [
+    (&["admin", "init", "--owner", "bo"], "only the owner"),
+    (&["--owner", "bo", "admin", "init"], "only the owner"),
+    (&["--", "admin", "init"], "only the owner"),
+    (
+        &["admin", "install", "--package", "/tmp/x"],
+        "only the owner",
+    ),
+    (&["admin", "uninstall", "--yes"], "only the owner"),
+    (&["admin", "sync", "--yes"], "only the owner"),
+    (&["admin", "detect"], "only the owner"),
+    (&["admin", "agent", "add", "intruder"], "only the owner"),
+    (&["admin", "no-such-thing"], "only the owner"),
+    (&["setup"], "only the owner"),
+    (&["setup", "--list"], "only the owner"),
+    (&["setup", "--undo"], "only the owner"),
+    (&["import", "/tmp/all.json", "--to-home", "--yes"], "file"),
+    (&["import", "--yes", "/tmp/all.json"], "file"),
+    (&["sync", "export", "--out", "memory.jsonl"], "file"),
+    (&["sync", "import", "--in=memory.jsonl"], "file"),
+];
+
+// what opens houses, starts programs or reads and writes the files that a call names is of the person, also when the server
+// was launched with the name of the owner; the words that ask for the help of those commands run.
+#[test]
+fn what_is_of_the_person_is_refused_to_any_caller() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.full_house()?;
+    let before = dump(&sandbox.house())?;
+    for agent in ["bo", "wil", "pat"] {
+        let mut server = sandbox.launch().agent(agent).start()?;
+        server.handshake()?;
+        for (index, (words, reason)) in OF_THE_PERSON.iter().enumerate() {
+            let id = i64::try_from(index)?.saturating_add(10);
+            let answer = server.call_raw(id, &json!({ "words": words }))?;
+            let (cause, hint) = own_refusal(&answer, &format!("{agent} {words:?}"))?;
+            assert!(cause.contains(reason), "{words:?}: {cause}");
+            assert!(hint.contains("terminal"), "{words:?}: {hint}");
+        }
+        let line = server.call_raw(40, &json!({ "words": "kioku admin init --owner bo" }))?;
+        own_refusal(&line, "one line")?;
+        for (id, words) in [
+            (41, &["help", "admin", "init"][..]),
+            (42, &["setup", "--help"]),
+        ] {
+            let help = server.run(id, words, None)?;
+            assert_eq!(help.status(), Some(0), "{words:?}: {help:?}");
+        }
+        server.finish()?;
+    }
+    assert_eq!(dump(&sandbox.house())?, before);
+    let mut owner = sandbox.launch().agent("pat").start()?;
+    owner.handshake()?;
+    let status = owner.run(10, &["sync", "status"], None)?;
+    assert_eq!(status.status(), Some(0), "{status:?}");
+    owner.finish()?;
+    Ok(())
+}
+
+// from a folder with no house over it, a call does not make one where its agent would be the owner.
+#[test]
+fn no_call_opens_a_house_in_the_folder_of_the_server() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let mut server = sandbox
+        .launch()
+        .agent("bo")
+        .no_house()
+        .dir(&sandbox.outside())
+        .start()?;
+    server.handshake()?;
+    let answer = server.call_raw(10, &json!({ "words": ["admin", "init", "--owner", "bo"] }))?;
+    own_refusal(&answer, "admin init")?;
+    assert!(!sandbox.outside().join(".kioku").exists());
+    server.finish()?;
+    Ok(())
+}

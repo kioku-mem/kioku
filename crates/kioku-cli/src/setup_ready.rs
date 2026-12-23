@@ -10,7 +10,9 @@ use crate::hookup_trust::{check_trusted, mcp_beside, path_text, running_executab
 use crate::install_agents::{hookup_of, platforms};
 use crate::install_check::who_runs;
 use crate::install_fill::owner_of;
-use crate::install_house::{DEFAULT_AGENT, House, existing, has_house, system_owner};
+use crate::install_house::{
+    DEFAULT_AGENT, House, existing, has_house, opens_as_the_person, system_owner,
+};
 use crate::install_requires_run::Marks;
 use crate::install_rows::Row;
 use crate::install_state::folder_of;
@@ -73,10 +75,8 @@ fn house_of(user: &Path, caller: Option<&str>) -> Result<House, Failure> {
     if has_house(&home) {
         return existing(home, None, caller);
     }
+    opens_as_the_person(caller)?;
     let owner = system_owner(&|name| std::env::var(name).ok());
-    if caller.is_some_and(|name| name != owner) {
-        return Err(kioku_core::Error::NotOwner.into());
-    }
     Ok(House::Opens { home, owner })
 }
 

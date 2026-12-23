@@ -8,7 +8,7 @@ are for, each of which turns its fields into the words of one command of the `ki
 the other commands; each gives back what that program would have printed. It calls the same function that `kioku`
 calls, so both have the same reader of commands, the same rules and the same refusals. Before it calls that function
 the server does three things and no more: it runs nothing when nobody said who calls, it reads the fields of the tool
-closed, and the generic tool refuses the commands `hook` and `sync peer`.
+closed, and the generic tool refuses `hook` and [the commands of the person](#the-commands-of-the-person).
 
 The server is the same for every client: nothing in it looks at which client it talks to, and the answer of a tool is
 the answer of its command with nothing put before it. The names, the descriptions and the answers carry the way to use
@@ -42,7 +42,7 @@ word of its command; the five of tasks add `_task`. The names and the command ea
 | `memory_close_task` | `task`, `outcome` (`done` or `abandoned`), `reason`; `proof`, `close_children` | `kioku close <task> --done` or `--abandoned`, `--reason <why> [--proof <proof>] [--close-children]` |
 | `memory_session` | `do` (`show`, `agree`, `pending` or `drop`); `key`, `text`, `from`, `session` | `kioku session <do> [<key>] [<text>] [--from <who>]` |
 | `memory_close_session` | `session` | `kioku session close` |
-| `memory_command` | `words`; `input` | the words of any command but `hook` and `sync peer`, as a list (`["list", "--all"]`) or as one line (`kioku list --all`) |
+| `memory_command` | `words`; `input` | the words of any command but `hook` and those of the person, as a list (`["list", "--all"]`) or as one line (`kioku list --all`) |
 
 Every field is a text but these: `limit` and `number` are whole numbers, `merge` a list of whole numbers, `things` a
 list of texts, `words` a list of texts or one line (see The generic tool), and `all`, `all_cables`, `for_owner`, `idea`,
@@ -78,8 +78,8 @@ and a test compares them with a copy kept in the repository.
 
 ## The generic tool
 
-`memory_command` runs any command of the `kioku` program but `hook` and `sync peer`: the commands that have no tool of their own
-(`list`, `wire`, `link`, `pin`, `edit`, `move`, `reopen`, `describe` and the rest), and also the ones that have one,
+`memory_command` runs any command of the `kioku` program but `hook` and the ones that only the person runs: the commands
+that have no tool of their own (`list`, `wire`, `link`, `pin`, `edit`, `move`, `reopen`, `describe` and the rest), and also the ones that have one,
 with any of their options (`search --all gate`, `close <task> --keep-all`, `save --kind lesson -- <title> <body>`), so
 that a hint a command prints can always be run by copying it. It runs with the same house, caller and session as the
 tools with a name, and answers what the terminal answers. `input` is what the terminal would read from its input when a
@@ -123,8 +123,8 @@ does not change them. No tool can say another house or another caller.
 **Whoever launches the server has to set `KIOKU_AGENT`.** Without it, or with it empty or not UTF-8, the server starts
 and announces its tools, but no call runs: each one comes back as a refusal that names `KIOKU_AGENT` and says that the
 program that launches the server sets it. The terminal without an agent is the owner and may run `admin`, and a server
-must not give that to an assistant by mistake. When the agent that launches it is the owner, the assistant has the
-power of the owner. What the terminal denies to an agent, the server denies, the `admin` commands included.
+must not give that to an assistant by mistake. What the terminal denies to an agent, the server denies. When the agent
+that launches it is the owner, the assistant reads and writes as the owner, but the commands of the person do not run.
 
 **The server has a session with any client.** It finds the session as the terminal does (see Sessions):
 `KIOKU_SESSION` in its environment, then the pointer of the process of Claude Code that launched it, then
@@ -146,9 +146,18 @@ the platform from the `kioku` program, not by an assistant, and a hook that runs
 alive in the server. The refusal is a refusal of the server itself, and it runs and writes nothing. The word `hook`
 anywhere else is a word like any other: a jot or a search of the word `hook` runs.
 
-The generic tool also refuses `kioku sync peer`, with a refusal of its own that runs and writes nothing: it starts a
-program that the call names and lasts what the other machine takes. The person runs it in a terminal. The other
-commands of `kioku sync` run.
+## The commands of the person
+
+The generic tool also refuses the commands that the person runs in a terminal, whoever launched the server, with a
+refusal of its own that runs and writes nothing:
+
+- `kioku admin` and `kioku setup`, which open and rule the house, write the settings of the tools and start the programs
+  of a package. The lists `admin agent list` and `admin drawer list` run, for the owner as in the terminal.
+- `kioku sync peer`, which starts a program that the call names and lasts what the other machine takes.
+- `kioku import`, `kioku sync export --out` and `kioku sync import --in`, which read or write a file that the call names,
+  anywhere in the disk. The other commands of `kioku sync` run.
+
+The help of all of them runs (`help admin init`).
 
 ## It is not a wall
 

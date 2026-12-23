@@ -1,6 +1,7 @@
 //! The proof that a task is done: it is read by its form and kept already classified.
 
 use crate::agent::AgentInfo;
+use crate::chain::class_of;
 use crate::error::{Error, Result};
 use crate::render::escape_line;
 use rusqlite::{Connection, OptionalExtension};
@@ -37,15 +38,24 @@ fn memory_proof(
             row.get(0)
         })
         .optional()?;
-    match drawer {
-        Some(drawer) if agent.sees(&drawer) => Ok(format!("memory #{number}")),
-        _ if !prefixed && digits.len() >= *HASH_LETTERS.start() => Err(Error::Refused(format!(
-            "there is no memory #{number} that you can see to use as a proof; digits only are read as a memory number, so if you meant a commit, give a longer hash that includes a letter (a-f) or the full 40-character hash"
-        ))),
-        _ => Err(Error::Refused(format!(
-            "there is no memory #{number} that you can see to use as a proof; if you meant a commit, give 7 or more hexadecimal digits including a letter (a-f), or the full 40-character hash"
-        ))),
+    // One of the personal drawer is, for who may not read it, as one that is not there.
+    let readable = match drawer {
+        Some(drawer) => {
+            agent.sees(&drawer) && (agent.personal || class_of(conn, &drawer)? != "personal")
+        }
+        None => false,
+    };
+    if readable {
+        return Ok(format!("memory #{number}"));
     }
+    let hint = if !prefixed && digits.len() >= *HASH_LETTERS.start() {
+        "digits only are read as a memory number, so if you meant a commit, give a longer hash that includes a letter (a-f) or the full 40-character hash"
+    } else {
+        "if you meant a commit, give 7 or more hexadecimal digits including a letter (a-f), or the full 40-character hash"
+    };
+    Err(Error::Refused(format!(
+        "there is no memory #{number} that you can see to use as a proof; {hint}"
+    )))
 }
 
 fn path_proof(raw: &str, dir: &Path) -> Result<String> {

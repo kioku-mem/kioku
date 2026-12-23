@@ -14,6 +14,7 @@ use crate::install_instructions::{mention_for, notice};
 use crate::install_other::dedupe_notes;
 use crate::install_preview::render;
 use crate::install_state::folder_of;
+use crate::session::declared_agent;
 use crate::setup_ready::{Ready, plans, ready};
 use crate::setup_report::{order, title};
 use crate::uninstall_manifest::{Entry, Kind, Loaded, Record};
@@ -225,10 +226,10 @@ fn would(ready: &Ready) -> Result<String, Failure> {
 /// Says what `setup` changed, or would change.
 ///
 /// # Errors
-/// Returns a refusal when the home folder is not known, when the house of the folder is another one, or when the manifest or
+/// Returns a refusal when an agent that is not the owner asks, when the home folder is not known, when the house of the folder is another one, or when the manifest or
 /// a file of it cannot be read.
 pub(crate) fn run(out: &mut dyn Write) -> Result<(), Failure> {
-    let ready = ready(None)?;
+    let ready = ready(declared_agent()?.as_deref())?;
     let text = match &ready.before {
         Some(loaded) => installed(&ready, loaded)?,
         None => would(&ready)?,

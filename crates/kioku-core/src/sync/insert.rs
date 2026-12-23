@@ -1,8 +1,9 @@
 //! Writing in the house the rows of a package that it does not have. The rules that date and check what is said in a house
 //! do not run here, because these rows passed them in the house where they were said; the forms of the columns, the
-//! names that have to exist and what cannot be twice are still checked by the database.
+//! names that have to exist and what cannot be twice are still checked by the database, and `checks` looks at who signs.
 
 use crate::error::{Error, Result};
+use crate::sync::checks::{signer, signers};
 use crate::sync::fields::{Fields, bad_line};
 use crate::sync::insert_items::{Touched, jot, memory};
 use crate::sync::key;
@@ -54,7 +55,7 @@ fn step(conn: &Connection, line: &Line) -> Result<()> {
     )?
     .execute((
         needed(conn, line, RowKind::Task, "task")?,
-        core.text("agent")?,
+        signer(conn, &core, "agent")?,
         core.text("action")?,
         core.maybe("note")?,
         core.maybe("result")?,
@@ -76,7 +77,7 @@ fn note(conn: &Connection, line: &Line, touched: &mut Touched) -> Result<()> {
     )?
     .execute((
         &task,
-        core.text("author")?,
+        signer(conn, &core, "author")?,
         core.text("text")?,
         core.number("parking")?,
         named(conn, line, RowKind::Step, "step")?,
@@ -109,7 +110,7 @@ fn link(conn: &Connection, line: &Line) -> Result<()> {
     conn.prepare_cached(
         "INSERT INTO link (a, b, agent, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (a, b) DO NOTHING",
     )?
-    .execute((a, b, extra.text("agent")?, extra.text("at")?))?;
+    .execute((a, b, signer(conn, &extra, "agent")?, extra.text("at")?))?;
     row::add(conn, RowKind::Link, &line.gid, &format!("{a}:{b}"))
 }
 
@@ -129,7 +130,7 @@ fn replace(conn: &Connection, line: &Line, touched: &mut Touched) -> Result<()> 
         .execute((
             old,
             new,
-            core.text("agent")?,
+            signer(conn, &core, "agent")?,
             core.text("at")?,
             core.text("reason")?,
         ))?;
@@ -194,10 +195,11 @@ fn version(conn: &Connection, line: &Line, touched: &mut Touched) -> Result<()> 
             return Err(core.wrong("parents"));
         }
     }
+    signers(conn, part, core.any("value"), line.at)?;
     let version = Version {
         gid: line.gid.clone(),
         value: core.any("value").clone(),
-        agent: extra.text("agent")?.to_owned(),
+        agent: signer(conn, &extra, "agent")?.to_owned(),
         at: extra.text("at")?.to_owned(),
         saw: extra.text("saw")?.to_owned(),
         parents,
@@ -211,7 +213,7 @@ fn settle(conn: &Connection, line: &Line) -> Result<()> {
     let fork = Fields::of(&line.core, line.at)?.text("fork")?;
     pair(&needed(conn, line, RowKind::Replace, "fork")?)?;
     conn.prepare_cached("INSERT INTO sync_settled (fork, agent, at) VALUES (?1, ?2, ?3)")?
-        .execute((fork, extra.text("agent")?, extra.text("at")?))?;
+        .execute((fork, signer(conn, &extra, "agent")?, extra.text("at")?))?;
     row::add(conn, RowKind::Settle, &line.gid, fork)
 }
 

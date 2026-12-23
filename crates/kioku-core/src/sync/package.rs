@@ -8,6 +8,7 @@ use crate::sync::drawers;
 use crate::sync::fields::{Fields, bad_line};
 use crate::sync::json::{Map, Value, json};
 use crate::sync::json_read;
+use crate::sync::kept::kept;
 use crate::sync::key::{digest, is_key};
 use crate::sync::read::content;
 use crate::sync::row::RowKind;
@@ -106,7 +107,8 @@ pub(crate) fn write(
         let kind = RowKind::parse(kind)
             .ok_or_else(|| Error::Storage(format!("the list of the sync has the kind '{kind}'")))?;
         let said = content(conn, kind, local)?;
-        let line = json!({ "t": kind.as_str(), "g": gid, "c": said.core, "x": said.extra });
+        let core = kept(conn, gid)?.unwrap_or(said.core);
+        let line = json!({ "t": kind.as_str(), "g": gid, "c": core, "x": said.extra });
         text.push_str(&line.to_string());
         text.push('\n');
     }
@@ -147,7 +149,9 @@ fn checked(text: &str) -> Result<(&str, usize)> {
         .and_then(|count| usize::try_from(count).ok())
         .ok_or_else(|| damaged("it has no last line"))?;
     let said = end.get("sha256").and_then(Value::as_str);
-    if said != Some(digest(&format!("{body}\n")).as_str()) {
+    // The sum is of the body with the end of its last line, which is there in the text.
+    let summed = text.get(..=body.len()).unwrap_or_default();
+    if said != Some(digest(summed).as_str()) {
         return Err(damaged("its SHA-256 is not the one it says"));
     }
     Ok((body, count))

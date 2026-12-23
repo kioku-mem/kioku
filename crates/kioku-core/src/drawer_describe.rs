@@ -34,7 +34,7 @@ pub struct Description {
 }
 
 /// Checks a text to be a description and returns it without the line breaks around it, and how many lines it has.
-fn check(text: &str) -> Result<(&str, usize)> {
+pub(crate) fn check(text: &str) -> Result<(&str, usize)> {
     let text = text.trim_matches(['\n', '\r']);
     if text.trim().is_empty() {
         return Err(Error::Usage(

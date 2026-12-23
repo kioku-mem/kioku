@@ -13,14 +13,36 @@ pub fn is_session_name(text: &str) -> bool {
     kioku_core::task_session::is_session(text)
 }
 
-/// Whether the command line reaches another machine: it starts a program that the line names, and it lasts what the other
-/// machine takes.
+/// Why a command line is run by the person in a terminal and not by an assistant through the server.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OfThePerson {
+    /// It opens or rules a house, or writes the settings of the tools: `admin` and `setup`.
+    House,
+    /// It reaches another machine: it starts a program that the line names, and it lasts what the other machine takes.
+    Machine,
+    /// It reads or writes a file that the line names, anywhere in the disk.
+    File,
+}
+
+/// Whether the command line is one that only the person runs, and why. The lists of agents and of drawers are not: they
+/// write nothing and the house asks for its owner.
 #[must_use]
-pub fn reaches_a_machine(args: &[OsString]) -> bool {
-    matches!(
-        crate::args::parse(args),
-        Ok(Command::Nodes(NodesCommand::Peer { .. }))
-    )
+pub fn of_the_person(args: &[OsString]) -> Option<OfThePerson> {
+    match crate::args::parse(args) {
+        Ok(Command::Help { .. } | Command::AgentList | Command::DrawerList) => return None,
+        Ok(Command::Nodes(NodesCommand::Peer { .. })) => return Some(OfThePerson::Machine),
+        Ok(
+            Command::Import(_)
+            | Command::Nodes(
+                NodesCommand::Export { out: Some(_), .. } | NodesCommand::Import { path: Some(_) },
+            ),
+        ) => return Some(OfThePerson::File),
+        _ => {}
+    }
+    // By its first word, so that a new command of `admin` is refused without naming it here.
+    let parsed = crate::parsed::scan(args).ok()?;
+    let first = parsed.words.first()?;
+    matches!(first.as_str(), "admin" | "setup").then_some(OfThePerson::House)
 }
 
 /// The session a command of the server runs in: the one the call gives; else none of its own when the environment, the
@@ -57,16 +79,45 @@ mod tests {
 
     // wherever the options are, and not a search of the same words.
     #[test]
-    fn only_the_crossing_with_a_machine_reaches_one() {
-        let reaches = |line: &str| {
+    fn what_is_of_the_person_is_told_wherever_its_options_are() {
+        let why = |line: &str| {
             let args: Vec<OsString> = line.split(' ').map(OsString::from).collect();
-            reaches_a_machine(&args)
+            of_the_person(&args)
         };
-        assert!(reaches("sync peer node-b"));
-        assert!(reaches("--transport=x sync --program y peer node-b"));
-        assert!(!reaches("sync status"));
-        assert!(!reaches("search sync peer"));
-        assert!(!reaches("help sync peer"));
+        for (line, reason) in [
+            ("sync peer node-b", OfThePerson::Machine),
+            (
+                "--transport=x sync --program y peer node-b",
+                OfThePerson::Machine,
+            ),
+            ("admin init --owner bo", OfThePerson::House),
+            ("--owner bo admin init", OfThePerson::House),
+            ("-- admin init", OfThePerson::House),
+            ("admin", OfThePerson::House),
+            ("admin doctor", OfThePerson::House),
+            ("admin agent list extra", OfThePerson::House),
+            ("setup --list", OfThePerson::House),
+            ("import all.json --yes", OfThePerson::File),
+            ("--out=x sync export", OfThePerson::File),
+            ("sync import --in x", OfThePerson::File),
+        ] {
+            assert_eq!(why(line), Some(reason), "{line}");
+        }
+        for line in [
+            "sync status",
+            "sync export",
+            "sync import",
+            "admin agent list",
+            "admin drawer list",
+            "search sync peer",
+            "search admin setup",
+            "jot import",
+            "help sync peer",
+            "help admin init",
+            "admin init --help",
+        ] {
+            assert_eq!(why(line), None, "{line}");
+        }
     }
 
     #[test]

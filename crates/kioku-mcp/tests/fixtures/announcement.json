@@ -579,7 +579,7 @@
     {
       "name": "memory_command",
       "title": "Run another command",
-      "description": "Runs any command of Kioku from its words: a list, as [\"list\", \"--all\"], or one line as a hint printed it, as kioku list --all. The tools with a name are the way for what they say; this one runs the rest (list, wire, link, pin, edit, move, reopen) and any line a hint printed, copied as it is, in the same session. hook and sync peer do not run here, and admin commands are for the owner only. (command `kioku <words>`)",
+      "description": "Runs any command of Kioku from its words: a list, as [\"list\", \"--all\"], or one line as a hint printed it, as kioku list --all. The tools with a name are the way for what they say; this one runs the rest (list, wire, link, pin, edit, move, reopen) and any line a hint printed, copied as it is, in the same session. hook, admin, setup, import and sync peer do not run here, nor sync with a file: the person runs them in a terminal. (command `kioku <words>`)",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -5,8 +5,9 @@ use crate::failure::Failure;
 use crate::parsed::Parsed;
 use crate::tool_line;
 
-/// How the other machine is reached when nothing else is said.
-const TRANSPORT: &str = "ssh";
+/// How the other machine is reached when nothing else is said. A machine that does not answer, or stops doing it halfway, ends
+/// the command; ssh still asks the person in the terminal for what it needs.
+const TRANSPORT: &str = "ssh -o ConnectTimeout=15 -o ServerAliveInterval=15";
 /// How kioku is called in the other machine when nothing else is said.
 const PROGRAM: &str = "kioku";
 
@@ -108,4 +109,29 @@ pub(crate) fn parse(parsed: &Parsed) -> Result<Command, Failure> {
         _ => return Err(Failure::usage(crate::help::usage("sync"))),
     };
     Ok(Command::Nodes(read))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn words(given: Option<&str>) -> Vec<String> {
+        transport(given.map(str::to_owned)).unwrap_or_default()
+    }
+
+    // the ssh of nobody's choice does not wait for ever, and the one that the person gives is called as it was given.
+    #[test]
+    fn only_the_default_transport_has_limits_of_time() {
+        assert_eq!(
+            words(None),
+            [
+                "ssh",
+                "-o",
+                "ConnectTimeout=15",
+                "-o",
+                "ServerAliveInterval=15"
+            ]
+        );
+        assert_eq!(words(Some("ssh -p 2222")), ["ssh", "-p", "2222"]);
+    }
 }

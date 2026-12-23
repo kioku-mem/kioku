@@ -279,3 +279,43 @@ fn owner_and_allowed_agent_read_personal_drawer_as_before() -> TestResult {
     }
     Ok(())
 }
+
+// a proof does not tell whether the personal drawer has a memory with that number.
+#[test]
+fn a_personal_memory_is_no_proof_for_who_may_not_read_it() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    sandbox.open_house("pat", &["ana", "bo"])?;
+    let task = sandbox
+        .kioku(&[
+            "open",
+            "--drawer",
+            "home",
+            "--why",
+            "It is due",
+            "Paint the gate",
+        ])
+        .agent("bo")
+        .run()?;
+    assert_eq!(task.code, 0, "{task:?}");
+    let id: String = sandbox
+        .raw()?
+        .query_row("SELECT id FROM task", [], |row| row.get(0))?;
+    assert_eq!(sandbox.kioku(&["take", &id]).agent("bo").run()?.code, 0);
+    let saved = sandbox
+        .kioku(&["save", "--drawer", "personal", "--kind", "lesson", "T", "B"])
+        .agent("pat")
+        .run()?;
+    assert_eq!(saved.code, 0, "{saved:?}");
+    let close = |number: &str| {
+        sandbox
+            .kioku(&[
+                "close", &id, "--done", "--reason", "Done", "--proof", number,
+            ])
+            .agent("bo")
+            .run()
+    };
+    let (there, missing) = (close("1")?, close("2")?);
+    assert_eq!((there.code, missing.code), (1, 1), "{there:?}");
+    assert_eq!(there.stderr.replace("#1", "#2"), missing.stderr);
+    Ok(())
+}

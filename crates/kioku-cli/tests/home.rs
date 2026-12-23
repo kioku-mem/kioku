@@ -282,3 +282,25 @@ fn a_file_that_is_not_a_database_is_refused_with_3() -> TestResult {
     assert_eq!(out.code, 3, "{out:?}");
     Ok(())
 }
+
+// who calls with the name of an agent opens no house, not even as its owner: it would rule in it.
+#[test]
+fn an_agent_opens_no_house() -> TestResult {
+    let sandbox = Sandbox::new()?;
+    let project = sandbox.user_home().join("project");
+    std::fs::create_dir_all(&project)?;
+    open_in_user_home(&sandbox)?;
+    for owner in ["assistant", "uma"] {
+        let out = sandbox
+            .kioku(&["admin", "init", "--owner", owner])
+            .no_home()
+            .dir(&project)
+            .agent(owner)
+            .run()?;
+        assert_eq!(out.code, 1, "{out:?}");
+        assert!(out.stderr.contains("only the owner"), "{out:?}");
+        assert!(out.stderr.contains("KIOKU_AGENT"), "{out:?}");
+        assert!(!project.join(".kioku").exists());
+    }
+    Ok(())
+}

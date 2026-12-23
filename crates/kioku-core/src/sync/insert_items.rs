@@ -1,6 +1,7 @@
 //! Writing the items of a package: its tasks, its memories and its jots, each with a number or an id of this house.
 
 use crate::error::Result;
+use crate::sync::checks::signer;
 use crate::sync::drawers;
 use crate::sync::fields::{Fields, bad_line};
 use crate::sync::insert::named;
@@ -41,7 +42,12 @@ fn exists(conn: &Connection, sql: &str, value: &str) -> Result<bool> {
 }
 
 /// The global id for a row: the one it had, or that one and the start of its key when this house uses it for another.
-fn uid(conn: &Connection, table: &str, line: &Line, given: &str) -> Result<String> {
+/// The rules that keep a memory and a task as they were written look at its dash, so it has to have one.
+fn uid(conn: &Connection, table: &str, line: &Line, fields: &Fields<'_>) -> Result<String> {
+    let given = fields.text("uid")?;
+    if !given.contains('-') {
+        return Err(fields.wrong("uid"));
+    }
     let taken = exists(
         conn,
         &format!("SELECT EXISTS (SELECT 1 FROM {table} WHERE uid = ?1)"),
@@ -98,8 +104,8 @@ fn task(conn: &Connection, line: &Line, id: &str) -> Result<()> {
     )?
     .execute((
         id,
-        uid(conn, "task", line, core.text("uid")?)?,
-        core.text("created_by")?,
+        uid(conn, "task", line, &core)?,
+        signer(conn, &core, "created_by")?,
         core.text("created_at")?,
         core.number("debt")?,
         core.number("idea")?,
@@ -170,6 +176,16 @@ fn twin(conn: &Connection, core: &Fields<'_>, origin: &str) -> Result<Option<i64
         .optional()?)
 }
 
+/// The drawer of a new memory or jot: the one of its task here, or the one that its line says when it has none.
+fn drawer_for(conn: &Connection, task: Option<&str>, extra: &Fields<'_>) -> Result<String> {
+    let said = drawers::local(conn, extra.text("drawer")?)?;
+    task.map_or(Ok(said), |task| {
+        Ok(conn
+            .prepare_cached("SELECT drawer FROM task WHERE id = ?1")?
+            .query_row([task], |row| row.get(0))?)
+    })
+}
+
 /// Writes a new memory.
 pub(crate) fn memory(conn: &Connection, line: &Line, touched: &mut Touched) -> Result<()> {
     let core = Fields::of(&line.core, line.at)?;
@@ -195,6 +211,7 @@ pub(crate) fn memory(conn: &Connection, line: &Line, touched: &mut Touched) -> R
         }
     }
     let number = touched.numbers.get(&line.gid).copied().unwrap_or_default();
+    let task = named(conn, line, RowKind::Task, "task")?;
     // It is born replaced, and it wakes up when every replacement is known and nothing replaces it.
     conn.prepare_cached(
         "INSERT INTO memory (id, uid, drawer, task, kind, title, body, state, owner, created_at, origin, via, commit_hash) \
@@ -202,13 +219,13 @@ pub(crate) fn memory(conn: &Connection, line: &Line, touched: &mut Touched) -> R
     )?
     .execute((
         number,
-        uid(conn, "memory", line, extra.text("uid")?)?,
-        drawers::local(conn, extra.text("drawer")?)?,
-        named(conn, line, RowKind::Task, "task")?,
+        uid(conn, "memory", line, &extra)?,
+        drawer_for(conn, task.as_deref(), &extra)?,
+        task,
         core.text("kind")?,
         core.text("title")?,
         core.text("body")?,
-        core.text("owner")?,
+        signer(conn, &core, "owner")?,
         core.text("created_at")?,
         origin,
         core.text("via")?,
@@ -228,17 +245,18 @@ pub(crate) fn jot(conn: &Connection, line: &Line, touched: &Touched) -> Result<(
     let core = Fields::of(&line.core, line.at)?;
     let extra = Fields::of(&line.extra, line.at)?;
     let number = touched.numbers.get(&line.gid).copied().unwrap_or_default();
+    let task = named(conn, line, RowKind::Task, "task")?;
     conn.prepare_cached(
         "INSERT INTO jot (id, drawer, author, text, job, created_at, task) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
     )?
     .execute((
         number,
-        drawers::local(conn, extra.text("drawer")?)?,
+        drawer_for(conn, task.as_deref(), &extra)?,
         core.text("author")?,
         core.text("text")?,
         core.maybe("job")?,
         core.text("created_at")?,
-        named(conn, line, RowKind::Task, "task")?,
+        task,
     ))?;
     conn.prepare_cached("INSERT INTO jot_fts (rowid, text) VALUES (?1, ?2)")?
         .execute((number, core.text("text")?))?;

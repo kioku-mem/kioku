@@ -25,9 +25,14 @@ impl<'a> Fields<'a> {
             .ok_or_else(|| bad_line(line, "it is not an object"))
     }
 
+    /// The refusal of the line for this reason.
+    pub(crate) fn bad(&self, why: &str) -> Error {
+        bad_line(self.line, why)
+    }
+
     /// The refusal of a field that is missing or has a value it cannot have.
     pub(crate) fn wrong(&self, name: &str) -> Error {
-        bad_line(self.line, &format!("the field {name} is missing or wrong"))
+        self.bad(&format!("the field {name} is missing or wrong"))
     }
 
     /// Any value; null when the field is missing.

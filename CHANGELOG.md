@@ -12,6 +12,14 @@ are its section.
   <remote>` crosses both ways by ssh, and `export` and `import` do it with a file or a pipe. What one machine learns
   reaches the others through any of them. A memory or a task that two machines changed apart keeps both versions, and
   `kioku sync status` shows the dispute until somebody decides it. The map of things does not cross.
+- A package of `kioku sync` is checked row by row before it comes in: the key of each row has to be the one of what it says,
+  and what a house could not have said is refused.
+- `kioku-mcp` does not run `admin`, `setup`, `import`, `sync peer` or `sync` with a file: the person runs them in a terminal.
+  The lists of agents and of drawers still run for the owner.
+- Only the person opens a house: `kioku admin init`, `kioku admin install` and `kioku setup` refuse to open one while
+  `KIOKU_AGENT` is set, also with the name of the owner. `kioku setup --list` asks for the owner as the others do.
+- `kioku close --proof` answers the same for a memory of the personal drawer that the agent may not read as for one that
+  is not there.
 - `kioku history <task>` tells what happened by its hours, also when it came from another machine.
 - `kioku-mcp` asks a client that knows `anthropic/alwaysLoad` to load the tools of every day without being asked: every
   tool but `memory_jot`, `memory_park_task` and `memory_close_session`.

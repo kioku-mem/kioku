@@ -7,9 +7,6 @@ use std::fmt::Write as _;
 /// What is said when nobody has anything to decide.
 const NO_DISPUTES: &str = "disputes: none\n";
 
-/// How the line with the two cursors of an import begins.
-const CURSOR_LINE: &str = "cursor ";
-
 fn dispute_text(dispute: &SyncDispute) -> String {
     let mut text = format!(
         "dispute {} | {}\n",
@@ -127,26 +124,15 @@ pub fn sync_brought_report(report: &SyncReport) -> String {
     text
 }
 
-/// What `kioku sync import` prints. Its last line is the one that `kioku sync peer` reads from the other node.
+/// What `kioku sync import` prints. Its last line says from where to where the list of this house went.
 #[must_use]
 pub fn sync_import_report(report: &SyncReport) -> String {
     format!(
-        "{}{CURSOR_LINE}{} -> {}\n",
+        "{}cursor {} -> {}\n",
         sync_brought_report(report),
         report.before,
         report.after
     )
-}
-
-/// The two cursors of the last line of what an import printed, or `None` when it has no such line.
-#[must_use]
-pub fn read_import_cursors(printed: &str) -> Option<(String, String)> {
-    printed
-        .lines()
-        .rev()
-        .find_map(|line| line.strip_prefix(CURSOR_LINE))
-        .and_then(|rest| rest.split_once(" -> "))
-        .map(|(before, after)| (before.to_owned(), after.to_owned()))
 }
 
 /// What `kioku sync settle` prints.
@@ -184,15 +170,13 @@ mod tests {
         }
     }
 
-    // a text of the memory cannot pass for the line that the other node reads.
     #[test]
-    fn the_cursors_are_read_from_the_last_line() {
+    fn the_cursors_are_in_the_last_line() {
         let printed = sync_import_report(&report());
         assert!(printed.contains("nothing new"), "{printed}");
         assert_eq!(
-            read_import_cursors(&printed),
-            Some(("7-0a1b2c3d".to_owned(), "9-0a1b2c3e".to_owned()))
+            printed.lines().last(),
+            Some("cursor 7-0a1b2c3d -> 9-0a1b2c3e")
         );
-        assert_eq!(read_import_cursors("nothing"), None);
     }
 }

@@ -144,13 +144,34 @@ fn place(conn: &Connection, id: &str, fields: &Fields<'_>) -> Result<Option<Clas
     )))
 }
 
+/// Takes from its parent each task that lives in another drawer than it, as when one node moved a tree while another one
+/// hung a task from it, and says why of each.
+pub(crate) fn loosen_apart(conn: &Connection) -> Result<Vec<Clash>> {
+    let apart = conn
+        .prepare(
+            "SELECT t.id, p.id FROM task AS t JOIN task AS p ON p.id = t.parent WHERE t.drawer <> p.drawer ORDER BY t.id",
+        )?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<std::result::Result<Vec<(String, String)>, _>>()?;
+    let mut clashes = Vec::new();
+    for (id, parent) in apart {
+        conn.prepare_cached("UPDATE task SET parent = NULL WHERE id = ?1")?
+            .execute([&id])?;
+        clashes.push((
+            id,
+            format!("{parent} lives in another drawer, so it no longer hangs from it"),
+        ));
+    }
+    Ok(clashes)
+}
+
 /// The tasks from `id` back to itself in the order of tasks, when there is a circle.
 fn circle_before(conn: &Connection, id: &str, earlier: &str) -> Result<Vec<String>> {
     let path: Option<String> = conn
         .prepare_cached(
-            "WITH RECURSIVE walk (at, path) AS (SELECT ?2, ?1 || ' ' || ?2 \
-             UNION SELECT a.earlier, w.path || ' ' || a.earlier FROM walk AS w JOIN task_after AS a ON a.task = w.at \
-             WHERE w.at <> ?1 AND (a.earlier = ?1 OR instr(w.path, a.earlier) = 0)) \
+            "WITH RECURSIVE walk (at, path) AS (SELECT ?2, ' ' || ?1 || ' ' || ?2 || ' ' \
+             UNION SELECT a.earlier, w.path || a.earlier || ' ' FROM walk AS w JOIN task_after AS a ON a.task = w.at \
+             WHERE w.at <> ?1 AND (a.earlier = ?1 OR instr(w.path, ' ' || a.earlier || ' ') = 0)) \
              SELECT path FROM walk WHERE at = ?1 ORDER BY length(path), path LIMIT 1",
         )?
         .query_row((id, earlier), |row| row.get(0))
