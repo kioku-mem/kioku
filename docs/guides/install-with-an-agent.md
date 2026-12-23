@@ -54,7 +54,7 @@ kioku --version
 ```
 
 ```text
-kioku 0.1.0
+kioku 0.2.0
 ```
 
 ## 2. Look at the machine

@@ -10,11 +10,11 @@
 
 <p align="center">
 Local-first memory for AI coding agents. Append-only history with full supersede audit trails,<br>
-native lifecycle hooks across Claude Code, Antigravity, OpenCode, and Codex, and a single Rust + SQLite binary that never calls the network.
+native lifecycle hooks across Claude Code, Antigravity, OpenCode, and Codex, and a single Rust + SQLite binary that never calls the network on its own.
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img alt="version: 0.1.0" src=".github/readme/badge-version.svg"></a>
+  <a href="CHANGELOG.md"><img alt="version: 0.2.0" src=".github/readme/badge-version.svg"></a>
   <a href="LICENSE"><img alt="license: Apache-2.0" src=".github/readme/badge-license.svg"></a>
   <a href="docs/start/install.md#the-systems"><img alt="systems: macOS, Linux, Windows" src=".github/readme/badge-systems.svg"></a>
   <a href="docs/guides/connect-tools.md"><img alt="connects: 11 AI tools" src=".github/readme/badge-tools.svg"></a>
@@ -140,6 +140,7 @@ Notes:
 - **Deterministic local search, zero external stack.** Built in Rust with embedded SQLite FTS5 (prefix stemming, case- and accent-insensitive, project-drawer weighting). No API keys, no local embedding daemon, no vector database, and zero network calls. On a store with 8,000 memories (~31 MB single file), searches take ~15 ms and session briefs stay bounded under 58 lines (~3,000 chars). *(Trade-off: search is lexical, not semantic embeddings -- a memory matches on its words, not synonyms.)*
 - **Tasks with real proof.** Track multi-step work across sessions with `open`, `take`, `note`, `park`, and `close`. Closing a task with a commit proof verifies the git hash exists in that drawer's repository; quiet tasks surface automatically at session start.
 - **Entity map and scoped drawers.** Link people, machines, services, and projects in a local graph (`kioku thing`), isolate work per repository drawer, and keep sensitive notes in a `personal` drawer gated by per-agent permissions (`kioku admin agent allow <agent> --personal`).
+- **Several machines, no server between them (`kioku sync`).** `kioku sync peer <remote>` crosses the memory of one owner both ways over `ssh`, and `export` / `import` do it with a file. When two machines changed the same thing, both versions are kept and `kioku sync status` lists the dispute. Every drawer crosses, `personal` included; the entity map stays on each machine. See [Crossing the memory between machines](docs/guides/sync.md).
 - **Safe coexistence and import.** If another memory system is already configured, Kioku leaves it untouched and warns you where it was found. Preview-first `kioku import <file>` migrates records from Engram, claude-mem, the MCP memory server, or a generic JSON format without writing until you pass `--yes`.
 
 ## Custom workspace and CLI
