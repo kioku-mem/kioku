@@ -51,7 +51,7 @@ def read_version(root: Path) -> str:
             match = re.match(r'^version\s*=\s*"([^"]+)"', stripped)
             if match:
                 return match.group(1)
-    return "0.1.0"
+    return "0.2.0"
 
 
 def slugify(text: str, seen: dict[str, int]) -> str:
@@ -269,7 +269,7 @@ def render_markdown(md: str, resolve_link) -> tuple[str, list[tuple[int, str, st
                 break
             first_text = match.group(3) if ordered else match.group(2)
             idx += 1
-            item_chunks: list[str] = [render_inline(first_text.strip(), resolve_link)]
+            item_chunks: list[str] = [first_text.strip()]
             extra_blocks: list[str] = []
             while idx < n:
                 nxt = lines[idx]
@@ -311,9 +311,10 @@ def render_markdown(md: str, resolve_link) -> tuple[str, list[tuple[int, str, st
                     extra_blocks.extend(out[sub_out_len:])
                     del out[sub_out_len:]
                 else:
-                    item_chunks.append(render_inline(stripped, resolve_link))
+                    item_chunks.append(stripped)
                     idx += 1
-            body = " ".join(item_chunks)
+            # Joined before rendering: code, links and bold may start on one line and end on the next.
+            body = render_inline(" ".join(item_chunks), resolve_link)
             if extra_blocks:
                 out.append(f"<li><p>{body}</p>{''.join(extra_blocks)}</li>")
             else:
