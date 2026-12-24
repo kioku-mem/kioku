@@ -230,6 +230,21 @@ jobs:
           ruby -c dist/kioku.rb
           cat dist/kioku.rb
 
+      - name: Pack the bundle and the entry of the MCP registry
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          sh source/packaging/mcp-registry/bundle.sh "$VERSION" "$GITHUB_REPOSITORY" dist registry
+          cp "registry/kioku-$VERSION.mcpb" dist/
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: registry
+          path: registry/server.json
+          retention-days: 14
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: packages
@@ -293,3 +308,33 @@ jobs:
 
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber packages/*
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+
+  registry:
+    name: publish to the MCP registry
+    if: github.ref_type == 'tag'
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    env:
+      PUBLISHER_URL: https://github.com/modelcontextprotocol/registry/releases/download/v1.8.41/mcp-publisher_linux_amd64.tar.gz
+      PUBLISHER_SHA256: "19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821"
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: registry
+
+      - name: Download mcp-publisher and check its sum
+        shell: bash
+        run: |
+          curl -fsSL -o publisher.tar.gz "$PUBLISHER_URL"
+          echo "$PUBLISHER_SHA256  publisher.tar.gz" | sha256sum -c -
+          tar -xzf publisher.tar.gz mcp-publisher
+
+      - name: Publish the entry
+        shell: bash
+        run: |
+          ./mcp-publisher validate server.json
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish server.json
