@@ -9,8 +9,17 @@
 <h3 align="center">Change what your agents know without losing what they knew.</h3>
 
 <p align="center">
-Local-first memory for AI coding agents. Append-only history with full supersede audit trails,<br>
-native lifecycle hooks across Claude Code, Antigravity, OpenCode, and Codex, and a single Rust + SQLite binary that never calls the network on its own.
+Local-first memory for AI coding agents. Give each project its own drawer, and decide which drawers each agent sees.<br>
+When a fact changes, the new one supersedes it and the old one stays in the history.
+</p>
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kioku-mem/kioku/main/install.sh | sh
+```
+
+<p align="center">
+One line on Linux and macOS (<a href="#install">Windows, or preview every change first</a>). It connects the AI tools it finds:<br>
+Claude Code, Antigravity, OpenCode, Codex, and seven more. One Rust + SQLite binary that never calls the network on its own.
 </p>
 
 <p align="center">
@@ -23,6 +32,7 @@ native lifecycle hooks across Claude Code, Antigravity, OpenCode, and Codex, and
 <p align="center">
   <a href="https://kioku-mem.github.io/kioku/">Website</a> &middot;
   <a href="#see-it-work">Demo</a> &middot;
+  <a href="#who-sees-what">Permissions</a> &middot;
   <a href="#install">Install</a> &middot;
   <a href="#supported-ai-tools">Supported tools</a> &middot;
   <a href="#why-kioku">Why Kioku</a> &middot;
@@ -80,6 +90,27 @@ valid today: #2
 
 </details>
 
+## Who sees what
+
+An agent tied to a drawer sees and writes only there. The other drawers answer as if they did not exist:
+
+```text
+$ kioku admin drawer add shop --path shop
+added drawer shop | shop
+
+$ kioku admin agent add codex --drawer shop
+added agent codex | agent
+
+$ KIOKU_AGENT=codex kioku search --drawer blog deploys
+kioku: unknown drawer 'blog': there is no drawer with that name or alias; drawers are never guessed or created by name, ask the owner to add it; the drawers you see: shop
+```
+
+- **By default**, `kioku setup` connects every tool as one agent, `assistant`, which sees every drawer except `personal`.
+- **`personal` is closed** to every agent until the owner opens it: `kioku admin agent allow <agent> --personal`. A search that does not ask for it never shows anything of it.
+- **To give each tool its own permissions**, add the agents you want to limit and then run `kioku admin install --mode multi --yes`, which starts each tool under its own name (without `--yes` it only shows the plan). See [Detect and install](docs/guides/install-in-tools.md).
+
+These are rules that Kioku keeps, not a lock against a shell: an agent that can run any command can call Kioku under another name. See [The personal drawer](docs/guides/personal-drawer.md).
+
 ## Install
 
 ### Preview first (recommended)
@@ -136,10 +167,11 @@ Notes:
 
 ## Why Kioku
 
+- **Scoped drawers with per-agent permissions.** A drawer for each project you add, agents limited to the drawers you name, and a `personal` drawer that stays closed until you open it. See [Who sees what](#who-sees-what).
 - **Append-only audit trail (`supersede`).** Memories are never silently mutated or deleted. Active searches surface current facts while marking superseded records and keeping their full history (`kioku show`, `kioku history`) one command away.
 - **Deterministic local search, zero external stack.** Built in Rust with embedded SQLite FTS5 (prefix stemming, case- and accent-insensitive, project-drawer weighting). No API keys, no local embedding daemon, no vector database, and zero network calls. On a store with 8,000 memories (~31 MB single file), searches take ~15 ms and session briefs stay bounded under 58 lines (~3,000 chars). *(Trade-off: search is lexical, not semantic embeddings -- a memory matches on its words, not synonyms.)*
 - **Tasks with real proof.** Track multi-step work across sessions with `open`, `take`, `note`, `park`, and `close`. Closing a task with a commit proof verifies the git hash exists in that drawer's repository; quiet tasks surface automatically at session start.
-- **Entity map and scoped drawers.** Link people, machines, services, and projects in a local graph (`kioku thing`), isolate work per repository drawer, and keep sensitive notes in a `personal` drawer gated by per-agent permissions (`kioku admin agent allow <agent> --personal`).
+- **Entity map.** Link people, machines, services, and projects in a local graph, and see what each one is connected to with `kioku thing`.
 - **Several machines, no server between them (`kioku sync`).** `kioku sync peer <remote>` crosses the memory of one owner both ways over `ssh`, and `export` / `import` do it with a file. When two machines changed the same thing, both versions are kept and `kioku sync status` lists the dispute. Every drawer crosses, `personal` included; the entity map stays on each machine. See [Crossing the memory between machines](docs/guides/sync.md).
 - **Safe coexistence and import.** If another memory system is already configured, Kioku leaves it untouched and warns you where it was found. Preview-first `kioku import <file>` migrates records from Engram, claude-mem, the MCP memory server, or a generic JSON format without writing until you pass `--yes`.
 

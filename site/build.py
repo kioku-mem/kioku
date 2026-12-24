@@ -521,8 +521,12 @@ def build_home(root: Path, sections: list[SectionMeta], version: str, base: str,
       <div>
         <div class="meta-pill"><span class="dot"></span><span>v{html.escape(version)} &middot; Apache-2.0 &middot; Rust + SQLite</span></div>
         <h1>Change what your agents know without losing what they knew.</h1>
-        <p class="hero-lead">Local-first memory for AI coding agents. When a decision changes, Kioku supersedes the active record and keeps the original intact with who changed it, when, and why.</p>
-        <p class="hero-tech">Single binary, one local SQLite file, zero network calls, and native lifecycle hooks across Claude Code, Antigravity, OpenCode, and Codex.</p>
+        <p class="hero-lead">Local-first memory for AI coding agents. Give each project its own drawer, and decide which drawers each agent sees. When a fact changes, the new one supersedes it and the old one stays in the history.</p>
+        <div class="code-wrap">
+          <button class="copy-btn" type="button" data-copy>Copy</button>
+          <pre><code>curl -fsSL {RAW_URL}/install.sh | sh</code></pre>
+        </div>
+        <p class="hero-tech">One line on Linux and macOS (<a href="#install">Windows, or preview first</a>). It connects Claude Code, Antigravity, OpenCode, Codex, and seven more tools. One binary, one local SQLite file, no network calls on its own.</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#install">Install Kioku</a>
           <a class="btn btn-ghost" href="{make_url(base, '/docs/')}">Read the docs</a>
@@ -680,6 +684,10 @@ kioku setup</code></pre>
       </div>
       <div class="grid-3">
         <article class="card">
+          <h3>Drawers with per-agent permissions</h3>
+          <p>Tie an agent to a drawer with <code>kioku admin agent add codex --drawer shop</code> and the other drawers do not exist for it. The <code>personal</code> drawer stays closed to every agent until you open it. <a href="{make_url(base, '/docs/guides/personal-drawer/')}">What it does and does not protect</a>.</p>
+        </article>
+        <article class="card">
           <h3>Append-only supersede trail</h3>
           <p>Decisions evolve. Replace outdated facts with <code>kioku supersede --reason</code> so searches stay clean while full audit history remains one command away.</p>
         </article>
@@ -692,16 +700,12 @@ kioku setup</code></pre>
           <p>Open, take, note, park, and close work across sessions. Commit proofs verify the hash exists in the drawer's git repository; quiet tasks surface automatically.</p>
         </article>
         <article class="card">
-          <h3>Entity map &amp; scoped drawers</h3>
-          <p>Connect machines, services, people, and repos in a local graph. Keep sensitive notes in an opt-in <code>personal</code> drawer gated per agent.</p>
+          <h3>Entity map</h3>
+          <p>Connect machines, services, people, and repos in a local graph, and see what depends on what with <code>kioku thing</code>.</p>
         </article>
         <article class="card">
           <h3>Reversible by design</h3>
-          <p>Every config file is backed up before modification. <code>kioku setup --undo</code> is tested byte-for-byte across all 11 supported Unix tools.</p>
-        </article>
-        <article class="card">
-          <h3>Preview-first migration</h3>
-          <p>Import existing records from Engram, claude-mem, or the MCP memory server with <code>kioku import</code>, previewing everything before passing <code>--yes</code>.</p>
+          <p>Every config file is backed up before modification. <code>kioku setup --undo</code> is tested byte-for-byte across all 11 supported Unix tools. <code>kioku import</code> previews records from Engram, claude-mem, or the MCP memory server before it writes any.</p>
         </article>
       </div>
     </section>
@@ -730,7 +734,7 @@ kioku setup</code></pre>
 
     return layout_page(
         title="Kioku -- Local-first memory for AI coding agents",
-        description="Change what your agents know without losing what they knew. Rust + SQLite memory with supersede trails and native hooks for Claude Code, Antigravity, OpenCode, and Codex.",
+        description="Local-first memory for AI coding agents. Drawers with per-agent permissions, facts superseded without losing their history, and a one-line install for Claude Code, Antigravity, OpenCode, Codex, and more.",
         body=body,
         base=base,
         active_nav="home",

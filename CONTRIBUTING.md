@@ -201,6 +201,23 @@ The release is a draft until every file is in it. When the publish job fails hal
 with the draft, uploads over what it holds and publishes at the end. It refuses to touch a version that is already
 published.
 
+The [MCP registry](https://registry.modelcontextprotocol.io) is a step by hand, after the release is out. The folder
+`packaging/mcp-registry` holds the entry (`server.json.in`) and the manifest of the bundle (`manifest.json.in`), and
+`bundle.sh` fills both from the archives of the release. The registry asks for the bundle and does not read it, so the
+bundle is uploaded first and its sum is checked here:
+
+```sh
+gh release download v<version> --dir release
+sh packaging/mcp-registry/bundle.sh <version> kioku-mem/kioku release registry
+mcp-publisher validate registry/server.json
+gh release upload v<version> registry/kioku-<version>.mcpb
+mcp-publisher login github
+mcp-publisher publish registry/server.json
+```
+
+A version of the registry cannot be published twice, so its description changes with the next version. The bundle has
+the server of Linux for x86_64 only: on aarch64 the way in is `install.sh`.
+
 To rehearse, start the release workflow by hand on a branch. It does everything for the workspace version except
 publishing, and keeps the packages and `checksums.txt` as the artifact `packages` of the run. Rehearse after changing
 either workflow: the two share the names of the artifacts.

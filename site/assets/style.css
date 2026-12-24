@@ -182,6 +182,16 @@ a:hover {
   }
 }
 
+/* The install line wraps instead of widening the column or running under the copy button. */
+.hero > * {
+  min-width: 0;
+}
+
+.hero .code-wrap pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .meta-pill {
   display: inline-flex;
   align-items: center;

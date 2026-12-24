@@ -1,0 +1,55 @@
+{
+  "manifest_version": "0.3",
+  "name": "kioku",
+  "display_name": "Kioku",
+  "version": "{{VERSION}}",
+  "description": "Local memory for AI agents: scoped drawers with per-agent permissions, and facts that are replaced without losing their history.",
+  "long_description": "This bundle holds the MCP server of Kioku. It works on a memory that already exists: open one first with the one-line install at https://kioku-mem.github.io/kioku/#install, which puts it in your home folder and also connects the AI tools it finds.",
+  "author": {
+    "name": "Kioku Developers",
+    "url": "https://github.com/{{REPOSITORY}}"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/{{REPOSITORY}}.git"
+  },
+  "homepage": "https://kioku-mem.github.io/kioku/",
+  "documentation": "https://kioku-mem.github.io/kioku/docs/",
+  "support": "https://github.com/{{REPOSITORY}}/issues",
+  "license": "Apache-2.0",
+  "keywords": [
+    "memory",
+    "ai-agents",
+    "permissions",
+    "sqlite",
+    "local-first",
+    "rust",
+    "claude-code",
+    "codex",
+    "opencode",
+    "antigravity"
+  ],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/kioku-mcp-linux",
+    "mcp_config": {
+      "command": "${__dirname}/server/kioku-mcp-linux",
+      "args": [],
+      "env": {
+        "KIOKU_AGENT": "assistant",
+        "KIOKU_HOME": "${HOME}"
+      },
+      "platform_overrides": {
+        "darwin": {
+          "command": "${__dirname}/server/kioku-mcp-darwin"
+        },
+        "win32": {
+          "command": "${__dirname}/server/kioku-mcp-win32.exe"
+        }
+      }
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"]
+  }
+}
