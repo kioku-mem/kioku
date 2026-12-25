@@ -214,6 +214,24 @@ On Windows, check `kioku-windows-x86_64.zip` with `Get-FileHash kioku-windows-x8
 `checksums.txt`, unpack it with `Expand-Archive kioku-windows-x86_64.zip -DestinationPath "$env:USERPROFILE\.local\bin"`,
 and put `%USERPROFILE%\.local\bin` in your user `Path`.
 
+## Native agent plugins
+
+When `kioku` and `kioku-mcp` are already installed and on `PATH` (on Linux, macOS, or Windows), you can also register the
+`kioku-mcp` server through each tool's native plugin manager:
+
+- **Antigravity (`agy`):** `agy plugin install https://github.com/kioku-mem/kioku` (uses `plugin.json`, `mcp.json` for
+  Agent Plugins 1.0, and `mcp_config.json` when the spec flag is off; validated with `agy plugin validate . --strict`).
+- **Claude Code (`claude`):** `/plugin install kioku --marketplace kioku-mem/kioku` (uses `.claude-plugin/plugin.json`,
+  `.claude-plugin/marketplace.json`, and `.mcp.json`; validated with `claude plugin validate --strict .`).
+- **Codex (`codex`):** `codex plugin marketplace add kioku-mem/kioku` followed by `codex plugin add kioku --marketplace kioku` (uses
+  `.agents/plugins/marketplace.json`, `plugin.json`, and `mcp.json`; tested with `codex plugin list --json --available` and
+  `codex mcp list`).
+- **OpenCode:** OpenCode has no separate repository manifest format; `kioku setup` writes its native plugin and MCP
+  configuration directly, and bridges such as `opencode-agent-plugins` can consume the root `plugin.json` and `mcp.json`.
+
+These manifests do not compile or download the Rust binaries and do not install lifecycle hooks: install the binaries first
+with `install.sh` / `install.ps1` (or Homebrew / a release archive), and run `kioku setup` when you want automatic hooks.
+
 ## Check it
 
 ```sh
@@ -221,7 +239,7 @@ kioku --version
 ```
 
 ```text
-kioku 0.2.0
+kioku 0.2.1
 ```
 
 ## Take Kioku away

@@ -23,7 +23,7 @@ Claude Code, Antigravity, OpenCode, Codex, and seven more. One Rust + SQLite bin
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img alt="version: 0.2.0" src=".github/readme/badge-version.svg"></a>
+  <a href="CHANGELOG.md"><img alt="version: 0.2.1" src=".github/readme/badge-version.svg"></a>
   <a href="LICENSE"><img alt="license: Apache-2.0" src=".github/readme/badge-license.svg"></a>
   <a href="docs/start/install.md#the-systems"><img alt="systems: macOS, Linux, Windows" src=".github/readme/badge-systems.svg"></a>
   <a href="docs/guides/connect-tools.md"><img alt="connects: 11 AI tools" src=".github/readme/badge-tools.svg"></a>
@@ -45,11 +45,11 @@ Claude Code, Antigravity, OpenCode, Codex, and seven more. One Rust + SQLite bin
 When a decision changes, Kioku does not overwrite it or leave two conflicting copies behind. `kioku supersede` replaces the active record while preserving the original with who changed it, when, and why.
 
 <p align="center">
-  <img alt="A terminal running five kioku commands: save, supersede, search, show and history. The same session is written out below." src=".github/readme/demo-supersede.png" width="100%">
+  <img alt="Animated terminal demo running kioku save, supersede, search, and history. The full session is written out below." src=".github/readme/demo-supersede.gif" width="100%">
 </p>
 
 <details>
-<summary>Read the same session as text</summary>
+<summary>Read an extended five-command walkthrough as text</summary>
 
 ```text
 $ kioku save --drawer shop --kind decision "Deploys run on Fridays" "The shop deploys every Friday afternoon, after the orders of the week are packed."
@@ -143,6 +143,17 @@ powershell -NoProfile -Command "irm https://raw.githubusercontent.com/kioku-mem/
 
 When `~/.local/bin` is not in `PATH`, the installer adds a clearly marked 3-line block to your shell profile (or adds `%USERPROFILE%\.local\bin` to your user `Path` on Windows); set `KIOKU_NO_PATH=1` to skip that. See [Install](docs/start/install.md) for Homebrew, manual tarball install, and full uninstall steps.
 
+### Native agent plugins
+
+If `kioku` and `kioku-mcp` are already on your `PATH` (Linux, macOS, or Windows) and you prefer native plugin managers over `kioku setup`, the repository ships manifests for each platform:
+
+- **Antigravity (`agy`):** `agy plugin install https://github.com/kioku-mem/kioku` (`plugin.json` + `mcp.json` + `mcp_config.json`)
+- **Claude Code (`claude`):** `/plugin install kioku --marketplace kioku-mem/kioku` (`.claude-plugin/` + `.mcp.json`)
+- **Codex (`codex`):** `codex plugin marketplace add kioku-mem/kioku` then `codex plugin add kioku --marketplace kioku` (`.agents/plugins/marketplace.json` + `plugin.json` + `mcp.json`)
+- **OpenCode:** connects natively through `kioku setup` (and community bridges such as `opencode-agent-plugins` read the root `plugin.json` and `mcp.json`)
+
+Native plugins wire the `kioku-mcp` server only; run `kioku setup` (or `kioku admin install`) when you also want automatic lifecycle hooks. See [Native agent plugins](docs/start/install.md#native-agent-plugins).
+
 ## Supported AI tools
 
 `kioku setup` connects **11 AI tools** on Linux and macOS (**8** on Windows). Four major platforms ship with native lifecycle hooks so memory works automatically without reminding the agent; seven more connect automatically over MCP (`kioku-mcp`).
@@ -169,7 +180,7 @@ Notes:
 
 - **Scoped drawers with per-agent permissions.** A drawer for each project you add, agents limited to the drawers you name, and a `personal` drawer that stays closed until you open it. See [Who sees what](#who-sees-what).
 - **Append-only audit trail (`supersede`).** Memories are never silently mutated or deleted. Active searches surface current facts while marking superseded records and keeping their full history (`kioku show`, `kioku history`) one command away.
-- **Deterministic local search, zero external stack.** Built in Rust with embedded SQLite FTS5 (prefix stemming, case- and accent-insensitive, project-drawer weighting). No API keys, no local embedding daemon, no vector database, and zero network calls. On a store with 8,000 memories (~31 MB single file), searches take ~15 ms and session briefs stay bounded under 58 lines (~3,000 chars). *(Trade-off: search is lexical, not semantic embeddings -- a memory matches on its words, not synonyms.)*
+- **Deterministic local search, zero external stack.** Built in Rust with embedded SQLite FTS5 (prefix stemming, case- and accent-insensitive, project-drawer weighting). No API keys, no local embedding daemon, no vector database, and zero network calls. On a store with 8,000 memories (~31 MB single file), searches take ~15 ms and session briefs stay bounded under 58 lines (~3,000 chars). Run the [reproducible benchmarks](benchmarks/README.md) on your own machine to measure WAL concurrency, checkpoint latency, and FTS5/BM25 behavior under heavy supersede history. *(Trade-off: search is lexical, not semantic embeddings -- a memory matches on its words, not synonyms.)*
 - **Tasks with real proof.** Track multi-step work across sessions with `open`, `take`, `note`, `park`, and `close`. Closing a task with a commit proof verifies the git hash exists in that drawer's repository; quiet tasks surface automatically at session start.
 - **Entity map.** Link people, machines, services, and projects in a local graph, and see what each one is connected to with `kioku thing`.
 - **Several machines, no server between them (`kioku sync`).** `kioku sync peer <remote>` crosses the memory of one owner both ways over `ssh`, and `export` / `import` do it with a file. When two machines changed the same thing, both versions are kept and `kioku sync status` lists the dispute. Every drawer crosses, `personal` included; the entity map stays on each machine. See [Crossing the memory between machines](docs/guides/sync.md).
@@ -218,6 +229,7 @@ See [A first session](docs/start/first-session.md) for the complete walkthrough.
 
 - [Website & full documentation](https://kioku-mem.github.io/kioku/): landing page, guides, concepts, and reference.
 - [Documentation index (in repo)](docs/README.md): start guides, workflows, concepts, and full command/hook/MCP reference.
+- [Reproducible benchmarks](benchmarks/README.md): measure WAL concurrency, checkpoint latency, search/brief, and superseded FTS5/BM25 behavior locally.
 - [CHANGELOG.md](CHANGELOG.md): release history.
 - [CONTRIBUTING.md](CONTRIBUTING.md): build, checks, and contribution guidelines.
 - [SECURITY.md](SECURITY.md): private vulnerability reporting.

@@ -51,7 +51,7 @@ def read_version(root: Path) -> str:
             match = re.match(r'^version\s*=\s*"([^"]+)"', stripped)
             if match:
                 return match.group(1)
-    return "0.2.0"
+    return "0.2.1"
 
 
 def slugify(text: str, seen: dict[str, int]) -> str:

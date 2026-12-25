@@ -4,6 +4,21 @@ What changed in each version of Kioku for somebody who uses it, the newest first
 its section here: a check of the repository refuses a workspace version that has none, and the notes of each release
 are its section.
 
+## 0.2.1
+
+- Native plugin manifests for the four active agent ecosystems without changing the database schema (stays on schema 24):
+  `plugin.json`, `mcp.json`, and `mcp_config.json` (Antigravity `agy plugin install` and Agent Plugins 1.0),
+  `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and `.mcp.json` (Claude Code
+  `/plugin install kioku --marketplace kioku-mem/kioku`), and `.agents/plugins/marketplace.json` (Codex
+  `codex plugin marketplace add` and `codex plugin add kioku --marketplace kioku`). OpenCode continues to connect
+  natively via `kioku setup` (and bridges such as `opencode-agent-plugins` can read the root `plugin.json` and
+  `mcp.json`).
+- Reproducible local benchmark suite in `benchmarks/run.py` (Python 3 standard library only, zero network calls)
+  measuring multi-process SQLite WAL write concurrency and `wal_checkpoint(TRUNCATE)` latency, `search` and `brief`
+  latency, and FTS5/BM25 rank behavior under heavy supersede chains.
+- Lightweight animated terminal demo (`.github/readme/demo-supersede.gif`) at the top of `README.md` generated from
+  live `kioku` CLI output.
+
 ## 0.2.0
 
 - The database goes to schema 24 the first time this version opens a house, with nothing to do by hand; an older program
