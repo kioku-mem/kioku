@@ -1,0 +1,21 @@
+{
+  "name": "kioku",
+  "owner": {
+    "name": "Kioku Developers",
+    "url": "https://github.com/kioku-mem/kioku"
+  },
+  "metadata": {
+    "description": "Official plugin marketplace for Kioku local-first memory."
+  },
+  "plugins": [
+    {
+      "name": "kioku",
+      "source": "./",
+      "version": "0.2.1",
+      "description": "Local-first memory for AI coding agents: scoped drawers with per-agent permissions, append-only supersede history, and zero network calls.",
+      "homepage": "https://kioku-mem.github.io/kioku/",
+      "repository": "https://github.com/kioku-mem/kioku",
+      "license": "Apache-2.0"
+    }
+  ]
+}

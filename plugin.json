@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "kioku",
+  "version": "0.2.1",
+  "description": "Local-first memory for AI coding agents: scoped drawers with per-agent permissions, append-only supersede history, and zero network calls.",
+  "logo": "site/assets/kioku-mark.svg",
+  "author": {
+    "name": "Kioku Developers",
+    "url": "https://github.com/kioku-mem/kioku"
+  },
+  "homepage": "https://kioku-mem.github.io/kioku/",
+  "repository": "https://github.com/kioku-mem/kioku",
+  "license": "Apache-2.0",
+  "keywords": [
+    "memory",
+    "ai-agents",
+    "mcp",
+    "sqlite",
+    "local-first",
+    "permissions",
+    "antigravity",
+    "claude-code",
+    "codex",
+    "opencode"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "kioku": {
+      "command": "kioku-mcp",
+      "args": []
+    }
+  }
+}
