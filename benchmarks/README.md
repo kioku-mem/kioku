@@ -15,6 +15,10 @@ no API keys, and no external dependencies are required.
 3. **Superseded rows and FTS5/BM25 ranking (`superseded_idf`)**
    Records the rank of a current target memory for a multi-word query, then creates a chain of superseded memories
    repeating the query terms and measures whether the target memory's rank shifts.
+4. **What closed tasks leave in a search (`closed_task_hygiene`)**
+   Saves one lasting decision and opens tasks whose progress notes (memories of kind `task`) repeat its words. Measures,
+   before and after closing the tasks, the rows of the index of current memories, the rank of the decision and how many
+   of the first five memories are notes of those tasks, and checks that `search --archived` still finds every note.
 
 ## Run it
 
@@ -27,7 +31,7 @@ Useful flags:
 - `--kioku ./target/release/kioku`: test a local release build instead of `kioku` on `PATH`.
 - `--quick`: fast smoke run with smaller counts.
 - `--json`: print machine-readable JSON for tracking changes across versions.
-- `--workers 8 --writes-per-worker 25 --memories 400 --supersedes 30`: adjust workload sizes.
+- `--workers 8 --writes-per-worker 25 --memories 400 --supersedes 30 --closed-tasks 8 --notes-per-task 4`: adjust workload sizes.
 
 ## Self-test
 

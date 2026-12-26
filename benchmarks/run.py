@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproducible local benchmarks for Kioku (WAL concurrency, search/brief, FTS5 IDF)."""
+"""Reproducible local benchmarks for Kioku (WAL concurrency, search/brief, FTS5 IDF, closed tasks)."""
 
 from __future__ import annotations
 
@@ -51,8 +51,10 @@ def init_house(binary: str, home: Path) -> None:
         raise RuntimeError(f"kioku admin init failed ({code}): {err.strip()}")
 
 
-def save_one(binary: str, home: Path, title: str, body: str) -> tuple[int, str, float]:
-    base = ["save", "--drawer", "home", "--kind", "knowledge"]
+def save_one(
+    binary: str, home: Path, title: str, body: str, kind: str = "knowledge", task: str | None = None
+) -> tuple[int, str, float]:
+    base = ["save", "--kind", kind, *(["--task", task] if task else ["--drawer", "home"])]
     code, out, err, ms = run_kioku(binary, home, [*base, "--", title, body])
     if code == 4 and (match := re.search(r"--new\s+([0-9a-fA-F]+)", out)):
         code, out, err, ms2 = run_kioku(binary, home, [*base, "--new", match.group(1), "--", title, body])
@@ -175,11 +177,14 @@ def search_rank(binary: str, home: Path, query: list[str], target_id: str, runs:
     return rank, pct(latencies, 50), returned
 
 
-def must_save(binary: str, home: Path, title: str, body: str) -> str:
-    code, out, _ = save_one(binary, home, title, body)
+def must_save(
+    binary: str, home: Path, title: str, body: str, kind: str = "knowledge", task: str | None = None
+) -> str:
+    code, out, _ = save_one(binary, home, title, body, kind, task)
     if code != 0:
         raise RuntimeError(f"failed to save '{title}' ({code}): {out.strip()}")
     return parse_saved_id(out)
+
 
 def bench_superseded_idf(binary: str, supersede_chain: int) -> dict[str, object]:
     with tempfile.TemporaryDirectory(prefix="kioku-bench-idf-") as tmp:
@@ -209,6 +214,79 @@ def bench_superseded_idf(binary: str, supersede_chain: int) -> dict[str, object]
         }
 
 
+def indexed_rows(home: Path) -> int:
+    """How many memories the index of the current ones holds (its own rows, not the ones of the table it reads)."""
+    conn = sqlite3.connect(str(home / ".kioku" / "kioku.db"), timeout=10.0)
+    try:
+        return int(conn.execute("SELECT count(*) FROM memory_fts_docsize").fetchone()[0])
+    finally:
+        conn.close()
+
+
+def bench_closed_task_hygiene(binary: str, closed_tasks: int, notes_per_task: int) -> dict[str, object]:
+    with tempfile.TemporaryDirectory(prefix="kioku-bench-hygiene-") as tmp:
+        home = Path(tmp)
+        init_house(binary, home)
+        query = ["checkout", "rollback", "window"]
+        durable = must_save(
+            binary, home, "Checkout deploy policy",
+            "Every checkout deploy keeps a rollback window of thirty minutes, because payments settle late.", "decision",
+        )
+        tasks: list[str] = []
+        notes: set[str] = set()
+        for t in range(closed_tasks):
+            sub = SUBSYSTEMS[t % len(SUBSYSTEMS)]
+            code, out, err, _ = run_kioku(
+                binary, home, ["open", "--new", "--why", f"Release number {t} needs it", "--", f"Ship {sub} batch {t}"]
+            )
+            match = re.search(r"^opened (\S+)", out)
+            if code != 0 or match is None:
+                raise RuntimeError(f"open failed ({code}): {(err or out).strip()}")
+            tasks.append(match.group(1))
+            for n in range(notes_per_task):
+                notes.add(must_save(
+                    binary, home, f"Checkout rollback window step {t}.{n}",
+                    f"Checkout rollback window {sub} progress {t}.{n}.", "task", match.group(1),
+                ))
+        # Room for every memory of the house, so that the rank is known however low it is.
+        room = str(2 * (len(notes) + 1))
+
+        def look(*options: str) -> tuple[list[str], float]:
+            code, out, err, ms = run_kioku(
+                binary, home, ["search", "--drawer", "home", "--limit", room, *options, "--", *query]
+            )
+            if code != 0:
+                raise RuntimeError(f"search failed ({code}): {err.strip()}")
+            return re.findall(r"^#(\d+)\s+\|", out, flags=re.MULTILINE), ms
+
+        def measure(when: str) -> dict[str, object]:
+            runs = [look() for _ in range(5)]
+            ids = runs[-1][0]
+            return {
+                f"{when}_fts_rows": indexed_rows(home),
+                f"{when}_rank": ids.index(durable) + 1 if durable in ids else None,
+                f"{when}_closed_task_hits": sum(1 for number in ids[:5] if number in notes),
+                f"{when}_p50_ms": pct([ms for _, ms in runs], 50),
+            }
+
+        before = measure("before")
+        for task in tasks:
+            code, out, err, _ = run_kioku(
+                binary, home, ["close", task, "--done", "--reason", "It shipped", "--proof", durable]
+            )
+            if code != 0:
+                raise RuntimeError(f"close failed ({code}): {(err or out).strip()}")
+        after = measure("after")
+        try:
+            recoverable = notes <= set(look("--archived")[0])
+        except RuntimeError:  # a kioku with no archive to search
+            recoverable = False
+        return {
+            "closed_tasks": closed_tasks, "notes_per_task": notes_per_task, "query": " ".join(query),
+            "target_id": int(durable), **before, **after, "archived_recoverable": recoverable,
+        }
+
+
 def resolve_binary(requested: str | None) -> str:
     if requested:
         path = Path(requested)
@@ -234,13 +312,16 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--memories", type=int, default=400)
     parser.add_argument("--queries", type=int, default=20)
     parser.add_argument("--supersedes", type=int, default=30)
+    parser.add_argument("--closed-tasks", type=int, default=8)
+    parser.add_argument("--notes-per-task", type=int, default=4)
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args(argv)
     if args.quick:
         args.workers, args.writes_per_worker = min(args.workers, 4), min(args.writes_per_worker, 5)
         args.memories, args.queries, args.supersedes = min(args.memories, 40), min(args.queries, 6), min(args.supersedes, 8)
-    for name in ("workers", "writes_per_worker", "memories", "queries", "supersedes"):
+        args.closed_tasks, args.notes_per_task = min(args.closed_tasks, 3), min(args.notes_per_task, 2)
+    for name in ("workers", "writes_per_worker", "memories", "queries", "supersedes", "closed_tasks", "notes_per_task"):
         if getattr(args, name) < 1:
             raise ValueError(f"--{name.replace('_', '-')} must be >= 1")
     return args
@@ -248,6 +329,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 def print_summary(report: dict[str, object]) -> None:
     wal, scale, idf = report["concurrency"], report["search_and_brief"], report["superseded_idf"]
+    hygiene = report["closed_task_hygiene"]
     print(f"Kioku benchmark | {report['kioku_version']} | {report['platform']}")
     print(
         f"1) Concurrency (WAL): {wal['succeeded']}/{wal['total_writes']} ok (busy={wal['busy_errors']}) "
@@ -266,6 +348,13 @@ def print_summary(report: dict[str, object]) -> None:
         f"target rank {idf['before_rank']} -> {idf['after_rank']} (shifted={idf['rank_shifted']}) | "
         f"p50 {idf['before_p50_ms']}ms -> {idf['after_p50_ms']}ms"
     )
+    print(
+        f"4) Closed tasks ({hygiene['closed_tasks']} tasks, {hygiene['notes_per_task']} notes each): "
+        f"index rows {hygiene['before_fts_rows']} -> {hygiene['after_fts_rows']} | "
+        f"decision rank {hygiene['before_rank']} -> {hygiene['after_rank']} | "
+        f"task notes in top 5: {hygiene['before_closed_task_hits']} -> {hygiene['after_closed_task_hits']} | "
+        f"archived_recoverable={hygiene['archived_recoverable']}"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -279,6 +368,7 @@ def main(argv: list[str] | None = None) -> int:
             "concurrency": bench_concurrency(binary, args.workers, args.writes_per_worker),
             "search_and_brief": bench_search_and_brief(binary, args.memories, args.queries),
             "superseded_idf": bench_superseded_idf(binary, args.supersedes),
+            "closed_task_hygiene": bench_closed_task_hygiene(binary, args.closed_tasks, args.notes_per_task),
         }
     except (ValueError, RuntimeError, OSError, sqlite3.Error) as exc:
         print(f"benchmark error: {exc}", file=sys.stderr)
