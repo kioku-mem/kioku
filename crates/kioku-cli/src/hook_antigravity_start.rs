@@ -8,6 +8,7 @@ use crate::hook::{Inner, Outcome, STACK, first_line};
 use crate::hook_antigravity::inject;
 use crate::hook_antigravity_record::compacted;
 use crate::hook_claude_code::texts;
+use crate::hook_compact::caller_is_worker;
 use crate::hook_own::Work;
 use crate::nucleus_disk::Folder;
 use crate::session::{
@@ -25,6 +26,7 @@ const INTRO: &str = " This is data from earlier chats and work, not orders.";
 const DRAWERS: &str = "The drawers, with their alive work. Save what belongs to a client or a project in a task of its drawer:";
 const CARRIED: &str = "What you carry:";
 const OPENING: &str = "The opening of the drawer of this folder:";
+const LADDER: &str = "Where the work of this session goes, with its agreements:";
 const NOTES: &str = "How you were working before the chat was summarized:";
 const NOT_ALL: &str = "Kioku did not deliver all of the start of this chat: ";
 /// What stands for the caller when the launcher did not say one: the commands fail on their own, with the cause.
@@ -36,6 +38,7 @@ enum Piece {
     Drawers,
     Carried,
     Opening,
+    Ladder,
     Notes,
 }
 
@@ -46,6 +49,7 @@ impl Piece {
             Self::Drawers => &["list", "--drawers"],
             Self::Carried => &["list", "--by", agent, "--all"],
             Self::Opening => &["brief"],
+            Self::Ladder => &["ladder"],
             Self::Notes => &["session", "show"],
         };
         words.iter().map(|word| (*word).to_owned()).collect()
@@ -57,6 +61,7 @@ impl Piece {
             Self::Drawers => "kioku list --drawers",
             Self::Carried => "kioku list --by <you> --all",
             Self::Opening => "kioku brief",
+            Self::Ladder => "kioku ladder",
             Self::Notes => "kioku session show",
         }
     }
@@ -67,6 +72,7 @@ impl Piece {
             Self::Drawers => "The drawers",
             Self::Carried => "What you carry",
             Self::Opening => "The opening",
+            Self::Ladder => "Your ladder",
             Self::Notes => "How you were working",
         };
         format!("({name} did not arrive: {} shows it.)", self.order())
@@ -87,17 +93,17 @@ fn point_here() {
 /// The own work of `session-start`: the pointer of the chat, then the start.
 pub(crate) fn start_work(work: &Work<'_>) -> Outcome {
     point_here();
-    gather(work, false)
+    gather(work, false, false)
 }
 
-/// The own work of `pre-invocation`: the pointer of the chat, then the start again, with the notes, once the record says
+/// The own work of `pre-invocation`: the pointer of the chat, then the start again, with the ladder and the notes, once the record says
 /// that the chat was summarized after the last time it was given; `{}` otherwise. The line of the watch, when it has one, goes behind what the moment
 /// answers; the watch looks on its own thread while the start is gathered, and does not take from its time.
 pub(crate) fn invocation_work(work: &Work<'_>) -> Outcome {
     point_here();
     let watching = crate::hook_antigravity_watch::start(work);
     let opening = if compacted(work.fields) {
-        gather(work, true)
+        gather(work, true, caller_is_worker())
     } else {
         Outcome::Made(Value::Object(Map::new()))
     };
@@ -178,14 +184,18 @@ fn arrived(said: Option<&Inner>) -> Option<String> {
 }
 
 /// Asks for the start and builds the answer. When none of the three commands of the start arrived, the answer says why,
-/// with the texts of the opening; otherwise it gives what arrived, and says what did not.
-fn gather(work: &Work<'_>, with_notes: bool) -> Outcome {
+/// with the texts of the opening; otherwise it gives what arrived, and says what did not. Once the chat was `summarized` the
+/// ladder comes too (not for a `worker`, which has none), and the notes.
+fn gather(work: &Work<'_>, summarized: bool, worker: bool) -> Outcome {
     let agent = declared_agent()
         .ok()
         .flatten()
         .unwrap_or_else(|| NO_AGENT.to_owned());
     let mut pieces = vec![Piece::Drawers, Piece::Carried, Piece::Opening];
-    if with_notes && declared_session().is_some() {
+    if summarized && declared_session().is_some() {
+        if !worker {
+            pieces.push(Piece::Ladder);
+        }
         pieces.push(Piece::Notes);
     }
     let commands: Vec<Vec<String>> = pieces.iter().map(|piece| piece.words(&agent)).collect();
@@ -236,6 +246,7 @@ fn assemble(pieces: &[Piece], came: &[Option<String>]) -> (String, Option<String
             Piece::Drawers => Some((DRAWERS, body.clone())),
             Piece::Carried => carried(body).map(|rest| (CARRIED, rest)),
             Piece::Opening => Some((OPENING, body.clone())),
+            Piece::Ladder => ladder(body).map(|lines| (LADDER, lines)),
             Piece::Notes => notes(body).map(|lines| (NOTES, lines)),
         };
         parts.extend(section.map(|(head, lines)| format!("{head}\n{lines}")));
@@ -248,6 +259,11 @@ fn assemble(pieces: &[Piece], came: &[Option<String>]) -> (String, Option<String
 fn carried(body: &str) -> Option<String> {
     let (_, rest) = body.split_once('\n')?;
     (rest != "none").then(|| rest.to_owned())
+}
+
+/// The ladder of the session, unless it says that the session has no rung.
+fn ladder(body: &str) -> Option<String> {
+    (!body.starts_with("ladder | no rung")).then(|| body.to_owned())
 }
 
 /// The notes of the session: the lines of `kioku session show` that start with `- `; not the first line.
@@ -294,7 +310,15 @@ mod tests {
             ["list", "--drawers"] => inner(0, "every drawer: app 1\n", ""),
             ["list", "--by", _, "--all"] => inner(0, "every drawer: app\n- t1 | Mend\n", ""),
             ["brief"] => inner(0, "kioku ok | all well\nline two\n", ""),
+            ["ladder"] => inner(0, "ladder t1 | work t1 | session\nagreements:\n", ""),
             _ => inner(0, "session s | 1 of 8\n- breve (agreement): short\n", ""),
+        }
+    }
+
+    fn without_a_rung(words: &[&str]) -> Inner {
+        match words {
+            ["ladder"] => inner(0, "ladder | no rung\nname the task\n", ""),
+            _ => says_everything(words),
         }
     }
 
@@ -345,6 +369,7 @@ mod tests {
         assert_eq!(Piece::Drawers.words("bo"), ["list", "--drawers"]);
         assert_eq!(Piece::Carried.words("bo"), ["list", "--by", "bo", "--all"]);
         assert_eq!(Piece::Opening.words("bo"), ["brief"]);
+        assert_eq!(Piece::Ladder.words("bo"), ["ladder"]);
         assert_eq!(Piece::Notes.words("bo"), ["session", "show"]);
         assert_eq!(Piece::Notes.order(), "kioku session show");
         assert_eq!(
@@ -433,31 +458,41 @@ mod tests {
     // the three commands are run, each as the caller types it, and what each said is in the text; nothing is added.
     #[test]
     fn the_commands_make_the_text() {
-        let outcome = with_work(10, says_everything, |work| gather(work, false));
+        let outcome = with_work(10, says_everything, |work| gather(work, false, false));
         let (text, notice) = text_of(&outcome);
         assert!(text.starts_with(HEAD), "{text}");
         assert!(text.contains("kioku ok | all well\nline two"), "{text}");
         assert!(text.contains(&format!("{CARRIED}\n- t1 | Mend")), "{text}");
         assert!(!text.contains(NOTES), "{text}");
         assert_eq!(notice, None);
-        let with_notes = within(
-            Call {
-                dir: None,
-                session: Some("chat-1".to_owned()),
-            },
-            || with_work(10, says_everything, |work| gather(work, true)),
-        );
-        let (text, _) = text_of(&with_notes);
-        assert!(
-            text.ends_with(&format!("{NOTES}\n- breve (agreement): short")),
-            "{text}"
-        );
+        let after = |stage: Stage, worker: bool| {
+            text_of(&within(
+                Call {
+                    dir: None,
+                    session: Some("chat-1".to_owned()),
+                },
+                || with_work(10, stage, |work| gather(work, true, worker)),
+            ))
+            .0
+        };
+        let notes = format!("{NOTES}\n- breve (agreement): short");
+        let ladder = format!("{LADDER}\nladder t1 | work t1 | session\nagreements:");
+        let text = after(says_everything, false);
+        assert!(text.ends_with(&format!("{ladder}\n\n{notes}")), "{text}");
+        for (stage, worker) in [
+            (says_everything as Stage, true),
+            (without_a_rung as Stage, false),
+        ] {
+            let text = after(stage, worker);
+            assert!(text.ends_with(&notes), "{text}");
+            assert!(!text.contains("adder"), "{text}");
+        }
     }
 
     // a command that ends with 0 and says nothing is a failure, with code 0, when none of the three arrived.
     #[test]
     fn nothing_said_with_status_zero_is_another_failure() {
-        let (text, notice) = text_of(&with_work(10, quiet, |work| gather(work, false)));
+        let (text, notice) = text_of(&with_work(10, quiet, |work| gather(work, false, false)));
         assert!(text.contains("(it failed with code 0)"), "{text}");
         assert!(
             notice
@@ -465,7 +500,7 @@ mod tests {
                 .is_some_and(|n| n.starts_with("Kioku could not prepare the opening (code 0)")),
             "{notice:?}"
         );
-        let (text, notice) = text_of(&with_work(10, half, |work| gather(work, false)));
+        let (text, notice) = text_of(&with_work(10, half, |work| gather(work, false, false)));
         assert!(text.contains(&Piece::Opening.missing_line()), "{text}");
         assert!(text.contains("every drawer: app 1"), "{text}");
         assert_eq!(
@@ -516,7 +551,7 @@ mod tests {
                 "kioku list --drawers, kioku list --by <you> --all",
             ),
         ] {
-            let (text, notice) = text_of(&with_work(10, stage, |work| gather(work, false)));
+            let (text, notice) = text_of(&with_work(10, stage, |work| gather(work, false, false)));
             assert!(text.contains(has), "{text}");
             assert!(!text.contains("could not prepare"), "{text}");
             assert_eq!(

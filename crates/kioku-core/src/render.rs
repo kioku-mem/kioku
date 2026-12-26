@@ -133,7 +133,9 @@ pub fn adopted_line(adopted: &Adopted) -> String {
     )
 }
 
-fn numbers(list: &[i64]) -> String {
+/// The numbers of some memories in one line, each with its `#`.
+#[must_use]
+pub fn numbers(list: &[i64]) -> String {
     list.iter()
         .map(|number| format!("#{number}"))
         .collect::<Vec<_>>()

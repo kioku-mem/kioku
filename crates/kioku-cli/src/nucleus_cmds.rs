@@ -84,8 +84,7 @@ fn put(
         writeln!(answer, "was: {}", old.shown()).ok();
     }
     if kind == Kind::Agreement
-        && let Some(line) =
-            nucleus_memory::line_after(home, session, noted.rung.as_deref(), &key, &text)
+        && let Some(line) = nucleus_memory::line_after(home, noted.rung.as_deref(), &key, &text)
     {
         writeln!(answer, "{line}").ok();
     }

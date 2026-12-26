@@ -64,12 +64,15 @@ when it summarized the chat: the start has to come back) or of type `SYSTEM_MESS
 opening` (the start was given, whole or not: the answer is `{}`). A step of another type counts for nothing, so a word
 that the person or the model said is data. A record that does not come, is not a path, does not exist, is a folder, is
 empty, is not UTF-8 or is noise is not a summary: the answer is `{}` and nothing is run. A line that is not an object is
-skipped, and a line of 3 MB does not stop the reading. After a summary the answer is the one of `session-start` with, after
-the opening and a blank line, `How you were working before the chat was summarized:` and the lines of `kioku session show`
-that begin with `- `, run at the same time as the other three and under the same deadline, the one of this moment (6 s,
+skipped, and a line of 3 MB does not stop the reading. After a summary the answer is the one of `session-start` with two more
+parts behind the opening, each after a blank line. The first one is `Where the work of this session goes, with its
+agreements:` and what `kioku ladder` says, so the agreements of the task come back; it is not asked for a worker, and it is
+left out when the session has no rung. The second one is
+`How you were working before the chat was summarized:` and the lines of `kioku session show`
+that begin with `- `, run at the same time as the other ones and under the same deadline, the one of this moment (6 s,
 so the commands share 5 s). A chat without a good session, or with no notes, has no such part. When the session is good and
-`kioku session show` does not arrive, the fixed line `(How you were working did not arrive: kioku session show shows
-it.)` takes its place and the notice names `kioku session show`. The failures are those of `session-start`, once for each
+`kioku ladder` or `kioku session show` does not arrive, the fixed line `(Your ladder did not arrive: kioku ladder shows it.)` or `(How you were working did not arrive: kioku session show shows
+it.)` takes its place and the notice names the command. The failures are those of `session-start`, once for each
 summary, because the text that says them is a mark in the record. A failure of the hook itself answers `{}` and writes one
 fixed line on the errors, `kioku hook: the hook failed inside and answered the safe way`: the person has no other place to
 see it.

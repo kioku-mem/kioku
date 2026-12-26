@@ -19,6 +19,10 @@ the file. Any agent and any worker may ask, and the answer is the same for the s
   the area or about another work of the area is a decision of the line. A work moved into an area (`kioku move <task>
   --to <area>`) is still a work. An area has no ladder: `kioku ladder <area>` is refused (status 1), says that it is
   an area and not a step and gives the way, `kioku show <area>`; nothing is written.
+- The agreements of the rung and then of the live tasks above it (see Sessions) come under `agreements:`, before the steps,
+  so an answer that a hook has to cut keeps them: the nearest task first and the newest of each first, ten at most, each
+  as `#<number> | <task> | <key>: <text>`; `<n> more agreements` counts the rest. They are not counted again among the other
+  memories. With none there is no such heading, and a closed task shows none.
 - The line of the rung is the rung, every task above it up to the work and every task that hangs from it. A decision
   is a current memory of the kind `decision` of a task of the line (a rejection is saved as one); the field `decision`
   that `kioku show` prints for a task is another thing and counts here only when that memory is already a decision of
@@ -26,7 +30,7 @@ the file. Any agent and any worker may ask, and the answer is the same for the s
   body that is not blank, cut to 160 letters; `<n> more decisions` counts the rest. The age of a decision is the oldest
   creation date among the memory, the ones it replaced (through the whole chain) and the ones merged into it.
 - Sixty steps at most are listed; `<n> more rungs` counts the rest and the rung is shown on its own line after it when
-  it does not fit. A full answer has at most 100 lines.
+  it does not fit. A full answer has at most 104 lines.
 - Everything a person wrote comes out quoted: a line break and every control character are escaped, and the text of the
   mark is written with its space escaped (`<-\u{20}here`), so the mark of the rung comes once.
 - Without a rung (no session, a session no command has touched, or a name that is not a session) the answer is

@@ -110,7 +110,7 @@ fn a_full_set_of_notes_with_a_small_ladder_comes_whole() -> TestResult {
 #[test]
 fn notes_that_do_not_fit_are_cut_by_whole_lines() -> TestResult {
     let (sandbox, app) = ready()?;
-    big_ladder(&sandbox, &app, "sa", 62, (105, 40))?;
+    big_ladder(&sandbox, &app, "sa", 62, (80, 40))?;
     full_notes(&sandbox, "bo", "sa", 300)?;
     let (ladder, notes) = parts(&sandbox, &app, "sa")?;
     let ladder_units: usize = ladder.iter().map(|line| units(line)).sum();

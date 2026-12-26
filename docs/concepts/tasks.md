@@ -183,6 +183,7 @@ records what its parent left owing.
   says `none current`. The unverified jots of the task come last, under the heading `unverified jots, not memories`,
   the newest ten and how many more there are. `--all` with the number of a memory exits with 2.
 - `kioku take <task>` shows, after the line that names the task, the note that parked it or the loose note left
-  after it, then its current decisions (eight at most) and its five newest other current memories, each with the
-  start of its body, and how many more there are. Taking the task that is already held shows its decisions. A take
-  that is refused shows nothing of the inside.
+  after it, then its agreements (what `kioku session agree` noted in any session that worked on it, twenty at most), its
+  current decisions (eight at most) and its five newest other current memories, each with the start of its body, and how
+  many more there are of each. Taking the task that is already held shows its agreements and its decisions. A take that
+  is refused shows nothing of the inside.

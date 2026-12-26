@@ -5,6 +5,7 @@ use crate::agent::AgentInfo;
 use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::task;
+use crate::task_ladder_agreements::{self, LadderAgreement};
 use crate::task_ladder_decisions::{self, LadderDecision};
 use rusqlite::{Connection, OptionalExtension};
 
@@ -67,11 +68,15 @@ pub struct Ladder {
     pub more_rungs: usize,
     /// The rung, when it is one of the children that are not listed.
     pub apart: Option<LadderTask>,
+    /// The agreements of the rung and of the live tasks above it.
+    pub agreements: Vec<LadderAgreement>,
+    /// How many more agreements they have.
+    pub more_agreements: usize,
     /// The newest decisions of the line.
     pub decisions: Vec<LadderDecision>,
     /// How many more decisions the line has.
     pub more_decisions: usize,
-    /// How many current memories of the line are not decisions.
+    /// How many current memories of the line are neither decisions nor the agreements that hold in the rung.
     pub others: usize,
 }
 
@@ -199,6 +204,7 @@ impl Store {
             Some((parent, title))
         };
         let line = task_ladder_decisions::read(&tx, &agent, &row.id)?;
+        let (agreements, held) = task_ladder_agreements::read(&tx, &agent, &row.id)?;
         Ok(Ladder {
             rung: row.id,
             work,
@@ -209,9 +215,11 @@ impl Store {
             rungs,
             more_rungs,
             apart,
+            more_agreements: held.saturating_sub(agreements.len()),
+            agreements,
             decisions: line.decisions,
             more_decisions: line.more,
-            others: line.others,
+            others: line.others.saturating_sub(held),
         })
     }
 }

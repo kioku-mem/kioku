@@ -7,6 +7,7 @@ use crate::hops;
 use crate::pin;
 use crate::search::{BODY_LETTERS, Hit, hit_from_row};
 use crate::search_jots::{self, JotHit};
+use crate::task_agreement::is_agreement;
 use rusqlite::Connection;
 
 /// The most current memories shown with their body; with more, an index of titles takes their place.
@@ -17,6 +18,8 @@ pub const INDEX_LINES: usize = 20;
 pub const JOTS_SHOWN: usize = 10;
 /// The most decisions shown when a task is taken.
 pub const DECISIONS_SHOWN: usize = 8;
+/// The most agreements shown when a task is taken.
+pub const AGREEMENTS_SHOWN: usize = 20;
 /// The most other current memories shown when a task is taken.
 pub const OTHERS_SHOWN: usize = 5;
 
@@ -50,7 +53,6 @@ pub struct TaskContents {
 const CURRENT: &str = "state = 'current'";
 const NOT_CURRENT: &str = "state <> 'current'";
 const DECISIONS: &str = "state = 'current' AND kind = 'decision'";
-const OTHERS: &str = "state = 'current' AND kind <> 'decision'";
 
 fn count(conn: &Connection, task: &str, filter: &str) -> Result<usize> {
     let total: i64 = conn.query_row(
@@ -129,47 +131,51 @@ pub(crate) fn read(
 /// What taking a task shows of its inside.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct TakeContents {
+    /// The newest current agreements of the sessions that worked on it.
+    pub agreements: Vec<Hit>,
+    /// How many more current agreements there are than `agreements` holds.
+    pub more_agreements: usize,
     /// The newest current decisions, with the start of their body.
     pub decisions: Vec<Hit>,
     /// How many more current decisions there are than `decisions` holds.
     pub more_decisions: usize,
-    /// The newest current memories that are not decisions.
+    /// The newest current memories that are neither decisions nor agreements.
     pub others: Vec<Hit>,
     /// How many more of them there are than `others` holds.
     pub more_others: usize,
 }
 
-/// Reads what taking the task `task` shows: its decisions and, unless `decisions_only`, its newest other current
-/// memories.
-pub(crate) fn read_for_take(
-    conn: &Connection,
-    task: &str,
-    decisions_only: bool,
-) -> Result<TakeContents> {
-    let decisions = read_memories(
+/// The newest memories of `task` that `filter` takes, with the start of their body, and how many more there are.
+fn newest(conn: &Connection, task: &str, filter: &str, shown: usize) -> Result<(Vec<Hit>, usize)> {
+    let hits = read_memories(conn, task, filter, NEWEST_FIRST, (BODY_LETTERS, shown))?;
+    let more = count(conn, task, filter)?.saturating_sub(hits.len());
+    Ok((hits, more))
+}
+
+/// Reads what taking the task `task` shows: its agreements, its decisions and, unless it was `already` held, its newest
+/// other current memories.
+pub(crate) fn read_for_take(conn: &Connection, task: &str, already: bool) -> Result<TakeContents> {
+    let agreed = is_agreement("memory");
+    let (agreements, more_agreements) = newest(
         conn,
         task,
-        DECISIONS,
-        NEWEST_FIRST,
-        (BODY_LETTERS, DECISIONS_SHOWN),
+        &format!("state = 'current' AND kind <> 'decision' AND {agreed}"),
+        AGREEMENTS_SHOWN,
     )?;
-    let more_decisions = count(conn, task, DECISIONS)?.saturating_sub(decisions.len());
-    if decisions_only {
-        return Ok(TakeContents {
-            decisions,
-            more_decisions,
-            ..TakeContents::default()
-        });
-    }
-    let others = read_memories(
-        conn,
-        task,
-        OTHERS,
-        NEWEST_FIRST,
-        (BODY_LETTERS, OTHERS_SHOWN),
-    )?;
-    let more_others = count(conn, task, OTHERS)?.saturating_sub(others.len());
+    let (decisions, more_decisions) = newest(conn, task, DECISIONS, DECISIONS_SHOWN)?;
+    let (others, more_others) = if already {
+        (Vec::new(), 0)
+    } else {
+        newest(
+            conn,
+            task,
+            &format!("state = 'current' AND kind <> 'decision' AND NOT {agreed}"),
+            OTHERS_SHOWN,
+        )?
+    };
     Ok(TakeContents {
+        agreements,
+        more_agreements,
         decisions,
         more_decisions,
         others,

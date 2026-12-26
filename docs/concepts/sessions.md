@@ -56,7 +56,8 @@ kioku session pending <key> '<the text, cut>' --from <who>
   with 4, the status of a command that stopped to ask. Under the heading `told, it does not stop the close:` it also
   tells each agreement that is not kept as a memory of a task and dies with the session, with the command that keeps it
   (`kioku session agree <key> '<text>'` with a task taken), and when the database does not answer it says so in one line and
-  only the pending lines stop the close. With nothing open it archives. The first line of a stop:
+  only the pending lines stop the close. An agreement that another session changed, or whose task was closed, was kept and is
+  not told. With nothing open it archives. The first line of a stop:
 
 ```text
 session <session> | not archived: <n> things are open
@@ -70,8 +71,12 @@ session <session> | not archived: <n> things are open
 - A session is alive when its file exists and was written less than 24 hours ago. Reading does not renew that time;
   writing, and restoring from the archive, do.
 - An agreement of an agent is also kept as a memory of the kind `task` of the task the session holds (not a decision), with the
-  title `Session agreement: <key> (<first 8 letters of the session>)`. Changing the agreement replaces that memory
-  with the reason `The agreement changed`; saying the same again writes nothing. An agreement is a word that was
+  title `Session agreement: <key>`. It belongs to the task and not to the session: the same key said by the same agent in
+  another session of the task is the same agreement. Changing it replaces that memory with the reason `The agreement
+  changed`; saying the same again writes nothing. A title of an older program, which ends with ` (<first 8 letters of the
+  session>)`, is the same agreement too, and the next change replaces every one of them with one. `kioku take` and `kioku
+  ladder` show the agreements of the task, so the next session and a chat that was summarized find them, and closing the
+  task archives them. An agreement is a word that was
   dictated, so it never goes through the door of `save --task`: two agreements with alike texts are both saved. With
   no task taken the answer says the agreement dies with the session. A worker keeps the line in the file only.
 - The rung is the task the session is on. `kioku take` and `kioku move` fix it: the task taken or moved is the rung

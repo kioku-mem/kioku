@@ -98,7 +98,8 @@ fn write_take_hits(out: &mut String, hits: &[Hit], viewer: &str) {
 }
 
 /// What taking a task says: the line that names it, the tasks that were parked to make room, the note that says
-/// where it stood, and what the task holds that is worth knowing: its decisions and its newest other memories.
+/// where it stood, and what the task holds that is worth knowing: its agreements, its decisions and its newest other
+/// memories.
 #[must_use]
 pub fn taken_report(taken: &Taken, viewer: &str) -> String {
     let mut text = if taken.already {
@@ -131,6 +132,23 @@ pub fn taken_report(taken: &Taken, viewer: &str) -> String {
         writeln!(text, "{PARKED_BY_A_TAKE}").ok();
     }
     let contents = &taken.contents;
+    if !contents.agreements.is_empty() {
+        text.push_str("agreements:\n");
+        write_take_hits(&mut text, &contents.agreements, viewer);
+        if contents.more_agreements > 0 {
+            writeln!(
+                text,
+                "{}; see them with: kioku show {}",
+                plural(
+                    contents.more_agreements,
+                    "more agreement",
+                    "more agreements"
+                ),
+                taken.id
+            )
+            .ok();
+        }
+    }
     if !contents.decisions.is_empty() {
         text.push_str("decisions:\n");
         write_take_hits(&mut text, &contents.decisions, viewer);

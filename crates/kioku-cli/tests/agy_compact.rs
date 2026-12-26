@@ -125,6 +125,46 @@ fn after_a_summary_the_start_comes_back_with_the_notes() -> TestResult {
     Ok(())
 }
 
+// after a summary an agent also gets the ladder of its session, with the agreements of the task, between the opening and
+// the notes; a worker, which has no ladder, gets only the notes.
+#[test]
+fn after_a_summary_the_ladder_comes_with_the_agreements_of_the_task() -> TestResult {
+    let (sandbox, app) = ready()?;
+    let gate = open(&sandbox, "bo", "Mend the gate")?;
+    let go = |session: &str, args: &[&str]| sessions::said_in(&sandbox, "bo", session, 0, args);
+    go("before", &["take", &gate])?;
+    go("before", &["session", "agree", "breve", "answer short"])?;
+    go(CHAT, &["take", &gate, "--relay"])?;
+    let path = record(&sandbox, "ladder", &[start_step(), checkpoint()])?;
+    let shown = path.display().to_string();
+    let (text, notice) = injected(&invoke(&sandbox, &app, &shown, Some(CHAT))?)?;
+    let ladder = go(CHAT, &["ladder"])?.stdout;
+    assert!(ladder.contains("breve: answer short"), "{ladder}");
+    assert_eq!(
+        text,
+        format!(
+            "{}\n\nWhere the work of this session goes, with its agreements:\n{}",
+            expected_start(&sandbox, "bo", &app)?,
+            ladder.trim_end()
+        )
+    );
+    assert!(notice.is_none(), "{notice:?}");
+
+    let input = chat_input("PreInvocation", &app, CHAT, &shown);
+    let out = hook(
+        &sandbox,
+        "pre-invocation",
+        Some("wil"),
+        &app,
+        input.as_bytes(),
+    )?;
+    let (text, notice) = injected(&out)?;
+    assert!(text.starts_with(HEAD), "{text}");
+    assert!(!text.contains("adder"), "{text}");
+    assert!(notice.is_none(), "{notice:?}");
+    Ok(())
+}
+
 // once per summary: a start that was given after the last summary, whole or not, closes it; a second summary opens it again.
 #[test]
 fn it_comes_back_once_per_summary() -> TestResult {
@@ -314,7 +354,8 @@ fn no_session_or_no_notes_leave_the_notes_out() -> TestResult {
     Ok(())
 }
 
-// notes that do not arrive: the line that says so stands behind the opening and the person reads which command was missing.
+// notes that do not arrive, and the ladder that is read from them: the lines that say so stand behind the opening and the person
+// reads which commands were missing.
 #[cfg(unix)]
 #[test]
 fn notes_that_do_not_arrive_are_said() -> TestResult {
@@ -333,11 +374,15 @@ fn notes_that_do_not_arrive_are_said() -> TestResult {
     let (text, notice) = injected(&out?)?;
     assert_eq!(
         text,
-        format!("{plain}\n\n(How you were working did not arrive: kioku session show shows it.)")
+        format!(
+            "{plain}\n\n(Your ladder did not arrive: kioku ladder shows it.)\n\n(How you were working did not arrive: kioku session show shows it.)"
+        )
     );
     assert_eq!(
         notice.as_deref(),
-        Some("Kioku did not deliver all of the start of this chat: kioku session show")
+        Some(
+            "Kioku did not deliver all of the start of this chat: kioku ladder, kioku session show"
+        )
     );
     Ok(())
 }

@@ -9,7 +9,6 @@ use crate::failure::{ASKED, Failure};
 use crate::notes::say;
 use crate::nucleus::{Kind, Line, Notes};
 use crate::nucleus_disk::Folder;
-use crate::nucleus_memory;
 use crate::session::declared_agent;
 use crate::session_fit::quoted;
 use kioku_core::render::escape_line;
@@ -36,11 +35,6 @@ const HELD: &str =
 const BEGAN: &str = "SELECT coalesce(
     (SELECT min(at) FROM task_step WHERE session = ?1 AND agent = ?2 AND action = 'take'),
     (SELECT s.at FROM task AS t JOIN task_step AS s ON s.id = t.step WHERE t.id = ?3))";
-const WRITTEN: &str = "SELECT EXISTS (SELECT 1 FROM task_note WHERE task = ?1 AND author = ?2 AND created_at >= ?3)
-    OR EXISTS (SELECT 1 FROM memory WHERE task = ?1 AND owner = ?2 AND created_at >= ?3 AND instr(title, ?4) <> 1)";
-const KEPT: &str =
-    "SELECT EXISTS (SELECT 1 FROM memory WHERE owner = ?1 AND title = ?2 AND body = ?3
-    AND state = 'current' AND task IS NOT NULL)";
 
 fn task_left(
     store: &Store,
@@ -61,11 +55,8 @@ fn task_left(
     let Some(began) = began else {
         return Ok(None);
     };
-    let prefix = nucleus_memory::AGREEMENT_TITLE;
-    let written: bool = conn
-        .query_row(WRITTEN, [task, agent, began.as_str(), prefix], |row| {
-            row.get(0)
-        })
+    let written = store
+        .wrote_in_task(agent, task, &began)
         .map_err(|error| error.to_string())?;
     Ok((!written).then_some((task.to_owned(), title, began)))
 }
@@ -83,12 +74,12 @@ fn look(home: &Path, agent: &str, session: &str, notes: &Notes) -> Result<Looked
         .iter()
         .filter(|line| line.kind == Kind::Agreement)
     {
-        let title = nucleus_memory::title(session, &line.key);
-        let found: bool = store
-            .connection()
-            .query_row(KEPT, [agent, title.as_str(), line.text.as_str()], |row| {
-                row.get(0)
-            })
+        let found = store
+            .agreement_was_kept(
+                agent,
+                (session, notes.rung.as_ref().map(|rung| rung.task.as_str())),
+                (&line.key, &line.text),
+            )
             .map_err(|error| error.to_string())?;
         if found {
             kept.push(line.key.clone());

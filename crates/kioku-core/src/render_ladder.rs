@@ -45,18 +45,49 @@ fn rung_line(task: &LadderTask, here: bool) -> String {
     )
 }
 
-/// The first line of a body that is not blank, cut to the most letters a quote holds.
-fn first_line(body: &str) -> String {
+/// The most letters of an agreement: all of what a session can note.
+const AGREEMENT_LETTERS: usize = 200;
+
+/// The first line of a body that is not blank, cut to `letters` letters.
+fn first_line(body: &str, letters: usize) -> String {
     let line = body
         .lines()
         .map(str::trim)
         .find(|line| !line.is_empty())
         .unwrap_or_default();
-    if line.chars().nth(QUOTE_LETTERS).is_none() {
+    if line.chars().nth(letters).is_none() {
         return quoted(line);
     }
-    let kept: String = line.chars().take(QUOTE_LETTERS.saturating_sub(3)).collect();
+    let kept: String = line.chars().take(letters.saturating_sub(3)).collect();
     format!("{}...", quoted(&kept))
+}
+
+/// The agreements go before the steps and the decisions, so an answer that is cut at its end keeps them.
+fn agreements_part(out: &mut String, ladder: &Ladder) {
+    if ladder.agreements.is_empty() {
+        return;
+    }
+    out.push_str("agreements:\n");
+    for agreement in &ladder.agreements {
+        writeln!(
+            out,
+            "  #{} | {} | {}: {}",
+            agreement.number,
+            agreement.task,
+            quoted(&agreement.key),
+            first_line(&agreement.text, AGREEMENT_LETTERS)
+        )
+        .ok();
+    }
+    if ladder.more_agreements > 0 {
+        writeln!(
+            out,
+            "  {}: kioku show {}",
+            plural(ladder.more_agreements, "more agreement", "more agreements"),
+            ladder.rung
+        )
+        .ok();
+    }
 }
 
 fn decisions_part(out: &mut String, ladder: &Ladder) {
@@ -72,7 +103,7 @@ fn decisions_part(out: &mut String, ladder: &Ladder) {
             decision.number,
             decision.task,
             quoted(&decision.title),
-            first_line(&decision.body)
+            first_line(&decision.body, QUOTE_LETTERS)
         )
         .ok();
     }
@@ -133,6 +164,7 @@ pub fn ladder_report(ladder: &Ladder, given: bool) -> String {
     if let Some((name, id)) = &ladder.area {
         writeln!(out, "area: {} ({id}) | kioku show {id}", quoted(name)).ok();
     }
+    agreements_part(&mut out, ladder);
     rungs_part(&mut out, ladder);
     decisions_part(&mut out, ladder);
     if ladder.others > 0 {

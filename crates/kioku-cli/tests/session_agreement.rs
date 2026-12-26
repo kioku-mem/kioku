@@ -22,7 +22,7 @@ fn current(sandbox: &harness::Sandbox, task: &str) -> Result<i64, Box<dyn std::e
 }
 
 // with a task taken, an agreement is a current memory of that task, of the type task, owned by the caller and
-// titled with its key and the start of the session; a new text replaces it, the same text does nothing.
+// titled with its key; a new text replaces it, the same text does nothing.
 #[test]
 fn an_agreement_is_a_memory_of_the_task_taken() -> TestResult {
     let (sandbox, _) = ready()?;
@@ -55,7 +55,7 @@ fn an_agreement_is_a_memory_of_the_task_taken() -> TestResult {
     )?;
     assert_eq!(
         row,
-        "The month sits on the left|task|ana|Session agreement: month (abcdefgh)"
+        "The month sits on the left|task|ana|Session agreement: month"
     );
     let changed = said_in(
         &sandbox,
@@ -124,9 +124,9 @@ fn an_agreement_is_a_memory_of_the_task_taken() -> TestResult {
     Ok(())
 }
 
-// a pending line stays in the notes; the same key in another session has its own memory.
+// a pending line stays in the notes; the same key in another session replaces the memory of the task.
 #[test]
-fn a_pending_line_is_not_a_memory_and_each_session_has_its_own() -> TestResult {
+fn a_pending_line_is_not_a_memory_and_a_key_is_one_in_every_session() -> TestResult {
     let (sandbox, _) = ready()?;
     let task = open(&sandbox, "ana", "Mend the gate")?;
     said_in(&sandbox, "ana", "s1", 0, &["take", &task])?;
@@ -154,17 +154,14 @@ fn a_pending_line_is_not_a_memory_and_each_session_has_its_own() -> TestResult {
         0,
         &["session", "agree", "month", "Left again"],
     )?;
-    assert_eq!(current(&sandbox, &task)?, 2);
+    assert_eq!(current(&sandbox, &task)?, 1);
     let titles = text(
         &sandbox,
         &format!(
             "SELECT group_concat(title, ';') FROM (SELECT title FROM memory WHERE task = '{task}' ORDER BY id)"
         ),
     )?;
-    assert_eq!(
-        titles,
-        "Session agreement: month (s1);Session agreement: month (s2)"
-    );
+    assert_eq!(titles, "Session agreement: month;Session agreement: month");
     Ok(())
 }
 
