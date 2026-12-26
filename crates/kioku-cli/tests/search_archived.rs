@@ -81,6 +81,39 @@ fn an_archived_memory_comes_only_when_it_is_asked_for() -> TestResult {
     Ok(())
 }
 
+// what was replaced by a memory that was archived later leads to nothing that counts, so it goes with it; when the archive
+// is asked for it comes, and it does not say that the archived one counts today.
+#[test]
+fn what_an_archived_memory_replaced_goes_with_it() -> TestResult {
+    let sandbox = ready()?;
+    sandbox.save("ana", "lesson", "Kerosene stove", "It heats the shed.")?;
+    for (old, title) in [("1", "Gas stove"), ("2", "Electric stove")] {
+        let out = sandbox
+            .kioku(&[
+                "supersede",
+                old,
+                "--reason",
+                "a new one",
+                "--",
+                title,
+                "Heat.",
+            ])
+            .agent("ana")
+            .run()?;
+        assert_eq!(out.code, 0, "{out:?}");
+    }
+    assert_eq!(numbers(&search(&sandbox, &["kerosene"])?), [1]);
+    set_state(&sandbox, 3, "archived")?;
+    let daily = search(&sandbox, &["stove"])?;
+    assert!(daily.stdout.contains("nothing found"), "{daily:?}");
+    let asked = search(&sandbox, &["--archived", "stove"])?;
+    let mut all = numbers(&asked);
+    all.sort_unstable();
+    assert_eq!(all, [1, 2, 3], "{asked:?}");
+    assert!(!asked.stdout.contains("counts today"), "{asked:?}");
+    Ok(())
+}
+
 // asking for the archive is answered even when the memories that count are enough to fill the answer.
 #[test]
 fn what_counts_does_not_push_out_the_archive_that_was_asked_for() -> TestResult {

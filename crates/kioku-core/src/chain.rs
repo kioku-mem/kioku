@@ -103,6 +103,12 @@ pub(crate) fn today(conn: &Connection, number: i64) -> Result<i64> {
     ))
 }
 
+/// The memory that counts today for `number`, or nothing when the end of its chain was put away.
+pub(crate) fn counts_today(conn: &Connection, number: i64) -> Result<Option<i64>> {
+    let end = today(conn, number)?;
+    Ok((find_any(conn, end)?.state == "current").then_some(end))
+}
+
 /// The refusal for a memory that is not current, with the one that counts today when there is one.
 pub(crate) fn not_current(conn: &Connection, row: &Row) -> Result<Error> {
     if row.state == "superseded" {

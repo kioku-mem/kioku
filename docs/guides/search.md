@@ -83,7 +83,7 @@ How `kioku search` finds memories by words and what its answer holds.
   changes the order of the current ones.
 - An archived memory does not come in a search and is not counted in it. `--archived` looks for the archived ones too:
   they come after the current ones and before the superseded ones, marked `archived` and without their body, and up to half
-  of the answer is kept for them. A search by origin (`engram:<number>`) finds a memory in any state without the option.
+  of the answer is kept for them. What an archived memory had replaced goes with it: it comes only with `--archived`. A search by origin (`engram:<number>`) finds a memory in any state without the option.
 - Under each memory come the memories one hop away, at most five: the one that replaced it and the ones it is
   linked to. A line counts the rest and says how to see them. A hop the agent cannot see is neither shown nor
   counted.

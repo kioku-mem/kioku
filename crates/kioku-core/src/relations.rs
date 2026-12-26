@@ -68,7 +68,7 @@ pub(crate) fn fill(conn: &Connection, agent: &AgentInfo, view: &mut MemoryView) 
         .next()
         .map(|(_, step)| step);
     if view.superseded_by.is_some() {
-        view.valid_today = Some(chain::today(conn, view.id)?);
+        view.valid_today = chain::counts_today(conn, view.id)?;
     }
     let mut replaced = Vec::new();
     for (_, step) in steps_where(conn, "new", view.id)? {

@@ -21,14 +21,25 @@ pub(crate) struct Wanted<'a> {
     pub(crate) archived: bool,
 }
 
-fn matching(table: &str) -> String {
+/// Keeps out the memories whose chain of replacements ends in one that was put away: they lead to nothing that counts.
+const LEADS_TO_WHAT_COUNTS: &str = " AND m.id NOT IN (WITH RECURSIVE cold(id) AS ( \
+     SELECT s.old FROM supersession AS s JOIN memory AS e ON e.id = s.new WHERE e.state = 'archived' \
+     UNION SELECT s.old FROM cold JOIN supersession AS s ON s.new = cold.id) SELECT id FROM cold)";
+
+fn matching(index: MemoryIndex, archived: bool) -> String {
+    let table = index.table;
+    let leads = if archived || table != SUPERSEDED.table {
+        ""
+    } else {
+        LEADS_TO_WHAT_COUNTS
+    };
     format!(
         "FROM {table} JOIN memory AS m ON m.id = {table}.rowid \
          WHERE {table} MATCH ?1 \
          AND (CASE ?2 WHEN 1 THEN m.drawer = ?3 WHEN 2 THEN m.task = ?3 \
               ELSE m.drawer IN (SELECT id FROM drawer WHERE class NOT IN ('personal', 'system')) END) \
          AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = ?4) \
-              OR m.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?4))"
+              OR m.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?4)){leads}"
     )
 }
 
@@ -41,7 +52,7 @@ fn in_index(
 ) -> Result<(Vec<Hit>, i64)> {
     let (level, target) = wanted.searched.bind();
     let caller = &wanted.agent.name;
-    let matching = matching(index.table);
+    let matching = matching(index, wanted.archived);
     let total: i64 = conn.query_row(
         &format!("SELECT count(*) {matching}"),
         (wanted.expression, level, target, caller),
@@ -79,7 +90,8 @@ fn in_index(
 
 /// The memories found, at most the limit, and how many match in all. The ones that count today come first. When they
 /// leave room, the replaced ones follow, so that an old word still leads to what counts today. The ones that were put
-/// away come only when they are asked for, before the replaced ones, and up to half of the answer is kept for them.
+/// away, and what they had replaced, come only when they are asked for; they go before the replaced ones, and up to half
+/// of the answer is kept for them.
 pub(crate) fn find(conn: &Connection, wanted: &Wanted<'_>) -> Result<(Vec<Hit>, i64)> {
     let (mut hits, mut total) = in_index(conn, wanted, CURRENT, wanted.limit)?;
     if wanted.archived {

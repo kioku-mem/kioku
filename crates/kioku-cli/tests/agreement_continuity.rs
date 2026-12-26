@@ -109,6 +109,7 @@ fn an_agreement_passes_from_a_session_to_the_next_until_the_task_is_closed() -> 
     assert_eq!(current(&sandbox)?, 0);
     let found = ana(&sandbox, "s2", &["search", "long", "lines"])?;
     assert!(!found.contains("Answer in long lines"), "{found}");
+    assert!(!found.contains("Session agreement"), "{found}");
     let ladder = ana(&sandbox, "s2", &["ladder", &gate])?;
     assert!(!ladder.contains("agreements:"), "{ladder}");
     Ok(())

@@ -89,10 +89,7 @@ pub(crate) fn attach(conn: &Connection, agent: &AgentInfo, hits: &mut [Hit]) -> 
         all.truncate(MAX_HOPS);
         hit.hops = all;
         if hit.state == "superseded" {
-            let now = chain::today(conn, hit.id)?;
-            if now != hit.id {
-                hit.valid_today = Some(now);
-            }
+            hit.valid_today = chain::counts_today(conn, hit.id)?;
         }
     }
     Ok(())
