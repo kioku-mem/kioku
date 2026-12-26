@@ -3,6 +3,7 @@
 //! and the keys alone, so every node that knows the same replacements chooses the same.
 
 use crate::error::Result;
+use crate::memory_index;
 use crate::sync::kept::keep_before;
 use crate::sync::row::{RowKind, gid_of};
 use rusqlite::{Connection, OptionalExtension};
@@ -101,11 +102,7 @@ fn wake(conn: &Connection, number: i64) -> Result<()> {
         conn.prepare_cached("UPDATE memory SET origin = NULL WHERE id = ?1")?
             .execute([number])?;
     }
-    conn.prepare_cached(
-        "UPDATE memory SET state = 'current' WHERE id = ?1 AND state = 'superseded'",
-    )?
-    .execute([number])?;
-    Ok(())
+    memory_index::pass(conn, number, "superseded", "current")
 }
 
 /// Puts in order the replacements around each of these memories, and the state of every memory they reach.
@@ -135,8 +132,9 @@ pub(crate) fn settle(conn: &Connection, touched: &BTreeSet<i64>) -> Result<()> {
             .execute((edge.old, edge.new, &edge.agent, &edge.at, &edge.reason))?;
         }
         for number in chosen.keys() {
-            conn.prepare_cached("UPDATE memory SET state = 'superseded' WHERE id = ?1")?
-                .execute([number])?;
+            for state in ["current", "archived"] {
+                memory_index::pass(conn, *number, state, "superseded")?;
+            }
         }
         for number in members.iter().filter(|number| !chosen.contains_key(number)) {
             wake(conn, *number)?;

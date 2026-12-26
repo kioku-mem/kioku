@@ -290,9 +290,10 @@ fn the_title_weighs_more_and_the_newest_goes_first_on_a_tie() -> TestResult {
     Ok(())
 }
 
-// memories in any state are found, the current ones come first, and the others are marked and have no body.
+// the current memories come first, then the archived ones when they are asked for, then the replaced ones; the ones that
+// do not count are marked and have no body.
 #[test]
-fn memories_in_any_state_are_found_and_the_current_ones_go_first() -> TestResult {
+fn the_current_memories_go_first_and_the_others_are_marked() -> TestResult {
     let sandbox = ready()?;
     sandbox.save("ana", "lesson", "Zebra zebra", "Old body about the zebra.")?;
     sandbox.save(
@@ -311,7 +312,12 @@ fn memories_in_any_state_are_found_and_the_current_ones_go_first() -> TestResult
     raw.execute_batch("DROP TRIGGER memory_keep")?;
     raw.execute_batch("UPDATE memory SET state = 'archived' WHERE id = 1")?;
     raw.execute_batch("UPDATE memory SET state = 'superseded' WHERE id = 3")?;
-    let out = sandbox.kioku(&["search", "zebra"]).agent("ana").run()?;
+    let daily = sandbox.kioku(&["search", "zebra"]).agent("ana").run()?;
+    assert_eq!(numbers(&daily), [2, 3], "{daily:?}");
+    let out = sandbox
+        .kioku(&["search", "--archived", "zebra"])
+        .agent("ana")
+        .run()?;
     assert_eq!(numbers(&out), [2, 1, 3], "{out:?}");
     assert!(out.stdout.contains("| archived | Zebra zebra"), "{out:?}");
     assert!(out.stdout.contains("| superseded | Zebra again"), "{out:?}");

@@ -43,12 +43,13 @@ fn by_origin(
 
 /// Searches the memories by words and prints what was found. Without `--drawer` the search looks in the whole house, with
 /// the drawer of the folder weighing more; `--all` means the same.
+/// The memories that were put away come only when `archived` asks for them; a search by origin looks in every state.
 ///
 /// # Errors
 /// Returns the failure of the command.
 pub fn run(
     place: &Place<'_>,
-    limit: usize,
+    (limit, archived): (usize, bool),
     words: &[String],
     out: &mut dyn Write,
 ) -> Result<(), Failure> {
@@ -79,6 +80,7 @@ pub fn run(
             scope,
             task: place.task,
             limit,
+            archived,
         },
     )?;
     let mut text = search_report(&found, &terms, &caller);

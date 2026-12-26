@@ -2,7 +2,7 @@
 
 use crate::connection::{LIMITS, Store};
 use crate::error::Result;
-use crate::{fscheck, migrate};
+use crate::{fscheck, memory_index, migrate};
 use rusqlite::config::DbConfig;
 
 fn word(on: bool) -> &'static str {
@@ -20,7 +20,7 @@ fn synchronous_name(level: i64) -> &'static str {
 
 impl Store {
     /// One `(name, value)` pair for each setting of this connection, read back from SQLite, and the result of
-    /// the full integrity and foreign key checks.
+    /// the full integrity, memory index and foreign key checks.
     ///
     /// # Errors
     /// Returns an error when a setting cannot be read.
@@ -85,6 +85,7 @@ impl Store {
         let integrity: String =
             conn.pragma_query_value(None, "integrity_check", |row| row.get(0))?;
         out.push(("integrity_check".to_owned(), integrity));
+        out.push(("memory_index_check".to_owned(), memory_index::check(conn)));
         let broken = conn
             .prepare("PRAGMA foreign_key_check")?
             .query_map([], |row| row.get::<_, String>(0))?

@@ -40,6 +40,9 @@ on `cell_size_check`. Those run on every command. What does not run on every com
 - A record that cannot be written is not a failure: the command answers and the next one checks again.
 - A check that fails says `the database file failed its health check; restore it from a copy`, with
   status 3, leaves no record and takes the old record away, so every later command checks and fails the same.
+- `kioku admin doctor` also compares the index of each state of the memories with the memories in that state:
+  `memory_index_check ok`, or the name of the index that does not agree and why. `kioku admin search tokenizer` with the
+  splitter in use builds them again.
 - `kioku admin doctor` always runs the check, whatever the record says, and so does every command that has a migration
   to run when it opens the database. A check that passes there leaves a record like any other.
 - On Windows there is no record, and every command runs the quick check. Windows gives no disk and no number of a file

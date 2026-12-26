@@ -93,6 +93,7 @@ fn plan_is_read_only_and_apply_preserves_dates_and_is_idempotent() -> TestResult
             scope: Scope::All,
             task: None,
             limit: 10,
+            archived: false,
         },
     )?;
     assert_eq!(found.hits.len(), 1);

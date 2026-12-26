@@ -55,7 +55,7 @@ pub(crate) const WITH_VALUE: [&str; 45] = [
     "transport",
     "program",
 ];
-pub(crate) const FLAGS: [&str; 37] = [
+pub(crate) const FLAGS: [&str; 38] = [
     "personal",
     "version",
     "all",
@@ -93,6 +93,7 @@ pub(crate) const FLAGS: [&str; 37] = [
     "parents",
     "adopt",
     "to-home",
+    "archived",
 ];
 
 /// The words and options found on the command line.

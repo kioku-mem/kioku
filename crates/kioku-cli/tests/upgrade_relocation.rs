@@ -13,13 +13,14 @@ const EVENTS: &str = "SELECT group_concat(id || '|' || at || '|' || agent || '|'
 const TASKS: &str = "SELECT group_concat(id || '|' || uid || '|' || drawer || '|' || coalesce(parent, '-') || '|' || title || '|' || why || '|' || state || '|' || coalesce(result, '-') || '|' || coalesce(holder, '-') || '|' || created_by || '|' || created_at || '|' || debt || '|' || coalesce(proof, '-') || '|' || coalesce(close_reason, '-') || '|' || note_floor || '|' || coalesce(step, '-') || '|' || coalesce(name, '-') || '|' || coalesce(description, '-') || '|' || coalesce(edit, '-') || '|' || coalesce(handoff, '-') || '|' || idea || '|' || coalesce(done_when, '-') || '|' || coalesce(stuck, '-') || '|' || coalesce(decision, '-') || '|' || coalesce(move, '-') || '|' || for_owner || '|' || area, ';') FROM (SELECT * FROM task ORDER BY id)";
 
 /// The triggers and indexes that later migrations make new in a table they rebuild or change, and that are not in the old list.
-const NEW_TRIGGERS: [&str; 6] = [
+const NEW_TRIGGERS: [&str; 7] = [
     "task_id_has_a_form",
     "memory_imported_once",
     "agent_worker_not_personal_update",
     "agent_owner_always_personal",
     "node_id_has_a_form_on_insert",
     "node_id_has_a_form_on_update",
+    "memory_index_state",
 ];
 /// The triggers whose text the relocation migration changes and whose name and place it keeps.
 const CHANGED_TRIGGERS: [&str; 3] = ["task_keep", "memory_keep", "jot_keep"];
@@ -29,6 +30,8 @@ const CHANGED_IMPORT_TRIGGERS: [&str; 2] = ["memory_origin_is_valid", "memory_da
 const CHANGED_PROOF_TRIGGERS: [&str; 1] = ["task_step_close_needs_a_proof"];
 /// The triggers whose text the agent personal-permission migration changes and whose name and place it keeps.
 const CHANGED_AGENT_TRIGGERS: [&str; 1] = ["agent_keep"];
+/// The triggers whose text the migration of the indexes by state changes and whose name and place it keeps.
+const CHANGED_INDEX_TRIGGERS: [&str; 1] = ["memory_index"];
 
 /// The triggers of task as they come after the migration: the new one first, then the old ones in their order.
 const TASK_TRIGGERS: [&str; 36] = [
@@ -181,7 +184,7 @@ fn a_house_at_schema_17_is_rebuilt_and_keeps_every_event_and_row() -> TestResult
         "the old house has its history: {events}"
     );
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
-    assert!(doctor.stdout.contains("schema_version 24\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 25\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     raw.pragma_update(None, "foreign_keys", true)?;
     let kept_events: String = raw.query_row(EVENTS, [], |row| row.get(0))?;
@@ -289,6 +292,12 @@ fn every_trigger_and_index_keeps_its_text_and_its_order() -> TestResult {
                 assert!(
                     after_row.3.contains("path [A-Za-z]:\\?*"),
                     "{} accepts Windows paths",
+                    before_row.1
+                );
+            } else if CHANGED_INDEX_TRIGGERS.contains(&before_row.1.as_str()) {
+                assert!(
+                    after_row.3.contains("memory_archived_fts"),
+                    "{} knows the index of each state",
                     before_row.1
                 );
             } else if CHANGED_AGENT_TRIGGERS.contains(&before_row.1.as_str()) {

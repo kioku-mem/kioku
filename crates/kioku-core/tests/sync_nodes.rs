@@ -213,3 +213,52 @@ fn a_copy_of_a_house_is_a_node_when_it_has_its_own_id() -> TestResult {
     assert_eq!(a.column("SELECT title FROM memory")?, ["One", "Two"]);
     Ok(())
 }
+
+/// Checks that each index of the memories holds the ones in its state, and says how many each one finds for a word.
+fn indexed(node: &Node, word: &str) -> nodes::Outcome<[usize; 3]> {
+    let mut found = [0; 3];
+    for (index, count) in ["memory_fts", "memory_superseded_fts", "memory_archived_fts"]
+        .iter()
+        .zip(&mut found)
+    {
+        node.sql(&format!(
+            "INSERT INTO {index} ({index}, rank) VALUES ('integrity-check', 1)"
+        ))?;
+        *count = node
+            .column(&format!(
+                "SELECT CAST(rowid AS TEXT) FROM {index} WHERE {index} MATCH '{word}'"
+            ))?
+            .len();
+    }
+    Ok(found)
+}
+
+// an import writes with the rules off, and each memory still ends in the index of its state: when it arrives, when it is
+// replaced later, when it was put away, and when a fork leaves two of them current.
+#[test]
+fn what_arrives_goes_to_the_index_of_its_state() -> TestResult {
+    let (mut a, mut b) = (Node::of("pat")?, Node::of("pat")?);
+    let first = a.save("Partition count", "Twelve")?;
+    let cold = a.save("Partition drawing", "On paper")?;
+    a.sql("DROP TRIGGER memory_keep")?;
+    a.sql(&format!(
+        "UPDATE memory SET state = 'archived' WHERE id = {cold}"
+    ))?;
+    cross(&mut a, &mut b)?;
+    assert_eq!(indexed(&b, "partition")?, [1, 0, 1]);
+
+    a.replace(&[first], "Partition count by key")?;
+    cross(&mut a, &mut b)?;
+    assert_eq!(indexed(&a, "partition")?, [1, 1, 1]);
+    assert_eq!(indexed(&b, "partition")?, [1, 1, 1]);
+
+    let base = a.save("Fork", "Here")?;
+    cross(&mut a, &mut b)?;
+    a.replace(&[base], "Fork of one")?;
+    b.replace(&[base], "Fork of two")?;
+    cross(&mut a, &mut b)?;
+    cross(&mut b, &mut a)?;
+    assert_eq!(indexed(&a, "fork")?, [2, 1, 0]);
+    assert_eq!(indexed(&b, "fork")?, [2, 1, 0]);
+    Ok(())
+}

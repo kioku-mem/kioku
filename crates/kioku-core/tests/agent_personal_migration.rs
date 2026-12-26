@@ -87,7 +87,7 @@ fn migration_23_upgrades_schema_22_preserves_agents_and_enforces_locks() -> Test
     assert_eq!(before.len(), 4);
 
     migrate::upgrade(&mut conn)?;
-    assert_eq!(migrate::stored_version(&conn)?, 24);
+    assert_eq!(migrate::stored_version(&conn)?, 25);
 
     let integrity: String = conn.pragma_query_value(None, "integrity_check", |r| r.get(0))?;
     assert_eq!(integrity, "ok");

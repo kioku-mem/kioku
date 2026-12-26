@@ -12,6 +12,7 @@ use crate::map_reach::{DrawerClass, DrawerPlace, MapRow, MapViewer, map_reach};
 use crate::map_scope::{Looking, locate};
 use crate::map_several::{all_cables_order, nothing, several};
 use crate::map_text_read::TextReader;
+use crate::memory_index::IN_ANY_STATE;
 use crate::search::Scope;
 use rusqlite::Connection;
 use std::collections::HashSet;
@@ -149,11 +150,11 @@ fn named_by_text(
     if phrases.is_empty() {
         return Ok(());
     }
-    let mut statement = conn.prepare(
+    let mut statement = conn.prepare(&format!(
         "SELECT m.id, m.created_at, m.drawer, d.class, m.title, m.state, m.title || char(10) || m.body \
          FROM memory AS m JOIN drawer AS d ON d.id = m.drawer \
-         WHERE m.id IN (SELECT rowid FROM memory_fts WHERE memory_fts MATCH ?1)",
-    )?;
+         WHERE m.id IN ({IN_ANY_STATE})"
+    ))?;
     let found = statement
         .query_map([&phrases], |row| {
             let created: String = row.get(1)?;

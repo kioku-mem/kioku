@@ -71,6 +71,9 @@ fn make_house_at_20(temp: &Temp) -> Result<Connection, Box<dyn std::error::Error
     Ok(conn)
 }
 
+/// The triggers of the memories that the migration of the indexes by state makes, or makes again.
+const REMADE_LATER: [&str; 3] = ["memory_index", "memory_index_state", "memory_saved_event"];
+
 fn memory_objects(conn: &Connection, kind: &str) -> Result<Vec<String>, rusqlite::Error> {
     let mut stmt = conn.prepare(
         "SELECT name FROM sqlite_schema
@@ -81,6 +84,19 @@ fn memory_objects(conn: &Connection, kind: &str) -> Result<Vec<String>, rusqlite
         .query_map([kind], |row| row.get::<_, String>(0))?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(names)
+}
+
+/// Every old trigger survives, and the ones that no later migration makes again keep their order.
+fn assert_triggers_kept(before: Vec<String>, after: Vec<String>) {
+    for name in &before {
+        assert!(after.contains(name), "missing trigger {name}");
+    }
+    let untouched = |all: Vec<String>| -> Vec<String> {
+        all.into_iter()
+            .filter(|name| !REMADE_LATER.contains(&name.as_str()))
+            .collect()
+    };
+    assert_eq!(untouched(after), untouched(before));
 }
 
 #[test]
@@ -94,7 +110,7 @@ fn migration_21_keeps_duplicate_engram_origins_and_all_triggers_and_indexes() ->
     assert_eq!(indexes_before.len(), 5, "{indexes_before:?}");
 
     migrate::upgrade(&mut conn)?;
-    assert_eq!(migrate::stored_version(&conn)?, 24);
+    assert_eq!(migrate::stored_version(&conn)?, 25);
 
     let fk: i64 = conn.pragma_query_value(None, "foreign_keys", |r| r.get(0))?;
     let legacy: i64 = conn.pragma_query_value(None, "legacy_alter_table", |r| r.get(0))?;
@@ -109,9 +125,7 @@ fn migration_21_keeps_duplicate_engram_origins_and_all_triggers_and_indexes() ->
         })?;
     assert_eq!(fk_errors, 0);
 
-    // Every old trigger survives in the exact same order.
-    let triggers_after = memory_objects(&conn, "trigger")?;
-    assert_eq!(triggers_after, triggers_before);
+    assert_triggers_kept(triggers_before, memory_objects(&conn, "trigger")?);
 
     // Every old index survives, plus memory_imported_once.
     let indexes_after = memory_objects(&conn, "index")?;

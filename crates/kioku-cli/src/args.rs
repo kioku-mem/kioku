@@ -32,7 +32,7 @@ fn show_command(parsed: &Parsed) -> Result<Command, Failure> {
 }
 
 fn search_command(parsed: &Parsed) -> Result<Command, Failure> {
-    parsed.allow(&["drawer", "all", "limit", "task"], "search")?;
+    parsed.allow(&["drawer", "all", "limit", "task", "archived"], "search")?;
     let drawer = parsed.one("drawer")?;
     let all = parsed.flag("all");
     let task = parsed.one("task")?;
@@ -51,6 +51,7 @@ fn search_command(parsed: &Parsed) -> Result<Command, Failure> {
         drawer,
         task,
         limit,
+        archived: parsed.flag("archived"),
         words: parsed.words.get(1..).unwrap_or_default().to_vec(),
     })
 }

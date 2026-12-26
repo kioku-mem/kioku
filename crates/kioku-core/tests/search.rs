@@ -21,6 +21,7 @@ fn found(store: &Store, text: &str) -> Result<usize, Box<dyn std::error::Error>>
             scope: Scope::Drawer("home"),
             task: None,
             limit: 5,
+            archived: false,
         },
     )?;
     Ok(answer.hits.len())

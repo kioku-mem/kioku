@@ -55,6 +55,7 @@ impl Store {
         let more = usize::try_from(total.saturating_sub(shown)).unwrap_or(0);
         Ok(Found {
             searched,
+            archived: false,
             things: Vec::new(),
             hits,
             more,

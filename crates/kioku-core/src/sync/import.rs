@@ -1,6 +1,7 @@
 //! Bringing a package into the house: everything it has that is new, or nothing.
 
 use crate::error::{Error, Result};
+use crate::memory_index;
 use crate::sync::apply::{apply, loosen_apart};
 use crate::sync::checks;
 use crate::sync::cursor::Cursor;
@@ -204,10 +205,7 @@ pub(crate) fn import(conn: &Connection, package: &Package) -> Result<SyncReport>
     keep_changed(conn, &lines)?;
     chain::settle(conn, &touched.memories)?;
     for number in &touched.archived {
-        conn.execute(
-            "UPDATE memory SET state = 'archived' WHERE id = ?1 AND state = 'current'",
-            [number],
-        )?;
+        memory_index::pass(conn, *number, "current", "archived")?;
     }
     apply_parts(conn, &mut touched)?;
     index_tasks(conn, &touched)?;

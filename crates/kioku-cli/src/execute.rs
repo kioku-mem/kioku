@@ -103,13 +103,14 @@ fn execute_rest(
             drawer,
             task,
             limit,
+            archived,
             words,
         } => search::run(
             &search::Place {
                 drawer: drawer.as_deref(),
                 task: task.as_deref(),
             },
-            limit,
+            (limit, archived),
             &words,
             out,
         ),

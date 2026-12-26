@@ -6,6 +6,7 @@ use crate::hops::{self, Hop};
 use crate::pin;
 use crate::search_common::{self, CommonFound};
 use crate::search_jots::{self, JotHit};
+use crate::search_memories::{self, Wanted};
 pub use crate::search_names::Named;
 pub use crate::search_neighbours::Neighbour;
 use crate::search_personal;
@@ -51,6 +52,8 @@ pub struct Search<'a> {
     pub task: Option<&'a str>,
     /// How many memories to return at most.
     pub limit: usize,
+    /// Whether the memories that were put away are looked for too.
+    pub archived: bool,
 }
 
 /// What a search looked in.
@@ -132,6 +135,8 @@ pub struct Hit {
 pub struct Found {
     /// Where it looked.
     pub searched: Searched,
+    /// Whether the memories that were put away were asked for.
+    pub archived: bool,
     /// The things of the map that the words name, at most three, with their cables.
     pub things: Vec<ThingBlock>,
     /// The memories, best first, at most the limit.
@@ -179,22 +184,12 @@ pub(crate) fn hit_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Hit> {
     })
 }
 
-macro_rules! matching {
-    () => {
-        "FROM memory_fts JOIN memory AS m ON m.id = memory_fts.rowid \
-         WHERE memory_fts MATCH ?1 \
-         AND (CASE ?2 WHEN 1 THEN m.drawer = ?3 WHEN 2 THEN m.task = ?3 \
-              ELSE m.drawer IN (SELECT id FROM drawer WHERE class NOT IN ('personal', 'system')) END) \
-         AND (NOT EXISTS (SELECT 1 FROM agent_drawer WHERE agent = ?4) \
-              OR m.drawer IN (SELECT drawer FROM agent_drawer WHERE agent = ?4))"
-    };
-}
-
 impl Store {
     /// Searches the memories for `caller`. Every registered agent reads what everyone saved, except an agent
-    /// tied to some drawers, who does not see the others. The current ones come first; then the best match, with the
-    /// title weighing three times the body and the match of a memory of the drawer of the folder, when the search
-    /// starts there, counting a quarter better (its score times 1.25); then the newest. The things the words name, the
+    /// tied to some drawers, who does not see the others. The current ones come first, and the replaced ones only when
+    /// those leave room; the ones that were put away come when the request asks for them. In each state the best match
+    /// goes first, with the title weighing three times the body and the match of a memory of the drawer of the folder,
+    /// when the search starts there, counting a quarter better (its score times 1.25); then the newest. The things the words name, the
     /// things each memory names and the memories the map connects come with them.
     ///
     /// # Errors
@@ -202,40 +197,18 @@ impl Store {
     pub fn search(&self, caller: &str, request: &Search<'_>) -> Result<Found> {
         let agent = self.agent(caller)?;
         let searched = self.search_target(&agent, request.scope, request.task)?;
-        let (level, target) = searched.bind();
         let expression = expression(request.terms, self.search_tokenizer()?);
-        let limit = i64::try_from(request.limit).unwrap_or(i64::MAX);
-        let letters = i64::try_from(WHOLE_LETTERS).unwrap_or(i64::MAX);
-        let first = match &searched {
-            Searched::House { first } => first.as_str(),
-            _ => "",
-        };
-        let mut statement = self.conn.prepare(concat!(
-            "SELECT m.id, m.kind, m.drawer, m.owner, m.state, m.created_at, m.title, \
-             substr(m.body, 1, ?6), length(m.body) > ?6, m.task ",
-            matching!(),
-            " ORDER BY (m.state <> 'current'), \
-             bm25(memory_fts, 3.0, 1.0) * (CASE WHEN m.drawer = ?7 THEN 1.25 ELSE 1.0 END), m.id DESC LIMIT ?5"
-        ))?;
-        let mut hits = statement
-            .query_map(
-                (
-                    &expression,
-                    level,
-                    target,
-                    &agent.name,
-                    limit,
-                    letters,
-                    first,
-                ),
-                hit_from_row,
-            )?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        let total: i64 = self.conn.query_row(
-            concat!("SELECT count(*) ", matching!()),
-            (&expression, level, target, &agent.name),
-            |row| row.get(0),
+        let (mut hits, total) = search_memories::find(
+            &self.conn,
+            &Wanted {
+                agent: &agent,
+                searched: &searched,
+                expression: &expression,
+                limit: request.limit,
+                archived: request.archived,
+            },
         )?;
+        let limit = i64::try_from(request.limit).unwrap_or(i64::MAX);
         hops::attach(&self.conn, &agent, &mut hits)?;
         crate::corrected::attach(&self.conn, &agent, &mut hits)?;
         pin::attach(&self.conn, &mut hits)?;
@@ -256,12 +229,18 @@ impl Store {
             && things.is_empty()
             && !matches!(searched, Searched::Task { .. })
         {
-            search_personal::count(&self.conn, &agent, &searched, &expression)?
+            search_personal::count(
+                &self.conn,
+                &agent,
+                &searched,
+                (&expression, request.archived),
+            )?
         } else {
             0
         };
         Ok(Found {
             searched,
+            archived: request.archived,
             things,
             hits,
             more,

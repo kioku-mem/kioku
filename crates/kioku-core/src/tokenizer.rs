@@ -3,12 +3,9 @@
 use crate::connection::Store;
 use crate::error::{Error, Result};
 use crate::guard;
+use crate::memory_index;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
-const CREATE_UNICODE61: &str = "CREATE VIRTUAL TABLE memory_fts USING fts5(title, body, content = 'memory', \
-     content_rowid = 'id', tokenize = 'unicode61 remove_diacritics 2')";
-const CREATE_TRIGRAM: &str = "CREATE VIRTUAL TABLE memory_fts USING fts5(title, body, content = 'memory', \
-     content_rowid = 'id', tokenize = 'trigram remove_diacritics 1')";
 const JOT_UNICODE61: &str = "CREATE VIRTUAL TABLE jot_fts USING fts5(text, content = 'jot', \
      content_rowid = 'id', tokenize = 'unicode61 remove_diacritics 2')";
 const JOT_TRIGRAM: &str = "CREATE VIRTUAL TABLE jot_fts USING fts5(text, content = 'jot', \
@@ -55,10 +52,11 @@ impl Tokenizer {
         Self::ALL.map(Self::as_str).join(" or ")
     }
 
-    fn create_sql(self) -> &'static str {
+    /// The splitter as FTS5 writes it, for the indexes of the memories.
+    fn memory_option(self) -> &'static str {
         match self {
-            Self::Unicode61 => CREATE_UNICODE61,
-            Self::Trigram => CREATE_TRIGRAM,
+            Self::Unicode61 => "unicode61 remove_diacritics 2",
+            Self::Trigram => "trigram remove_diacritics 1",
         }
     }
 
@@ -120,6 +118,14 @@ pub(crate) fn align_jot_index(conn: &Connection) -> Result<()> {
     }
 }
 
+/// Makes the indexes of the memories use the splitter of the house, as `align_jot_index` does for the jots.
+pub(crate) fn align_memory_index(conn: &Connection) -> Result<()> {
+    match stored(conn)? {
+        Some(Tokenizer::Trigram) => memory_index::rebuild(conn, Tokenizer::Trigram.memory_option()),
+        _ => Ok(()),
+    }
+}
+
 impl Store {
     /// The splitter the house uses.
     ///
@@ -131,8 +137,8 @@ impl Store {
         })
     }
 
-    /// Changes the splitter and rebuilds the whole index in one transaction. Returns how many memories were
-    /// indexed again. The owner check is the caller's.
+    /// Changes the splitter and rebuilds every index in one transaction. Returns how many memories were
+    /// indexed again, in any state. The owner check is the caller's.
     ///
     /// # Errors
     /// Returns an error when the index cannot be rebuilt; then the old index stays as it was.
@@ -149,9 +155,7 @@ impl Store {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        tx.execute_batch("DROP TABLE memory_fts")?;
-        tx.execute_batch(tokenizer.create_sql())?;
-        tx.execute("INSERT INTO memory_fts (memory_fts) VALUES ('rebuild')", [])?;
+        memory_index::rebuild(&tx, tokenizer.memory_option())?;
         rebuild_jot_index(&tx, tokenizer)?;
         rebuild_task_index(&tx, tokenizer)?;
         tx.execute(

@@ -287,7 +287,7 @@ fn several_health_checks_at_once_with_somebody_saving_do_not_trip_over_each_othe
         );
     }
     let (count, top, indexed): (i64, i64, i64) = sandbox.raw()?.query_row(
-        "SELECT count(*), max(id), (SELECT count(*) FROM memory_fts) FROM memory",
+        "SELECT count(*), max(id), (SELECT count(*) FROM memory_fts) + (SELECT count(*) FROM memory_superseded_fts) FROM memory",
         [],
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?;

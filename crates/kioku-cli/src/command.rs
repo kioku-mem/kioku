@@ -137,6 +137,7 @@ pub enum Command {
         drawer: Option<String>,
         task: Option<String>,
         limit: usize,
+        archived: bool,
         words: Vec<String>,
     },
     /// List the drawers with their alive work.

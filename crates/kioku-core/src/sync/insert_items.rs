@@ -1,6 +1,7 @@
 //! Writing the items of a package: its tasks, its memories and its jots, each with a number or an id of this house.
 
 use crate::error::Result;
+use crate::memory_index;
 use crate::sync::checks::signer;
 use crate::sync::drawers;
 use crate::sync::fields::{Fields, bad_line};
@@ -231,8 +232,8 @@ pub(crate) fn memory(conn: &Connection, line: &Line, touched: &mut Touched) -> R
         core.text("via")?,
         core.maybe("commit")?,
     ))?;
-    conn.prepare_cached("INSERT INTO memory_fts (rowid, title, body) VALUES (?1, ?2, ?3)")?
-        .execute((number, core.text("title")?, core.text("body")?))?;
+    let text = (core.text("title")?, core.text("body")?);
+    memory_index::insert(conn, number, "superseded", text)?;
     touched.memories.insert(number);
     if extra.number("archived")? != 0 {
         touched.archived.insert(number);

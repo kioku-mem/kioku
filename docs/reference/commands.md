@@ -31,10 +31,10 @@ kioku brief [--drawer <id> | --all]
 
 ### `search`
 
-Searches the memories by words, from the drawer of the folder to the rest; shows the jots and the tasks that match apart.
+Searches the memories by words, from the drawer of the folder to the rest; shows the jots and the tasks that match apart. --archived also looks in the memories that were put away.
 
 ```text
-kioku search [--drawer <id> | --all | --task <task>] [--limit <n>] [--] <words>...
+kioku search [--drawer <id> | --all | --task <task>] [--archived] [--limit <n>] [--] <words>...
 ```
 
 ### `show`

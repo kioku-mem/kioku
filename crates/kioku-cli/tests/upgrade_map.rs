@@ -90,7 +90,8 @@ fn dump(conn: &Connection, tables: &[String]) -> Result<String, Box<dyn std::err
     Ok(all)
 }
 
-/// The tables the house had, except `meta`, whose two versions change by design.
+/// The tables the house had, except `meta`, whose two versions change by design, and the ones of the index of the memories,
+/// which is made again with one index for each state.
 fn old_tables(conn: &Connection) -> Result<Vec<String>, Box<dyn std::error::Error>> {
     let mut statement =
         conn.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")?;
@@ -100,7 +101,10 @@ fn old_tables(conn: &Connection) -> Result<Vec<String>, Box<dyn std::error::Erro
     Ok(names
         .into_iter()
         .filter(|name| {
-            name != "meta" && !name.starts_with("sync_") && !NEW_TABLES.contains(&name.as_str())
+            name != "meta"
+                && !name.starts_with("sync_")
+                && !name.starts_with("memory_")
+                && !NEW_TABLES.contains(&name.as_str())
         })
         .collect())
 }
@@ -112,7 +116,7 @@ fn objects(conn: &Connection) -> Result<String, Box<dyn std::error::Error>> {
          FROM (SELECT * FROM sqlite_schema
                WHERE tbl_name NOT IN ('memory', 'thing', 'thing_alias', 'cable', 'mention', 'thing_move')
                  AND name NOT IN ('task_step_close_needs_a_proof', 'agent_keep', 'agent_worker_not_personal_update', 'agent_owner_always_personal')
-                 AND tbl_name NOT LIKE 'sync_%' AND name NOT LIKE 'node_id_%' ORDER BY name)",
+                 AND tbl_name NOT LIKE 'sync_%' AND name NOT LIKE 'node_id_%' AND name NOT LIKE 'memory_%' ORDER BY name)",
         [],
         |row| row.get(0),
     )?;
@@ -148,7 +152,7 @@ fn a_house_at_schema_19_gets_the_map_empty_and_keeps_everything() -> TestResult 
     drop(old);
     let doctor = sandbox.kioku(&["admin", "doctor"]).run()?;
     assert_eq!(doctor.code, 0, "{doctor:?}");
-    assert!(doctor.stdout.contains("schema_version 24\n"), "{doctor:?}");
+    assert!(doctor.stdout.contains("schema_version 25\n"), "{doctor:?}");
     let raw = sandbox.raw()?;
     assert_eq!(dump(&raw, &tables)?, rows, "a row of the old house changed");
     assert_eq!(
@@ -163,7 +167,7 @@ fn a_house_at_schema_19_gets_the_map_empty_and_keeps_everything() -> TestResult 
     );
     assert_eq!(
         one(&raw, "SELECT value FROM meta WHERE key = 'schema_version'")?,
-        "24"
+        "25"
     );
     for table in NEW_TABLES {
         let found = one(
@@ -238,7 +242,7 @@ fn a_house_with_a_newer_schema_than_the_map_is_refused_and_left_as_it_is() -> Te
     let first = sandbox.kioku(&["admin", "doctor"]).run()?;
     assert_eq!(first.code, 0, "{first:?}");
     sandbox.raw()?.execute(
-        "UPDATE meta SET value = '25' WHERE key = 'schema_version'",
+        "UPDATE meta SET value = '26' WHERE key = 'schema_version'",
         [],
     )?;
     let raw = sandbox.raw()?;

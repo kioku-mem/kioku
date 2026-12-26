@@ -74,10 +74,16 @@ How `kioku search` finds memories by words and what its answer holds.
   and discarded jots never show. They are bounded like the memories (the whole house without the personal drawer,
   `--drawer` or `--task`), count five by default apart from the memories, and say how many more there are. A search that
   finds only jots does not say `nothing found`.
-- The current memories come first; then the best match, with the title weighing three times the body and, when the
+- The current memories come first; the superseded ones follow when the current ones leave room, so an old word still leads
+  to what counts today. Among the memories of one state the best match goes first, with the title weighing three times the body and, when the
   search starts in the drawer of a folder, the match of a memory of that drawer counting a quarter better (its score
   times 1.25), so it goes first only when it matches about as well; then the newest. A superseded memory comes
   without its body and with the command to read the memory that counts today.
+- Each state of the memories has its own index, so how often a word appears in superseded or archived memories never
+  changes the order of the current ones.
+- An archived memory does not come in a search and is not counted in it. `--archived` looks for the archived ones too:
+  they come after the current ones and before the superseded ones, marked `archived` and without their body, and up to half
+  of the answer is kept for them. A search by origin (`engram:<number>`) finds a memory in any state without the option.
 - Under each memory come the memories one hop away, at most five: the one that replaced it and the ones it is
   linked to. A line counts the rest and says how to see them. A hop the agent cannot see is neither shown nor
   counted.
@@ -96,4 +102,4 @@ How `kioku search` finds memories by words and what its answer holds.
   `trigram` cuts text into pieces of three letters, ignores accents too and also finds a language that has no
   spaces; a piece shorter than three letters finds nothing. With `trigram` a group is not a phrase: its words are
   looked for one by one and joined with OR, as they were before groups existed. Only the owner changes it, and the
-  whole index is rebuilt in one transaction.
+  indexes of the three states are rebuilt in one transaction.

@@ -243,9 +243,10 @@ fn write_more(out: &mut String, found: &Found, typed: &str) {
     }
     let scope = scope_option(&found.searched);
     let total = found.hits.len().saturating_add(found.more).min(MAX_LIMIT);
+    let archived = if found.archived { " --archived" } else { "" };
     writeln!(
         out,
-        "{} more; see them with: kioku search {scope} --limit {total} -- {typed}",
+        "{} more; see them with: kioku search {scope}{archived} --limit {total} -- {typed}",
         found.more
     )
     .ok();

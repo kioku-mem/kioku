@@ -5,7 +5,7 @@ use crate::tokenizer;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 
 /// The migrations, in order. Migration `n` takes the schema from version `n - 1` to version `n`.
-const MIGRATIONS: [&str; 24] = [
+const MIGRATIONS: [&str; 25] = [
     include_str!("sql/0001_base.sql"),
     include_str!("sql/0002_search.sql"),
     include_str!("sql/0003_supersede.sql"),
@@ -30,12 +30,15 @@ const MIGRATIONS: [&str; 24] = [
     include_str!("sql/0022_windows_proof_path.sql"),
     include_str!("sql/0023_agent_personal.sql"),
     include_str!("sql/0024_sync.sql"),
+    include_str!("sql/0025_hygiene.sql"),
 ];
 
 /// The migration that adds the index of the jots; the splitter of the house is applied to it afterwards.
 const JOT_INDEX_VERSION: i64 = 4;
 /// The migration that adds the index of the tasks; the splitter of the house is applied to it afterwards.
 const TASK_INDEX_VERSION: i64 = 6;
+/// The migration that gives each state of a memory its index; the splitter of the house is applied to them afterwards.
+const MEMORY_INDEX_VERSION: i64 = 25;
 /// The migrations that rebuild a table that other tables point to. Each runs with foreign keys off, outside its
 /// transaction, and with `legacy_alter_table` on, and checks every foreign key before it commits (the procedure of
 /// the SQLite documentation for changing a table). A migration that is not in this list runs in its transaction with
@@ -141,6 +144,9 @@ fn apply(conn: &mut Connection, version: i64, sql: &str, check_keys: bool) -> Re
     }
     if version == TASK_INDEX_VERSION {
         tokenizer::align_task_index(&tx)?;
+    }
+    if version == MEMORY_INDEX_VERSION {
+        tokenizer::align_memory_index(&tx)?;
     }
     if check_keys {
         let broken: Option<String> = tx
@@ -269,6 +275,65 @@ mod tests {
         assert_eq!(kept, 3);
     }
 
+    // a house at schema 24 with memories in the three states gets an index for each one, with its own splitter, and what
+    // was saved and what happened stay as they were.
+    #[test]
+    fn a_house_at_24_gets_an_index_for_each_state_with_its_splitter() {
+        for (splitter, option) in [
+            ("unicode61", "unicode61 remove_diacritics 2"),
+            ("trigram", "trigram remove_diacritics 1"),
+        ] {
+            let mut conn = house_at_17();
+            for (index, sql) in MIGRATIONS.iter().enumerate().take(24).skip(17) {
+                let version = i64::try_from(index + 1).expect("version");
+                if REBUILDING.contains(&version) {
+                    rebuild(&mut conn, version, sql).expect("rebuild");
+                } else {
+                    apply(&mut conn, version, sql, false).expect("migration");
+                }
+            }
+            conn.execute_batch(&format!(
+                "DROP TABLE memory_fts;
+                 CREATE VIRTUAL TABLE memory_fts USING fts5(title, body, content = 'memory', content_rowid = 'id', tokenize = '{option}');
+                 UPDATE meta SET value = '{splitter}' WHERE key = 'search_tokenizer';
+                 INSERT INTO memory (drawer, kind, title, body, owner) VALUES
+                 ('home', 'lesson', 'Old lantern', 'x', 'ana'), ('home', 'lesson', 'New lantern', 'x', 'ana'), ('home', 'lesson', 'Cold lantern', 'x', 'ana');
+                 INSERT INTO supersession (old, new, agent, reason) VALUES (1, 2, 'ana', 'why');
+                 DROP TRIGGER memory_keep;
+                 UPDATE memory SET state = 'archived' WHERE id = 3;
+                 CREATE TRIGGER memory_keep BEFORE UPDATE ON memory BEGIN SELECT RAISE(ABORT, 'no'); END;"
+            ))
+            .expect("rows at 24");
+            let told = "SELECT group_concat(concat_ws('|', id, at, action, memory, detail), ';') FROM event";
+            let read = |conn: &Connection, sql: &str| -> String {
+                conn.query_row(sql, [], |row| row.get(0)).expect("read")
+            };
+            let before = read(&conn, told);
+            upgrade(&mut conn).expect("upgrade");
+            assert_eq!(stored_version(&conn).ok(), Some(25));
+            assert_eq!(read(&conn, told), before);
+            assert_eq!(crate::memory_index::check(&conn), "ok");
+            for (table, number) in [
+                ("memory_superseded_fts", 1),
+                ("memory_fts", 2),
+                ("memory_archived_fts", 3),
+            ] {
+                let found: i64 = conn
+                    .query_row(
+                        &format!("SELECT rowid FROM {table} WHERE {table} MATCH 'lantern'"),
+                        [],
+                        |row| row.get(0),
+                    )
+                    .expect("one row");
+                assert_eq!(found, number, "{splitter} {table}");
+                let sql = read(
+                    &conn,
+                    &format!("SELECT sql FROM sqlite_schema WHERE name = '{table}'"),
+                );
+                assert!(sql.contains(option), "{sql}");
+            }
+        }
+    }
     #[test]
     fn a_newer_version_is_refused() {
         assert!(refuse_newer(latest()).is_ok());
