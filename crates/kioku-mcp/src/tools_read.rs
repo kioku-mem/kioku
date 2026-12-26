@@ -24,7 +24,7 @@ pub const BRIEF: Spec = Spec {
     words: Build::Plain(brief),
 };
 
-const SEARCH_FIELDS: [Field; 4] = [
+const SEARCH_FIELDS: [Field; 5] = [
     needed(
         "words",
         Kind::Text,
@@ -45,6 +45,11 @@ const SEARCH_FIELDS: [Field; 4] = [
         Kind::Integer,
         "How many memories to bring, from 1 up; 5 when it is left out.",
     ),
+    optional(
+        "archived",
+        Kind::Boolean,
+        "true includes memories archived when their tasks closed; false by default.",
+    ),
 ];
 
 fn search(values: &Values) -> Run {
@@ -53,6 +58,7 @@ fn search(values: &Values) -> Run {
         .value("drawer", values.one("drawer"))
         .value("task", values.one("task"))
         .value("limit", values.one("limit"))
+        .flag("archived", values.flag("archived"))
         .rest(words)
         .run()
 }

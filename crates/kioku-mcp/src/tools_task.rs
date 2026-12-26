@@ -95,10 +95,18 @@ pub const OPEN: Spec = Spec {
     words: Build::Plain(open),
 };
 
-const TAKE_FIELDS: [Field; 1] = [needed("task", Kind::Text, TASK)];
+const TAKE_FIELDS: [Field; 2] = [
+    needed("task", Kind::Text, TASK),
+    optional(
+        "relay",
+        Kind::Boolean,
+        "true takes over a task held by another still-live session of the same agent (for example after opening a new chat).",
+    ),
+];
 
 fn take(values: &Values) -> Run {
     Words::of("take")
+        .flag("relay", values.flag("relay"))
         .rest([values.one("task").unwrap_or_default()])
         .run()
 }
@@ -107,7 +115,7 @@ fn take(values: &Values) -> Run {
 pub const TAKE: Spec = Spec {
     command: "take",
     title: "Take a task",
-    description: "Takes a task before you work on it: it becomes yours, held by this session and in progress. The answer gives the note where it was left, when there is one, and its decisions and memories. (command `kioku take`)",
+    description: "Takes a task before you work on it: it becomes yours, held by this session and in progress. The answer gives the note where it was left, when there is one, and its agreements, decisions and memories. (command `kioku take`)",
     fields: &TAKE_FIELDS,
     reads: false,
     always: true,

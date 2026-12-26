@@ -29,14 +29,14 @@ word of its command; the five of tasks add `_task`. The names and the command ea
 | Tool | Fields (needed first) | Runs |
 |---|---|---|
 | `memory_brief` | `drawer` | `kioku brief [--drawer <id>]` |
-| `memory_search` | `words`; `drawer`, `task`, `limit` | `kioku search [--drawer <id>] [--task <task>] [--limit <n>] -- <words>`, the words split on spaces |
+| `memory_search` | `words`; `drawer`, `task`, `limit`, `archived` | `kioku search [--drawer <id>] [--task <task>] [--limit <n>] [--archived] -- <words>`, the words split on spaces |
 | `memory_show` | `what`; `all` | `kioku show [--all] <what>` |
 | `memory_thing` | `name`; `kind`, `drawer`, `all_cables` | `kioku thing <name>[:<kind>] --drawer <id>` or `--all` when no drawer is given, `[--all-cables]` |
 | `memory_save` | `kind`, `title`, `body`; `task`, `drawer`, `things`, `new` | `kioku save --kind <kind> [--task <task>] [--drawer <id>] [--thing <thing>]... [--new <ticket>] -- <title> -`, the body as input |
 | `memory_supersede` | `number`, `reason`, `title`, `body`; `merge` | `kioku supersede <number> --reason <why> [--merge <number>]... -- <title> -`, the body as input |
 | `memory_jot` | `text`; `task` | `kioku jot [--task <task>] -- <text>` |
 | `memory_open_task` | `title`, `why`; `parent`, `name`, `description`, `done_when`, `after`, `drawer`, `for_owner`, `idea`, `new` | `kioku open` with those options and the title; with `idea` true, `kioku open --idea <title>` |
-| `memory_take_task` | `task` | `kioku take <task>` |
+| `memory_take_task` | `task`; `relay` | `kioku take [--relay] <task>` |
 | `memory_note_task` | `task`, `text` | `kioku note <task> <text>` |
 | `memory_park_task` | `task`, `note` | `kioku park <task> --note <note>` |
 | `memory_close_task` | `task`, `outcome` (`done` or `abandoned`), `reason`; `proof`, `close_children` | `kioku close <task> --done` or `--abandoned`, `--reason <why> [--proof <proof>] [--close-children]` |
@@ -45,7 +45,7 @@ word of its command; the five of tasks add `_task`. The names and the command ea
 | `memory_command` | `words`; `input` | the words of any command but `hook` and those of the person, as a list (`["list", "--all"]`) or as one line (`kioku list --all`) |
 
 Every field is a text but these: `limit` and `number` are whole numbers, `merge` a list of whole numbers, `things` a
-list of texts, `words` a list of texts or one line (see The generic tool), and `all`, `all_cables`, `for_owner`, `idea`,
+list of texts, `words` a list of texts or one line (see The generic tool), and `all`, `all_cables`, `archived`, `relay`, `for_owner`, `idea`,
 `new` (of `memory_open_task`) and `close_children` true or false. A whole number may also come as its digits in a text
 and true or false as the text `true` or `false`, because some clients send them so; a null is a field left out. `kind`,
 `outcome` and `do` take only the words of their list. Each value is one word of the command, but a line in `words`,

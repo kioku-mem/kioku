@@ -7,7 +7,7 @@ const SAVE_FIELDS: [Field; 7] = [
     needed(
         "kind",
         Kind::OneOf(&["task", "lesson", "knowledge", "decision"]),
-        "What the memory is: lesson (learned the hard way), knowledge (how something is), decision (what was decided and why) or task (about the work of one task).",
+        "What the memory is. For what later sessions will need: lesson (learned the hard way), knowledge (how something is) or decision (what was decided and why). task is about the work of one task and is archived when the task is closed; its progress step by step goes to memory_note_task.",
     ),
     needed(
         "title",
@@ -57,7 +57,7 @@ fn save(values: &Values) -> Run {
 pub const SAVE: Spec = Spec {
     command: "save",
     title: "Save a memory",
-    description: "Saves a memory for later sessions: call it as soon as something is decided, corrected or learned that will be needed again, without waiting for the end. It stops a memory with nearly the same words as one that is kept and shows that one: correct it with memory_supersede or, if yours is another matter, call again with the ticket it printed in new. A memory that says the same in other words passes, so when the matter may already be kept, call memory_search first. The answer says which things of the map the memory names. (command `kioku save`)",
+    description: "Saves a memory for later sessions: call it as soon as something is decided, corrected or learned that will be needed again. The step by step progress of a task goes to memory_note_task and an unverified clue to memory_jot. It stops a memory with nearly the same words as a kept one and shows it: correct it with memory_supersede or, if yours is another matter, call again with the ticket it printed in new. One that says the same in other words passes, so when the matter may already be kept, call memory_search first. The answer says which things of the map it names. (command `kioku save`)",
     fields: &SAVE_FIELDS,
     reads: false,
     always: true,
