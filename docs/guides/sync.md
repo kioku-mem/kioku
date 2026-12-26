@@ -86,6 +86,9 @@ seeing another one always wins over it, whatever the clocks say.
 | Drawers and agents that the other node lacks | The permission of an agent in the personal drawer |
 | The paper of a memory | The record of a relocation, so it is undone where it was made |
 
+- An import archives the memories of kind `task` of every task that is closed after it, by the rule that closing a task
+  follows. The jots that a closing discarded cross as reviewed; a jot of the other node that the closing did not see stays
+  unverified until `kioku admin archive-closed --apply`.
 - A memory keeps its number and a task its id when they are free in the other node. When they are taken, the one that
   arrives gets another, and the import says how many. What the memory joins follows it, but a number written inside a
   text (`#12`) stays as it was written.

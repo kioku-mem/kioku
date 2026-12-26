@@ -20,6 +20,7 @@ quoted, with control characters escaped. Each form of a command with all its opt
 | `kioku admin drawer folder add\|remove`, `kioku admin drawer folder list` | Gives a drawer folders besides its root, takes them away and lists them. |
 | `kioku admin relocate --to` | Moves a task, the tasks below it, and their memories and jots to another drawer; without `--yes` it only says what it would do. |
 | `kioku admin relocate --undo`, `kioku admin relocate` | Undoes a relocation (a dry run without `--yes`), or lists the relocations. |
+| `kioku admin archive-closed` | Archives the memories of kind `task` that the closed tasks left and discards their pending jots; without `--apply` it only says how many there are in each drawer. |
 | `kioku admin thing merge` | Merges a thing into another one: its cables, mentions and aliases pass to the other, its name stays as an alias of the other, and it is marked as merged (see Merging and moving things). |
 | `kioku admin thing move` | Moves a thing to another drawer with all that is its own. |
 | `kioku list --drawers` | Lists the drawers with their alive work of the first level. |

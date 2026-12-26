@@ -115,7 +115,7 @@ fn objects(conn: &Connection) -> Result<String, Box<dyn std::error::Error>> {
         "SELECT group_concat(type || '|' || name || '|' || tbl_name || '|' || coalesce(sql, '-'), char(10))
          FROM (SELECT * FROM sqlite_schema
                WHERE tbl_name NOT IN ('memory', 'thing', 'thing_alias', 'cable', 'mention', 'thing_move')
-                 AND name NOT IN ('task_step_close_needs_a_proof', 'agent_keep', 'agent_worker_not_personal_update', 'agent_owner_always_personal')
+                 AND name NOT IN ('task_step_close_needs_a_proof', 'agent_keep', 'agent_worker_not_personal_update', 'agent_owner_always_personal', 'task_closed_archives')
                  AND tbl_name NOT LIKE 'sync_%' AND name NOT LIKE 'node_id_%' AND name NOT LIKE 'memory_%' ORDER BY name)",
         [],
         |row| row.get(0),

@@ -1,6 +1,7 @@
 //! Command-line logic of Kioku, kept apart from the entry point so it can be tested.
 
 mod admin;
+mod admin_archive;
 mod admin_args;
 mod admin_detect;
 mod admin_hookup;

@@ -417,6 +417,14 @@ Moves a task, the tasks below it and their memories to another drawer; without -
 kioku admin relocate [<task> --to <drawer> [--yes] | --undo <number> [--yes]]
 ```
 
+### `admin archive-closed`
+
+Archives the memories of kind task that the closed tasks left and discards their pending jots; without --apply it only says how many there are in each drawer.
+
+```text
+kioku admin archive-closed [--apply]
+```
+
 ### `admin thing merge`
 
 Merges a thing into another one: its cables, mentions and aliases pass to the other.

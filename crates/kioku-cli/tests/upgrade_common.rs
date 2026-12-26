@@ -14,7 +14,7 @@ const MEMORIES: &str = "SELECT group_concat(id || '|' || drawer || '|' || kind |
 
 const EVENTS: &str = "SELECT group_concat(id || '|' || at || '|' || agent || '|' || action || '|' || coalesce(memory, '-') || '|' || coalesce(detail, '-') || '|' || coalesce(task, '-') || '|' || coalesce(step, '-') || '|' || coalesce(note, '-'), ';') FROM (SELECT * FROM event ORDER BY id)";
 
-const RULES: &str = "SELECT group_concat(name || '=' || sql, char(10)) FROM (SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name NOT LIKE 'common_area%' AND name NOT LIKE 'sync_%' AND name NOT LIKE 'node_id_%' AND name NOT IN ('memory_index', 'memory_index_state', 'memory_origin_is_valid', 'memory_dated_by_database', 'task_step_close_needs_a_proof', 'agent_keep', 'agent_worker_not_personal_update', 'agent_owner_always_personal') AND tbl_name NOT IN ('thing', 'thing_alias', 'cable', 'mention', 'thing_move') ORDER BY name)";
+const RULES: &str = "SELECT group_concat(name || '=' || sql, char(10)) FROM (SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name NOT LIKE 'common_area%' AND name NOT LIKE 'sync_%' AND name NOT LIKE 'node_id_%' AND name NOT IN ('memory_index', 'memory_index_state', 'memory_keep', 'task_closed_archives', 'memory_origin_is_valid', 'memory_dated_by_database', 'task_step_close_needs_a_proof', 'agent_keep', 'agent_worker_not_personal_update', 'agent_owner_always_personal') AND tbl_name NOT IN ('thing', 'thing_alias', 'cable', 'mention', 'thing_move') ORDER BY name)";
 
 fn house_with_areas(sandbox: &Sandbox) -> TestResult {
     std::fs::create_dir_all(sandbox.house().join(".kioku"))?;

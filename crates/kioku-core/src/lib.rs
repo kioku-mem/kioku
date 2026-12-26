@@ -2,6 +2,7 @@
 
 pub mod agent;
 mod alike;
+mod archive_closed;
 mod brief;
 mod brief_areas;
 mod brief_decide;
@@ -95,6 +96,7 @@ mod relocate;
 mod relocate_checks;
 mod relocate_undo;
 pub mod render;
+pub mod render_archive_closed;
 pub mod render_brief;
 mod render_brief_common;
 mod render_brief_more;
@@ -197,6 +199,7 @@ pub mod task_words;
 pub mod tokenizer;
 
 pub use agent::{AgentInfo, AgentKind, PersonalChange};
+pub use archive_closed::ClosedLeftovers;
 pub use brief::{Brief, BriefRow, Commit, DrawerCard, Place, Rows};
 pub use brief_extra::{AreaLine, Areas, Extra, Last, Pick, Picks, Quiet, Tail};
 pub use common_area::{CommonMark, CommonPlace, CommonTarget, MarkedArea};

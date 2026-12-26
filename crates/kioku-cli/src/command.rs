@@ -52,6 +52,8 @@ pub enum Command {
     FolderList { drawer: Option<String> },
     /// Relocate trees of tasks to other drawers, undo a relocation, or list them.
     Relocate(Relocation),
+    /// Archive what the closed tasks left behind, or say what would be archived.
+    ArchiveClosed { apply: bool },
     /// Merge a thing into another one, or move a thing to another drawer.
     ThingOrders(ThingOrder),
     /// Report the settings of the connection.

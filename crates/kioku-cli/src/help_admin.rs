@@ -76,6 +76,11 @@ pub(crate) const ADMIN: &[Entry] = &[
         &["admin relocate [<task> --to <drawer> [--yes] | --undo <number> [--yes]]"],
     ),
     entry(
+        "admin archive-closed",
+        "Archives the memories of kind task that the closed tasks left and discards their pending jots; without --apply it only says how many there are in each drawer.",
+        &["admin archive-closed [--apply]"],
+    ),
+    entry(
         "admin thing merge",
         "Merges a thing into another one: its cables, mentions and aliases pass to the other.",
         &["admin thing merge <name> --into <name>"],

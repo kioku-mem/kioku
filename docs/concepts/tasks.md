@@ -46,8 +46,16 @@ records what its parent left owing.
 - A task with live children is not closed. With `--abandoned`, `--close-children` closes all the live descendants as
   abandoned (nothing is touched when another agent holds one) and `--children-to <task>` passes the live children to
   another live task of the same drawer.
+- Closing a task, as done or as abandoned, alone or with others, puts away what was of use only while it was being done:
+  its current memories of kind `task` are archived and its unverified jots are discarded in the name of who closes it.
+  Its decisions, lessons and knowledge stay current. A memory of kind `task` stays too while it is pinned to a paper or
+  is the decision of another task that is not closed; it is archived when that other task closes. Parking puts nothing
+  away. What was archived is read with `kioku show <task> --all` and found with `kioku search --archived`.
+- What is saved in a task after it is closed stays current. `kioku admin archive-closed` says, drawer by drawer, how many
+  memories and jots the closed tasks left, and writes nothing; with `--apply` the owner archives and discards them by the
+  same rule, in one transaction. A second time there is nothing to do.
 - Only the agent who closed a task reopens it, with a reason. Reopening leaves it open and without a holder, and its
-  closing and its old parking note stop showing; the history keeps them.
+  closing and its old parking note stop showing; the history keeps them. What the closing archived or discarded stays so.
 - `kioku edit` changes only the fields it is given and leaves the others. A reason is required, and so is
   something to change; what the task already says is no change (exit 1, `already`); a blank title or reason is a
   badly written command (exit 2). A title that another live task has, by the rule of `open`, is refused with the id of

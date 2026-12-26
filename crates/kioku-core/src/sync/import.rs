@@ -1,5 +1,6 @@
 //! Bringing a package into the house: everything it has that is new, or nothing.
 
+use crate::archive_closed;
 use crate::error::{Error, Result};
 use crate::memory_index;
 use crate::sync::apply::{apply, loosen_apart};
@@ -208,6 +209,8 @@ pub(crate) fn import(conn: &Connection, package: &Package) -> Result<SyncReport>
         memory_index::pass(conn, *number, "current", "archived")?;
     }
     apply_parts(conn, &mut touched)?;
+    // After every part, because what holds a memory (a pin, the reason of a live task) comes with them.
+    archive_closed::sweep(conn)?;
     index_tasks(conn, &touched)?;
     remember(conn, package)?;
     let mut rows = Vec::new();

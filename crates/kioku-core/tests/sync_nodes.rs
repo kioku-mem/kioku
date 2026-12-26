@@ -262,3 +262,61 @@ fn what_arrives_goes_to_the_index_of_its_state() -> TestResult {
     assert_eq!(indexed(&b, "fork")?, [2, 1, 0]);
     Ok(())
 }
+
+fn note_in(node: &Node, task: &str, title: &str) -> nodes::Outcome<()> {
+    node.sql(&format!(
+        "INSERT INTO memory (drawer, kind, title, body, owner, task) \
+         VALUES ('home', 'task', '{title}', 'some body', 'ana', '{task}')"
+    ))
+}
+
+// a closing that arrives puts away in this house what it put away in the other one, except what somebody still needs, and
+// the jots it discarded arrive discarded.
+#[test]
+fn a_closing_that_arrives_archives_the_memories_of_the_task() -> TestResult {
+    let (mut a, mut b) = (Node::of("pat")?, Node::of("pat")?);
+    a.sql(&tasks::task("home-a1b2", "Move the queue", "ana"))?;
+    note_in(&a, "home-a1b2", "Cobalt progress")?;
+    note_in(&a, "home-a1b2", "Cobalt rule")?;
+    note_in(&a, "home-a1b2", "Cobalt reason")?;
+    a.save_in("", Some("home-a1b2"), ("Cobalt lesson", "It waits"))?;
+    a.sql("INSERT INTO jot (drawer, author, text, task) VALUES ('home', 'ana', 'a clue', 'home-a1b2')")?;
+    cross(&mut a, &mut b)?;
+    assert_eq!(indexed(&b, "cobalt")?, [4, 0, 0]);
+
+    // the pin and the closing cross together.
+    a.sql("INSERT INTO pin (memory, paper, agent) SELECT id, 'docs/rules.md', 'ana' FROM memory WHERE title = 'Cobalt rule'")?;
+    a.sql(
+        "INSERT INTO task (id, drawer, title, why, created_by, decision) \
+         SELECT 'home-c3d4', 'home', 'Live work', 'Because it is needed', 'ana', id FROM memory WHERE title = 'Cobalt reason'",
+    )?;
+    a.sql(&tasks::finish("home-a1b2", "ana", "It works"))?;
+    cross(&mut a, &mut b)?;
+    assert_eq!(indexed(&a, "cobalt")?, [3, 0, 1]);
+    assert_eq!(a.holds()?, b.holds()?);
+    assert_eq!(indexed(&b, "cobalt")?, indexed(&a, "cobalt")?);
+    assert_eq!(
+        b.column("SELECT state || ' ' || reviewed_by FROM jot")?,
+        ["discarded ana"]
+    );
+    assert!(b.disputes()?.is_empty(), "{:?}", b.disputes()?);
+    Ok(())
+}
+
+// two houses write in one task and one of them closes it: what the other had written is put away when the closing arrives,
+// and what arrives for a task that is already closed is put away too.
+#[test]
+fn what_meets_a_closed_task_is_archived_in_both_houses() -> TestResult {
+    let (mut a, mut b) = (Node::of("pat")?, Node::of("pat")?);
+    a.sql(&tasks::task("home-a1b2", "Move the queue", "ana"))?;
+    cross(&mut a, &mut b)?;
+    note_in(&b, "home-a1b2", "Cobalt of the other house")?;
+    a.sql(&tasks::finish("home-a1b2", "ana", "It works"))?;
+    cross(&mut b, &mut a)?;
+    assert_eq!(indexed(&a, "cobalt")?, [0, 0, 1]);
+    cross(&mut a, &mut b)?;
+    assert_eq!(indexed(&b, "cobalt")?, [0, 0, 1]);
+    assert_eq!(a.holds()?, b.holds()?);
+    assert_eq!(new_rows(&cross(&mut a, &mut b)?), 0);
+    Ok(())
+}

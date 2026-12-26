@@ -52,6 +52,7 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
             })
         }
         (Some("relocate"), _) => relocate(parsed),
+        (Some("archive-closed"), _) => crate::admin_archive::parse(parsed),
         (Some("thing"), _) => crate::admin_thing::parse(parsed),
         (Some("search"), Some("tokenizer")) => tokenizer(parsed),
         (Some("language"), _) => language(parsed),
@@ -71,7 +72,7 @@ pub(crate) fn admin(parsed: &Parsed) -> Result<Command, Failure> {
 }
 
 /// The usage line of `kioku admin` alone: the first word of every command of admin.
-const USAGE: &str = "usage: kioku admin init | doctor | agent add|allow|revoke|list | drawer add|alias|name|list|folder | relocate | thing merge|move | search tokenizer | language | common | detect | install | uninstall | sync | hookup";
+const USAGE: &str = "usage: kioku admin init | doctor | agent add|allow|revoke|list | drawer add|alias|name|list|folder | relocate | archive-closed | thing merge|move | search tokenizer | language | common | detect | install | uninstall | sync | hookup";
 
 /// The refusal of `kioku admin <word>` when no command of admin is `<word>` followed by what came after it: the usage
 /// of the commands that start with `<word>`, or that there is no such command and the usage line of admin.
@@ -254,8 +255,7 @@ fn drawer_add(parsed: &Parsed) -> Result<Command, Failure> {
 
 fn tokenizer(parsed: &Parsed) -> Result<Command, Failure> {
     parsed.allow(&[], "admin search tokenizer")?;
-    let rest = parsed.words.get(3..).unwrap_or_default();
-    match rest {
+    match parsed.words.get(3..).unwrap_or_default() {
         [] => Ok(Command::Tokenizer { value: None }),
         [value] => Ok(Command::Tokenizer {
             value: Some(value.clone()),

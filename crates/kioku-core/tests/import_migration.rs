@@ -72,7 +72,12 @@ fn make_house_at_20(temp: &Temp) -> Result<Connection, Box<dyn std::error::Error
 }
 
 /// The triggers of the memories that the migration of the indexes by state makes, or makes again.
-const REMADE_LATER: [&str; 3] = ["memory_index", "memory_index_state", "memory_saved_event"];
+const REMADE_LATER: [&str; 4] = [
+    "memory_index",
+    "memory_index_state",
+    "memory_saved_event",
+    "memory_keep",
+];
 
 fn memory_objects(conn: &Connection, kind: &str) -> Result<Vec<String>, rusqlite::Error> {
     let mut stmt = conn.prepare(
