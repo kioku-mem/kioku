@@ -23,7 +23,7 @@ Claude Code, Antigravity, OpenCode, Codex, and seven more. One Rust + SQLite bin
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img alt="version: 0.2.1" src=".github/readme/badge-version.svg"></a>
+  <a href="CHANGELOG.md"><img alt="version: 0.3.0" src=".github/readme/badge-version.svg"></a>
   <a href="LICENSE"><img alt="license: Apache-2.0" src=".github/readme/badge-license.svg"></a>
   <a href="docs/start/install.md#the-systems"><img alt="systems: macOS, Linux, Windows" src=".github/readme/badge-systems.svg"></a>
   <a href="docs/guides/connect-tools.md"><img alt="connects: 11 AI tools" src=".github/readme/badge-tools.svg"></a>
@@ -163,7 +163,7 @@ Native plugins wire the `kioku-mcp` server only; run `kioku setup` (or `kioku ad
 | Platform | Session brief | Post-compact recovery | Unsaved decision watch | Turn-end bounce | Native memory off | Measured on |
 |---|---|---|---|---|---|---|
 | **Claude Code** | `SessionStart` | `SessionStart` (`compact`) | `UserPromptSubmit` (+ window alert) | `Stop` | `autoMemoryEnabled: false` | Linux (live), macOS (CI), Windows (hooks firing) |
-| **Antigravity** (`agy`) | `SessionStart` | -- | `PreInvocation` | `Stop` (subagent-safe) | -- | Linux (live), macOS (CI), Windows (`cmd.exe` lines) |
+| **Antigravity** (`agy`) | `SessionStart` | `PreInvocation` (`CHECKPOINT` + `ladder`) | `PreInvocation` | `Stop` (subagent-safe) | -- | Linux (live), macOS (CI), Windows (`cmd.exe` lines) |
 | **OpenCode** (v2 & v1.1.50+) | Plugin (`session-start`) | Plugin (`session-compact`) | Plugin (`reminder`) | Plugin (`session-end` cleanup) | -- | Linux (live), Windows (live), macOS (CI) |
 | **Codex** (`codex-cli`) | `SessionStart` | `SessionStart` (`compact`) | `UserPromptSubmit` | `Stop` (`decision: block`) | `features.memories = false` | Linux (`SessionStart` / `UserPromptSubmit` live), macOS (CI), Windows (MCP only) |
 
@@ -180,7 +180,7 @@ Notes:
 
 - **Scoped drawers with per-agent permissions.** A drawer for each project you add, agents limited to the drawers you name, and a `personal` drawer that stays closed until you open it. See [Who sees what](#who-sees-what).
 - **Append-only audit trail (`supersede`).** Memories are never silently mutated or deleted. Active searches surface current facts while marking superseded records and keeping their full history (`kioku show`, `kioku history`) one command away.
-- **Deterministic local search, zero external stack.** Built in Rust with embedded SQLite FTS5 (prefix stemming, case- and accent-insensitive, project-drawer weighting). No API keys, no local embedding daemon, no vector database, and zero network calls. On a store with 8,000 memories (~31 MB single file), searches take ~15 ms and session briefs stay bounded under 58 lines (~3,000 chars). Run the [reproducible benchmarks](benchmarks/README.md) on your own machine to measure WAL concurrency, checkpoint latency, and FTS5/BM25 behavior under heavy supersede history. *(Trade-off: search is lexical, not semantic embeddings -- a memory matches on its words, not synonyms.)*
+- **Deterministic local search, zero external stack.** Built in Rust with embedded SQLite FTS5 (prefix stemming, case- and accent-insensitive, project-drawer weighting) and isolated FTS5 indexes per state (`current`, `superseded`, `archived`) so replaced or closed-task notes never distort BM25 ranking of active facts. No API keys, no local embedding daemon, no vector database, and zero network calls. On a store with 8,400+ memories (~32 MB single file), searches take ~13 ms and session briefs stay bounded under 58 lines (~3,000 chars). Run the [reproducible benchmarks](benchmarks/README.md) on your own machine to measure WAL concurrency, checkpoint latency, FTS5/BM25 behavior under heavy supersede history, and closed-task search hygiene. *(Trade-off: search is lexical, not semantic embeddings -- a memory matches on its words, not synonyms.)*
 - **Tasks with real proof.** Track multi-step work across sessions with `open`, `take`, `note`, `park`, and `close`. Closing a task with a commit proof verifies the git hash exists in that drawer's repository; quiet tasks surface automatically at session start.
 - **Entity map.** Link people, machines, services, and projects in a local graph, and see what each one is connected to with `kioku thing`.
 - **Several machines, no server between them (`kioku sync`).** `kioku sync peer <remote>` crosses the memory of one owner both ways over `ssh`, and `export` / `import` do it with a file. When two machines changed the same thing, both versions are kept and `kioku sync status` lists the dispute. Every drawer crosses, `personal` included; the entity map stays on each machine. See [Crossing the memory between machines](docs/guides/sync.md).

@@ -4,6 +4,32 @@ What changed in each version of Kioku for somebody who uses it, the newest first
 its section here: a check of the repository refuses a workspace version that has none, and the notes of each release
 are its section.
 
+## 0.3.0
+
+- The database goes to schema 25 the first time this version opens a house, with nothing to do by hand; an older program
+  does not open it after that. `kioku sync` keeps wire format 1.
+- Separate external-content FTS5 indexes by state (`memory_current`, `memory_superseded`, `memory_archived`) kept in
+  sync by `AFTER INSERT` and `AFTER UPDATE OF state` triggers, `kioku sync`, and tokenizer rebuilds (`unicode61` and
+  `trigram`). Superseded and archived rows no longer skew BM25 IDF ranking on active memories (in `benchmarks/run.py`,
+  the 30-supersede stress test stays at rank 1 with `rank_shifted: false`), while superseded-term redirects still work
+  via fallback lookup and `kioku search --archived` queries archived history on demand. `kioku admin doctor` verifies
+  all three FTS5 indexes (`memory_index_check`).
+- Closing a task (`--done` or `--abandoned`, including `--close-children` and `--also`) automatically archives its
+  `kind = "task"` progress notes and session agreements (preserving pinned memories, task decisions of live tasks, and
+  all `decision`, `knowledge`, and `lesson` memories) and marks its pending `jot` hints as `discarded`. Reopening a
+  closed task stays monotonic; parked tasks are untouched.
+- New owner-only command `kioku admin archive-closed [--apply]` previews (by default) and archives legacy `task` notes
+  and pending jots left by already-closed tasks without deleting history.
+- Session agreements belong to the task with stable keys (`Session agreement: <key>`), superseding prior versions across
+  sessions instead of duplicating them, appearing in a dedicated `agreements:` section in `kioku take` and in
+  `kioku ladder` across compacts. Antigravity's `PreInvocation` post-compact hook now runs `kioku ladder` in parity with
+  Claude Code, Codex, and OpenCode.
+- Backwards-compatible `kioku-mcp` updates: `memory_search` accepts optional `archived` (default `false`),
+  `memory_take_task` accepts optional `relay` (for resuming tasks across new chats), and `memory_save` directs
+  step-by-step progress to `memory_note_task` and unverified hints to `memory_jot`.
+- `benchmarks/run.py` adds a fourth local benchmark (`closed_task_hygiene`) measuring FTS5 index size, durable decision
+  rank, and closed-task noise in Top 5 before and after closing tasks (with `--archived` recovery verification).
+
 ## 0.2.1
 
 - Native plugin manifests for the four active agent ecosystems without changing the database schema (stays on schema 24):
